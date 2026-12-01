@@ -83,7 +83,7 @@ export const contenido: ContenidoPagina = {
       },
       {
         "id": "borradores",
-        "titulo": "Borradores, merge y publicar",
+        "titulo": "Borradores, combinación y publicar",
         "bloques": [
           {
             "tipo": "p",
@@ -92,8 +92,9 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "Mergear en mi borrador — Desde el borrador de otro, une sus cambios en tu borrador (si no tenés, se crea uno). El lienzo muestra el resultado: N verde es lo que agrega el otro lado, M naranja lo que modifica, D rojo lo que borra; los conflictos llevan borde naranja y «!». En el panel, tocá un conflicto para centrarlo y elegí «Quedarme con este» en el lado que queda. «Aplicar merge» se habilita con todo resuelto; el borrador de origen se borra.",
-              "Traer cambios — Si alguien publicó después de que saliera tu borrador, una barra lo avisa y «Publicar» queda bloqueado hasta traer esos cambios, con el mismo merge.",
+              "Combinar con mi borrador — Desde el borrador de otro, combina sus cambios con tu borrador (si no tenés, se crea uno). El lienzo muestra el resultado: N verde es lo que agrega el otro lado, M naranja lo que modifica, D rojo lo que borra; los conflictos llevan borde naranja y «!». En el panel, tocá un conflicto para centrarlo y elegí «Quedarme con este» en el lado que queda. «Aplicar combinación» se habilita con todo resuelto; el borrador de origen se borra.",
+              "Eliminar borrador — Con tu borrador abierto, en el menú «…» del encabezado; también desde el menú del borrador en la solapa Borradores. Se pierden sus cambios y la versión publicada no cambia.",
+              "Traer cambios — Si alguien publicó después de que saliera tu borrador, una barra lo avisa y «Publicar» queda bloqueado hasta traer esos cambios, con la misma combinación.",
               "Publicar — Abre «Publicar vN» con una descripción opcional y, si aplican, los avisos de nodos sin conectar y de cuentas que cambian. Las interacciones en curso terminan con la versión con la que arrancaron."
             ]
           }
@@ -571,6 +572,7 @@ export const contenido: ContenidoPagina = {
             "tipo": "lista",
             "items": [
               "Merge into my draft — From someone else's draft, brings their changes into your draft (one is created if you have none). The canvas shows the result: green N is what the other side adds, orange M what it modifies, red D what it deletes; conflicts have an orange border and «!». In the panel, tap a conflict to center it and choose «Keep this one» on the side that stays. «Apply merge» is enabled once everything is resolved; the source draft is deleted.",
+              "Delete draft — With your draft open, in the header «…» menu; also from the draft's menu in the Drafts tab. Its changes are lost and the published version does not change.",
               "Bring in changes — If someone published after your draft started, a bar warns you and «Publish» stays blocked until you bring those changes in, with the same merge.",
               "Publish — Opens «Publish vN» with an optional description and, when they apply, the warnings about unconnected nodes and accounts that change. Interactions in progress finish with the version they started with."
             ]

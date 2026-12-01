@@ -20,6 +20,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { infoCanal } from "@/components/cuentas/tipos";
 import { EliminarFlujo, NombreDialog } from "@/components/workflow/dialogos-catalogo";
 import { useEstadoConexiones, marcarSinConectar } from "@/components/workflow/estado-conexiones";
@@ -89,6 +99,7 @@ export default function FlujoPage() {
   // Duplicar el flujo (sin número) o una versión del historial (con número).
   const [duplicando, setDuplicando] = useState<{ numero?: number } | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  const [eliminandoBorrador, setEliminandoBorrador] = useState<Borrador | null>(null);
 
   const autoguardar = useCallback(
     (borradorId: string) => (workflow: Workflow) => guardarBorrador(id, borradorId, workflow),
@@ -433,12 +444,25 @@ export default function FlujoPage() {
                 </Button>
               </DropdownMenuTrigger>
             </ActionTooltip>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-max">
               <DropdownMenuItem onSelect={() => setDuplicando({})}>{t("workflows.menu.duplicar")}</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onSelect={() => setEliminando(true)}>
                 {t("workflows.menu.eliminar")}
               </DropdownMenuItem>
+              {/* Viendo un borrador propio: eliminarlo, a la vista. */}
+              {propio && !merge && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setEliminandoBorrador(propio)}
+                    data-testid="eliminar-borrador"
+                  >
+                    {t("workflows.menu.eliminarBorrador")}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -551,6 +575,30 @@ export default function FlujoPage() {
           setRenombrandoBorrador(null);
         }}
       />
+
+      {/* Eliminar el borrador abierto: después se carga lo que corresponde al abrir. */}
+      <AlertDialog open={eliminandoBorrador !== null} onOpenChange={(abre) => !abre && setEliminandoBorrador(null)}>
+        <AlertDialogContent className="sm:max-w-md" data-testid="eliminar-borrador-dialogo">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("workflows.eliminarBorrador.titulo")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("workflows.eliminarBorrador.descripcion")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.acciones.cancelar")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              data-testid="eliminar-borrador-confirmar"
+              onClick={() => {
+                if (!eliminandoBorrador) return;
+                ir();
+                borrarBorrador(wf.id, eliminandoBorrador.id);
+              }}
+            >
+              {t("common.acciones.eliminar")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <EliminarFlujo
         open={eliminando}

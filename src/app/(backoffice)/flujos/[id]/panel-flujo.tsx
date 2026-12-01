@@ -182,7 +182,8 @@ export function PanelFlujo({
                             label: t("common.acciones.eliminar"),
                             destructive: true,
                             separatorBefore: true,
-                            confirmDescription: t("workflows.borradores.eliminar"),
+                            confirmTitle: t("workflows.eliminarBorrador.titulo"),
+                            confirmDescription: t("workflows.eliminarBorrador.descripcion"),
                             onSelect: () => onEliminarBorrador(b),
                           },
                         ]}
