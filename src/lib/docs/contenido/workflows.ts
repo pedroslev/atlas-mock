@@ -44,50 +44,57 @@ export const contenido: ContenidoPagina = {
             "items": [
               "Nombre — Único en la empresa. Se valida al crear, renombrar y duplicar.",
               "Canal — Telefonía SIP, Chat, Videollamada o Webcall. Se elige al crear y no se cambia: los macroestados se adaptan a él (en los canales de texto, «Reproducir» envía mensajes).",
-              "Estado — «Publicado vN» o «Sin publicar», y cuántos borradores tiene.",
+              "Estado — «Publicado vN» o «Sin publicar».",
               "Cuentas que lo usan — Las cuentas asignadas; con más de dos, el resto se ve al tocar «+N».",
               "Última publicación y Creado por — Cuándo y quién publicó la versión vigente, y quién creó el flujo."
             ]
           },
           {
             "tipo": "p",
-            "texto": "Filtros por canal y por cuenta. Acciones de cada fila: «Ver», «Editar» (abre tu último borrador o crea uno), «Duplicar» (la copia arranca con la versión publicada, sin historial, borradores ni cuentas) y «Eliminar»."
+            "texto": "Filtros por canal y por cuenta. Tocar la fila abre el flujo. Acciones de cada fila: «Abrir», «Duplicar» (la copia arranca con la versión publicada, sin historial, borradores ni cuentas) y «Eliminar»."
           },
           {
             "tipo": "nota",
-            "texto": "Un flujo asignado a cuentas no se puede eliminar: Olimpo avisa a cuántas y cuáles cuentas está asignado. Primero hay que asignarles otro flujo."
+            "texto": "Un flujo asignado a cuentas no se puede eliminar: Olimpo dice a cuántas y cuáles cuentas está asignado. Primero hay que asignarles otro flujo."
           }
         ]
       },
       {
         "id": "versiones",
-        "titulo": "Versión publicada e historial",
+        "titulo": "El espacio de trabajo",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "La versión publicada es la que atiende. Publicar una versión nueva cambia lo que atienden todas las cuentas asignadas; antes de confirmar, Olimpo avisa «Esta publicación cambia lo que atienden N cuentas» con la lista. Las interacciones en curso terminan con la versión con la que arrancaron."
+            "texto": "Abrir un flujo muestra el lienzo en el centro, un encabezado y un panel a la derecha. El encabezado tiene el nombre (con el lápiz para renombrarlo), el canal, el estado, qué estás viendo («Tu borrador · Guardado 14:32», «Borrador de <usuario> · solo lectura» o «vN · solo lectura»), «Historial» (muestra u oculta el panel), «Publicar» y «…» con «Duplicar flujo» y «Eliminar flujo»."
           },
           {
             "tipo": "p",
-            "texto": "El historial guarda las últimas 10 versiones publicadas, cada una con quién la publicó y cuándo. «Ver» la abre en solo lectura; «Restaurar» la copia a un borrador nuevo, que después se revisa y se publica."
+            "texto": "Si tenés un borrador, se abre el último tuyo y lo editás ahí. Si no, se ve la versión publicada en solo lectura y «Editar» crea tu borrador desde ella."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Versiones — Las últimas 10 publicadas, la más nueva arriba, con quién y cuándo. Tocar una la muestra en el lienzo en solo lectura; la barra de arriba ofrece «Restaurar en un borrador» y «Volver a mi borrador» (o «Salir»). El menú de cada versión tiene «Restaurar en un borrador» y «Duplicar como flujo nuevo».",
+              "Borradores — «Nuevo borrador» y la lista, los tuyos primero, con de qué versión salen y la última edición. Los tuyos se renombran o eliminan desde su menú.",
+              "Cuentas — Las cuentas que usan el flujo. Publicar cambia lo que atienden todas."
+            ]
           }
         ]
       },
       {
         "id": "borradores",
-        "titulo": "Borradores",
+        "titulo": "Borradores, merge y publicar",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Los cambios se preparan en borradores. Cualquier usuario crea los suyos; todo borrador sale de la versión publicada y guarda de cuál salió. Nombre automático «Borrador de <usuario> · <dd/mm hh:mm>», renombrable. Se guarda solo mientras editás («Guardado»)."
+            "texto": "Todo borrador sale de la versión publicada. Nombre automático «Borrador de <usuario> · <dd/mm hh:mm>». Se guarda solo mientras editás. Los borradores de otros se ven en solo lectura."
           },
           {
             "tipo": "lista",
             "items": [
-              "Ver — Todos ven los borradores de todos. Solo el dueño edita el suyo; los demás lo ven en solo lectura.",
-              "Mergear en el mío — Une un borrador ajeno en uno tuyo (o en uno nuevo). Lo que no choca se une solo; si los dos tocaron el mismo nodo, se muestran los dos lados, con el nombre de quien tocó el otro, y elegís cuál queda. El borrador de origen se borra.",
-              "Publicar — Si alguien publicó después de que saliera tu borrador, primero hay que «Traer cambios de la versión publicada» (con el mismo manejo de conflictos) y después publicar.",
-              "Borrar — Un borrador se borra solo al publicarse o al mergearse en otro; el dueño también lo puede borrar."
+              "Mergear en mi borrador — Desde el borrador de otro, une sus cambios en tu borrador (si no tenés, se crea uno). El lienzo muestra el resultado: N verde es lo que agrega el otro lado, M naranja lo que modifica, D rojo lo que borra; los conflictos llevan borde naranja y «!». En el panel, tocá un conflicto para centrarlo y elegí «Quedarme con este» en el lado que queda. «Aplicar merge» se habilita con todo resuelto; el borrador de origen se borra.",
+              "Traer cambios — Si alguien publicó después de que saliera tu borrador, una barra lo avisa y «Publicar» queda bloqueado hasta traer esos cambios, con el mismo merge.",
+              "Publicar — Abre «Publicar vN» con una descripción opcional y, si aplican, los avisos de nodos sin conectar y de cuentas que cambian. Las interacciones en curso terminan con la versión con la que arrancaron."
             ]
           }
         ]
@@ -515,14 +522,14 @@ export const contenido: ContenidoPagina = {
             "items": [
               "Name — Unique in the company. Checked when creating, renaming and duplicating.",
               "Channel — SIP telephony, Chat, Video call or Webcall. Chosen when creating and never changed: the macrostates adapt to it (in text channels, «Play» sends messages).",
-              "Status — «Published vN» or «Not published», and how many drafts it has.",
+              "Status — «Published vN» or «Not published».",
               "Accounts using it — The assigned accounts; with more than two, the rest show up when you tap «+N».",
               "Last published and Created by — When and who published the current version, and who created the flow."
             ]
           },
           {
             "tipo": "p",
-            "texto": "Filters by channel and by account. Row actions: «View», «Edit» (opens your latest draft or creates one), «Duplicate» (the copy starts with the published version, without history, drafts or accounts) and «Delete»."
+            "texto": "Filters by channel and by account. Tapping the row opens the flow. Row actions: «Open», «Duplicate» (the copy starts with the published version, without history, drafts or accounts) and «Delete»."
           },
           {
             "tipo": "nota",
@@ -532,33 +539,40 @@ export const contenido: ContenidoPagina = {
       },
       {
         "id": "versiones",
-        "titulo": "Published version and history",
+        "titulo": "The workspace",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "The published version is the one that serves. Publishing a new version changes what all assigned accounts serve; before confirming, Olimpo warns «This publication changes what N accounts serve» with the list. Interactions in progress finish with the version they started with."
+            "texto": "Opening a flow shows the canvas in the center, a header and a panel on the right. The header has the name (with the pencil to rename it), the channel, the status, what you are viewing («Your draft · Saved 14:32», «<user>'s draft · read only» or «vN · read only»), «History» (shows or hides the panel), «Publish» and «…» with «Duplicate flow» and «Delete flow»."
           },
           {
             "tipo": "p",
-            "texto": "The history keeps the last 10 published versions, each with who published it and when. «View» opens it read only; «Restore» copies it into a new draft, which you then review and publish."
+            "texto": "If you have a draft, your latest one opens and you edit it there. If not, the published version shows read only and «Edit» creates your draft from it."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Versions — The last 10 published, newest on top, with who and when. Tapping one shows it on the canvas read only; the top bar offers «Restore into a draft» and «Back to my draft» (or «Exit»). Each version's menu has «Restore into a draft» and «Duplicate as a new flow».",
+              "Drafts — «New draft» and the list, yours first, with the version they come from and the last edit. Yours are renamed or deleted from their menu.",
+              "Accounts — The accounts using the flow. Publishing changes what all of them serve."
+            ]
           }
         ]
       },
       {
         "id": "borradores",
-        "titulo": "Drafts",
+        "titulo": "Drafts, merge and publish",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Changes are prepared in drafts. Any user creates their own; every draft starts from the published version and keeps which one. Automatic name «Borrador de <user> · <dd/mm hh:mm>», renamable. It saves itself while you edit («Saved»)."
+            "texto": "Every draft starts from the published version. Automatic name «Borrador de <user> · <dd/mm hh:mm>». It saves itself while you edit. Other users' drafts are read only."
           },
           {
             "tipo": "lista",
             "items": [
-              "View — Everyone sees everyone's drafts. Only the owner edits theirs; others see it read only.",
-              "Merge into mine — Merges someone else's draft into yours (or into a new one). What does not clash is merged automatically; if both changed the same node, both sides are shown, with the name of who changed the other one, and you pick which stays. The source draft is deleted.",
-              "Publish — If someone published after your draft started, you first «Bring in changes from the published version» (with the same conflict handling) and then publish.",
-              "Delete — A draft is deleted automatically when published or merged into another; the owner can also delete it."
+              "Merge into my draft — From someone else's draft, brings their changes into your draft (one is created if you have none). The canvas shows the result: green N is what the other side adds, orange M what it modifies, red D what it deletes; conflicts have an orange border and «!». In the panel, tap a conflict to center it and choose «Keep this one» on the side that stays. «Apply merge» is enabled once everything is resolved; the source draft is deleted.",
+              "Bring in changes — If someone published after your draft started, a bar warns you and «Publish» stays blocked until you bring those changes in, with the same merge.",
+              "Publish — Opens «Publish vN» with an optional description and, when they apply, the warnings about unconnected nodes and accounts that change. Interactions in progress finish with the version they started with."
             ]
           }
         ]

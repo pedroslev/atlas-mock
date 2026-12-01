@@ -248,7 +248,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Opciones:\n• Selector — Lista solo los flujos del canal de la cuenta que tienen una versión publicada. Si no hay ninguno, dice «No hay flujos publicados de este canal».\n• Ojo — Abre la versión publicada del flujo elegido en solo lectura: se puede recorrer, no editar.\n• «Crear flujo» — Abre el alta de flujo en otra pestaña, con el canal de la cuenta ya elegido, para no perder lo que cargaste. Cuando lo publicás, aparece solo en el selector al volver.",
+              "Opciones:\n• Selector — Lista solo los flujos del canal de la cuenta que tienen una versión publicada. Si no hay ninguno, dice «No hay flujos publicados de este canal».\n• Ojo — Abre el flujo elegido en otra pestaña, con la versión publicada en solo lectura.\n• «Crear flujo» — Abre el alta de flujo en otra pestaña, con el canal de la cuenta ya elegido, para no perder lo que cargaste. Cuando lo publicás, aparece solo en el selector al volver.",
           },
           {
             tipo: "p",
@@ -541,7 +541,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Options:\n• Selector — Lists only the flows of the account's channel that have a published version. If there are none, it says «There are no published flows for this channel».\n• Eye — Opens the published version of the chosen flow read only: you can browse it, not edit it.\n• «Create flow» — Opens the flow form in another tab, with the account's channel already chosen, so you do not lose what you entered. Once you publish it, it shows up in the selector when you come back.",
+              "Options:\n• Selector — Lists only the flows of the account's channel that have a published version. If there are none, it says «There are no published flows for this channel».\n• Eye — Opens the chosen flow in another tab, with the published version read only.\n• «Create flow» — Opens the flow form in another tab, with the account's channel already chosen, so you do not lose what you entered. Once you publish it, it shows up in the selector when you come back.",
           },
           {
             tipo: "p",
