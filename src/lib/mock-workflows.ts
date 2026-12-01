@@ -190,6 +190,7 @@ export function mergear(
 // Grafo lineal inicio → pasos → [derivación]. Cada paso lleva su título y su
 // texto, así un merge entre borradores tiene algo para comparar.
 type Paso = { id: string; type: "play" | "collect"; titulo: string; texto?: string; variable?: string };
+const SALIDA_PRINCIPAL: Partial<Record<WorkflowNode["type"], string>> = { play: "next", collect: "complete" };
 function grafo(pasos: Paso[], derivarA?: string): Workflow {
   const nodes: WorkflowNode[] = [
     { id: "inicio", type: "inicio", position: { x: 40, y: 120 } },
@@ -203,15 +204,29 @@ function grafo(pasos: Paso[], derivarA?: string): Workflow {
       ? [{ id: "derivar", type: "derivacion" as const, position: { x: 300 + pasos.length * 260, y: 120 }, campaniaId: derivarA }]
       : []),
   ];
-  const edges = nodes.slice(1).map((n, i) => ({ id: `e-${nodes[i].id}`, source: nodes[i].id, target: n.id }));
+  // Cada conexión sale de la salida principal del nodo (`next` en PLAY,
+  // `complete` en COLLECT; el inicio tiene una sola salida, sin id). Sin el id
+  // de la salida, el editor la cuenta como sin conectar.
+  const edges = nodes.slice(1).map((n, i) => ({
+    id: `e-${nodes[i].id}`,
+    source: nodes[i].id,
+    target: n.id,
+    ...(SALIDA_PRINCIPAL[nodes[i].type] ? { sourceHandle: SALIDA_PRINCIPAL[nodes[i].type] } : {}),
+  }));
   return { nodes, edges };
 }
 
 const bienvenida = (texto: string): Paso => ({ id: "bienvenida", type: "play", titulo: "Bienvenida", texto });
 const menu: Paso = { id: "menu", type: "collect", titulo: "Menú principal", variable: "opcion" };
 
-function versiones(lista: [Workflow, string, string][]): VersionWorkflow[] {
-  return lista.map(([workflow, publicadaPor, publicadaEl], i) => ({ numero: i + 1, workflow, publicadaPor, publicadaEl }));
+function versiones(lista: [Workflow, string, string, string?][]): VersionWorkflow[] {
+  return lista.map(([workflow, publicadaPor, publicadaEl, descripcion], i) => ({
+    numero: i + 1,
+    workflow,
+    publicadaPor,
+    publicadaEl,
+    ...(descripcion ? { descripcion } : {}),
+  }));
 }
 
 const cobranzasV1 = grafo([bienvenida("Bienvenido a Banco Sur.")], "camp-1");
@@ -239,7 +254,7 @@ const SEMILLA: WorkflowCatalogo[] = [
     versiones: versiones([
       [cobranzasV1, "ag-1", "2026-09-01T10:30:00-03:00"],
       [cobranzasV2, "ag-2", "2026-10-12T15:10:00-03:00"],
-      [cobranzasV3, "ag-1", "2026-11-20T09:45:00-03:00"],
+      [cobranzasV3, "ag-1", "2026-11-20T09:45:00-03:00", "Aviso de grabación en la bienvenida"],
     ]),
     borradores: [
       {
@@ -260,6 +275,17 @@ const SEMILLA: WorkflowCatalogo[] = [
         base: cobranzasV3,
         workflow: cobranzasJulian,
         editadoEl: "2026-11-29T16:05:00-03:00",
+        revision: 0,
+      },
+      {
+        // Saca el menú: al mergearlo en otro borrador, el menú se ve como borrado (D).
+        id: "br-cob-rocio",
+        nombre: "Sin menú, derivación directa",
+        duenoId: "ag-3",
+        baseVersion: 3,
+        base: cobranzasV3,
+        workflow: grafo([bienvenida("Bienvenido a Banco Sur, área de cobranzas. Esta llamada puede ser grabada.")], "camp-1"),
+        editadoEl: "2026-11-30T09:10:00-03:00",
         revision: 0,
       },
     ],
@@ -399,7 +425,8 @@ const SEMILLA: WorkflowCatalogo[] = [
 // ---------------------------------------------------------------------------
 // Store
 
-const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows", SEMILLA);
+// La clave lleva versión: al cambiar la semilla, lo guardado con la anterior se descarta.
+const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v2", SEMILLA);
 
 /** Catálogo completo, reactivo (también a cambios en otra pestaña). */
 export function useWorkflows() {
