@@ -5,6 +5,17 @@ import type { NamespaceDict } from "@/lib/i18n/dict/types";
 // `components/workflow/workflow-editor.tsx`.
 export const cuentas: NamespaceDict = {
   es: {
+    "workflow.titulo": "Flujo",
+    "workflow.descripcion": "Qué pasa con cada interacción que entra por la cuenta. Se arma en Flujos; acá se elige uno publicado del mismo canal.",
+    "workflow.campo": "Flujo de la cuenta",
+    "workflow.elegir": "Elegí un flujo…",
+    "workflow.ninguno": "No hay flujos publicados de este canal",
+    "workflow.ver": "Ver el flujo publicado",
+    "workflow.crear": "Crear flujo",
+    "workflow.requerido": "Elegí un flujo: una cuenta no se puede guardar sin uno.",
+    "workflow.ayuda": "Solo aparecen flujos de este canal con una versión publicada. Si creás uno en la otra pestaña, aparece acá cuando lo publiques.",
+    "workflow.cambio.titulo": "Cambiar el flujo de la cuenta",
+    "workflow.cambio.descripcion": "Las llamadas nuevas van a usar {workflow} desde que guardes. Las que están en curso terminan con el flujo anterior.",
     // ATLAS-1227 — propuesta de parámetros (sin acordar con Pedro). Solo español.
     "propuesta.chatTitulo": "Cierre del chat",
     "propuesta.chatDesc": "Qué pasa cuando el cliente deja de escribir.",
@@ -24,10 +35,7 @@ export const cuentas: NamespaceDict = {
     "flujo.nota.placeholder": "Escribí una nota…",
     "flujo.nota.quitar": "Quitar nota",
     "flujo.sinConectar.titulo": "Hay partes del flujo sin conectar",
-    "flujo.sinConectar.descripcion":
-      "{n} nodo(s) tienen una salida sin conectar o no les llega ninguna conexión; quedaron marcados en rojo en la solapa Flujo. Podés guardar igual y terminar de conectarlos después: mientras tanto, una interacción que llegue a una salida sin conectar termina ahí.",
     "flujo.sinConectar.revisar": "Revisar el flujo",
-    "flujo.sinConectar.guardarIgual": "Guardar igual",
     "titulo": "Cuentas",
     "descripcion":
       "Administrá las cuentas de telefonía, chat, videollamada y webcall por las que ingresan y se realizan las interacciones.",
@@ -45,10 +53,7 @@ export const cuentas: NamespaceDict = {
     "campo.nombrePlaceholder": "Ej: Línea Cobranzas AR",
     "campo.descripcionPlaceholder": "Para qué se usa esta cuenta",
 
-    "tab.general": "General",
-    "tab.derivacion": "Flujo",
 
-    "derivacion.titulo": "Flujo de atención",
 
     "uso.titulo": "Uso de la línea",
     "uso.descripcion":
@@ -282,15 +287,23 @@ export const cuentas: NamespaceDict = {
     "flujo.calcular.quitar": "Quitar cálculo",
   },
   en: {
+    "workflow.titulo": "Flow",
+    "workflow.descripcion": "What happens with each interaction that comes in through the account. It is built in Flows; here you pick a published one of the same channel.",
+    "workflow.campo": "Account flow",
+    "workflow.elegir": "Pick a flow…",
+    "workflow.ninguno": "There are no published flows for this channel",
+    "workflow.ver": "View the published flow",
+    "workflow.crear": "Create flow",
+    "workflow.requerido": "Pick a flow: an account cannot be saved without one.",
+    "workflow.ayuda": "Only flows of this channel with a published version are listed. If you create one in the other tab, it shows up here once you publish it.",
+    "workflow.cambio.titulo": "Change the account flow",
+    "workflow.cambio.descripcion": "New calls will use {workflow} as soon as you save. Calls in progress finish with the previous flow.",
     "flujo.nota": "Note",
     "flujo.nota.descripcion": "A reminder for whoever builds the workflow. It does nothing in the interaction.",
     "flujo.nota.placeholder": "Write a note…",
     "flujo.nota.quitar": "Remove note",
     "flujo.sinConectar.titulo": "Parts of the workflow are not connected",
-    "flujo.sinConectar.descripcion":
-      "{n} node(s) have an unconnected exit or no connection reaches them; they are outlined in red in the Workflow tab. You can save anyway and finish connecting them later: meanwhile, an interaction that reaches an unconnected exit ends there.",
     "flujo.sinConectar.revisar": "Review the workflow",
-    "flujo.sinConectar.guardarIgual": "Save anyway",
     "titulo": "Accounts",
     "descripcion":
       "Manage the telephony, chat and video call accounts that interactions come in and go out through.",
@@ -308,10 +321,7 @@ export const cuentas: NamespaceDict = {
     "campo.nombrePlaceholder": "E.g. Collections Line AR",
     "campo.descripcionPlaceholder": "What this account is used for",
 
-    "tab.general": "General",
-    "tab.derivacion": "Workflow",
 
-    "derivacion.titulo": "Call workflow",
 
     "uso.titulo": "Line usage",
     "uso.descripcion":
@@ -544,15 +554,23 @@ export const cuentas: NamespaceDict = {
     "flujo.calcular.quitar": "Remove calculation",
   },
   pt: {
+    "workflow.titulo": "Fluxo",
+    "workflow.descripcion": "O que acontece com cada interação que entra pela conta. É montado em Fluxos; aqui se escolhe um publicado do mesmo canal.",
+    "workflow.campo": "Fluxo da conta",
+    "workflow.elegir": "Escolha um fluxo…",
+    "workflow.ninguno": "Não há fluxos publicados deste canal",
+    "workflow.ver": "Ver o fluxo publicado",
+    "workflow.crear": "Criar fluxo",
+    "workflow.requerido": "Escolha um fluxo: uma conta não pode ser salva sem um.",
+    "workflow.ayuda": "Só aparecem fluxos deste canal com uma versão publicada. Se você criar um na outra aba, ele aparece aqui quando for publicado.",
+    "workflow.cambio.titulo": "Trocar o fluxo da conta",
+    "workflow.cambio.descripcion": "As chamadas novas vão usar {workflow} a partir do momento em que você salvar. As que estão em andamento terminam com o fluxo anterior.",
     "flujo.nota": "Nota",
     "flujo.nota.descripcion": "Um lembrete para quem monta o fluxo. Não faz nada na interação.",
     "flujo.nota.placeholder": "Escreva uma nota…",
     "flujo.nota.quitar": "Remover nota",
     "flujo.sinConectar.titulo": "Há partes do fluxo sem conectar",
-    "flujo.sinConectar.descripcion":
-      "{n} nó(s) têm uma saída sem conectar ou nenhuma conexão chega a eles; ficaram marcados em vermelho na aba Fluxo. Você pode salvar mesmo assim e terminar de conectá-los depois: enquanto isso, uma interação que chegue a uma saída sem conectar termina ali.",
     "flujo.sinConectar.revisar": "Revisar o fluxo",
-    "flujo.sinConectar.guardarIgual": "Salvar mesmo assim",
     "titulo": "Contas",
     "descripcion":
       "Administre as contas de telefonia, chat e videochamada pelas quais as interações entram e saem.",
@@ -570,10 +588,7 @@ export const cuentas: NamespaceDict = {
     "campo.nombrePlaceholder": "Ex.: Linha Cobranças AR",
     "campo.descripcionPlaceholder": "Para que serve esta conta",
 
-    "tab.general": "Geral",
-    "tab.derivacion": "Fluxo",
 
-    "derivacion.titulo": "Fluxo de atendimento",
 
     "uso.titulo": "Uso da linha",
     "uso.descripcion":
@@ -772,15 +787,23 @@ export const cuentas: NamespaceDict = {
     "flujo.calcular.quitar": "Remover cálculo",
   },
   ca: {
+    "workflow.titulo": "Flux",
+    "workflow.descripcion": "Què passa amb cada interacció que entra pel compte. Es munta a Fluxos; aquí se'n tria un de publicat del mateix canal.",
+    "workflow.campo": "Flux del compte",
+    "workflow.elegir": "Tria un flux…",
+    "workflow.ninguno": "No hi ha fluxos publicats d'aquest canal",
+    "workflow.ver": "Veure el flux publicat",
+    "workflow.crear": "Crear flux",
+    "workflow.requerido": "Tria un flux: un compte no es pot desar sense cap.",
+    "workflow.ayuda": "Només hi apareixen fluxos d'aquest canal amb una versió publicada. Si en crees un a l'altra pestanya, apareix aquí quan el publiquis.",
+    "workflow.cambio.titulo": "Canviar el flux del compte",
+    "workflow.cambio.descripcion": "Les trucades noves faran servir {workflow} des que desis. Les que estan en curs acaben amb el flux anterior.",
     "flujo.nota": "Nota",
     "flujo.nota.descripcion": "Un recordatori per a qui munta el flux. No fa res a la interacció.",
     "flujo.nota.placeholder": "Escriu una nota…",
     "flujo.nota.quitar": "Treure la nota",
     "flujo.sinConectar.titulo": "Hi ha parts del flux sense connectar",
-    "flujo.sinConectar.descripcion":
-      "{n} node(s) tenen una sortida sense connectar o no els arriba cap connexió; han quedat marcats en vermell a la pestanya Flux. Pots desar igualment i acabar de connectar-los després: mentrestant, una interacció que arribi a una sortida sense connectar acaba allà.",
     "flujo.sinConectar.revisar": "Revisar el flux",
-    "flujo.sinConectar.guardarIgual": "Desar igualment",
     "titulo": "Comptes",
     "descripcion":
       "Administra els comptes de telefonia, xat i videotrucada pels quals entren i surten les interaccions.",
@@ -798,10 +821,7 @@ export const cuentas: NamespaceDict = {
     "campo.nombrePlaceholder": "Ex.: Línia Cobraments AR",
     "campo.descripcionPlaceholder": "Per a què s'utilitza aquest compte",
 
-    "tab.general": "General",
-    "tab.derivacion": "Flux",
 
-    "derivacion.titulo": "Flux d'atenció",
 
     "uso.titulo": "Ús de la línia",
     "uso.descripcion":

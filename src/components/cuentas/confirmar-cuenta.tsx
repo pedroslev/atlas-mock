@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -14,16 +13,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useWorkflowElegido } from "@/components/cuentas/workflow-cuenta";
 import { useT } from "@/lib/i18n";
-import {
-  marcarSinConectar,
-  useEstadoConexiones,
-} from "@/components/workflow/estado-conexiones";
+import { useWorkflows } from "@/lib/mock-workflows";
 
-// «Confirmar» del alta y del detalle de cuenta. Si el flujo tiene partes sin
-// conectar no bloquea: avisa, marca esos nodos en rojo en la solapa Flujo y deja
-// elegir entre revisar o guardar igual (una salida sin conectar termina la
-// interacción ahí; es trabajo que se puede terminar después).
+// «Confirmar» del alta y del detalle de cuenta.
+// - Sin workflow elegido (cuando la cuenta recibe interacciones) no deja
+//   guardar: una cuenta no se crea sin workflow.
+// - Si en una cuenta existente se cambió el workflow, avisa antes de guardar
+//   que las llamadas nuevas van a usar el nuevo desde ese momento.
 // `data-guarda-cambios` le dice al aviso de cambios sin guardar que este link
 // es la salida que guarda.
 export function ConfirmarCuenta({
@@ -35,10 +33,18 @@ export function ConfirmarCuenta({
   etiqueta?: string;
 }) {
   const t = useT();
-  const { sinConectar } = useEstadoConexiones();
-  const [abierto, setAbierto] = useState(false);
+  const { requerido, elegido, inicial } = useWorkflowElegido();
+  const workflows = useWorkflows();
 
-  if (sinConectar === 0) {
+  if (requerido && !elegido) {
+    return (
+      <Button disabled data-testid="confirmar-cuenta">
+        {t(etiqueta)}
+      </Button>
+    );
+  }
+
+  if (!inicial || elegido === inicial) {
     return (
       <Button asChild data-guarda-cambios data-testid="confirmar-cuenta">
         <Link href={href}>{t(etiqueta)}</Link>
@@ -47,30 +53,23 @@ export function ConfirmarCuenta({
   }
 
   return (
-    <AlertDialog
-      open={abierto}
-      onOpenChange={(abre) => {
-        setAbierto(abre);
-        // Las marcas aparecen al abrir el aviso y se quedan mientras se corrige.
-        if (abre) marcarSinConectar();
-      }}
-    >
+    <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button data-testid="confirmar-cuenta">{t(etiqueta)}</Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent data-testid="cambio-flujo">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("cuentas.flujo.sinConectar.titulo")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("cuentas.workflow.cambio.titulo")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("cuentas.flujo.sinConectar.descripcion", { n: sinConectar })}
+            {t("cuentas.workflow.cambio.descripcion", {
+              workflow: workflows.find((w) => w.id === elegido)?.nombre ?? "",
+            })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel data-testid="revisar-flujo">
-            {t("cuentas.flujo.sinConectar.revisar")}
-          </AlertDialogCancel>
-          <AlertDialogAction asChild data-guarda-cambios data-testid="guardar-igual">
-            <Link href={href}>{t("cuentas.flujo.sinConectar.guardarIgual")}</Link>
+          <AlertDialogCancel>{t("common.acciones.cancelar")}</AlertDialogCancel>
+          <AlertDialogAction asChild data-guarda-cambios data-testid="confirmar-cambio-flujo">
+            <Link href={href}>{t("common.acciones.confirmar")}</Link>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
