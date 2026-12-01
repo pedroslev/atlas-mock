@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { agentes, gruposTrabajo, type PermisoClaveApi } from "@/lib/mock-data";
+import { agentes, gruposTrabajo, usuarioOverrides, type PermisoAccion, type PermisoClaveApi } from "@/lib/mock-data";
 import { createMockStore } from "@/lib/mock-store";
 
 // Datos mock de las claves de acceso API del tenant (Olimpo → Configuración
@@ -230,6 +230,18 @@ const accesoIaUsuario = gruposTrabajo.some(
 
 export function puedeConectarIa() {
   return accesoIaUsuario;
+}
+
+// Permisos del usuario por módulo de Olimpo (Grupos y roles → Permisos): la
+// unión de los de sus grupos y sus permisos individuales.
+const permisosModuloUsuario = [
+  ...gruposTrabajo.filter((g) => g.usuarioIds.includes(usuarioActual.id)).flatMap((g) => g.permisos),
+  ...(usuarioOverrides.find((o) => o.usuarioId === usuarioActual.id)?.permisosExtra ?? []),
+];
+
+/** ¿El usuario tiene `accion` en `modulo`? (por ejemplo «Flujos», «lectura»). */
+export function puedeModulo(modulo: string, accion: PermisoAccion) {
+  return permisosModuloUsuario.some((p) => p.modulo === modulo && p.acciones.includes(accion));
 }
 
 export function nombreUsuario(id: string) {

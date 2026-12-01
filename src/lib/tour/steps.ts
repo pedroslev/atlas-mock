@@ -31,6 +31,7 @@ export const orientationSteps: TourStepDef[] = [
   { id: "usuario", element: '[data-tour="user-menu"]', side: "bottom", align: "end" },
   { id: "sidebarToggle", element: '[data-tour="sidebar-toggle"]', side: "right", align: "start" },
   { id: "cuentas", element: '[data-tour="nav-cuentas"]', side: "right", align: "start" },
+  { id: "flujos", element: '[data-tour="nav-flujos"]', side: "right", align: "start" },
   { id: "clasificaciones", element: '[data-tour="nav-clasificaciones"]', side: "right", align: "start" },
   { id: "marcadores", element: '[data-tour="nav-marcadores"]', side: "right", align: "start" },
   { id: "feriados", element: '[data-tour="nav-feriados"]', side: "right", align: "start" },

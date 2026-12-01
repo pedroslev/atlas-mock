@@ -33,7 +33,8 @@ export function ProductTour() {
       stageRadius: 8,
       // driver.js espera title/description/side/align anidados en
       // "popover" — se arman acá resolviendo el texto por id de paso.
-      steps: orientationSteps.map(({ id, element, side, align }) => ({
+      // Se saltean los pasos cuyo elemento no está (un ítem del menú sin permiso).
+      steps: orientationSteps.filter(({ element }) => document.querySelector(element)).map(({ id, element, side, align }) => ({
         element,
         popover: {
           title: t(`tour.orientacion.${id}.titulo`),

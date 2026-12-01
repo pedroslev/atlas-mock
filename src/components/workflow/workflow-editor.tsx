@@ -14,6 +14,7 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   useNodes,
+  useViewport,
   useEdges,
   useInternalNode,
   useNodesInitialized,
@@ -72,6 +73,7 @@ import {
   type WorkflowEdge,
   type WorkflowNodeType,
 } from "@/lib/mock-data";
+import type { MarcaMerge } from "@/lib/mock-workflows";
 import {
   PlayNode,
   CollectNode,
@@ -162,7 +164,7 @@ const SALIDAS_OPCIONALES = new Set(["error", "timeout", "other", "out_of_hours"]
 // Nodos con algo sin conectar: una salida obligatoria sin destino, o un nodo al
 // que no llega ninguna conexión. Las salidas se leen de los puntos realmente
 // dibujados en cada nodo (`salidasDe`), así no hay que repetir acá la lista por
-// tipo. No bloquea el guardado: se avisa al confirmar (ver ConfirmarCuenta).
+// tipo. No bloquea: se avisa al publicar (ver publicar-dialogo.tsx).
 function nodosSinConectar(
   nodes: Node[],
   edges: Edge[],
@@ -663,17 +665,101 @@ const COLOR_CONEXION = "var(--foreground)";
 const MARGEN_INFERIOR = 42;
 const ALTO_MINIMO = 448;
 
-let nextId = 1;
+// Id de un nodo nuevo. Al azar y no un contador: el flujo se guarda (borradores
+// del catálogo) y dos borradores que agregan nodos no pueden chocar de id al
+// mergearse (el merge es por id de nodo, ver mock-workflows.ts).
+// Marca de merge sobre el contenedor del nodo: el borde (escala con el zoom).
+// La letra va aparte, en InsigniasMerge, con tamaño fijo en pantalla.
+const CLASE_MARCA: Record<MarcaMerge, string> = {
+  N: "rounded-xl outline-2 outline-offset-2 outline-green-600",
+  M: "rounded-xl outline-2 outline-offset-2 outline-orange-500",
+  D: "rounded-xl outline-2 outline-offset-2 outline-dashed outline-red-600 opacity-50",
+  conflicto: "rounded-xl outline-4 outline-offset-2 outline-orange-600",
+};
+const INSIGNIA: Record<MarcaMerge, { letra: string; clase: string }> = {
+  N: { letra: "N", clase: "bg-green-600" },
+  M: { letra: "M", clase: "bg-orange-500" },
+  D: { letra: "D", clase: "bg-red-600" },
+  conflicto: { letra: "!", clase: "bg-orange-600" },
+};
+
+// Letra de cada nodo marcado en la esquina superior derecha, de tamaño fijo
+// en pantalla: se lee a cualquier zoom. Va por encima del lienzo, sin mouse.
+function InsigniasMerge({ marcas }: { marcas: Record<string, MarcaMerge> }) {
+  const { x, y, zoom } = useViewport();
+  const nodes = useNodes();
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" data-testid="insignias-merge">
+      {nodes
+        .filter((n) => marcas[n.id])
+        .map((n) => (
+          <span
+            key={n.id}
+            data-testid={`insignia-${n.id}`}
+            style={{ left: x + (n.position.x + (n.measured?.width ?? 0)) * zoom, top: y + n.position.y * zoom }}
+            className={cn(
+              "absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-xs font-semibold text-white shadow ring-2 ring-background",
+              INSIGNIA[marcas[n.id]].clase,
+            )}
+          >
+            {INSIGNIA[marcas[n.id]].letra}
+          </span>
+        ))}
+    </div>
+  );
+}
+
+// Encuadre al abrir: zoom casi real, con el inicio arriba y centrado en
+// horizontal. Un flujo real es largo: encuadrarlo entero lo deja ilegible.
+// El encuadre completo queda para el botón «Centrar».
+const ZOOM_INICIAL = 0.9;
+const MARGEN_SUPERIOR = 32;
+
+const nuevoIdNodo = (type: string) => `${type}-${Math.random().toString(36).slice(2, 8)}`;
+
+// Nodo del lienzo → nodo del documento del workflow. Solo las propiedades del
+// macroestado: lo que agrega el editor al dibujar (handlers, marcas) no se guarda.
+function aDocumento(n: Node): WorkflowNode {
+  const { campaniaId, ...data } = n.data as Record<string, unknown>;
+  return {
+    id: n.id,
+    type: n.type as WorkflowNodeType,
+    position: n.position,
+    ...(campaniaId ? { campaniaId: campaniaId as string } : {}),
+    ...(Object.keys(data).length > 0 ? { data } : {}),
+  };
+}
 
 export function WorkflowEditor({
   initialWorkflow,
   campanias,
   soloTexto,
+  soloLectura = false,
+  onChange,
+  llenar = false,
+  marcas,
+  enfocar,
+  conError,
 }: {
   initialWorkflow?: Workflow;
   campanias: { id: string; nombre: string }[];
-  // Chat y videollamada: el PLAY solo envía texto.
+  // Canales de texto (chat, videollamada, webcall): el PLAY solo envía texto.
   soloTexto: boolean;
+  // Solo lectura: se puede recorrer (mover el lienzo, zoom) pero no cambiar
+  // nada. Versiones publicadas, historial y borradores de otro usuario.
+  soloLectura?: boolean;
+  // Autoguardado: recibe el flujo cada vez que cambia (borradores del catálogo).
+  onChange?: (workflow: Workflow) => void;
+  // Ocupa todo el alto de su contenedor (espacio de trabajo de /flujos) en
+  // vez de medir el alto libre de la página.
+  llenar?: boolean;
+  // Modo merge: marca de cada nodo (N agregado, M modificado, D borrado por el
+  // otro lado, o conflicto). Va en la esquina del nodo.
+  marcas?: Record<string, MarcaMerge>;
+  // Centra el lienzo en este nodo; un objeto nuevo vuelve a centrar.
+  enfocar?: { id: string };
+  // Nodos con errores que bloquean publicar: van con borde rojo.
+  conError?: string[];
 }) {
   const t = useT();
   const [fullscreen, setFullscreen] = useState(false);
@@ -699,7 +785,7 @@ export function WorkflowEditor({
             id: n.id,
             type: n.type,
             position: n.position,
-            data: { campaniaId: n.campaniaId },
+            data: { ...n.data, campaniaId: n.campaniaId },
           },
     [],
   );
@@ -813,7 +899,7 @@ export function WorkflowEditor({
 
   // Mide el alto libre de la ventana a partir de donde empieza el lienzo.
   useLayoutEffect(() => {
-    if (fullscreen) return;
+    if (fullscreen || llenar) return;
     const medir = () => {
       const lienzo = lienzoRef.current;
       const pagina = lienzo?.closest("main");
@@ -825,11 +911,11 @@ export function WorkflowEditor({
     medir();
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
-  }, [fullscreen]);
+  }, [fullscreen, llenar]);
 
   const addNodo = useCallback(
     (type: Exclude<WorkflowNodeType, "inicio">) => {
-      const id = `${type}-${nextId++}`;
+      const id = nuevoIdNodo(type);
       // El nodo nuevo entra en el centro de lo que se está viendo del lienzo,
       // así aparece a la vista sin tener que buscarlo. Si ya hay uno justo ahí
       // (se agregaron varios seguidos), se corre en escalera.
@@ -872,7 +958,7 @@ export function WorkflowEditor({
         .filter((n) => n.type !== "inicio")
         .map((n) => ({
           ...n,
-          id: `${n.type}-${nextId++}`,
+          id: nuevoIdNodo(n.type ?? "nodo"),
           position: { x: n.position.x + 40, y: n.position.y + 40 },
           data: { ...n.data },
           selected: true,
@@ -892,7 +978,7 @@ export function WorkflowEditor({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
+      if (soloLectura || !(e.metaKey || e.ctrlKey)) return;
       // Dentro de un campo, Ctrl+C/V copian texto, no nodos.
       if ((e.target as HTMLElement).closest("input, textarea, [contenteditable='true']")) return;
       const tecla = e.key.toLowerCase();
@@ -906,7 +992,7 @@ export function WorkflowEditor({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [nodes, pegar]);
+  }, [nodes, pegar, soloLectura]);
 
   // Cambia parte de la data de un nodo (lo que edita su formulario).
   const updateData = useCallback(
@@ -952,16 +1038,19 @@ export function WorkflowEditor({
   const conFueraDeHorario = useMemo(() => nodosConFueraDeHorario(nodes, edges), [nodes, edges]);
 
   // Nodos con algo sin conectar (ver nodosSinConectar). El número va al botón
-  // «Confirmar» de la página; la marca roja en cada nodo recién aparece cuando
-  // se tocó «Confirmar» (`mostrar`).
+  // «Publicar» del flujo; la marca roja en cada nodo recién aparece cuando
+  // se tocó «Publicar» (`mostrar`).
   const [sinConectar, setSinConectar] = useState<Set<string>>(new Set());
   const actualizarSinConectar = useCallback((ids: Set<string>) => {
     setSinConectar((previos) =>
       previos.size === ids.size && [...ids].every((id) => previos.has(id)) ? previos : ids,
     );
   }, []);
-  useEffect(() => fijarSinConectar(sinConectar.size), [sinConectar]);
-  useEffect(() => reiniciarEstadoConexiones, []);
+  // En solo lectura no informa: otro editor (el del borrador) puede estar abierto.
+  useEffect(() => {
+    if (!soloLectura) fijarSinConectar(sinConectar.size);
+  }, [sinConectar, soloLectura]);
+  useEffect(() => (soloLectura ? undefined : reiniciarEstadoConexiones), [soloLectura]);
   const { mostrar: marcarSinConectar } = useEstadoConexiones();
 
   // Si un nodo deja de cumplir la regla (se le agregó un camino a otra
@@ -974,6 +1063,19 @@ export function WorkflowEditor({
     }
   }, [edges, conFueraDeHorario, setEdges]);
 
+  // Lleva el inicio arriba y al centro, a ZOOM_INICIAL (ver arriba).
+  const alinearArriba = useCallback(() => {
+    const flow = flowRef.current;
+    const lienzo = lienzoRef.current;
+    const inicio = flow?.getNodes().find((n) => n.type === "inicio");
+    if (!flow || !lienzo || !inicio) return;
+    flow.setViewport({
+      x: lienzo.clientWidth / 2 - (inicio.position.x + (inicio.measured?.width ?? 0) / 2) * ZOOM_INICIAL,
+      y: MARGEN_SUPERIOR - inicio.position.y * ZOOM_INICIAL,
+      zoom: ZOOM_INICIAL,
+    });
+  }, []);
+
   // Al abrir, acomoda el flujo una vez que todos los nodos están medidos.
   const ordenadoInicial = useRef(false);
   const [flujoOrdenado, setFlujoOrdenado] = useState(false);
@@ -982,18 +1084,83 @@ export function WorkflowEditor({
     ordenadoInicial.current = true;
     setFlujoOrdenado(true);
     setNodes((nds) => ordenar(nds, edges));
-    setTimeout(() => flowRef.current?.fitView(ENCUADRE), 0);
-  }, [nodes, edges, setNodes]);
+    // Un poco después del orden, y otra vez cuando la pantalla terminó de
+    // acomodarse: con el lienzo recién montado, alinear en el mismo ciclo a
+    // veces toma las posiciones o el tamaño anteriores.
+    setTimeout(alinearArriba, 60);
+    setTimeout(alinearArriba, 250);
+  }, [nodes, edges, setNodes, alinearArriba]);
+
+  // Si hay un nodo enfocado, un cambio de tamaño no realinea (perdería el foco).
+  const enfocadoRef = useRef(false);
+
+  // Llenando el contenedor, el tamaño cambia con lo que lo rodea (barras,
+  // panel lateral): al cambiar, se vuelve a alinear (salvo con un nodo enfocado).
+  useEffect(() => {
+    const lienzo = lienzoRef.current;
+    if (!llenar || !lienzo || !flujoOrdenado) return;
+    let previo = "";
+    const observador = new ResizeObserver(([entrada]) => {
+      const tamano = `${Math.round(entrada.contentRect.width)}x${Math.round(entrada.contentRect.height)}`;
+      if (previo && tamano !== previo && !enfocadoRef.current) alinearArriba();
+      previo = tamano;
+    });
+    observador.observe(lienzo);
+    return () => observador.disconnect();
+  }, [llenar, flujoOrdenado, alinearArriba]);
+
+  // Centra el lienzo a zoom 1 en el nodo pedido (conflicto del panel de merge).
+  useEffect(() => {
+    enfocadoRef.current = !!enfocar;
+    if (!enfocar || !flujoOrdenado) return;
+    const id = setTimeout(
+      () => {
+        const nodo = flowRef.current?.getNode(enfocar.id);
+        if (!nodo) return;
+        flowRef.current?.setCenter(
+          nodo.position.x + (nodo.measured?.width ?? 0) / 2,
+          nodo.position.y + (nodo.measured?.height ?? 0) / 2,
+          { zoom: 1, duration: 400 },
+        );
+      },
+      // Después de la alineación inicial (60 y 250 ms), si el lienzo se acaba de montar.
+      350,
+    );
+    return () => clearTimeout(id);
+  }, [enfocar, flujoOrdenado]);
 
   // El orden automático al abrir no cuenta como cambio; mover un nodo, sí.
+  // Con autoguardado (onChange) o en solo lectura no hay nada sin guardar.
   useCambiosDeValor(
     "flujo",
     {
       nodos: nodes.map((n) => ({ id: n.id, posicion: n.position, datos: n.data })),
       conexiones: edges.map((e) => [e.source, e.sourceHandle, e.target, e.targetHandle, e.data]),
     },
-    flujoOrdenado,
+    flujoOrdenado && !soloLectura && !onChange,
   );
+
+  // Autoguardado: avisa cada cambio del flujo. El primer estado después de
+  // ordenar al abrir es la línea de base (abrir no cuenta como editar).
+  const ultimoGuardado = useRef<string | null>(null);
+  useEffect(() => {
+    if (!onChange || soloLectura || !flujoOrdenado) return;
+    const documento: Workflow = {
+      nodes: nodes.map(aDocumento),
+      edges: edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
+      })),
+    };
+    const firma = JSON.stringify(documento);
+    if (ultimoGuardado.current === null) ultimoGuardado.current = firma;
+    else if (firma !== ultimoGuardado.current) {
+      ultimoGuardado.current = firma;
+      onChange(documento);
+    }
+  }, [nodes, edges, flujoOrdenado, onChange, soloLectura]);
 
   const ordenarNodos = useCallback(() => {
     setNodes((nds) => ordenar(nds, edges));
@@ -1037,7 +1204,18 @@ export function WorkflowEditor({
             // PLAY
             soloTexto,
             onSubirAudio: subirAudio,
+            // Solo lectura: el nodo no muestra sus acciones (ayuda, duplicar, contraer, quitar).
+            soloLectura,
           },
+          // Modo merge: borde y letra en la esquina según la marca.
+          ...(marcas?.[n.id] || conError?.includes(n.id)
+            ? {
+                className: cn(
+                  marcas?.[n.id] && CLASE_MARCA[marcas[n.id]],
+                  conError?.includes(n.id) && "rounded-xl outline-2 outline-offset-2 outline-destructive",
+                ),
+              }
+            : {}),
         },
   );
 
@@ -1085,6 +1263,7 @@ export function WorkflowEditor({
     <div
       className={cn(
         "flex flex-col",
+        llenar && "h-full min-h-0",
         fullscreen && "fixed inset-0 z-50 bg-background p-4",
       )}
     >
@@ -1097,9 +1276,15 @@ export function WorkflowEditor({
           "w-full overflow-hidden rounded-xl ring-1 ring-foreground/10",
           // Sin pantalla completa, el alto lo fija `alto` (ver MARGEN_INFERIOR);
           // h-[28rem] es solo el de la primera pintura.
-          fullscreen ? "flex-1" : "h-[28rem]",
+          fullscreen || llenar ? "min-h-0 flex-1" : "h-[28rem]",
+          // Solo lectura: los nodos y conexiones no reciben el mouse (no se
+          // editan ni se abren sus menús); el lienzo se sigue moviendo y
+          // acercando para recorrer el flujo.
+          soloLectura &&
+            "[&_.react-flow__edge]:pointer-events-none [&_.react-flow__edgelabel-renderer]:pointer-events-none [&_.react-flow__node]:pointer-events-none [&_[data-testid^=quitar-conexion-]]:hidden",
         )}
-        style={fullscreen || alto === undefined ? undefined : { height: alto }}
+        data-testid={soloLectura ? "workflow-solo-lectura" : "workflow-editor"}
+        style={fullscreen || llenar || alto === undefined ? undefined : { height: alto }}
       >
         <ReactFlow
           nodes={nodosEnLienzo}
@@ -1109,6 +1294,9 @@ export function WorkflowEditor({
           }}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          nodesDraggable={!soloLectura}
+          nodesConnectable={!soloLectura}
+          elementsSelectable={!soloLectura}
           onConnect={(conexion) => {
             if (conexion.target !== PUNTA_ID) onConnect(conexion);
             cancelarConexion();
@@ -1138,18 +1326,35 @@ export function WorkflowEditor({
             } as React.CSSProperties
           }
           // Una conexión seleccionada también se borra con Backspace o Supr.
-          deleteKeyCode={["Backspace", "Delete"]}
+          deleteKeyCode={soloLectura ? null : ["Backspace", "Delete"]}
           // Zoom out bastante más que el default (0.5): un workflow real tiene
           // muchos nodos y hay que poder verlo entero.
           minZoom={0.1}
           // Al arrastrar una conexión, engancha al punto de entrada desde más lejos.
           connectionRadius={40}
-          fitView
-          fitViewOptions={ENCUADRE}
           proOptions={{ hideAttribution: true }}
         >
           <Background gap={16} color="var(--border)" />
           <VigilanteConexiones onChange={actualizarSinConectar} />
+          {marcas && <InsigniasMerge marcas={marcas} />}
+          {/* Leyenda de las marcas, chica, mientras se mergea. */}
+          {marcas && (
+            <Panel position="bottom-right">
+              <div
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card px-2.5 py-1.5 text-xs shadow-sm ring-1 ring-foreground/10"
+                data-testid="leyenda-merge"
+              >
+                {(["N", "M", "D", "conflicto"] as const).map((m) => (
+                  <span key={m} className="flex items-center gap-1">
+                    <span className={cn("flex size-4 items-center justify-center rounded-full text-[10px] font-semibold text-white", INSIGNIA[m].clase)}>
+                      {INSIGNIA[m].letra}
+                    </span>
+                    {t(`workflows.merge.marca.${m}`)}
+                  </span>
+                ))}
+              </div>
+            </Panel>
+          )}
           {/* Zoom, centrado y acciones sobre todo el lienzo, juntos: así no se
               confunden con los nodos que se agregan desde la paleta. Cada uno
               dice qué hace al pasar el mouse. */}
@@ -1190,6 +1395,7 @@ export function WorkflowEditor({
                 {todosContraidos ? <ChevronsUpDown /> : <ChevronsDownUp />}
               </ControlButton>
             </ActionTooltip>
+            {!soloLectura && (
             <ActionTooltip label={t("cuentas.flujo.ordenarAyuda")} side="right">
               <ControlButton
                 onClick={ordenarNodos}
@@ -1199,11 +1405,13 @@ export function WorkflowEditor({
                 <LayoutGrid />
               </ControlButton>
             </ActionTooltip>
+            )}
           </Controls>
 
           {/* Sidenav flotante de macroestados dentro del canvas (feedback
               2026-07-16): la paleta vive adentro del lienzo, no en una barra
               superior. Flota sobre el contenido → lleva sombra (DESIGN.md). */}
+          {!soloLectura && (
           <Panel position="top-left">
             {paletaAbierta ? (
               <div className="flex w-56 flex-col gap-2 rounded-xl bg-card p-3 text-card-foreground shadow-md ring-1 ring-foreground/10">
@@ -1260,6 +1468,7 @@ export function WorkflowEditor({
               </ActionTooltip>
             )}
           </Panel>
+          )}
 
           <Panel position="top-right">
             <ActionTooltip

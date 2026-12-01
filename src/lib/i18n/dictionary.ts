@@ -26,6 +26,7 @@ import { filtro } from "@/lib/i18n/dict/filtro";
 import { clavesApi } from "@/lib/i18n/dict/claves-api";
 import { documentacion } from "@/lib/i18n/dict/documentacion";
 import { asignacion } from "@/lib/i18n/dict/asignacion";
+import { workflows } from "@/lib/i18n/dict/workflows";
 
 // Registro de diccionarios. La clave del objeto es el PREFIJO de la clave de
 // traducción: `t("campanias.titulo")` busca "titulo" dentro de `campanias`.
@@ -55,6 +56,7 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   clavesApi,
   documentacion,
   asignacion,
+  workflows,
 };
 
 /**

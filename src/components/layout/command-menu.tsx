@@ -14,7 +14,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { KeyRound, Sparkles } from "lucide-react";
-import { navItems } from "@/lib/nav";
+import { navItemVisible, navItems } from "@/lib/nav";
 import { puedeClaves, puedeConectarIa } from "@/lib/mock-claves-api";
 import { campanias, proyectos, cuentas, getProyecto } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
@@ -91,7 +91,7 @@ export function CommandMenu({
           <CommandList>
             <CommandEmpty>{t("common.comunes.sinResultados")}</CommandEmpty>
             <CommandGroup heading={t("common.buscador.secciones")}>
-              {navItems.map((item) => (
+              {navItems.filter(navItemVisible).map((item) => (
                 <CommandItem key={item.href} onSelect={() => go(item.href)}>
                   <item.icon />
                   {t(item.labelKey)}

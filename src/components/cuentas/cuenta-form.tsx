@@ -6,8 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { WorkflowEditor } from "@/components/workflow/workflow-editor";
 import { CapacidadChat, cupoOtrasCuentas } from "@/components/cuentas/capacidad-chat";
 import { UsoDeLinea } from "@/components/cuentas/uso-de-linea";
 import {
@@ -17,24 +15,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TIPOS_CUENTA, esTelefonia, type TipoCuenta } from "@/components/cuentas/tipos";
+import { TIPOS_CUENTA, canalDeTipo, esTelefonia, type TipoCuenta } from "@/components/cuentas/tipos";
+import { WorkflowCuenta } from "@/components/cuentas/workflow-cuenta";
 import { useT } from "@/lib/i18n";
 import { ParametrosCuenta } from "@/components/cuentas/parametros-cuenta";
 import type { Cuenta, UsoDeLinea as TipoUso } from "@/lib/mock-data";
 
-// Cuerpo de alta y detalle de cuenta: datos generales y flujo en el mismo
-// lugar, así la cuenta se crea con su flujo de una vez. Sin `cuenta` es el
-// alta (el tipo se elige); con `cuenta` es el detalle (el tipo queda fijo).
+// Cuerpo de alta y detalle de cuenta: datos generales y el workflow que la
+// atiende, elegido del catálogo (/flujos). El flujo ya no se edita acá. Sin
+// `cuenta` es el alta (el tipo se elige); con `cuenta` es el detalle (el tipo
+// queda fijo).
 // Vive en un componente de cliente porque los placeholders exigen strings
 // traducidos (`useT()`), mientras las pages pueden seguir siendo Server
 // Components (el detalle usa generateStaticParams).
-export function CuentaForm({
-  cuenta,
-  campanias,
-}: {
-  cuenta?: Cuenta;
-  campanias: { id: string; nombre: string }[];
-}) {
+export function CuentaForm({ cuenta }: { cuenta?: Cuenta }) {
   const t = useT();
   const [uso, setUso] = useState<TipoUso | undefined>(cuenta?.uso);
   const [tipo, setTipo] = useState<TipoCuenta>((cuenta?.tipo as TipoCuenta) ?? "Llamada");
@@ -49,33 +43,16 @@ export function CuentaForm({
     simultaneas: cuenta?.provisioning || 3,
   });
 
-  const [flujoAbierto, setFlujoAbierto] = useState(false);
-
   const telefonia = esTelefonia(tipo);
   const tKeyTipo = TIPOS_CUENTA.find((x) => x.value === tipo)?.tKey;
 
-  // La derivación define a qué campaña va cada llamada que ENTRA. Si la línea
-  // solo origina llamadas, la solapa no aplica y no se muestra. Chat y
-  // videollamada siempre reciben: el cliente es quien inicia la interacción.
-  const tieneDerivacion = !telefonia || uso === "entrante" || uso === "ambas";
+  // El workflow decide qué pasa con cada interacción que ENTRA. Si la línea
+  // solo origina llamadas, no aplica y no se pide. Chat, videollamada y webcall
+  // siempre reciben: el cliente es quien inicia la interacción.
+  const recibe = !telefonia || uso === "entrante" || uso === "ambas";
 
   return (
-    <Tabs
-      defaultValue="general"
-      onValueChange={(pestania) => {
-        if (pestania === "workflow") setFlujoAbierto(true);
-      }}
-    >
-      <TabsList>
-        <TabsTrigger value="general">{t("cuentas.tab.general")}</TabsTrigger>
-        {tieneDerivacion && (
-          <TabsTrigger value="workflow">
-            {t("cuentas.tab.derivacion")}
-          </TabsTrigger>
-        )}
-      </TabsList>
-
-      <TabsContent forceMount value="general" className="data-[state=inactive]:hidden">
+    <div className="flex flex-col">
         <Card>
           <CardHeader>
             <CardTitle>{t("cuentas.datos.titulo")}</CardTitle>
@@ -178,33 +155,14 @@ export function CuentaForm({
           />
         </div>
         )}
-      </TabsContent>
 
-      {/* El flujo se monta la primera vez que se abre: el lienzo necesita estar
-          visible para medirse. De ahí en más se conserva. */}
-      <TabsContent
-        data-no-vigilar
-        forceMount={flujoAbierto ? true : undefined}
-        value="workflow"
-        className="data-[state=inactive]:hidden"
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("cuentas.derivacion.titulo")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {/* En chat y videollamada el PLAY solo envía texto. */}
-            <WorkflowEditor
-              // Al cambiar de canal en el alta se rearma el editor: las
-              // propiedades de PLAY y COLLECT son distintas según el tipo.
-              key={telefonia ? "voz" : "texto"}
-              initialWorkflow={cuenta?.workflow}
-              campanias={campanias}
-              soloTexto={!telefonia}
-            />
-          </CardContent>
-        </Card>
-      </TabsContent>
-    </Tabs>
+        {/* Workflow del catálogo que atiende la cuenta (va al final: en
+            telefonía depende del uso de la línea, que se elige arriba). */}
+        {recibe && (
+          <div className="mt-4">
+            <WorkflowCuenta canal={canalDeTipo(tipo)!} inicial={cuenta?.workflowId} requerido />
+          </div>
+        )}
+    </div>
   );
 }

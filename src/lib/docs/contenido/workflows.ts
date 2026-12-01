@@ -1,12 +1,13 @@
 import type { ContenidoPagina } from "@/lib/docs/tipos";
 
-// Flujo de las cuentas: el editor de workflows y sus macroestados. Las anclas de
+// Workflows: el catálogo (versiones y borradores), el editor y sus
+// macroestados. Las anclas de
 // cada macroestado (reproducir, capturar, condicion, segun-valor, consulta-http,
 // calcular, derivacion) son a las que apunta el botón de información del editor.
 export const contenido: ContenidoPagina = {
   "es": {
-    "titulo": "Flujo de las cuentas",
-    "resumen": "Cómo armar el flujo de una cuenta: qué hace cada macroestado, cómo se usan las variables y cómo escribir expresiones.",
+    "titulo": "Flujos",
+    "resumen": "Cómo se arma un flujo, cómo se publica y se prepara con borradores, qué hace cada macroestado, cómo se usan las variables y cómo escribir expresiones.",
     "secciones": [
       {
         "id": "como-se-arma",
@@ -14,7 +15,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "El flujo de una cuenta decide cómo se atiende cada interacción. Arranca en «Inicio de interacción» y sigue de macroestado en macroestado hasta que termina, normalmente en una «Derivación a campaña»."
+            "texto": "Un flujo decide cómo se atiende cada interacción de las cuentas que lo usan. Arranca en «Inicio de interacción» y sigue de macroestado en macroestado hasta que termina, normalmente en una «Derivación a campaña»."
           },
           {
             "tipo": "p",
@@ -26,7 +27,76 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "El flujo se puede guardar a medio conectar. Al confirmar, si hay nodos con una salida sin conectar o a los que no llega ninguna conexión, Olimpo avisa y los marca con el borde rojo en la solapa Flujo: podés revisarlos o guardar igual y terminar después. Mientras tanto, una interacción que llegue a una salida sin conectar termina ahí."
+            "texto": "Un borrador se puede publicar a medio conectar. Al publicar, si hay nodos con una salida sin conectar o a los que no llega ninguna conexión, Olimpo avisa y los marca con el borde rojo: podés revisarlos o publicar igual y terminar después. Mientras tanto, una interacción que llegue a una salida sin conectar termina ahí. Los errores sí bloquean (derivación sin campaña, mensaje sin texto, opción sin título, variable inválida): el diálogo de publicar los lista, marca esos nodos y no deja publicar hasta corregirlos."
+          }
+        ]
+      },
+      {
+        "id": "catalogo",
+        "titulo": "El catálogo de flujos",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "«Flujos», en el menú lateral, lista los flujos de tu empresa. Un flujo existe solo, sin cuentas: cada cuenta elige uno publicado de su canal, y un mismo flujo puede estar en varias cuentas."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Nombre — Único en la empresa. Se valida al crear, renombrar y duplicar.",
+              "Canal — Telefonía SIP, Chat, Videollamada o Webcall. Se elige al crear y no se cambia: los macroestados se adaptan a él (en los canales de texto, «Reproducir» envía mensajes).",
+              "Estado — «Publicado vN» o «Sin publicar».",
+              "Cuentas que lo usan — Las cuentas asignadas; con más de dos, el resto se ve al tocar «+N».",
+              "Última publicación y Creado por — Cuándo y quién publicó la versión vigente, y quién creó el flujo."
+            ]
+          },
+          {
+            "tipo": "p",
+            "texto": "Filtros por canal y por cuenta. Tocar la fila abre el flujo. Acciones de cada fila: «Abrir», «Duplicar» (la copia arranca con la versión publicada, sin historial, borradores ni cuentas) y «Eliminar»."
+          },
+          {
+            "tipo": "nota",
+            "texto": "Un flujo asignado a cuentas no se puede eliminar: Olimpo dice a cuántas y cuáles cuentas está asignado. Primero hay que asignarles otro flujo."
+          }
+        ]
+      },
+      {
+        "id": "versiones",
+        "titulo": "El espacio de trabajo",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Abrir un flujo muestra el lienzo en el centro, un encabezado y un panel a la derecha. El encabezado tiene el nombre (con el lápiz para renombrarlo), el canal, el estado, qué estás viendo («Tu borrador · Guardado 14:32», «Borrador de <usuario> · solo lectura» o «vN · solo lectura»), «Historial» (muestra u oculta el panel), «Publicar» y «…» con «Duplicar flujo» y «Eliminar flujo»."
+          },
+          {
+            "tipo": "p",
+            "texto": "Si tenés un borrador, se abre el último tuyo y lo editás ahí. Si no, se ve la versión publicada en solo lectura y «Editar» crea tu borrador desde ella."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Versiones — Las últimas 10 publicadas, la más nueva arriba, con quién y cuándo. Tocar una la muestra en el lienzo en solo lectura; la barra de arriba ofrece «Restaurar en un borrador» y «Volver a mi borrador» (o «Salir»). El menú de cada versión tiene «Restaurar en un borrador» y «Duplicar como flujo nuevo».",
+              "Borradores — «Nuevo borrador» y la lista, los tuyos primero, con de qué versión salen y la última edición. Los tuyos se renombran o eliminan desde su menú.",
+              "Cuentas — Las cuentas que usan el flujo. Publicar cambia lo que atienden todas."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "borradores",
+        "titulo": "Borradores, combinación y publicar",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Todo borrador sale de la versión publicada. Nombre automático «Borrador de <usuario> · <dd/mm hh:mm>». Se guarda solo mientras editás. Los borradores de otros se ven en solo lectura."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Combinar con mi borrador — Desde el borrador de otro, combina sus cambios con tu borrador (si no tenés, se crea uno). El lienzo muestra el resultado: N verde es lo que agrega el otro lado, M naranja lo que modifica, D rojo lo que borra; los conflictos llevan borde naranja y «!». En el panel, tocá un conflicto para centrarlo y elegí «Quedarme con este» en el lado que queda. «Aplicar combinación» se habilita con todo resuelto; el borrador de origen se borra.",
+              "Eliminar borrador — Con tu borrador abierto, en el menú «…» del encabezado; también desde el menú del borrador en la solapa Borradores. Se pierden sus cambios y la versión publicada no cambia.",
+              "Traer cambios — Si alguien publicó después de que saliera tu borrador, una barra lo avisa y «Publicar» queda bloqueado hasta traer esos cambios, con la misma combinación.",
+              "Publicar — Abre «Publicar vN» con una descripción opcional y, si aplican, los avisos de nodos sin conectar y de cuentas que cambian. Las interacciones en curso terminan con la versión con la que arrancaron."
+            ]
           }
         ]
       },
@@ -415,8 +485,8 @@ export const contenido: ContenidoPagina = {
     ]
   },
   "en": {
-    "titulo": "Account flow",
-    "resumen": "How to build an account's flow: what each macrostate does, how variables work and how to write expressions.",
+    "titulo": "Flows",
+    "resumen": "How a flow is built, how it is published and prepared with drafts, what each macrostate does, how variables work and how to write expressions.",
     "secciones": [
       {
         "id": "como-se-arma",
@@ -424,7 +494,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "An account's flow decides how each interaction is handled. It starts at \"Interaction start\" and goes from macrostate to macrostate until it ends, usually in a \"Campaign routing\"."
+            "texto": "A flow decides how each interaction of the accounts using it is handled. It starts at \"Interaction start\" and goes from macrostate to macrostate until it ends, usually in a \"Campaign routing\"."
           },
           {
             "tipo": "p",
@@ -436,7 +506,76 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "The workflow can be saved half-connected. When you confirm, if any node has an unconnected exit or no connection reaches it, Olimpo warns you and outlines those nodes in red in the Workflow tab: you can review them or save anyway and finish later. Meanwhile, an interaction that reaches an unconnected exit ends there."
+            "texto": "A draft can be published half-connected. When you publish, if any node has an unconnected exit or no connection reaches it, Olimpo warns you and outlines those nodes in red: you can review them or publish anyway and finish later. Meanwhile, an interaction that reaches an unconnected exit ends there. Errors do block (routing without a campaign, message without text, option without a title, invalid variable): the publish dialog lists them, marks those nodes and does not let you publish until they are fixed."
+          }
+        ]
+      },
+      {
+        "id": "catalogo",
+        "titulo": "The flow catalog",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "«Flows», in the side menu, lists your company's flows. A flow exists on its own, without accounts: each account picks a published one of its channel, and the same flow can be in several accounts."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Name — Unique in the company. Checked when creating, renaming and duplicating.",
+              "Channel — SIP telephony, Chat, Video call or Webcall. Chosen when creating and never changed: the macrostates adapt to it (in text channels, «Play» sends messages).",
+              "Status — «Published vN» or «Not published».",
+              "Accounts using it — The assigned accounts; with more than two, the rest show up when you tap «+N».",
+              "Last published and Created by — When and who published the current version, and who created the flow."
+            ]
+          },
+          {
+            "tipo": "p",
+            "texto": "Filters by channel and by account. Tapping the row opens the flow. Row actions: «Open», «Duplicate» (the copy starts with the published version, without history, drafts or accounts) and «Delete»."
+          },
+          {
+            "tipo": "nota",
+            "texto": "A flow assigned to accounts cannot be deleted: Olimpo tells you how many and which accounts it is assigned to. Assign them another flow first."
+          }
+        ]
+      },
+      {
+        "id": "versiones",
+        "titulo": "The workspace",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Opening a flow shows the canvas in the center, a header and a panel on the right. The header has the name (with the pencil to rename it), the channel, the status, what you are viewing («Your draft · Saved 14:32», «<user>'s draft · read only» or «vN · read only»), «History» (shows or hides the panel), «Publish» and «…» with «Duplicate flow» and «Delete flow»."
+          },
+          {
+            "tipo": "p",
+            "texto": "If you have a draft, your latest one opens and you edit it there. If not, the published version shows read only and «Edit» creates your draft from it."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Versions — The last 10 published, newest on top, with who and when. Tapping one shows it on the canvas read only; the top bar offers «Restore into a draft» and «Back to my draft» (or «Exit»). Each version's menu has «Restore into a draft» and «Duplicate as a new flow».",
+              "Drafts — «New draft» and the list, yours first, with the version they come from and the last edit. Yours are renamed or deleted from their menu.",
+              "Accounts — The accounts using the flow. Publishing changes what all of them serve."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "borradores",
+        "titulo": "Drafts, merge and publish",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Every draft starts from the published version. Automatic name «Borrador de <user> · <dd/mm hh:mm>». It saves itself while you edit. Other users' drafts are read only."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Merge into my draft — From someone else's draft, brings their changes into your draft (one is created if you have none). The canvas shows the result: green N is what the other side adds, orange M what it modifies, red D what it deletes; conflicts have an orange border and «!». In the panel, tap a conflict to center it and choose «Keep this one» on the side that stays. «Apply merge» is enabled once everything is resolved; the source draft is deleted.",
+              "Delete draft — With your draft open, in the header «…» menu; also from the draft's menu in the Drafts tab. Its changes are lost and the published version does not change.",
+              "Bring in changes — If someone published after your draft started, a bar warns you and «Publish» stays blocked until you bring those changes in, with the same merge.",
+              "Publish — Opens «Publish vN» with an optional description and, when they apply, the warnings about unconnected nodes and accounts that change. Interactions in progress finish with the version they started with."
+            ]
           }
         ]
       },

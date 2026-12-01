@@ -229,7 +229,8 @@ export type Campania = {
   // workflow vive en `accounts`, no en `campaigns`).
 };
 
-// accounts.workflow (JSONB) — fase 0: solo dos macro-estados (inicio de
+// Documento del workflow (versión publicada o borrador del catálogo, ver
+// mock-workflows.ts) — fase 0: solo dos macro-estados (inicio de
 // interacción y derivación a campaña), editado como grafo con react-flow.
 // "play", "collect", "if" y "case" son el primer set de macroestados de la
 // Fase 1; "http" y "calcular" son las herramientas de consulta HTTP y de
@@ -250,6 +251,8 @@ export type WorkflowNode = {
   type: WorkflowNodeType;
   position: { x: number; y: number };
   campaniaId?: string; // solo en nodos "derivacion": a qué campaña deriva
+  // Propiedades del macroestado (lo que edita su formulario en el editor).
+  data?: Record<string, unknown>;
 };
 export type WorkflowEdge = {
   id: string;
@@ -279,7 +282,9 @@ export type Cuenta = {
   uso?: UsoDeLinea;
   modoSalida?: ModoDeSalida;
   lineaSalida?: string;
-  workflow?: Workflow;
+  // Workflow del catálogo que atiende la cuenta (ver mock-workflows.ts). Uno
+  // solo por cuenta; un mismo workflow puede estar en varias cuentas.
+  workflowId?: string;
   // Solo webcall y videollamada: además del audio (o del video), cliente y
   // asesor se escriben por chat durante la llamada.
   chatEnLlamada?: boolean;
@@ -697,6 +702,7 @@ export const campanias: Campania[] = [
 export const cuentas: Cuenta[] = [
   {
     id: "acc-1",
+    workflowId: "wf-cobranzas",
     nombre: "Línea Cobranzas AR",
     descripcion: "Línea saliente principal para las campañas de cobranzas",
     tipo: "Llamada",
@@ -711,6 +717,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-chat-1",
+    workflowId: "wf-chat-soporte",
     nombre: "Chat Web Soporte",
     descripcion: "Chat del sitio para atención al cliente",
     tipo: "Chat",
@@ -722,6 +729,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-chat-2",
+    workflowId: "wf-chat-app",
     nombre: "Chat App Móvil",
     descripcion: "Chat dentro de la app para clientes registrados",
     tipo: "Chat",
@@ -732,6 +740,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-video-1",
+    workflowId: "wf-video-asesoria",
     nombre: "Videollamada Asesoría",
     descripcion: "Videollamada con asesores desde el portal del cliente",
     tipo: "Videollamada",
@@ -742,6 +751,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-video-2",
+    workflowId: "wf-video-ventas",
     nombre: "Videollamada Ventas",
     descripcion: "Videollamada con chat desde la tienda online, para mostrar productos y mandar comprobantes",
     tipo: "Videollamada",
@@ -753,6 +763,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-webcall-1",
+    workflowId: "wf-webcall",
     nombre: "Webcall Soporte",
     descripcion: "Llamada de voz por web (solo audio) desde el portal del cliente, sin carrier",
     tipo: "Webcall",
@@ -763,6 +774,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-webcall-2",
+    workflowId: "wf-webcall",
     nombre: "Webcall Ventas",
     descripcion: "Llamada web con chat desde la tienda online, para mandar links y comprobantes",
     tipo: "Webcall",
@@ -1215,6 +1227,8 @@ export const modulosPermisos = [
   // Clientes (propuesta 2026-10-14): mismos permisos que el resto.
   "Clientes",
   "Cuentas",
+  // Flujos: catálogo de workflows del menú lateral, mismos permisos que el resto.
+  "Flujos",
   "Clasificaciones",
   "Marcas",
   "Feriados",
@@ -1235,6 +1249,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Campañas", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clientes", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Cuentas", acciones: ["lectura"] },
+      { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
     ],
     accesoHermes: true,
@@ -1272,6 +1287,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Campañas", acciones: ["lectura"] },
       { modulo: "Clientes", acciones: ["lectura"] },
       { modulo: "Cuentas", acciones: ["lectura"] },
+      { modulo: "Flujos", acciones: ["lectura"] },
       { modulo: "Clasificaciones", acciones: ["lectura"] },
     ],
     accesoHermes: true,
