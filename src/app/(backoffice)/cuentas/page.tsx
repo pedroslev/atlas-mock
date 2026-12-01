@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { TIPOS_CUENTA } from "@/components/cuentas/tipos";
 import { useT } from "@/lib/i18n";
 import { cuentas, type Cuenta } from "@/lib/mock-data";
+import { useWorkflows } from "@/lib/mock-workflows";
 
 // El ADM gestiona telefonía SIP, chat y videollamada; WhatsApp, SMS y Email
 // siguen fuera de alcance por ahora.
@@ -23,6 +24,7 @@ const cuentasGestionadas = cuentas.filter((c) =>
 
 export default function CuentasPage() {
   const t = useT();
+  const flujos = useWorkflows();
   const columns = useMemo<MRT_ColumnDef<Cuenta>[]>(
     () => [
       {
@@ -70,8 +72,25 @@ export default function CuentasPage() {
             <span className="text-muted-foreground">—</span>
           ),
       },
+      {
+        // Flujo asignado, con link a su espacio de trabajo. «—» si la cuenta no
+        // pide flujo (telefonía que solo origina).
+        id: "flujo",
+        header: t("cuentas.col.flujo"),
+        accessorFn: (c) => flujos.find((f) => f.id === c.workflowId)?.nombre ?? "",
+        Cell: ({ row }) => {
+          const flujo = flujos.find((f) => f.id === row.original.workflowId);
+          return flujo ? (
+            <Link href={`/flujos/${flujo.id}`} className="hover:underline" data-testid={`cuenta-${row.original.id}-flujo`}>
+              {flujo.nombre}
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          );
+        },
+      },
     ],
-    [t]
+    [t, flujos]
   );
 
   return (

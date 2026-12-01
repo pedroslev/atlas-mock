@@ -5,6 +5,7 @@ import type { NamespaceDict } from "@/lib/i18n/dict/types";
 // `components/workflow/workflow-editor.tsx`.
 export const cuentas: NamespaceDict = {
   es: {
+    "col.flujo": "Flujo",
     "workflow.titulo": "Flujo",
     "workflow.descripcion": "Qué pasa con cada interacción que entra por la cuenta. Se arma en Flujos; acá se elige uno publicado del mismo canal.",
     "workflow.campo": "Flujo de la cuenta",
@@ -285,6 +286,7 @@ export const cuentas: NamespaceDict = {
     "flujo.calcular.quitar": "Quitar cálculo",
   },
   en: {
+    "col.flujo": "Flow",
     "workflow.titulo": "Flow",
     "workflow.descripcion": "What happens with each interaction that comes in through the account. It is built in Flows; here you pick a published one of the same channel.",
     "workflow.campo": "Account flow",
@@ -550,6 +552,7 @@ export const cuentas: NamespaceDict = {
     "flujo.calcular.quitar": "Remove calculation",
   },
   pt: {
+    "col.flujo": "Fluxo",
     "workflow.titulo": "Fluxo",
     "workflow.descripcion": "O que acontece com cada interação que entra pela conta. É montado em Fluxos; aqui se escolhe um publicado do mesmo canal.",
     "workflow.campo": "Fluxo da conta",
@@ -781,6 +784,7 @@ export const cuentas: NamespaceDict = {
     "flujo.calcular.quitar": "Remover cálculo",
   },
   ca: {
+    "col.flujo": "Flux",
     "workflow.titulo": "Flux",
     "workflow.descripcion": "Què passa amb cada interacció que entra pel compte. Es munta a Fluxos; aquí se'n tria un de publicat del mateix canal.",
     "workflow.campo": "Flux del compte",
