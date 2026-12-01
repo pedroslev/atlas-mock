@@ -140,7 +140,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Una fila por módulo y tres casillas: «Lectura», «Escritura» y «Eliminación». Los módulos son: Proyectos, Campañas, Clientes, Cuentas, Clasificaciones, Marcas, Feriados, Listas de exclusión, Usuarios, Grupos y roles y Estados auxiliares.",
+              "Una fila por módulo y tres casillas: «Lectura», «Escritura» y «Eliminación». Los módulos son: Proyectos, Campañas, Clientes, Cuentas, Flujos, Clasificaciones, Marcas, Feriados, Listas de exclusión, Usuarios, Grupos y roles y Estados auxiliares.",
           },
           {
             tipo: "lista",
@@ -393,7 +393,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "One row per module and three checkboxes: “Read”, “Write” and “Delete”. The modules are: Projects, Campaigns, Clientes, Accounts, Classifications, Marks, Holidays, Exclusion lists, Users, Groups and roles and Auxiliary states.",
+              "One row per module and three checkboxes: “Read”, “Write” and “Delete”. The modules are: Projects, Campaigns, Clientes, Accounts, Flows, Classifications, Marks, Holidays, Exclusion lists, Users, Groups and roles and Auxiliary states.",
           },
           {
             tipo: "lista",

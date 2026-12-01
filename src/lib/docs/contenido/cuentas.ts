@@ -1,7 +1,7 @@
 import type { ContenidoPagina } from "@/lib/docs/tipos";
 
 // Cuentas: tipos de cuenta, listado, alta/edición, capacidad del asesor en chat,
-// uso de la línea en telefonía y solapa de flujo.
+// uso de la línea en telefonía y flujo de la cuenta.
 export const contenido: ContenidoPagina = {
   es: {
     titulo: "Cuentas",
@@ -20,7 +20,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Se relaciona con otras secciones de Olimpo:\n• Campañas: la solapa «Flujo» de la cuenta termina en una «Derivación a campaña», que es la que atiende la interacción.\n• Números telefónicos: en las cuentas de telefonía, los números que podés elegir son los que tu empresa tiene disponibles.",
+              "Se relaciona con otras secciones de Olimpo:\n• Flujos: cada cuenta que recibe interacciones elige un flujo publicado de su canal, que decide cómo se atiende y a qué campaña se deriva.\n• Números telefónicos: en las cuentas de telefonía, los números que podés elegir son los que tu empresa tiene disponibles.",
           },
           {
             tipo: "p",
@@ -41,10 +41,10 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "Telefonía SIP — La línea telefónica de siempre, con un número al que llaman tus clientes. Pide definir el «Uso de la línea» (si recibe llamadas, si las origina o ambas), qué número ve el destinatario y el número. Una llamada ocupa al asesor completo. La solapa «Flujo» solo aparece si la línea recibe llamadas.",
-              "Chat — Conversación de texto. Pide la «Capacidad del asesor»: cuántos chats a la vez atiende cada asesor y qué parte de su capacidad reserva la cuenta. No tiene línea ni uso. La solapa «Flujo» siempre está, porque el cliente es quien inicia el chat.",
-              "Videollamada — No tiene línea, uso ni capacidad: ocupa al asesor completo, igual que una llamada. La solapa «Flujo» siempre está. Con «Chat durante la llamada» activado, además del video, el cliente y el asesor se escriben y se mandan archivos durante la videollamada; apagado (por defecto), es solo video y audio.",
-              "Webcall (llamada web) — Llamada de voz desde la web, sin línea telefónica. Tampoco tiene línea, uso ni capacidad, y ocupa al asesor completo. La solapa «Flujo» siempre está. Con «Chat durante la llamada» activado, además del audio, el cliente y el asesor se escriben y se mandan archivos en la misma pantalla de la llamada; apagado (por defecto), es solo audio.",
+              "Telefonía SIP — La línea telefónica de siempre, con un número al que llaman tus clientes. Pide definir el «Uso de la línea» (si recibe llamadas, si las origina o ambas), qué número ve el destinatario y el número. Una llamada ocupa al asesor completo. Pide «Flujo» solo si la línea recibe llamadas.",
+              "Chat — Conversación de texto. Pide la «Capacidad del asesor»: cuántos chats a la vez atiende cada asesor y qué parte de su capacidad reserva la cuenta. No tiene línea ni uso. Siempre pide «Flujo», porque el cliente es quien inicia el chat.",
+              "Videollamada — No tiene línea, uso ni capacidad: ocupa al asesor completo, igual que una llamada. Siempre pide «Flujo». Con «Chat durante la llamada» activado, además del video, el cliente y el asesor se escriben y se mandan archivos durante la videollamada; apagado (por defecto), es solo video y audio.",
+              "Webcall (llamada web) — Llamada de voz desde la web, sin línea telefónica. Tampoco tiene línea, uso ni capacidad, y ocupa al asesor completo. Siempre pide «Flujo». Con «Chat durante la llamada» activado, además del audio, el cliente y el asesor se escriben y se mandan archivos en la misma pantalla de la llamada; apagado (por defecto), es solo audio.",
             ],
           },
           {
@@ -55,7 +55,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "En el flujo de las cuentas de chat, videollamada y webcall, los mensajes son siempre de texto: «Reproducir» pasa a llamarse «Enviar mensaje» y «Capturar dígitos» pasa a ser «Capturar texto». El detalle está en «Flujo de las cuentas».",
+              "En los flujos de chat, videollamada y webcall, los mensajes son siempre de texto: «Reproducir» pasa a llamarse «Enviar mensaje» y «Capturar dígitos» pasa a ser «Capturar texto». El detalle está en «Flujos».",
           },
         ],
       },
@@ -102,17 +102,17 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "El alta y la edición usan la misma pantalla, con dos solapas: «General» (datos de la cuenta) y «Flujo» (cómo se atiende). Así podés crear la cuenta y definir su flujo de una vez.",
+              "El alta y la edición usan la misma pantalla: los datos de la cuenta y, si la cuenta recibe interacciones, el «Flujo» que la atiende. El flujo no se arma acá: se arma en «Flujos» y la cuenta elige uno.",
           },
           { tipo: "sub", texto: "Cómo crear una cuenta" },
           {
             tipo: "pasos",
             items: [
               "En «Cuentas», tocá «Nueva cuenta».",
-              "En la solapa «General», escribí el «Nombre» y, si querés, la «Descripción».",
+              "Escribí el «Nombre» y, si querés, la «Descripción».",
               "Elegí el «Tipo» de cuenta. Mirá bien esta elección: después no se puede cambiar.",
               "Completá lo que pide el tipo: «Capacidad del asesor» en chat, «Uso de la línea» en telefonía y, en webcall y videollamada, si suman «Chat durante la llamada».",
-              "Si la cuenta recibe interacciones, abrí la solapa «Flujo» y armá el flujo de atención.",
+              "Si la cuenta recibe interacciones, elegí el «Flujo». Es obligatorio: sin flujo, «Crear cuenta» no se habilita.",
               "Tocá «Crear cuenta».",
             ],
           },
@@ -121,11 +121,11 @@ export const contenido: ContenidoPagina = {
             tipo: "pasos",
             items: [
               "En el listado, tocá el nombre de la cuenta, o abrí el menú de la fila y elegí «Editar».",
-              "Cambiá lo que necesites en «General» o en «Flujo».",
+              "Cambiá lo que necesites, incluido el «Flujo».",
               "Tocá «Confirmar» para guardar, o «Cancelar» para volver sin guardar.",
             ],
           },
-          { tipo: "sub", texto: "Datos de la cuenta (solapa «General»)" },
+          { tipo: "sub", texto: "Datos de la cuenta" },
           {
             tipo: "lista",
             items: [
@@ -195,7 +195,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Hasta que no elijas uno no se ofrece ningún número («Elegí primero para qué se va a usar la línea»). Y si la línea solo origina, la solapa «Flujo» no aparece: el flujo decide a dónde va cada llamada que entra, y esta línea no recibe.",
+              "Hasta que no elijas uno no se ofrece ningún número («Elegí primero para qué se va a usar la línea»). Y si la línea solo origina, no se pide «Flujo»: el flujo decide a dónde va cada llamada que entra, y esta línea no recibe.",
           },
           { tipo: "sub", texto: "Paso 2. «¿Qué ve el destinatario cuando llamás?»" },
           {
@@ -238,27 +238,27 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "flujo",
-        titulo: "La solapa «Flujo»",
+        titulo: "El flujo de la cuenta",
         bloques: [
           {
             tipo: "p",
             texto:
-              "La solapa «Flujo» (con el título «Flujo de atención») contiene el editor donde se arma qué pasa con cada interacción que entra por la cuenta: qué se le reproduce o escribe al cliente, qué datos se le piden, qué decisiones se toman y a qué campaña se deriva.",
+              "La tarjeta «Flujo» elige qué flujo del catálogo atiende cada interacción que entra por la cuenta. Una cuenta tiene un solo flujo; un mismo flujo puede estar en varias cuentas.",
           },
           {
             tipo: "p",
             texto:
-              "Todo flujo arranca en «Inicio de interacción» y normalmente termina en una «Derivación a campaña», donde se elige la campaña con «Elegir campaña…». La derivación también tiene una salida opcional «Fuera de horario», para desviar las interacciones que caen fuera del horario de atención o en un feriado de la campaña elegida.",
+              "Opciones:\n• Selector — Lista solo los flujos del canal de la cuenta que tienen una versión publicada. Si no hay ninguno, dice «No hay flujos publicados de este canal».\n• Ojo — Abre la versión publicada del flujo elegido en solo lectura: se puede recorrer, no editar.\n• «Crear flujo» — Abre el alta de flujo en otra pestaña, con el canal de la cuenta ya elegido, para no perder lo que cargaste. Cuando lo publicás, aparece solo en el selector al volver.",
           },
           {
             tipo: "p",
             texto:
-              "Cuándo aparece la solapa: siempre en chat, videollamada y webcall; en telefonía, solo si la línea «Recibe llamadas» o «Recibe y origina». Si cambiás el tipo de cuenta en el alta, el editor se rearma, porque cambian las opciones de cada paso (voz o texto).",
+              "Cuándo se pide: siempre en chat, videollamada y webcall; en telefonía, solo si la línea «Recibe llamadas» o «Recibe y origina». Si cambiás el tipo de cuenta en el alta, el flujo elegido se descarta si no es del canal nuevo.\nCambiar el flujo de una cuenta existente avisa antes de guardar: «Las llamadas nuevas van a usar <flujo> desde que guardes». Las que están en curso terminan con el anterior.",
           },
           {
             tipo: "p",
             texto:
-              "Cómo funciona cada macroestado (Reproducir, Capturar, Condición, Según valor, Consulta HTTP, Calcular y Derivación), las variables y las expresiones está explicado en la documentación «Flujo de las cuentas».",
+              "Cómo se arma un flujo, sus versiones y borradores, y cómo funciona cada macroestado está explicado en la documentación «Flujos».",
           },
         ],
       },
@@ -272,7 +272,7 @@ export const contenido: ContenidoPagina = {
               "Tipo fijo — Una vez creada, la cuenta no cambia de tipo. Si te equivocaste, hay que crear otra cuenta.",
               "Números — Un número libre que elegís queda ocupado y deja de ofrecerse a otros. ",
               "Capacidad en chat — El cupo de todas las cuentas de chat suma como máximo 100%. Al crear o editar una, el máximo que podés reservar es lo que dejaron libre las demás.",
-              "Campañas — La derivación del flujo apunta a una campaña. La lista de campañas que ves es la de Olimpo.",
+              "Flujos — La cuenta elige un flujo publicado de su canal. Publicar una versión nueva de ese flujo cambia lo que atiende la cuenta.",
               "Eliminar — Quita la cuenta. Antes te pide confirmación, porque no se puede deshacer.",
             ],
           },
@@ -286,7 +286,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Elegí el tipo con cuidado: no se puede cambiar después.",
-              "En telefonía, ¿no ves la solapa «Flujo»? Revisá el «Uso de la línea»: aparece cuando recibe llamadas. Si todavía no elegiste ningún uso, tampoco aparece.",
+              "En telefonía, ¿no ves «Flujo»? Revisá el «Uso de la línea»: aparece cuando recibe llamadas. Si todavía no elegiste ningún uso, tampoco aparece.",
               "En chat, si aparece un error rojo en «Capacidad del asesor», revisá que los chats simultáneos no superen el cupo y que, sumando las demás cuentas de chat, no pases el 100%.",
               "¿No ves el número que querés? Solo se listan los libres y compatibles con el uso elegido. Pedile el alta al administrador de Mitrol.",
               "Usá la «Descripción» para anotar qué campañas o equipos usan la cuenta: ayuda a quien la edite después.",
@@ -313,7 +313,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "It relates to other sections of Olimpo:\n• Campaigns: the account's «Workflow» tab ends in a «Route to campaign», which is what handles the interaction.\n• Phone numbers: in telephony accounts, the numbers you can choose are the ones your company has available.",
+              "It relates to other sections of Olimpo:\n• Flows: each account that receives interactions picks a published flow of its channel, which decides how it is handled and which campaign it is routed to.\n• Phone numbers: in telephony accounts, the numbers you can choose are the ones your company has available.",
           },
           {
             tipo: "p",
@@ -334,10 +334,10 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "SIP telephony — The usual phone line, with a number your customers call. It asks you to define the «Line usage» (whether it receives calls, places them, or both), what the other party sees, and the number. A call takes up the whole agent. The «Workflow» tab only appears if the line receives calls.",
-              "Chat — Text conversation. It asks for the «Agent capacity»: how many chats at once each agent handles and what share of their capacity the account reserves. It has no line or usage. The «Workflow» tab is always there, because the customer is the one who starts the chat.",
-              "Video call — It has no line, usage or capacity: it takes up the whole agent, like a call. The «Workflow» tab is always there. With «Chat during the call» on, besides video the customer and the agent message each other and send files during the video call; off (the default), it is video and audio only.",
-              "Webcall (web call) — Voice call from the web, with no phone line. It also has no line, usage or capacity, and takes up the whole agent. The «Workflow» tab is always there. With «Chat during the call» on, besides audio the customer and the agent message each other and send files on the same call screen; off (the default), it is audio only.",
+              "SIP telephony — The usual phone line, with a number your customers call. It asks you to define the «Line usage» (whether it receives calls, places them, or both), what the other party sees, and the number. A call takes up the whole agent. It asks for a «Flow» only if the line receives calls.",
+              "Chat — Text conversation. It asks for the «Agent capacity»: how many chats at once each agent handles and what share of their capacity the account reserves. It has no line or usage. It always asks for a «Flow».",
+              "Video call — It has no line, usage or capacity: it takes up the whole agent, like a call. It always asks for a «Flow». With «Chat during the call» on, besides video the customer and the agent message each other and send files during the video call; off (the default), it is video and audio only.",
+              "Webcall (web call) — Voice call from the web, with no phone line. It also has no line, usage or capacity, and takes up the whole agent. It always asks for a «Flow». With «Chat during the call» on, besides audio the customer and the agent message each other and send files on the same call screen; off (the default), it is audio only.",
             ],
           },
           {
@@ -348,7 +348,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "In the workflow of chat, video call and webcall accounts, messages are always text: «Play» becomes «Send message» and «Collect digits» becomes «Collect text». The details are in «Account workflow».",
+              "In chat, video call and webcall flows, messages are always text: «Play» becomes «Send message» and «Collect digits» becomes «Collect text». The details are in «Flows».",
           },
         ],
       },
@@ -395,17 +395,17 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Creating and editing use the same screen, with two tabs: «General» (account data) and «Workflow» (how it is handled). That way you can create the account and define its workflow in one go.",
+              "Creating and editing use the same screen: the account data and, if the account receives interactions, the «Flow» that handles it. The flow is not built here: it is built in «Flows» and the account picks one.",
           },
           { tipo: "sub", texto: "How to create an account" },
           {
             tipo: "pasos",
             items: [
               "In «Accounts», click «New account».",
-              "In the «General» tab, write the «Name» and, if you want, the «Description».",
+              "Write the «Name» and, if you want, the «Description».",
               "Choose the account «Type». Think it through: it cannot be changed afterwards.",
               "Fill in what the type asks for: «Agent capacity» in chat, «Line usage» in telephony and, in webcall and video call, whether they add «Chat during the call».",
-              "If the account receives interactions, open the «Workflow» tab and build the handling flow.",
+              "If the account receives interactions, pick the «Flow». It is required: without a flow, «Create account» is not enabled.",
               "Click «Create account».",
             ],
           },
@@ -414,11 +414,11 @@ export const contenido: ContenidoPagina = {
             tipo: "pasos",
             items: [
               "In the list, click the account name, or open the row menu and choose «Edit».",
-              "Change what you need in «General» or «Workflow».",
+              "Change what you need, including the «Flow».",
               "Click «Confirm» to save, or «Cancel» to go back without saving.",
             ],
           },
-          { tipo: "sub", texto: "Account data («General» tab)" },
+          { tipo: "sub", texto: "Account data" },
           {
             tipo: "lista",
             items: [
@@ -488,7 +488,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Until you choose one, no number is offered («Choose what the line is for first»). And if the line only places calls, the «Workflow» tab does not appear: the workflow decides where each incoming call goes, and this line does not receive any.",
+              "Until you choose one, no number is offered («Choose what the line is for first»). And if the line only places calls, no «Flow» is asked for: the flow decides where each incoming call goes, and this line does not receive any.",
           },
           { tipo: "sub", texto: "Step 2. «What does the other party see when you call?»" },
           {
@@ -531,27 +531,27 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "flujo",
-        titulo: "The «Workflow» tab",
+        titulo: "The account flow",
         bloques: [
           {
             tipo: "p",
             texto:
-              "The «Workflow» tab (titled «Call workflow») holds the editor where you build what happens with each interaction coming in through the account: what the customer hears or reads, what data is asked for, what decisions are made and which campaign it is routed to.",
+              "The «Flow» card picks which catalog flow handles each interaction coming in through the account. An account has one flow; the same flow can be in several accounts.",
           },
           {
             tipo: "p",
             texto:
-              "Every flow starts at «Interaction start» and normally ends in a «Route to campaign», where you pick the campaign with «Choose a campaign…». The routing also has an optional «Out of hours» exit, to divert interactions that fall outside the chosen campaign's business hours or on a holiday.",
+              "Options:\n• Selector — Lists only the flows of the account's channel that have a published version. If there are none, it says «There are no published flows for this channel».\n• Eye — Opens the published version of the chosen flow read only: you can browse it, not edit it.\n• «Create flow» — Opens the flow form in another tab, with the account's channel already chosen, so you do not lose what you entered. Once you publish it, it shows up in the selector when you come back.",
           },
           {
             tipo: "p",
             texto:
-              "When the tab appears: always in chat, video call and webcall; in telephony, only if the line «Receives calls» or «Receives and places». If you change the account type while creating, the editor is rebuilt, because the options of each step change (voice or text).",
+              "When it is asked for: always in chat, video call and webcall; in telephony, only if the line «Receives calls» or «Receives and places». If you change the account type while creating it, the chosen flow is dropped if it is not of the new channel.\nChanging the flow of an existing account warns before saving: new calls use the new flow as soon as you save; those in progress finish with the previous one.",
           },
           {
             tipo: "p",
             texto:
-              "How each macro-state works (Play, Collect, Condition, By value, HTTP request, Calculate and Route), the variables and the expressions is explained in the «Account workflow» documentation.",
+              "How a flow is built, its versions and drafts, and how each macro-state works is explained in the «Flows» documentation.",
           },
         ],
       },
@@ -565,7 +565,7 @@ export const contenido: ContenidoPagina = {
               "Fixed type — Once created, the account does not change type. If you got it wrong, you need to create another account.",
               "Numbers — A free number you choose becomes occupied and stops being offered to others. ",
               "Chat capacity — The quota of all chat accounts adds up to at most 100%. When creating or editing one, the most you can reserve is what the others left free.",
-              "Campaigns — The workflow's routing points to a campaign. The campaign list you see is Olimpo's.",
+              "Flows — The account picks a published flow of its channel. Publishing a new version of that flow changes what the account handles.",
               "Delete — Removes the account. It asks for confirmation first, because it cannot be undone.",
             ],
           },
@@ -579,7 +579,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Choose the type carefully: it cannot be changed afterwards.",
-              "In telephony, can't see the «Workflow» tab? Check the «Line usage»: it appears when the line receives calls. If you have not chosen any usage yet, it does not appear either.",
+              "In telephony, can't see «Flow»? Check the «Line usage»: it appears when the line receives calls. If you have not chosen any usage yet, it does not appear either.",
               "In chat, if a red error appears in «Agent capacity», check that simultaneous chats do not exceed the quota and that, adding the other chat accounts, you do not go over 100%.",
               "Can't see the number you want? Only free numbers compatible with the chosen usage are listed. Ask the Mitrol administrator to onboard it.",
               "Use the «Description» to note which campaigns or teams use the account: it helps whoever edits it later.",
