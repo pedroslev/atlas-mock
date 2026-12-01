@@ -15,23 +15,12 @@ import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { infoCanal } from "@/components/cuentas/tipos";
-import { NombreDialog } from "@/components/workflow/dialogos-catalogo";
+import { EliminarFlujo, NombreDialog } from "@/components/workflow/dialogos-catalogo";
 import { useT } from "@/lib/i18n";
-import { usuarioActual } from "@/lib/mock-claves-api";
 import { type Cuenta } from "@/lib/mock-data";
 import {
   borrarWorkflow,
-  crearBorrador,
   cuentasDe,
   duplicarWorkflow,
   nombreRepetido,
@@ -75,21 +64,14 @@ function CuentasChips({ cuentas }: { cuentas: Cuenta[] }) {
   );
 }
 
-/** Estado: publicado (vN) / sin publicar, y «N borradores». */
+/** Estado: «Publicado vN» o «Sin publicar». */
 function EstadoWorkflow({ wf }: { wf: WorkflowCatalogo }) {
   const t = useT();
   const v = publicada(wf);
-  return (
-    <div className="flex flex-wrap gap-1">
-      {v ? (
-        <Badge className="bg-success/15 text-success">{t("workflows.estado.publicado", { n: v.numero })}</Badge>
-      ) : (
-        <Badge variant="secondary">{t("workflows.estado.sinPublicar")}</Badge>
-      )}
-      {wf.borradores.length > 0 && (
-        <Badge variant="outline">{t("workflows.estado.borradores", { n: wf.borradores.length })}</Badge>
-      )}
-    </div>
+  return v ? (
+    <Badge className="bg-success/15 text-success">{t("workflows.estado.publicado", { n: v.numero })}</Badge>
+  ) : (
+    <Badge variant="secondary">{t("workflows.estado.sinPublicar")}</Badge>
   );
 }
 
@@ -100,15 +82,8 @@ export default function WorkflowsPage() {
   const router = useRouter();
   const workflows = useWorkflows();
   const [duplicando, setDuplicando] = useState<WorkflowCatalogo | null>(null);
-  // Workflow con cuentas que se intentó borrar: se avisa y no se borra.
-  const [bloqueado, setBloqueado] = useState<WorkflowCatalogo | null>(null);
-
-  // «Editar» abre el último borrador propio o crea uno desde la versión publicada.
-  function editar(wf: WorkflowCatalogo) {
-    const propio = wf.borradores.filter((b) => b.duenoId === usuarioActual.id).at(-1);
-    const id = propio?.id ?? crearBorrador(wf.id);
-    if (id) router.push(`/flujos/${wf.id}/borradores/${id}`);
-  }
+  // Eliminar: con cuentas avisa y no borra; sin cuentas confirma.
+  const [eliminando, setEliminando] = useState<WorkflowCatalogo | null>(null);
 
   const columns = useMemo<MRT_ColumnDef<WorkflowCatalogo>[]>(
     () => [
@@ -176,8 +151,6 @@ export default function WorkflowsPage() {
     [t, workflows],
   );
 
-  const cuentasBloqueo = bloqueado ? cuentasDe(bloqueado.id) : [];
-
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -200,27 +173,24 @@ export default function WorkflowsPage() {
           getRowId: (wf) => wf.id,
           columnFilterDisplayMode: "popover",
           enableRowActions: true,
-          renderRowActions: ({ row }) => {
-            const wf = row.original;
-            const asignado = cuentasDe(wf.id).length > 0;
-            return (
-              <RowActions
-                actions={[
-                  { label: t("workflows.accion.ver"), href: `/flujos/${wf.id}` },
-                  { label: t("common.acciones.editar"), onSelect: () => editar(wf) },
-                  { label: t("common.acciones.duplicar"), onSelect: () => setDuplicando(wf) },
-                  {
-                    label: t("common.acciones.eliminar"),
-                    separatorBefore: true,
-                    // Con cuentas no se borra: en vez de confirmar, avisa por qué.
-                    destructive: !asignado,
-                    onSelect: asignado ? () => setBloqueado(wf) : () => borrarWorkflow(wf.id),
-                    confirmDescription: t("workflows.eliminar.descripcion"),
-                  },
-                ]}
-              />
-            );
-          },
+          // Click en la fila abre el espacio de trabajo del flujo.
+          muiTableBodyRowProps: ({ row }) => ({
+            onClick: () => router.push(`/flujos/${row.original.id}`),
+            sx: { cursor: "pointer" },
+          }),
+          renderRowActions: ({ row }) => (
+            <RowActions
+              actions={[
+                { label: t("workflows.accion.abrir"), href: `/flujos/${row.original.id}` },
+                { label: t("common.acciones.duplicar"), onSelect: () => setDuplicando(row.original) },
+                {
+                  label: t("common.acciones.eliminar"),
+                  separatorBefore: true,
+                  onSelect: () => setEliminando(row.original),
+                },
+              ]}
+            />
+          ),
         }}
       />
 
@@ -229,7 +199,7 @@ export default function WorkflowsPage() {
         onOpenChange={(abre) => !abre && setDuplicando(null)}
         titulo={t("workflows.duplicar.titulo")}
         descripcion={t("workflows.duplicar.descripcion")}
-        inicial={duplicando?.nombre ?? ""}
+        inicial={duplicando ? t("workflows.copia", { nombre: duplicando.nombre }) : ""}
         accion={t("common.acciones.duplicar")}
         repetido={(nombre) => nombreRepetido(nombre)}
         onConfirmar={(nombre) => {
@@ -238,28 +208,15 @@ export default function WorkflowsPage() {
         }}
       />
 
-      <AlertDialog open={bloqueado !== null} onOpenChange={(abre) => !abre && setBloqueado(null)}>
-        <AlertDialogContent data-testid="eliminar-bloqueado">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("workflows.eliminar.bloqueado.titulo")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("workflows.eliminar.bloqueado.descripcion", { n: cuentasBloqueo.length })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <ul className="flex flex-col gap-1 text-sm">
-            {cuentasBloqueo.map((c) => (
-              <li key={c.id}>
-                <Link href={`/cuentas/${c.id}`} className="hover:underline">
-                  {c.nombre}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.acciones.cerrar")}</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <EliminarFlujo
+        open={eliminando !== null}
+        onOpenChange={(abre) => !abre && setEliminando(null)}
+        cuentas={eliminando ? cuentasDe(eliminando.id) : []}
+        onEliminar={() => {
+          if (eliminando) borrarWorkflow(eliminando.id);
+          setEliminando(null);
+        }}
+      />
     </div>
   );
 }

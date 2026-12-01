@@ -32,7 +32,7 @@ export function NuevoWorkflowForm({ canalInicial }: { canalInicial?: CanalWorkfl
   function crear() {
     if (!listo) return;
     const { id, borradorId } = crearWorkflow({ nombre, canal, descripcion });
-    router.push(`/flujos/${id}/borradores/${borradorId}`);
+    router.push(`/flujos/${id}?borrador=${borradorId}`);
   }
 
   return (

@@ -1,0 +1,115 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, Landmark } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n";
+import type { Cuenta } from "@/lib/mock-data";
+
+/**
+ * «Publicar vN»: una descripción opcional de la versión y, apilados, los
+ * avisos que aplican (nodos sin conectar, cuentas que cambian). El cuerpo
+ * scrollea adentro; el pie con los botones queda siempre dentro del diálogo.
+ */
+export function PublicarDialogo({
+  open,
+  onOpenChange,
+  numero,
+  sinConectar,
+  cuentas,
+  onPublicar,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  numero: number;
+  sinConectar: number;
+  cuentas: Cuenta[];
+  onPublicar: (descripcion: string) => void;
+}) {
+  const t = useT();
+  const [descripcion, setDescripcion] = useState("");
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(abre) => {
+        if (!abre) setDescripcion("");
+        onOpenChange(abre);
+      }}
+    >
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-lg" data-testid="publicar-dialogo">
+        <DialogHeader>
+          <DialogTitle>{t("workflows.publicar.titulo", { n: numero })}</DialogTitle>
+          <DialogDescription>{t("workflows.publicar.ayuda")}</DialogDescription>
+        </DialogHeader>
+
+        <div className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="publicar-descripcion">{t("workflows.publicar.descripcion")}</Label>
+            <Textarea
+              id="publicar-descripcion"
+              data-testid="publicar-descripcion"
+              rows={2}
+              value={descripcion}
+              placeholder={t("workflows.publicar.descripcionPlaceholder")}
+              onChange={(e) => setDescripcion(e.target.value)}
+            />
+          </div>
+
+          {sinConectar > 0 && (
+            <div className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-sm" data-testid="publicar-sin-conectar">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <div className="flex flex-col gap-1">
+                <span className="font-medium">{t("workflows.publicar.sinConectar", { n: sinConectar })}</span>
+                <span className="text-muted-foreground">{t("workflows.publicar.sinConectarAyuda")}</span>
+              </div>
+            </div>
+          )}
+
+          {cuentas.length > 0 && (
+            <div className="flex gap-2 rounded-lg bg-muted p-3 text-sm" data-testid="publicar-cuentas">
+              <Landmark className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium">{t("workflows.publicar.cuentas", { n: cuentas.length })}</span>
+                <span className="text-muted-foreground">{t("workflows.publicar.cuentasAyuda")}</span>
+                <details>
+                  <summary className="cursor-pointer text-primary">{t("workflows.publicar.verCuentas")}</summary>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {cuentas.map((c) => (
+                      <li key={c.id}>
+                        <Link href={`/cuentas/${c.id}`} target="_blank" className="hover:underline">
+                          {c.nombre}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">{t("common.acciones.cancelar")}</Button>
+          </DialogClose>
+          <Button onClick={() => onPublicar(descripcion)} data-testid="publicar-confirmar">
+            {t("workflows.publicar")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

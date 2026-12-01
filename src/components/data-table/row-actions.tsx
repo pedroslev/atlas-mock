@@ -65,7 +65,8 @@ export function RowActions({ actions }: { actions: RowAction[] }) {
         {/* stopPropagation también acá: el menú se renderiza en un Portal, pero el
             evento sintético de React sube igual hasta el onClick de la fila
             (verificado en el navegador: elegir una acción navegaba al detalle). */}
-        <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+        {/* w-max: las acciones largas no se parten en dos renglones. */}
+        <DropdownMenuContent align="end" className="w-max" onClick={(event) => event.stopPropagation()}>
           {actions.map((action) => (
             <Fragment key={action.label}>
               {action.separatorBefore && <DropdownMenuSeparator />}
