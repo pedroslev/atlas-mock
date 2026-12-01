@@ -124,7 +124,7 @@ export default function CampaniasPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div data-tour="campanias-intro">
         <PageHeader
           title={t("campanias.titulo")}
@@ -148,7 +148,7 @@ export default function CampaniasPage() {
         />
       </div>
 
-      <div data-tour="campanias-tabla">
+      <div data-tour="campanias-tabla" className="flex min-h-0 flex-1 flex-col">
         <MitrolTable
           columns={columns}
           data={filas}

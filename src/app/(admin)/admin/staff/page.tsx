@@ -194,7 +194,7 @@ export default function StaffPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader title={t("staff.titulo")} description={t("staff.descripcion")} />
 
       {/* Una sola tabla por vez; la acción de alta de cada pestaña queda a la
@@ -202,7 +202,7 @@ export default function StaffPage() {
       <Tabs
         value={tab}
         onValueChange={(v) => staffActions.setTab(v as StaffTab)}
-        className="gap-4"
+        className="min-h-0 flex-1 gap-4"
       >
         <div className="flex items-center justify-between gap-3">
           <TabsList>
@@ -229,7 +229,7 @@ export default function StaffPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="personas">
+        <TabsContent value="personas" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasPersonas}
             data={users}
@@ -275,7 +275,7 @@ export default function StaffPage() {
           />
         </TabsContent>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={groups}

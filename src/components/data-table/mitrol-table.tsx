@@ -304,8 +304,13 @@ export function MitrolTable<T extends MRT_RowData>({
       : {
           baseBackgroundColor: "#FFFFFF",
         },
+    // La tabla ocupa el alto que le queda en la pantalla y scrollea adentro:
+    // el contenedor crece dentro del Paper (flex, ver muiTablePaperProps), así
+    // la página no suma un scroll propio. Para eso cada ancestro hasta el
+    // <main> del layout tiene que ser flex-col con `min-h-0 flex-1`. Fuera de
+    // un flex-col (tabla dentro de una Card) toma su alto natural.
     muiTableContainerProps: {
-      sx: { maxHeight: "calc(100vh - 15rem)" },
+      sx: { flex: "1 1 0", minHeight: 0 },
     },
     // Header de columnas visualmente distinto del cuerpo: en dark el cuerpo
     // y el header compartían casi el mismo gris y no se leía la estructura.
@@ -374,9 +379,24 @@ export function MitrolTable<T extends MRT_RowData>({
           : "0 0 0 1px rgba(30, 41, 59, 0.10)",
         overflow: "hidden",
         backgroundImage: "none",
+        // Aire entre el borde y la primera/última columna: el padding compacto
+        // de MRT (8px) deja el contenido pegado al borde redondeado. Va acá y
+        // no en las props de celda porque el sx de una columna las pisa.
+        "& .MuiTableCell-root:first-of-type": { paddingLeft: "16px" },
+        "& .MuiTableCell-root:last-of-type": { paddingRight: "16px" },
+        // Llena el alto disponible del flex-col padre; el piso evita que en
+        // una pantalla muy baja la tabla quede aplastada (ahí scrollea la página).
+        display: "flex",
+        flexDirection: "column",
+        flex: "1 1 0",
+        minHeight: "16rem",
       },
     },
-    muiTopToolbarProps: { sx: { minHeight: "52px" } },
+    // El buscador y los íconos se alinean con el margen de las columnas
+    // (ver muiTablePaperProps) en vez del padding de 8px de MRT.
+    muiTopToolbarProps: {
+      sx: { minHeight: "52px", "& > .MuiBox-root": { paddingX: "16px" } },
+    },
     renderToolbarInternalActions: ({ table }) => (
       <>
         <Tooltip title={t("common.tabla.restablecer")}>

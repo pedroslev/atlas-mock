@@ -601,13 +601,13 @@ export default function TelefoniaPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("admin.telefonia.titulo")}
         description={t("admin.telefonia.descripcion")}
       />
 
-      <Tabs defaultValue="carriers">
+      <Tabs defaultValue="carriers" className="min-h-0 flex-1">
         <TabsList>
           <TabsTrigger value="carriers">
             {t("admin.telefonia.tab.carriers")}
@@ -623,7 +623,7 @@ export default function TelefoniaPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="carriers" className="flex flex-col gap-4">
+        <TabsContent value="carriers" className="flex min-h-0 flex-col gap-4">
           <div className="flex justify-end">
             <Button onClick={() => abrir(null)}>
               <Plus />
@@ -673,7 +673,7 @@ export default function TelefoniaPage() {
           />
         </TabsContent>
 
-        <TabsContent value="numeros" className="flex flex-col gap-4">
+        <TabsContent value="numeros" className="flex min-h-0 flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
             <p className="max-w-[70ch] text-sm text-muted-foreground">
               {t("admin.telefonia.numeros.descripcion")}
@@ -729,7 +729,7 @@ export default function TelefoniaPage() {
           />
         </TabsContent>
 
-        <TabsContent value="tarifas" className="flex flex-col gap-4">
+        <TabsContent value="tarifas" className="flex min-h-0 flex-col gap-4">
           <div className="flex items-center justify-between gap-4">
             <p className="max-w-[70ch] text-sm text-muted-foreground">
               {t("admin.telefonia.tarifas.descripcion")}
@@ -774,7 +774,7 @@ export default function TelefoniaPage() {
 
         {/* Causas Q.850 → tipificaciones de sistema (propuesta 2026-10-16,
             relevamiento/criterios-recontacto). */}
-        <TabsContent value="causas">
+        <TabsContent value="causas" className="flex min-h-0 flex-col">
           <CausasTab />
         </TabsContent>
       </Tabs>

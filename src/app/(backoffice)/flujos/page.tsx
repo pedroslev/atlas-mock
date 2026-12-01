@@ -91,6 +91,8 @@ export default function WorkflowsPage() {
         accessorKey: "nombre",
         // Anchos pensados para que todo entre a 1440 sin scroll horizontal.
         size: 220,
+        // Un nombre largo baja de renglón en vez de forzar scroll horizontal.
+        muiTableBodyCellProps: { sx: { whiteSpace: "normal" } },
         header: t("common.comunes.nombre"),
         Cell: ({ row }) => {
           const Icono = infoCanal(row.original.canal).icon;
@@ -159,7 +161,7 @@ export default function WorkflowsPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.workflows")}
         description={t("workflows.descripcion")}

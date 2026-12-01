@@ -262,7 +262,7 @@ export default function ClasificacionesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("clasificaciones.titulo")}
         description={t("clasificaciones.descripcion")}
@@ -271,7 +271,7 @@ export default function ClasificacionesPage() {
       {/* Solapas en vez de dos tablas apiladas (feedback 2026-07-16): se ve
           una sola tabla por vez. La acción de alta de cada solapa queda a la
           derecha de la lista de tabs para no perderla. */}
-      <Tabs defaultValue="grupos" className="gap-4">
+      <Tabs defaultValue="grupos" className="min-h-0 flex-1 gap-4">
         <div className="flex items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="grupos">
@@ -305,7 +305,7 @@ export default function ClasificacionesPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={grupos}
@@ -341,7 +341,7 @@ export default function ClasificacionesPage() {
           />
         </TabsContent>
 
-        <TabsContent value="pool">
+        <TabsContent value="pool" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasPool}
             data={pool}
@@ -399,7 +399,7 @@ export default function ClasificacionesPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="sistema" className="flex flex-col gap-4">
+        <TabsContent value="sistema" className="flex min-h-0 flex-col gap-4">
           <p className="text-sm text-muted-foreground">
             {t("clasificaciones.sistema.intro")}
           </p>

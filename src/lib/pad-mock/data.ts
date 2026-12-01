@@ -114,13 +114,15 @@ export type FilaCola = {
   esperaSeg: number;
   /** Llamada interna a otro agente: numeroCliente lleva el nombre del agente. */
   interno?: boolean;
-  /** Llamada interna saliente que todavía no atendió el otro agente, o chat
-   *  interno que el otro agente todavía no aceptó. */
+  /** Llamada interna saliente que todavía no atendió el otro agente. */
   sonando?: boolean;
   /** Chat interno con otro agente (va junto con interno y canal "chat"). No
    *  ocupa al asesor: no cambia su estado ni frena lo que le llega, y se
    *  puede iniciar y recibir en cualquier estado. */
   chatInterno?: boolean;
+  /** Chat interno que otro agente le inició y el asesor todavía no abrió: la
+   *  fila titila hasta que la toca (no se le abre la ventana sola). */
+  chatSinVer?: boolean;
   /** Chat interno que el otro agente ya finalizó: queda de solo lectura. */
   finalizadoPorElOtro?: boolean;
   /** Momento en que la llamada interna quedó en espera sin estar activa
