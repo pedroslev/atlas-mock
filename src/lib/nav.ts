@@ -15,6 +15,7 @@ import {
   KeyRound,
   BookOpen,
   Sparkles,
+  Workflow,
 } from "lucide-react";
 import { puedeClaves, puedeConectarIa } from "@/lib/mock-claves-api";
 
@@ -40,6 +41,9 @@ export const navItems: NavItem[] = [
   // base de clientes por proyecto, compartible con otros proyectos.
   { href: "/clientes", labelKey: "common.nav.clientes", icon: Contact },
   { href: "/cuentas", labelKey: "common.nav.cuentas", icon: Landmark },
+  // Workflows: catálogo propio del tenant (análisis «Workflows como catálogo
+  // propio»). Cada cuenta elige uno publicado de su canal.
+  { href: "/flujos", labelKey: "common.nav.workflows", icon: Workflow },
   { href: "/clasificaciones", labelKey: "common.nav.clasificaciones", icon: Tags },
   { href: "/marcadores", labelKey: "common.nav.marcas", icon: Bookmark },
   // Plantillas de mensajes (ATLAS-1191): catálogo + grupos, como Marcas.
