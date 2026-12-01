@@ -14,6 +14,7 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   useNodes,
+  useViewport,
   useEdges,
   useInternalNode,
   useNodesInitialized,
@@ -667,17 +668,52 @@ const ALTO_MINIMO = 448;
 // Id de un nodo nuevo. Al azar y no un contador: el flujo se guarda (borradores
 // del catálogo) y dos borradores que agregan nodos no pueden chocar de id al
 // mergearse (el merge es por id de nodo, ver mock-workflows.ts).
-// Marca de merge sobre el contenedor del nodo: borde y una letra en la
-// esquina (N verde, M naranja, D rojo y tachado) o borde naranja fuerte con «!»
-// para un conflicto.
-const BASE_MARCA =
-  "rounded-xl outline-2 outline-offset-2 after:absolute after:-top-3 after:-right-3 after:flex after:size-6 after:items-center after:justify-center after:rounded-full after:text-xs after:font-semibold after:text-white";
+// Marca de merge sobre el contenedor del nodo: el borde (escala con el zoom).
+// La letra va aparte, en InsigniasMerge, con tamaño fijo en pantalla.
 const CLASE_MARCA: Record<MarcaMerge, string> = {
-  N: `${BASE_MARCA} outline-green-600 after:bg-green-600 after:content-['N']`,
-  M: `${BASE_MARCA} outline-orange-500 after:bg-orange-500 after:content-['M']`,
-  D: `${BASE_MARCA} opacity-50 outline-red-600 outline-dashed after:bg-red-600 after:content-['D']`,
-  conflicto: `${BASE_MARCA} outline-4 outline-orange-600 after:bg-orange-600 after:content-['!']`,
+  N: "rounded-xl outline-2 outline-offset-2 outline-green-600",
+  M: "rounded-xl outline-2 outline-offset-2 outline-orange-500",
+  D: "rounded-xl outline-2 outline-offset-2 outline-dashed outline-red-600 opacity-50",
+  conflicto: "rounded-xl outline-4 outline-offset-2 outline-orange-600",
 };
+const INSIGNIA: Record<MarcaMerge, { letra: string; clase: string }> = {
+  N: { letra: "N", clase: "bg-green-600" },
+  M: { letra: "M", clase: "bg-orange-500" },
+  D: { letra: "D", clase: "bg-red-600" },
+  conflicto: { letra: "!", clase: "bg-orange-600" },
+};
+
+// Letra de cada nodo marcado en la esquina superior derecha, de tamaño fijo
+// en pantalla: se lee a cualquier zoom. Va por encima del lienzo, sin mouse.
+function InsigniasMerge({ marcas }: { marcas: Record<string, MarcaMerge> }) {
+  const { x, y, zoom } = useViewport();
+  const nodes = useNodes();
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" data-testid="insignias-merge">
+      {nodes
+        .filter((n) => marcas[n.id])
+        .map((n) => (
+          <span
+            key={n.id}
+            data-testid={`insignia-${n.id}`}
+            style={{ left: x + (n.position.x + (n.measured?.width ?? 0)) * zoom, top: y + n.position.y * zoom }}
+            className={cn(
+              "absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-xs font-semibold text-white shadow ring-2 ring-background",
+              INSIGNIA[marcas[n.id]].clase,
+            )}
+          >
+            {INSIGNIA[marcas[n.id]].letra}
+          </span>
+        ))}
+    </div>
+  );
+}
+
+// Encuadre al abrir: zoom casi real, con el inicio arriba y centrado en
+// horizontal. Un flujo real es largo: encuadrarlo entero lo deja ilegible.
+// El encuadre completo queda para el botón «Centrar».
+const ZOOM_INICIAL = 0.9;
+const MARGEN_SUPERIOR = 32;
 
 const nuevoIdNodo = (type: string) => `${type}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -1024,6 +1060,19 @@ export function WorkflowEditor({
     }
   }, [edges, conFueraDeHorario, setEdges]);
 
+  // Lleva el inicio arriba y al centro, a ZOOM_INICIAL (ver arriba).
+  const alinearArriba = useCallback(() => {
+    const flow = flowRef.current;
+    const lienzo = lienzoRef.current;
+    const inicio = flow?.getNodes().find((n) => n.type === "inicio");
+    if (!flow || !lienzo || !inicio) return;
+    flow.setViewport({
+      x: lienzo.clientWidth / 2 - (inicio.position.x + (inicio.measured?.width ?? 0) / 2) * ZOOM_INICIAL,
+      y: MARGEN_SUPERIOR - inicio.position.y * ZOOM_INICIAL,
+      zoom: ZOOM_INICIAL,
+    });
+  }, []);
+
   // Al abrir, acomoda el flujo una vez que todos los nodos están medidos.
   const ordenadoInicial = useRef(false);
   const [flujoOrdenado, setFlujoOrdenado] = useState(false);
@@ -1033,33 +1082,45 @@ export function WorkflowEditor({
     setFlujoOrdenado(true);
     setNodes((nds) => ordenar(nds, edges));
     // Un poco después del orden, y otra vez cuando la pantalla terminó de
-    // acomodarse: con el lienzo recién montado, encuadrar en el mismo ciclo a
+    // acomodarse: con el lienzo recién montado, alinear en el mismo ciclo a
     // veces toma las posiciones o el tamaño anteriores.
-    setTimeout(() => flowRef.current?.fitView(ENCUADRE), 60);
-    setTimeout(() => flowRef.current?.fitView(ENCUADRE), 250);
-  }, [nodes, edges, setNodes]);
+    setTimeout(alinearArriba, 60);
+    setTimeout(alinearArriba, 250);
+  }, [nodes, edges, setNodes, alinearArriba]);
+
+  // Si hay un nodo enfocado, un cambio de tamaño no realinea (perdería el foco).
+  const enfocadoRef = useRef(false);
 
   // Llenando el contenedor, el tamaño cambia con lo que lo rodea (barras,
-  // panel lateral): al cambiar, se vuelve a encuadrar el flujo.
+  // panel lateral): al cambiar, se vuelve a alinear (salvo con un nodo enfocado).
   useEffect(() => {
     const lienzo = lienzoRef.current;
     if (!llenar || !lienzo || !flujoOrdenado) return;
     let previo = "";
     const observador = new ResizeObserver(([entrada]) => {
       const tamano = `${Math.round(entrada.contentRect.width)}x${Math.round(entrada.contentRect.height)}`;
-      if (previo && tamano !== previo) flowRef.current?.fitView(ENCUADRE);
+      if (previo && tamano !== previo && !enfocadoRef.current) alinearArriba();
       previo = tamano;
     });
     observador.observe(lienzo);
     return () => observador.disconnect();
-  }, [llenar, flujoOrdenado]);
+  }, [llenar, flujoOrdenado, alinearArriba]);
 
-  // Centra el lienzo en el nodo pedido (conflicto elegido en el panel de merge).
+  // Centra el lienzo a zoom 1 en el nodo pedido (conflicto del panel de merge).
   useEffect(() => {
+    enfocadoRef.current = !!enfocar;
     if (!enfocar || !flujoOrdenado) return;
     const id = setTimeout(
-      () => flowRef.current?.fitView({ nodes: [{ id: enfocar.id }], maxZoom: 1, duration: 400 }),
-      // Después del encuadre inicial (60 y 250 ms), si el lienzo se acaba de montar.
+      () => {
+        const nodo = flowRef.current?.getNode(enfocar.id);
+        if (!nodo) return;
+        flowRef.current?.setCenter(
+          nodo.position.x + (nodo.measured?.width ?? 0) / 2,
+          nodo.position.y + (nodo.measured?.height ?? 0) / 2,
+          { zoom: 1, duration: 400 },
+        );
+      },
+      // Después de la alineación inicial (60 y 250 ms), si el lienzo se acaba de montar.
       350,
     );
     return () => clearTimeout(id);
@@ -1261,12 +1322,29 @@ export function WorkflowEditor({
           minZoom={0.1}
           // Al arrastrar una conexión, engancha al punto de entrada desde más lejos.
           connectionRadius={40}
-          fitView
-          fitViewOptions={ENCUADRE}
           proOptions={{ hideAttribution: true }}
         >
           <Background gap={16} color="var(--border)" />
           <VigilanteConexiones onChange={actualizarSinConectar} />
+          {marcas && <InsigniasMerge marcas={marcas} />}
+          {/* Leyenda de las marcas, chica, mientras se mergea. */}
+          {marcas && (
+            <Panel position="bottom-right">
+              <div
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-card px-2.5 py-1.5 text-xs shadow-sm ring-1 ring-foreground/10"
+                data-testid="leyenda-merge"
+              >
+                {(["N", "M", "D", "conflicto"] as const).map((m) => (
+                  <span key={m} className="flex items-center gap-1">
+                    <span className={cn("flex size-4 items-center justify-center rounded-full text-[10px] font-semibold text-white", INSIGNIA[m].clase)}>
+                      {INSIGNIA[m].letra}
+                    </span>
+                    {t(`workflows.merge.marca.${m}`)}
+                  </span>
+                ))}
+              </div>
+            </Panel>
+          )}
           {/* Zoom, centrado y acciones sobre todo el lienzo, juntos: así no se
               confunden con los nodos que se agregan desde la paleta. Cada uno
               dice qué hace al pasar el mouse. */}
