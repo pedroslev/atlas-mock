@@ -73,6 +73,8 @@ type Comun = {
   // obligatoria sin conectar o no le llega ninguna conexión: borde rojo, sin
   // más detalle (quien arma el flujo no conoce ids de nodos).
   sinConectar?: boolean;
+  // Solo lectura: sin las acciones del encabezado.
+  soloLectura?: boolean;
   onChange: (patch: Record<string, unknown>) => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -228,6 +230,7 @@ function NodoMacroestado({
             </ActionTooltip>
           )}
         </span>
+        {!data.soloLectura && (
         <span className="flex shrink-0 items-center">
           {accionesExtra}
           {/* Va a la documentación en otra pestaña: el flujo es estado local
@@ -252,6 +255,7 @@ function NodoMacroestado({
           )}
           {accion(t("cuentas.flujo.quitarNodo"), data.onDelete, <Trash2 className="size-3.5" />, true)}
         </span>
+        )}
       </div>
       {/* nodrag: los controles del formulario no arrastran el nodo. */}
       <div className="nodrag flex flex-col gap-2">{children}</div>

@@ -33,6 +33,7 @@ export type VersionWorkflow = {
   workflow: Workflow;
   publicadaPor: string; // id de usuario
   publicadaEl: string; // ISO
+  descripcion?: string; // opcional, se escribe al publicar
 };
 
 /** Borrador: una copia de la versión publicada que edita un usuario. */
@@ -120,13 +121,21 @@ export type ConflictoNodo = {
 };
 export type Lado = "mio" | "suyo";
 
-/** Merge de tres vías. Sin `elecciones`, los conflictos se devuelven sin resolver. */
+// Marca de cada nodo en el modo merge, contra "mío": agregado (N), modificado
+// (M) o borrado (D) por el otro lado, o en conflicto.
+export type MarcaMerge = "N" | "M" | "D" | "conflicto";
+
+/**
+ * Merge de tres vías. Los conflictos sin elección quedan con "mío". Devuelve
+ * también qué trajo el otro lado (`marcas`) y los nodos míos que el otro borró
+ * (`borrados`), para mostrarlos en el lienzo.
+ */
 export function mergear(
   base: Workflow,
   mio: Workflow,
   suyo: Workflow,
   elecciones: Record<string, Lado> = {},
-): { resultado: Workflow; conflictos: ConflictoNodo[] } {
+): { resultado: Workflow; conflictos: ConflictoNodo[]; marcas: Record<string, MarcaMerge>; borrados: WorkflowNode[] } {
   const porId = (w: Workflow) => new Map(w.nodes.map((n) => [n.id, n]));
   const [b, m, s] = [porId(base), porId(mio), porId(suyo)];
   const ids = [...new Set([...m.keys(), ...s.keys(), ...b.keys()])];
@@ -135,13 +144,20 @@ export function mergear(
   const nodos: WorkflowNode[] = [];
   // Lado que ganó cada nodo en conflicto: sus conexiones salen de ese lado.
   const ganador = new Map<string, Lado>();
+  const marcas: Record<string, MarcaMerge> = {};
+  const borrados: WorkflowNode[] = [];
 
   for (const id of ids) {
     const [fb, fm, fs] = [firmaNodo(b.get(id)), firmaNodo(m.get(id)), firmaNodo(s.get(id))];
     let elegido: WorkflowNode | undefined;
     if (fm === fs || fs === fb) elegido = m.get(id) ?? (fm === "∅" ? undefined : s.get(id));
-    else if (fm === fb) elegido = s.get(id) && { ...s.get(id)!, position: m.get(id)?.position ?? s.get(id)!.position };
-    else {
+    else if (fm === fb) {
+      // Solo cambió el otro lado.
+      elegido = s.get(id) && { ...s.get(id)!, position: m.get(id)?.position ?? s.get(id)!.position };
+      marcas[id] = !m.get(id) ? "N" : !s.get(id) ? "D" : "M";
+      if (!s.get(id)) borrados.push(m.get(id)!);
+    } else {
+      marcas[id] = "conflicto";
       conflictos.push({ nodoId: id, mio: m.get(id), suyo: s.get(id) });
       const lado = elecciones[id] ?? "mio";
       ganador.set(id, lado);
@@ -165,7 +181,7 @@ export function mergear(
     if (elegida && quedan.has(elegida.source) && quedan.has(elegida.target)) conexiones.push(elegida);
   }
 
-  return { resultado: { nodes: nodos, edges: conexiones }, conflictos };
+  return { resultado: { nodes: nodos, edges: conexiones }, conflictos, marcas, borrados };
 }
 
 // ---------------------------------------------------------------------------
@@ -454,10 +470,11 @@ export function crearWorkflow(datos: { nombre: string; canal: CanalWorkflow; des
 }
 
 /** Duplicar: la copia arranca con la versión publicada del original como v1 (sin historial ni borradores). */
-export function duplicarWorkflow(id: string, nombre: string) {
+export function duplicarWorkflow(id: string, nombre: string, numero?: number) {
   const original = store.read().find((w) => w.id === id);
   if (!original) return;
-  const v = publicada(original);
+  // Con `numero` se duplica esa versión del historial; si no, la publicada.
+  const v = numero ? original.versiones.find((x) => x.numero === numero) : publicada(original);
   const el = ahora();
   const nuevo: WorkflowCatalogo = {
     ...copia(original),
@@ -556,7 +573,7 @@ export function mergearBorradores(id: string, origenId: string, destinoId: strin
 }
 
 /** Publicar: el borrador pasa a ser la versión nueva y se borra. Exige estar al día. */
-export function publicarBorrador(id: string, borradorId: string) {
+export function publicarBorrador(id: string, borradorId: string, descripcion?: string) {
   const wf = store.read().find((w) => w.id === id);
   const b = wf?.borradores.find((x) => x.id === borradorId);
   if (!wf || !b || !estaAlDia(wf, b)) return false;
@@ -564,7 +581,7 @@ export function publicarBorrador(id: string, borradorId: string) {
   cambiar(id, (w) => ({
     ...w,
     // Se guardan las últimas MAX_VERSIONES.
-    versiones: [...w.versiones, { numero, workflow: copia(b.workflow), publicadaPor: usuarioActual.id, publicadaEl: ahora() }].slice(-MAX_VERSIONES),
+    versiones: [...w.versiones, { numero, workflow: copia(b.workflow), publicadaPor: usuarioActual.id, publicadaEl: ahora(), descripcion: descripcion?.trim() || undefined }].slice(-MAX_VERSIONES),
     borradores: w.borradores.filter((x) => x.id !== borradorId),
   }));
   return true;

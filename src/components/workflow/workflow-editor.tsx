@@ -72,6 +72,7 @@ import {
   type WorkflowEdge,
   type WorkflowNodeType,
 } from "@/lib/mock-data";
+import type { MarcaMerge } from "@/lib/mock-workflows";
 import {
   PlayNode,
   CollectNode,
@@ -162,7 +163,7 @@ const SALIDAS_OPCIONALES = new Set(["error", "timeout", "other", "out_of_hours"]
 // Nodos con algo sin conectar: una salida obligatoria sin destino, o un nodo al
 // que no llega ninguna conexión. Las salidas se leen de los puntos realmente
 // dibujados en cada nodo (`salidasDe`), así no hay que repetir acá la lista por
-// tipo. No bloquea el guardado: se avisa al confirmar (ver ConfirmarCuenta).
+// tipo. No bloquea: se avisa al publicar (ver publicar-dialogo.tsx).
 function nodosSinConectar(
   nodes: Node[],
   edges: Edge[],
@@ -666,6 +667,18 @@ const ALTO_MINIMO = 448;
 // Id de un nodo nuevo. Al azar y no un contador: el flujo se guarda (borradores
 // del catálogo) y dos borradores que agregan nodos no pueden chocar de id al
 // mergearse (el merge es por id de nodo, ver mock-workflows.ts).
+// Marca de merge sobre el contenedor del nodo: borde y una letra en la
+// esquina (N verde, M naranja, D rojo y tachado) o borde naranja fuerte con «!»
+// para un conflicto.
+const BASE_MARCA =
+  "rounded-xl outline-2 outline-offset-2 after:absolute after:-top-3 after:-right-3 after:flex after:size-6 after:items-center after:justify-center after:rounded-full after:text-xs after:font-semibold after:text-white";
+const CLASE_MARCA: Record<MarcaMerge, string> = {
+  N: `${BASE_MARCA} outline-green-600 after:bg-green-600 after:content-['N']`,
+  M: `${BASE_MARCA} outline-orange-500 after:bg-orange-500 after:content-['M']`,
+  D: `${BASE_MARCA} opacity-50 outline-red-600 outline-dashed after:bg-red-600 after:content-['D']`,
+  conflicto: `${BASE_MARCA} outline-4 outline-orange-600 after:bg-orange-600 after:content-['!']`,
+};
+
 const nuevoIdNodo = (type: string) => `${type}-${Math.random().toString(36).slice(2, 8)}`;
 
 // Nodo del lienzo → nodo del documento del workflow. Solo las propiedades del
@@ -687,6 +700,9 @@ export function WorkflowEditor({
   soloTexto,
   soloLectura = false,
   onChange,
+  llenar = false,
+  marcas,
+  enfocar,
 }: {
   initialWorkflow?: Workflow;
   campanias: { id: string; nombre: string }[];
@@ -697,6 +713,14 @@ export function WorkflowEditor({
   soloLectura?: boolean;
   // Autoguardado: recibe el flujo cada vez que cambia (borradores del catálogo).
   onChange?: (workflow: Workflow) => void;
+  // Ocupa todo el alto de su contenedor (espacio de trabajo de /flujos) en
+  // vez de medir el alto libre de la página.
+  llenar?: boolean;
+  // Modo merge: marca de cada nodo (N agregado, M modificado, D borrado por el
+  // otro lado, o conflicto). Va en la esquina del nodo.
+  marcas?: Record<string, MarcaMerge>;
+  // Centra el lienzo en este nodo; un objeto nuevo vuelve a centrar.
+  enfocar?: { id: string };
 }) {
   const t = useT();
   const [fullscreen, setFullscreen] = useState(false);
@@ -836,7 +860,7 @@ export function WorkflowEditor({
 
   // Mide el alto libre de la ventana a partir de donde empieza el lienzo.
   useLayoutEffect(() => {
-    if (fullscreen) return;
+    if (fullscreen || llenar) return;
     const medir = () => {
       const lienzo = lienzoRef.current;
       const pagina = lienzo?.closest("main");
@@ -848,7 +872,7 @@ export function WorkflowEditor({
     medir();
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
-  }, [fullscreen]);
+  }, [fullscreen, llenar]);
 
   const addNodo = useCallback(
     (type: Exclude<WorkflowNodeType, "inicio">) => {
@@ -975,8 +999,8 @@ export function WorkflowEditor({
   const conFueraDeHorario = useMemo(() => nodosConFueraDeHorario(nodes, edges), [nodes, edges]);
 
   // Nodos con algo sin conectar (ver nodosSinConectar). El número va al botón
-  // «Confirmar» de la página; la marca roja en cada nodo recién aparece cuando
-  // se tocó «Confirmar» (`mostrar`).
+  // «Publicar» del flujo; la marca roja en cada nodo recién aparece cuando
+  // se tocó «Publicar» (`mostrar`).
   const [sinConectar, setSinConectar] = useState<Set<string>>(new Set());
   const actualizarSinConectar = useCallback((ids: Set<string>) => {
     setSinConectar((previos) =>
@@ -1008,8 +1032,38 @@ export function WorkflowEditor({
     ordenadoInicial.current = true;
     setFlujoOrdenado(true);
     setNodes((nds) => ordenar(nds, edges));
-    setTimeout(() => flowRef.current?.fitView(ENCUADRE), 0);
+    // Un poco después del orden, y otra vez cuando la pantalla terminó de
+    // acomodarse: con el lienzo recién montado, encuadrar en el mismo ciclo a
+    // veces toma las posiciones o el tamaño anteriores.
+    setTimeout(() => flowRef.current?.fitView(ENCUADRE), 60);
+    setTimeout(() => flowRef.current?.fitView(ENCUADRE), 250);
   }, [nodes, edges, setNodes]);
+
+  // Llenando el contenedor, el tamaño cambia con lo que lo rodea (barras,
+  // panel lateral): al cambiar, se vuelve a encuadrar el flujo.
+  useEffect(() => {
+    const lienzo = lienzoRef.current;
+    if (!llenar || !lienzo || !flujoOrdenado) return;
+    let previo = "";
+    const observador = new ResizeObserver(([entrada]) => {
+      const tamano = `${Math.round(entrada.contentRect.width)}x${Math.round(entrada.contentRect.height)}`;
+      if (previo && tamano !== previo) flowRef.current?.fitView(ENCUADRE);
+      previo = tamano;
+    });
+    observador.observe(lienzo);
+    return () => observador.disconnect();
+  }, [llenar, flujoOrdenado]);
+
+  // Centra el lienzo en el nodo pedido (conflicto elegido en el panel de merge).
+  useEffect(() => {
+    if (!enfocar || !flujoOrdenado) return;
+    const id = setTimeout(
+      () => flowRef.current?.fitView({ nodes: [{ id: enfocar.id }], maxZoom: 1, duration: 400 }),
+      // Después del encuadre inicial (60 y 250 ms), si el lienzo se acaba de montar.
+      350,
+    );
+    return () => clearTimeout(id);
+  }, [enfocar, flujoOrdenado]);
 
   // El orden automático al abrir no cuenta como cambio; mover un nodo, sí.
   // Con autoguardado (onChange) o en solo lectura no hay nada sin guardar.
@@ -1086,7 +1140,11 @@ export function WorkflowEditor({
             // PLAY
             soloTexto,
             onSubirAudio: subirAudio,
+            // Solo lectura: el nodo no muestra sus acciones (ayuda, duplicar, contraer, quitar).
+            soloLectura,
           },
+          // Modo merge: borde y letra en la esquina según la marca.
+          ...(marcas?.[n.id] ? { className: CLASE_MARCA[marcas[n.id]] } : {}),
         },
   );
 
@@ -1134,6 +1192,7 @@ export function WorkflowEditor({
     <div
       className={cn(
         "flex flex-col",
+        llenar && "h-full min-h-0",
         fullscreen && "fixed inset-0 z-50 bg-background p-4",
       )}
     >
@@ -1146,15 +1205,15 @@ export function WorkflowEditor({
           "w-full overflow-hidden rounded-xl ring-1 ring-foreground/10",
           // Sin pantalla completa, el alto lo fija `alto` (ver MARGEN_INFERIOR);
           // h-[28rem] es solo el de la primera pintura.
-          fullscreen ? "flex-1" : "h-[28rem]",
+          fullscreen || llenar ? "min-h-0 flex-1" : "h-[28rem]",
           // Solo lectura: los nodos y conexiones no reciben el mouse (no se
           // editan ni se abren sus menús); el lienzo se sigue moviendo y
           // acercando para recorrer el flujo.
           soloLectura &&
-            "[&_.react-flow__edge]:pointer-events-none [&_.react-flow__edgelabel-renderer]:pointer-events-none [&_.react-flow__node]:pointer-events-none",
+            "[&_.react-flow__edge]:pointer-events-none [&_.react-flow__edgelabel-renderer]:pointer-events-none [&_.react-flow__node]:pointer-events-none [&_[data-testid^=quitar-conexion-]]:hidden",
         )}
         data-testid={soloLectura ? "workflow-solo-lectura" : "workflow-editor"}
-        style={fullscreen || alto === undefined ? undefined : { height: alto }}
+        style={fullscreen || llenar || alto === undefined ? undefined : { height: alto }}
       >
         <ReactFlow
           nodes={nodosEnLienzo}
