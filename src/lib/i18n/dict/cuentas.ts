@@ -34,8 +34,6 @@ export const cuentas: NamespaceDict = {
     "flujo.nota.descripcion": "Un recordatorio para quien arma el flujo. No hace nada en la interacción.",
     "flujo.nota.placeholder": "Escribí una nota…",
     "flujo.nota.quitar": "Quitar nota",
-    "flujo.sinConectar.titulo": "Hay partes del flujo sin conectar",
-    "flujo.sinConectar.revisar": "Revisar el flujo",
     "titulo": "Cuentas",
     "descripcion":
       "Administrá las cuentas de telefonía, chat, videollamada y webcall por las que ingresan y se realizan las interacciones.",
@@ -302,8 +300,6 @@ export const cuentas: NamespaceDict = {
     "flujo.nota.descripcion": "A reminder for whoever builds the workflow. It does nothing in the interaction.",
     "flujo.nota.placeholder": "Write a note…",
     "flujo.nota.quitar": "Remove note",
-    "flujo.sinConectar.titulo": "Parts of the workflow are not connected",
-    "flujo.sinConectar.revisar": "Review the workflow",
     "titulo": "Accounts",
     "descripcion":
       "Manage the telephony, chat and video call accounts that interactions come in and go out through.",
@@ -569,8 +565,6 @@ export const cuentas: NamespaceDict = {
     "flujo.nota.descripcion": "Um lembrete para quem monta o fluxo. Não faz nada na interação.",
     "flujo.nota.placeholder": "Escreva uma nota…",
     "flujo.nota.quitar": "Remover nota",
-    "flujo.sinConectar.titulo": "Há partes do fluxo sem conectar",
-    "flujo.sinConectar.revisar": "Revisar o fluxo",
     "titulo": "Contas",
     "descripcion":
       "Administre as contas de telefonia, chat e videochamada pelas quais as interações entram e saem.",
@@ -802,8 +796,6 @@ export const cuentas: NamespaceDict = {
     "flujo.nota.descripcion": "Un recordatori per a qui munta el flux. No fa res a la interacció.",
     "flujo.nota.placeholder": "Escriu una nota…",
     "flujo.nota.quitar": "Treure la nota",
-    "flujo.sinConectar.titulo": "Hi ha parts del flux sense connectar",
-    "flujo.sinConectar.revisar": "Revisar el flux",
     "titulo": "Comptes",
     "descripcion":
       "Administra els comptes de telefonia, xat i videotrucada pels quals entren i surten les interaccions.",

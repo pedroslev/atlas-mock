@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ExternalLink, Eye } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { VerWorkflowDialog } from "@/components/workflow/dialogos-catalogo";
 import { useT } from "@/lib/i18n";
 import { publicada, useWorkflows, type CanalWorkflow } from "@/lib/mock-workflows";
 
@@ -39,7 +38,7 @@ export function useWorkflowElegido() {
 /**
  * Selector de workflow de la cuenta (obligatorio si la cuenta recibe
  * interacciones). Lista solo workflows del canal de la cuenta con versión
- * publicada; el ojo abre la versión publicada en solo lectura y «Crear
+ * publicada; el ojo abre el flujo publicado en solo lectura (otra pestaña) y «Crear
  * workflow» abre el alta en otra pestaña, para no perder la cuenta a medio
  * cargar. La lista se actualiza sola al volver: el catálogo está en
  * localStorage y avisa con el evento `storage` (ver mock-store.ts).
@@ -56,7 +55,6 @@ export function WorkflowCuenta({
   const t = useT();
   const workflows = useWorkflows();
   const { elegido } = useWorkflowElegido();
-  const [viendo, setViendo] = useState(false);
   const opciones = workflows.filter((w) => w.canal === canal && publicada(w));
   const actual = opciones.find((w) => w.id === elegido);
 
@@ -101,18 +99,20 @@ export function WorkflowCuenta({
               ))}
             </SelectContent>
           </Select>
+          {/* El ojo abre el editor del flujo en otra pestaña, con la versión
+              publicada en solo lectura. */}
           <ActionTooltip label={t("cuentas.workflow.ver")}>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              disabled={!actual}
-              aria-label={t("cuentas.workflow.ver")}
-              onClick={() => setViendo(true)}
-              data-testid="cuenta-flujo-ver"
-            >
-              <Eye />
-            </Button>
+            {actual ? (
+              <Button variant="outline" size="icon" asChild aria-label={t("cuentas.workflow.ver")} data-testid="cuenta-flujo-ver">
+                <Link href={`/flujos/${actual.id}?version=publicada`} target="_blank" rel="noopener">
+                  <Eye />
+                </Link>
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="icon" disabled aria-label={t("cuentas.workflow.ver")} data-testid="cuenta-flujo-ver">
+                <Eye />
+              </Button>
+            )}
           </ActionTooltip>
           <Button variant="link" asChild data-testid="cuenta-flujo-crear">
             <Link href={`/flujos/nuevo?canal=${canal}`} target="_blank" rel="noopener">
@@ -128,15 +128,6 @@ export function WorkflowCuenta({
         )}
         <p className="text-xs text-muted-foreground">{t("cuentas.workflow.ayuda")}</p>
       </CardContent>
-
-      <VerWorkflowDialog
-        open={viendo}
-        onOpenChange={setViendo}
-        titulo={actual?.nombre}
-        descripcion={t("workflows.soloLectura")}
-        workflow={actual && publicada(actual)?.workflow}
-        canal={canal}
-      />
     </Card>
   );
 }
