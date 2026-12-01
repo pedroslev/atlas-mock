@@ -185,6 +185,39 @@ export function mergear(
 }
 
 // ---------------------------------------------------------------------------
+// Errores que bloquean publicar (los de «Errores» de macroestados): derivación
+// sin campaña, mensaje sin texto, opción sin título y variable inválida. Las
+// partes sin conectar no son error: avisan pero no bloquean.
+
+export type ErrorNodo = "campania" | "texto" | "opcion" | "variable";
+const VARIABLE_VALIDA = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const sinTitulo = (opciones?: { titulo?: string }[]) => (opciones ?? []).some((o) => !o.titulo?.trim());
+
+/** Errores de cada nodo del flujo; `soloTexto` = canal de texto (chat, videollamada, webcall). */
+export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean): { nodo: WorkflowNode; errores: ErrorNodo[] }[] {
+  return flujo.nodes
+    .map((nodo) => {
+      const d = (nodo.data ?? {}) as Record<string, unknown>;
+      const errores: ErrorNodo[] = [];
+      if (nodo.type === "derivacion" && !nodo.campaniaId) errores.push("campania");
+      if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
+        const tipo = (d.tipoMensaje as string | undefined) ?? "texto";
+        if (tipo !== "adjunto" && tipo !== "carrusel" && !String(d.texto ?? "").trim()) errores.push("texto");
+        const tarjetas = (d.tarjetas as { botones?: { titulo?: string }[] }[] | undefined) ?? [];
+        if (
+          (tipo === "botones" && sinTitulo(d.botones as { titulo?: string }[])) ||
+          (tipo === "lista" && sinTitulo(d.opciones as { titulo?: string }[])) ||
+          (tipo === "carrusel" && tarjetas.some((c) => sinTitulo(c.botones)))
+        )
+          errores.push("opcion");
+      }
+      if (nodo.type === "collect" && soloTexto && !VARIABLE_VALIDA.test(String(d.variable ?? ""))) errores.push("variable");
+      return { nodo, errores };
+    })
+    .filter((e) => e.errores.length > 0);
+}
+
+// ---------------------------------------------------------------------------
 // Datos de ejemplo
 
 // Grafo lineal inicio → pasos → [derivación]. Cada paso lleva su título y su

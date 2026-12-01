@@ -56,6 +56,7 @@ import {
   renombrarBorrador,
   renombrarWorkflow,
   restaurarVersion,
+  erroresDeFlujo,
   traerCambios,
   useWorkflow,
   useWorkflows,
@@ -94,6 +95,8 @@ export default function FlujoPage() {
   const [elecciones, setElecciones] = useState<Record<string, Lado>>({});
   const [enfoque, setEnfoque] = useState<{ id: string }>();
   const [publicando, setPublicando] = useState(false);
+  // Desde que se intenta publicar, los nodos con errores quedan marcados.
+  const [mostrarErrores, setMostrarErrores] = useState(false);
   const [renombrando, setRenombrando] = useState<string | null>(null);
   const [renombrandoBorrador, setRenombrandoBorrador] = useState<Borrador | null>(null);
   // Duplicar el flujo (sin número) o una versión del historial (con número).
@@ -149,6 +152,11 @@ export default function FlujoPage() {
           : { tipo: "vacio" };
 
   const propio = vista.tipo === "borrador" && vista.b.duenoId === usuarioActual.id ? vista.b : undefined;
+  // Errores que bloquean publicar el borrador propio abierto.
+  const errores = propio ? erroresDeFlujo(propio.workflow, wf.canal !== "sipcall") : [];
+  const nombreNodo = (n: { type: string; data?: Record<string, unknown> }) =>
+    (n.data?.titulo as string | undefined) ||
+    t(n.type === "play" && wf.canal !== "sipcall" ? "cuentas.flujo.play.texto.titulo" : `cuentas.flujo.${n.type}`);
   const desactualizado = propio && !estaAlDia(wf, propio);
 
   // --- Merge -------------------------------------------------------------
@@ -249,6 +257,12 @@ export default function FlujoPage() {
     </Button>
   );
 
+  // Restaurar una versión en un borrador propio nuevo y abrirlo.
+  function restaurar(numero: number) {
+    const nuevo = restaurarVersion(wf!.id, numero);
+    if (nuevo) ir({ borrador: nuevo });
+  }
+
   // Barra fina arriba del lienzo: una sola a la vez, según lo que pasa.
   let barra: React.ReactNode = null;
   const textoMerge = !merge
@@ -314,11 +328,6 @@ export default function FlujoPage() {
         {salirOVolver}
       </BarraLienzo>
     );
-  }
-
-  function restaurar(numero: number) {
-    const nuevo = restaurarVersion(wf!.id, numero);
-    if (nuevo) ir({ borrador: nuevo });
   }
 
   const renombreRepetido = renombrando !== null && seRepite(renombrando, todos.filter((w) => w.id !== wf.id).map((w) => w.nombre));
@@ -430,6 +439,7 @@ export default function FlujoPage() {
             disabled={!propio || !!merge || !!desactualizado}
             onClick={() => {
               marcarSinConectar();
+              setMostrarErrores(true);
               setPublicando(true);
             }}
             data-testid="publicar"
@@ -482,7 +492,8 @@ export default function FlujoPage() {
                 soloLectura={!editable}
                 onChange={editable ? autoguardar(propio.id) : undefined}
                 marcas={calculo?.marcas}
-                enfocar={merge ? enfoque : undefined}
+                enfocar={merge || mostrarErrores ? enfoque : undefined}
+                conError={editable && mostrarErrores ? errores.map((e) => e.nodo.id) : undefined}
                 llenar
               />
             ) : (
@@ -541,6 +552,16 @@ export default function FlujoPage() {
           numero={(vigente?.numero ?? 0) + 1}
           sinConectar={sinConectar}
           cuentas={cuentas}
+          errores={errores.map((e) => ({
+            id: e.nodo.id,
+            nombre: nombreNodo(e.nodo),
+            errores: e.errores.map((x) => t(`workflows.error.${x}`)),
+          }))}
+          onIrANodo={(id) => {
+            // Cierra el diálogo y centra el lienzo en el nodo con el error.
+            setPublicando(false);
+            setEnfoque({ id });
+          }}
           onPublicar={publicar}
         />
       )}

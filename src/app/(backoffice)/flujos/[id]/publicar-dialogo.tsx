@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { AlertTriangle, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { LinkCuenta } from "@/components/workflow/dialogos-catalogo";
 import { useT } from "@/lib/i18n";
 import type { Cuenta } from "@/lib/mock-data";
 
@@ -29,6 +29,8 @@ export function PublicarDialogo({
   numero,
   sinConectar,
   cuentas,
+  errores,
+  onIrANodo,
   onPublicar,
 }: {
   open: boolean;
@@ -36,6 +38,9 @@ export function PublicarDialogo({
   numero: number;
   sinConectar: number;
   cuentas: Cuenta[];
+  // Nodos con errores que bloquean: se listan y «Publicar» queda deshabilitado.
+  errores: { id: string; nombre: string; errores: string[] }[];
+  onIrANodo: (id: string) => void;
   onPublicar: (descripcion: string) => void;
 }) {
   const t = useT();
@@ -68,6 +73,31 @@ export function PublicarDialogo({
             />
           </div>
 
+          {errores.length > 0 && (
+            <div className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-sm" data-testid="publicar-errores">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium text-destructive">{t("workflows.publicar.errores", { n: errores.length })}</span>
+                <span className="text-muted-foreground">{t("workflows.publicar.erroresAyuda")}</span>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {errores.map((e) => (
+                    <li key={e.id}>
+                      {/* Click: cierra el diálogo y centra el nodo en el lienzo. */}
+                      <button
+                        type="button"
+                        className="text-left hover:underline"
+                        onClick={() => onIrANodo(e.id)}
+                        data-testid={`publicar-error-${e.id}`}
+                      >
+                        <span className="font-medium">{e.nombre}</span>: {e.errores.join(" · ")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
           {sinConectar > 0 && (
             <div className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-sm" data-testid="publicar-sin-conectar">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
@@ -89,9 +119,9 @@ export function PublicarDialogo({
                   <ul className="mt-1 flex flex-col gap-1">
                     {cuentas.map((c) => (
                       <li key={c.id}>
-                        <Link href={`/cuentas/${c.id}`} target="_blank" className="hover:underline">
+                        <LinkCuenta id={c.id} target="_blank" className="hover:underline">
                           {c.nombre}
-                        </Link>
+                        </LinkCuenta>
                       </li>
                     ))}
                   </ul>
@@ -105,7 +135,7 @@ export function PublicarDialogo({
           <DialogClose asChild>
             <Button variant="outline">{t("common.acciones.cancelar")}</Button>
           </DialogClose>
-          <Button onClick={() => onPublicar(descripcion)} data-testid="publicar-confirmar">
+          <Button disabled={errores.length > 0} onClick={() => onPublicar(descripcion)} data-testid="publicar-confirmar">
             {t("workflows.publicar")}
           </Button>
         </DialogFooter>

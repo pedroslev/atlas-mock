@@ -739,6 +739,7 @@ export function WorkflowEditor({
   llenar = false,
   marcas,
   enfocar,
+  conError,
 }: {
   initialWorkflow?: Workflow;
   campanias: { id: string; nombre: string }[];
@@ -757,6 +758,8 @@ export function WorkflowEditor({
   marcas?: Record<string, MarcaMerge>;
   // Centra el lienzo en este nodo; un objeto nuevo vuelve a centrar.
   enfocar?: { id: string };
+  // Nodos con errores que bloquean publicar: van con borde rojo.
+  conError?: string[];
 }) {
   const t = useT();
   const [fullscreen, setFullscreen] = useState(false);
@@ -1205,7 +1208,14 @@ export function WorkflowEditor({
             soloLectura,
           },
           // Modo merge: borde y letra en la esquina según la marca.
-          ...(marcas?.[n.id] ? { className: CLASE_MARCA[marcas[n.id]] } : {}),
+          ...(marcas?.[n.id] || conError?.includes(n.id)
+            ? {
+                className: cn(
+                  marcas?.[n.id] && CLASE_MARCA[marcas[n.id]],
+                  conError?.includes(n.id) && "rounded-xl outline-2 outline-offset-2 outline-destructive",
+                ),
+              }
+            : {}),
         },
   );
 
