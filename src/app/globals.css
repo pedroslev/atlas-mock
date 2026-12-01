@@ -196,3 +196,8 @@
     overscroll-behavior: none;
   }
 }
+/* Titileo fuerte: fila de chat interno recibido y sin abrir (Hermes). */
+@keyframes titilar {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}

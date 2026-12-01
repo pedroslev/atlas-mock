@@ -73,8 +73,6 @@ export function PadMockShell() {
   const nuevaFilaRef = useRef(1);
   // Llamada interna entrante sonando (aviso abajo a la derecha).
   const [entrante, setEntrante] = useState<AgenteDirectorio | null>(null);
-  // Chat interno entrante esperando que el agente lo acepte (mismo aviso).
-  const [chatInternoEntrante, setChatInternoEntrante] = useState<AgenteDirectorio | null>(null);
   // Ventanas flotantes de chat interno abiertas (no minimizadas), en orden
   // de capa: la última es la que está encima. Un chat interno que no está acá
   // está minimizado: sigue en "Internas" del menú izquierdo.
@@ -141,12 +139,14 @@ export function PadMockShell() {
   }, []);
 
   // Una fila de chat interno no cambia la interacción activa: abre su
-  // ventana flotante (o la trae al frente).
+  // ventana flotante (o la trae al frente) y deja de titilar.
   const seleccionarFila = useCallback(
     (id: string) => {
       const fila = cola.find((f) => f.id === id);
-      if (fila?.chatInterno) abrirVentanaChat(id);
-      else seleccionarInteraccion(id, fila?.retenidaDesde);
+      if (fila?.chatInterno) {
+        if (fila.chatSinVer) setCola((cur) => cur.map((f) => (f.id === id ? { ...f, chatSinVer: false } : f)));
+        abrirVentanaChat(id);
+      } else seleccionarInteraccion(id, fila?.retenidaDesde);
     },
     [cola, seleccionarInteraccion, abrirVentanaChat]
   );
@@ -193,52 +193,36 @@ export function PadMockShell() {
     [seleccionarInteraccion]
   );
 
-  // Chat interno desde el directorio: entra a "Internas" del menú izquierdo
-  // y abre su ventana flotante, sin tocar la interacción activa. Queda
-  // "Esperando…" hasta que el otro agente acepta (en el mock, siempre a
-  // los 3 segundos). No cambia el estado del agente ni frena lo que le llega.
-  // MOCK: no vence, cada "Chatear" abre una fila nueva aunque ya haya un chat
-  // con ese agente, y el rechazo simulado saca la fila sin aviso.
-  // REAL: POST /api/internal-chats; el otro agente tiene 30 s para aceptar. Si
-  // rechaza o no responde, la fila se va y un aviso lo dice. Con un chat ya
-  // abierto o esperando con ese agente, "Chatear" lleva a ese chat.
-  const iniciarChatInterno = useCallback(
-    (agente: AgenteDirectorio) => {
+  // Chat interno: no se acepta. Al iniciarlo queda abierto para los dos y ya
+  // se puede escribir: entra a "Internas" del menú izquierdo sin tocar la
+  // interacción activa. A quien lo inicia se le abre su ventana flotante; a
+  // quien lo recibe no: su fila titila (chatSinVer) hasta que la toca, para
+  // no taparle lo que está haciendo. No cambia el estado del agente ni frena
+  // lo que le llega.
+  // MOCK: cada "Chatear" abre una fila nueva aunque ya haya un chat con ese
+  // agente; "Simular chat entrante" lo agrega como si el otro lo hubiera iniciado.
+  // REAL: POST /api/internal-chats lo abre para los dos. Con un chat ya
+  // abierto con ese agente, "Chatear" lleva a ese chat.
+  const abrirChatInterno = useCallback(
+    (agente: AgenteDirectorio, entrante = false) => {
       const id = `q-chat-interno-${nuevaFilaRef.current++}`;
       setCola((cur) => [
         ...cur,
-        { id, numeroCliente: agente.nombre, canal: "chat", esperaSeg: 0, interno: true, chatInterno: true, sonando: true },
+        {
+          id,
+          numeroCliente: agente.nombre,
+          canal: "chat",
+          esperaSeg: 0,
+          interno: true,
+          chatInterno: true,
+          chatSinVer: entrante,
+          iniciadaEn: Date.now(),
+        },
       ]);
-      abrirVentanaChat(id);
-      window.setTimeout(() => {
-        setCola((cur) =>
-          cur.map((f) => (f.id === id ? { ...f, sonando: false, iniciadaEn: Date.now() } : f))
-        );
-      }, RING_INTERNO_MS);
+      if (!entrante) abrirVentanaChat(id);
     },
     [abrirVentanaChat]
   );
-
-  // Aceptar el chat interno entrante: se abre ya conectado, en su ventana
-  // flotante. No saca al agente de la interacción que esté atendiendo.
-  const aceptarChatInterno = useCallback(() => {
-    if (!chatInternoEntrante) return;
-    const id = `q-chat-interno-${nuevaFilaRef.current++}`;
-    setCola((cur) => [
-      ...cur,
-      {
-        id,
-        numeroCliente: chatInternoEntrante.nombre,
-        canal: "chat",
-        esperaSeg: 0,
-        interno: true,
-        chatInterno: true,
-        iniciadaEn: Date.now(),
-      },
-    ]);
-    setChatInternoEntrante(null);
-    abrirVentanaChat(id);
-  }, [chatInternoEntrante, abrirVentanaChat]);
 
   // Saca un chat interno (cancelado, rechazado, finalizado o cerrado): se va
   // su fila y su ventana. No toca la interacción activa.
@@ -548,7 +532,7 @@ export function PadMockShell() {
         onSeleccionarInteraccion={seleccionarFila}
         onIniciarInteraccion={iniciarInteraccion}
         onLlamarInterno={iniciarLlamadaInterna}
-        onChatearInterno={iniciarChatInterno}
+        onChatearInterno={abrirChatInterno}
         accesoActivoId={accesoAbiertoId}
         onAbrirAcceso={setAccesoAbiertoId}
         enEspera={enEspera}
@@ -572,9 +556,9 @@ export function PadMockShell() {
           cuentaIdInicial={ultimaCuentaId}
           onContactar={iniciarInteraccion}
           onLlamarInterno={iniciarLlamadaInterna}
-          onChatearInterno={iniciarChatInterno}
+          onChatearInterno={abrirChatInterno}
           onSimularEntrante={() => setEntrante(agenteLlamadaEntrante)}
-          onSimularChatEntrante={() => setChatInternoEntrante(agenteLlamadaEntrante)}
+          onSimularChatEntrante={() => abrirChatInterno(agenteLlamadaEntrante, true)}
           entrantesSimulables={entrantesMock.map((e) => ({ entrante: e, disponible: puedeLlegar(e, cola) }))}
           onSimularEntranteCliente={simularEntrante}
           historial={historial}
@@ -662,7 +646,6 @@ export function PadMockShell() {
         <ChatInternoVentana
           key={f.id}
           nombre={f.numeroCliente}
-          esperando={!!f.sonando}
           finalizadoPorElOtro={!!f.finalizadoPorElOtro}
           minimizada={!ventanasChat.includes(f.id)}
           orden={i}
@@ -670,21 +653,11 @@ export function PadMockShell() {
           onEnfocar={() => abrirVentanaChat(f.id)}
           onMinimizar={() => minimizarVentanaChat(f.id)}
           onFinalizar={() => quitarChatInterno(f.id)}
-          onSimularRechazo={() => quitarChatInterno(f.id)}
           onSimularFinDelOtro={() =>
             setCola((cur) => cur.map((x) => (x.id === f.id ? { ...x, finalizadoPorElOtro: true } : x)))
           }
         />
       ))}
-
-      {chatInternoEntrante && (
-        <LlamadaInternaEntrante
-          chat
-          agente={chatInternoEntrante}
-          onAtender={aceptarChatInterno}
-          onRechazar={() => setChatInternoEntrante(null)}
-        />
-      )}
 
       {entrante && (
         <LlamadaInternaEntrante

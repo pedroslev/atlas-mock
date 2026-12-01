@@ -205,13 +205,13 @@ export default function PlantillasPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.plantillas")}
         description={t("plantillas.descripcion")}
       />
 
-      <Tabs defaultValue="grupos" className="gap-4">
+      <Tabs defaultValue="grupos" className="min-h-0 flex-1 gap-4">
         <div className="flex items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="grupos">{t("plantillas.tabs.grupos")}</TabsTrigger>
@@ -233,7 +233,7 @@ export default function PlantillasPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={grupos}
@@ -267,7 +267,7 @@ export default function PlantillasPage() {
           />
         </TabsContent>
 
-        <TabsContent value="catalogo">
+        <TabsContent value="catalogo" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasCatalogo}
             data={items}

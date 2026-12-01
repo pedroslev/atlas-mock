@@ -85,6 +85,7 @@ export const contenido: ContenidoPagina = {
               "Buscador — El campo «Buscar» arriba de la tabla filtra las cuentas por lo que escribas.",
               "Orden y filtros — La tabla permite ordenar y filtrar por columna. Todas las filas se ven en una sola lista, que se desplaza dentro de la pantalla: no hay páginas.",
               "«Editar» — Está en el menú de tres puntos de cada fila. Abre la cuenta.",
+              "«Copiar widget» — En el menú de la fila de las cuentas de chat, videollamada y webcall. Abre un diálogo para elegir la clave pública, ajustar textos, fotos, colores y posición con vista previa, y copiar el script que se pega en el sitio web. No guarda nada en Olimpo.",
               "«Eliminar» — También en el menú de la fila, en rojo. Pide confirmación («¿Confirmás la eliminación?»).",
               "«Nueva cuenta» — Botón arriba a la derecha. Abre el alta.",
             ],

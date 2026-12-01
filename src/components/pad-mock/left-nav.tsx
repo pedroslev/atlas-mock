@@ -26,6 +26,12 @@ import {
 // ítem (ni menú ni interacción) — todos comparten este mismo genérico.
 const ICONO_ACCESO_RAPIDO = Link2;
 
+// Chat interno recibido y todavía sin abrir: titila fuerte (fondo primario
+// que se apaga y prende, animación `titilar` de globals.css) para que el
+// asesor lo vea sin que se le abra la ventana encima de lo que hace.
+const FILA_SIN_VER =
+  "animate-[titilar_0.9s_ease-in-out_infinite] bg-primary font-medium text-primary-foreground [&_*]:text-primary-foreground [&_kbd]:bg-white/20";
+
 // A pedido: "Mi turno" e "Historial" se unifican en un solo destino,
 // "Inicio" — la misma pantalla a la que ya se entra al arrancar el pad sin
 // interacciones activas, ahora también accesible desde el menú en
@@ -160,9 +166,11 @@ export function LeftNav({
                 aria-keyshortcuts={`Alt+${i + 1}`}
                 className={cn(
                   "flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-left text-xs transition-colors",
-                  activa
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60"
+                  f.chatSinVer
+                    ? FILA_SIN_VER
+                    : activa
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60"
                 )}
               >
                 <Icon className={cn("size-3.5 shrink-0", f.porAceptar && "animate-pulse text-primary")} />
@@ -176,9 +184,7 @@ export function LeftNav({
                   {f.interno && (
                     <span className="truncate text-[0.65rem] text-muted-foreground">
                       {f.chatInterno
-                        ? f.sonando
-                          ? t("padMock.chatInterno.esperandoFila")
-                          : t("padMock.chatInterno.titulo")
+                        ? t(f.chatSinVer ? "padMock.chatInterno.nuevo" : "padMock.chatInterno.titulo")
                         : f.sonando
                           ? "Llamando…"
                           : t("padMock.llamadaInterna.titulo")}
@@ -212,7 +218,11 @@ export function LeftNav({
         aria-current={activa ? "true" : undefined}
         className={cn(
           "flex size-8 items-center justify-center rounded-lg transition-colors",
-          activa ? "bg-sidebar-accent text-sidebar-accent-foreground" : "hover:bg-sidebar-accent/60"
+          f.chatSinVer
+            ? FILA_SIN_VER
+            : activa
+              ? "bg-sidebar-accent text-sidebar-accent-foreground"
+              : "hover:bg-sidebar-accent/60"
         )}
       >
         <Icon className={cn("size-4", f.porAceptar && "animate-pulse text-primary")} />
@@ -240,14 +250,21 @@ export function LeftNav({
             bloque a estirarse cuando está vacía o corta. */}
         <div className="flex max-h-[50vh] min-h-0 flex-col gap-1 overflow-y-auto">
           {clientes.map(filaColapsada)}
-          {internas.length > 0 && <span className="my-0.5 border-t border-sidebar-border" aria-hidden />}
-          {internas.map(filaColapsada)}
         </div>
+
+        {/* Internas: abajo, pegadas a Accesos rápidos y lejos de las de
+            cliente, para que el asesor no las confunda (ver menú expandido). */}
+        {internas.length > 0 && (
+          <div className="mt-auto flex max-h-[30vh] min-h-0 shrink-0 flex-col gap-1 overflow-y-auto border-t border-sidebar-border pt-2">
+            {internas.map(filaColapsada)}
+          </div>
+        )}
 
         {/* Accesos rápidos — a pedido, siempre justificado abajo (mt-auto),
             no pegado a donde termine la cola: su posición no debe saltar
-            según cuántas interacciones haya en curso. */}
-        <div className="mt-auto flex max-h-[6.5rem] shrink-0 flex-col gap-1 overflow-y-auto border-t border-sidebar-border pt-2">
+            según cuántas interacciones haya en curso. Si hay internas, el
+            mt-auto lo toman ellas y Accesos rápidos queda justo debajo. */}
+        <div className={cn("flex max-h-[6.5rem] shrink-0 flex-col gap-1 overflow-y-auto border-t border-sidebar-border pt-2", internas.length === 0 && "mt-auto")}>
           {accesosRapidosMock.map((a) => (
             <button
               key={a.id}
@@ -332,21 +349,23 @@ export function LeftNav({
           )}
           {clientes.map(filaExpandida)}
         </div>
-        {/* Internas: llamadas y chats con otros agentes, siempre debajo de
-            las de cliente. La fila de un chat interno abre su ventana
-            flotante, no cambia la interacción activa. */}
-        {internas.length > 0 && (
-          <>
-            <span
-              className="mt-1 border-t border-sidebar-border px-1 pt-2 text-[0.65rem] font-medium text-muted-foreground"
-              data-testid="left-nav-internas"
-            >
-              {t("padMock.leftNav.internas")}
-            </span>
-            <div className="flex flex-col gap-0.5">{internas.map(filaExpandida)}</div>
-          </>
-        )}
       </div>
+
+      {/* Internas: llamadas y chats con otros agentes. Van abajo, justo
+          encima de Accesos rápidos y lejos de las interacciones de cliente,
+          para que el asesor no las confunda (a pedido). La fila de un chat
+          interno abre su ventana flotante, no cambia la interacción activa. */}
+      {internas.length > 0 && (
+        <div
+          className="mt-auto flex max-h-[30vh] min-h-0 shrink-0 flex-col gap-1 border-t border-sidebar-border pt-2"
+          data-testid="left-nav-internas"
+        >
+          <span className="px-1 text-[0.65rem] font-medium text-muted-foreground">
+            {t("padMock.leftNav.internas")}
+          </span>
+          <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto">{internas.map(filaExpandida)}</div>
+        </div>
+      )}
 
       {/* Accesos rápidos ("shortcut buttons") — no pertenecen a ninguna
           interacción puntual. Ícono genérico compartido (a pedido, por
@@ -357,8 +376,9 @@ export function LeftNav({
           resto queda atrás de scroll propio (max-h calculado para 3 filas
           de 28px + 2 gaps de 2px). mt-auto: a pedido, siempre justificado
           abajo — no pegado a donde termine la cola, para que su posición
-          no salte según cuántas interacciones haya en curso. */}
-      <div className="mt-auto flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-2">
+          no salte según cuántas interacciones haya en curso. Si hay
+          internas, el mt-auto lo toman ellas y esto queda justo debajo. */}
+      <div className={cn("flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-2", internas.length === 0 && "mt-auto")}>
         <span className="px-1 text-[0.65rem] font-medium text-muted-foreground">{t("padMock.leftNav.accesosRapidos")}</span>
         <div className="flex max-h-[5.5rem] flex-col gap-0.5 overflow-y-auto">
         {accesosRapidosMock.map((a) => (
