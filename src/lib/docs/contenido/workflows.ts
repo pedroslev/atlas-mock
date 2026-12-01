@@ -27,7 +27,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Un borrador se puede publicar a medio conectar. Al publicar, si hay nodos con una salida sin conectar o a los que no llega ninguna conexión, Olimpo avisa y los marca con el borde rojo: podés revisarlos o publicar igual y terminar después. Mientras tanto, una interacción que llegue a una salida sin conectar termina ahí."
+            "texto": "Un borrador se puede publicar a medio conectar. Al publicar, si hay nodos con una salida sin conectar o a los que no llega ninguna conexión, Olimpo avisa y los marca con el borde rojo: podés revisarlos o publicar igual y terminar después. Mientras tanto, una interacción que llegue a una salida sin conectar termina ahí. Los errores sí bloquean (derivación sin campaña, mensaje sin texto, opción sin título, variable inválida): el diálogo de publicar los lista, marca esos nodos y no deja publicar hasta corregirlos."
           }
         ]
       },
@@ -506,7 +506,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "A draft can be published half-connected. When you publish, if any node has an unconnected exit or no connection reaches it, Olimpo warns you and outlines those nodes in red: you can review them or publish anyway and finish later. Meanwhile, an interaction that reaches an unconnected exit ends there."
+            "texto": "A draft can be published half-connected. When you publish, if any node has an unconnected exit or no connection reaches it, Olimpo warns you and outlines those nodes in red: you can review them or publish anyway and finish later. Meanwhile, an interaction that reaches an unconnected exit ends there. Errors do block (routing without a campaign, message without text, option without a title, invalid variable): the publish dialog lists them, marks those nodes and does not let you publish until they are fixed."
           }
         ]
       },
