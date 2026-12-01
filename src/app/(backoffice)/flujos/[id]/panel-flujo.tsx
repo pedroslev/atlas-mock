@@ -3,13 +3,12 @@
 // Panel lateral del espacio de trabajo de un flujo: solapas Versiones,
 // Borradores y Cuentas, y el panel de Merge mientras se mergea.
 
-import Link from "next/link";
 import { AlertTriangle, Check, ExternalLink, Plus } from "lucide-react";
 import { RowActions } from "@/components/data-table/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ResumenNodo } from "@/components/workflow/dialogos-catalogo";
+import { LinkCuenta, ResumenNodo } from "@/components/workflow/dialogos-catalogo";
 import { useT } from "@/lib/i18n";
 import { usuarioActual } from "@/lib/mock-claves-api";
 import type { Cuenta } from "@/lib/mock-data";
@@ -220,14 +219,14 @@ export function PanelFlujo({
           <ul className="flex flex-col gap-1">
             {cuentas.map((c) => (
               <li key={c.id}>
-                <Link
-                  href={`/cuentas/${c.id}`}
+                <LinkCuenta
+                  id={c.id}
                   target="_blank"
                   className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted"
                 >
                   <span className="min-w-0 flex-1 truncate">{c.nombre}</span>
                   <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
-                </Link>
+                </LinkCuenta>
               </li>
             ))}
           </ul>

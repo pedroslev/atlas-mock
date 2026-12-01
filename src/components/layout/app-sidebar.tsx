@@ -16,7 +16,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
-import { configItemVisible, configuracionItems, configuracionNav, documentacionNav, navItems } from "@/lib/nav";
+import { configItemVisible, configuracionItems, configuracionNav, documentacionNav, navItemVisible, navItems } from "@/lib/nav";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,7 +49,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => {
+              {navItems.filter(navItemVisible).map((item) => {
                 const label = t(item.labelKey);
                 const active =
                   pathname === item.href ||

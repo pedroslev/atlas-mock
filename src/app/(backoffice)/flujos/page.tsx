@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { infoCanal } from "@/components/cuentas/tipos";
-import { EliminarFlujo, NombreDialog } from "@/components/workflow/dialogos-catalogo";
+import { EliminarFlujo, LinkCuenta, NombreDialog } from "@/components/workflow/dialogos-catalogo";
 import { useT } from "@/lib/i18n";
 import { type Cuenta } from "@/lib/mock-data";
 import {
@@ -41,7 +41,7 @@ function CuentasChips({ cuentas }: { cuentas: Cuenta[] }) {
     <div className="flex flex-wrap items-center gap-1" data-testid="flujo-cuentas">
       {cuentas.slice(0, 2).map((c) => (
         <Badge key={c.id} variant="outline" asChild>
-          <Link href={`/cuentas/${c.id}`}>{c.nombre}</Link>
+          <LinkCuenta id={c.id}>{c.nombre}</LinkCuenta>
         </Badge>
       ))}
       {cuentas.length > 2 && (
@@ -53,9 +53,9 @@ function CuentasChips({ cuentas }: { cuentas: Cuenta[] }) {
           </PopoverTrigger>
           <PopoverContent className="flex w-64 flex-col gap-1 text-sm">
             {cuentas.map((c) => (
-              <Link key={c.id} href={`/cuentas/${c.id}`} className="hover:underline">
+              <LinkCuenta key={c.id} id={c.id} className="hover:underline">
                 {c.nombre}
-              </Link>
+              </LinkCuenta>
             ))}
           </PopoverContent>
         </Popover>

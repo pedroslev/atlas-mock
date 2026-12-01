@@ -31,6 +31,8 @@ import {
 } from "@/components/ui/dialog";
 import { MensajeRepetido } from "@/components/layout/campos-unicos";
 import { useT } from "@/lib/i18n";
+import { puedeModulo } from "@/lib/mock-claves-api";
+import { cn } from "@/lib/utils";
 import { campanias, type WorkflowNode } from "@/lib/mock-data";
 
 /**
@@ -198,15 +200,15 @@ export function EliminarFlujo({
           <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
             {cuentas.map((c) => (
               <li key={c.id}>
-                <Link
-                  href={`/cuentas/${c.id}`}
+                <LinkCuenta
+                  id={c.id}
                   target="_blank"
                   className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
                   data-testid={`eliminar-cuenta-${c.id}`}
                 >
                   {c.nombre}
                   <ExternalLink className="size-3.5" />
-                </Link>
+                </LinkCuenta>
               </li>
             ))}
           </ul>
@@ -221,5 +223,27 @@ export function EliminarFlujo({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/**
+ * Link a una cuenta solo con Cuentas.lectura; sin ese permiso, el nombre como
+ * texto (sin estilo de link ni el ícono de pestaña nueva).
+ */
+export function LinkCuenta({
+  id,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof Link>, "href"> & { id: string }) {
+  if (puedeModulo("Cuentas", "lectura")) {
+    return (
+      <Link href={`/cuentas/${id}`} className={className} {...props}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <span className={cn(className, "text-foreground! no-underline! hover:bg-transparent! [&>svg]:hidden")}>{children}</span>
   );
 }

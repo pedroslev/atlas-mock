@@ -15,6 +15,7 @@ import { TIPOS_CUENTA } from "@/components/cuentas/tipos";
 import { useT } from "@/lib/i18n";
 import { cuentas, type Cuenta } from "@/lib/mock-data";
 import { useWorkflows } from "@/lib/mock-workflows";
+import { puedeModulo } from "@/lib/mock-claves-api";
 
 // El ADM gestiona telefonía SIP, chat y videollamada; WhatsApp, SMS y Email
 // siguen fuera de alcance por ahora.
@@ -80,6 +81,8 @@ export default function CuentasPage() {
         accessorFn: (c) => flujos.find((f) => f.id === c.workflowId)?.nombre ?? "",
         Cell: ({ row }) => {
           const flujo = flujos.find((f) => f.id === row.original.workflowId);
+          // Link solo con Flujos.lectura; si no, el nombre como texto.
+          if (flujo && !puedeModulo("Flujos", "lectura")) return <span>{flujo.nombre}</span>;
           return flujo ? (
             <Link href={`/flujos/${flujo.id}`} className="hover:underline" data-testid={`cuenta-${row.original.id}-flujo`}>
               {flujo.nombre}

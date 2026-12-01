@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/i18n";
+import { puedeModulo } from "@/lib/mock-claves-api";
 import { publicada, useWorkflows, type CanalWorkflow } from "@/lib/mock-workflows";
 
 // Workflow elegido en la cuenta. Es un store mínimo (como estado-conexiones)
@@ -99,8 +100,9 @@ export function WorkflowCuenta({
               ))}
             </SelectContent>
           </Select>
-          {/* El ojo abre el editor del flujo en otra pestaña, con la versión
-              publicada en solo lectura. */}
+          {/* El ojo (Flujos.lectura) abre el editor del flujo en otra pestaña, con la
+              versión publicada en solo lectura. */}
+          {puedeModulo("Flujos", "lectura") && (
           <ActionTooltip label={t("cuentas.workflow.ver")}>
             {actual ? (
               <Button variant="outline" size="icon" asChild aria-label={t("cuentas.workflow.ver")} data-testid="cuenta-flujo-ver">
@@ -114,12 +116,16 @@ export function WorkflowCuenta({
               </Button>
             )}
           </ActionTooltip>
+          )}
+          {/* «Crear flujo» solo con Flujos.escritura. */}
+          {puedeModulo("Flujos", "escritura") && (
           <Button variant="link" asChild data-testid="cuenta-flujo-crear">
             <Link href={`/flujos/nuevo?canal=${canal}`} target="_blank" rel="noopener">
               {t("cuentas.workflow.crear")}
               <ExternalLink />
             </Link>
           </Button>
+          )}
         </div>
         {requerido && !elegido && (
           <p className="text-xs text-destructive" data-testid="cuenta-flujo-requerido">

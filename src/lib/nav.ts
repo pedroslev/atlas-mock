@@ -17,14 +17,19 @@ import {
   Sparkles,
   Workflow,
 } from "lucide-react";
-import { puedeClaves, puedeConectarIa } from "@/lib/mock-claves-api";
+import { puedeClaves, puedeConectarIa, puedeModulo } from "@/lib/mock-claves-api";
 
 export type NavItem = {
   href: string;
   /** Clave de traducción del rótulo (ver src/lib/i18n/dict/common.ts). */
   labelKey: string;
   icon: LucideIcon;
+  /** Si el ítem depende de un permiso: se muestra solo si lo tiene. */
+  visible?: () => boolean;
 };
+
+/** El ítem del menú (y del buscador) se ve si no pide permiso o si lo tiene. */
+export const navItemVisible = (item: NavItem) => item.visible?.() ?? true;
 
 // Orden por frecuencia de uso — igual al contrato de fronted/README.md,
 // con Proyectos antes que Campañas porque las campañas dependen del proyecto.
@@ -43,7 +48,8 @@ export const navItems: NavItem[] = [
   { href: "/cuentas", labelKey: "common.nav.cuentas", icon: Landmark },
   // Workflows: catálogo propio del tenant (análisis «Workflows como catálogo
   // propio»). Cada cuenta elige uno publicado de su canal.
-  { href: "/flujos", labelKey: "common.nav.workflows", icon: Workflow },
+  // Solo con Flujos.lectura (menú y buscador).
+  { href: "/flujos", labelKey: "common.nav.workflows", icon: Workflow, visible: () => puedeModulo("Flujos", "lectura") },
   { href: "/clasificaciones", labelKey: "common.nav.clasificaciones", icon: Tags },
   { href: "/marcadores", labelKey: "common.nav.marcas", icon: Bookmark },
   // Plantillas de mensajes (ATLAS-1191): catálogo + grupos, como Marcas.
