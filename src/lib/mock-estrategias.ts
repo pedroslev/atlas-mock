@@ -14,6 +14,7 @@
 
 import type { Workflow } from "@/lib/mock-data";
 import type { Condicion } from "@/lib/filtro-clientes";
+import { leerWorkflows, publicada } from "@/lib/mock-workflows";
 
 // Blaster: el discador llama y, al atender, corre un flujo que termina sin
 // agente (reproduce audios, junta datos). Por eso exige un flujo propio.
@@ -50,46 +51,14 @@ export type Flujo = {
  * defecto de la campaña (Tomás, 2026-11-18, a validar con Pedro). */
 export type AlAtenderPaso = "agente" | string;
 
-// Grafo mínimo inicio → [audio] → [juntar dato] → [derivar].
-function grafo(pasos: Array<"play" | "collect">, derivarA?: string): Workflow {
-  const tipos = [...pasos, ...(derivarA ? (["derivacion"] as const) : [])];
-  const nodes: Workflow["nodes"] = [
-    { id: "inicio", type: "inicio", position: { x: 40, y: 120 } },
-    ...tipos.map((type, i) => ({
-      id: `n${i + 1}`,
-      type,
-      position: { x: 300 + i * 260, y: 120 },
-      ...(type === "derivacion" ? { campaniaId: derivarA } : {}),
-    })),
-  ];
-  const edges = nodes.slice(1).map((n, i) => ({
-    id: `e${i}`,
-    source: nodes[i].id,
-    target: n.id,
-  }));
-  return { nodes, edges };
+// Los flujos salen del catálogo de workflows del tenant (/workflows, ver
+// mock-workflows.ts): un solo catálogo. Las llamadas salientes usan los de
+// canal `sipcall` con versión publicada.
+export function flujos(): Flujo[] {
+  return leerWorkflows()
+    .filter((w) => w.canal === "sipcall" && publicada(w))
+    .map((w) => ({ id: w.id, nombre: w.nombre, descripcion: w.descripcion, workflow: publicada(w)!.workflow }));
 }
-
-export const flujos: Flujo[] = [
-  {
-    id: "flujo-aviso-deuda",
-    nombre: "Aviso de deuda",
-    descripcion: "Audio corto avisando el motivo del llamado y derivación a Cobranzas.",
-    workflow: grafo(["play"], "camp-1"),
-  },
-  {
-    id: "flujo-ultimo-aviso",
-    nombre: "Último aviso de deuda",
-    descripcion: "Audio de último aviso, pregunta si puede pagar hoy y deriva a Cobranzas.",
-    workflow: grafo(["play", "collect"], "camp-1"),
-  },
-  {
-    id: "flujo-recordatorio-turno",
-    nombre: "Recordatorio de turno (blaster)",
-    descripcion: "Reproduce el recordatorio y junta la confirmación. Sin agente.",
-    workflow: grafo(["play", "collect"]),
-  },
-];
 
 export type Accion =
   | "reintentar"
