@@ -58,7 +58,7 @@ const CAPACIDAD_DE_TIPO: Record<TipoCuentaWidget, CapacidadClaveApi> = {
 };
 
 type PosicionWidget = "bottom-right" | "bottom-left";
-type IdiomaWidget = "es" | "en" | "pt";
+type IdiomaWidget = "es" | "en" | "pt" | "ca";
 
 /** Parámetros del widget. Cada uno es un atributo `data-*` del <script>. */
 type ConfigWidget = {
@@ -232,7 +232,7 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
   return (
     // Alto fijo solo con configuración y vista previa; el aviso sin clave va compacto.
     <DialogContent
-      className={cn("flex max-h-[90vh] flex-col sm:max-w-6xl", clavesUsables.length > 0 && "h-[90vh]")}
+      className={cn("flex max-h-[90vh] flex-col sm:max-w-6xl", puedeClaves("ver") && clavesUsables.length > 0 && "h-[90vh]")}
       data-testid="copiar-widget-dialog"
     >
       <DialogHeader>
@@ -240,7 +240,13 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
         <DialogDescription>{t("cuentas.widget.descripcion")}</DialogDescription>
       </DialogHeader>
 
-      {clavesUsables.length === 0 ? (
+      {!puedeClaves("ver") ? (
+        // Sin permiso para ver claves no hay de dónde elegir la pública:
+        // la acción pide solo lectura de Cuentas, así que el aviso va acá.
+        <p className="rounded-lg border border-dashed p-6 text-sm" data-testid="widget-sin-permiso-ver-claves">
+          {t("cuentas.widget.sinPermisoVerClaves")}
+        </p>
+      ) : clavesUsables.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-6 text-sm" data-testid="widget-sin-clave">
           <p>{t("cuentas.widget.sinClave", { capacidad: CAPACIDAD_DE_TIPO[tipo] })}</p>
           {/* Lleva al alta de claves solo con permiso de crear (como «Nueva
@@ -343,6 +349,7 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
                       <SelectItem value="es">Español</SelectItem>
                       <SelectItem value="en">English</SelectItem>
                       <SelectItem value="pt">Português</SelectItem>
+                      <SelectItem value="ca">Català</SelectItem>
                     </SelectContent>
                   </Select>
                 </Campo>
@@ -384,7 +391,7 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
       )}
 
       <DialogFooter>
-        {clave && (
+        {clave && puedeClaves("ver") && (
           <Button onClick={copiar} data-testid="widget-copiar">
             {copiado ? <Check /> : <Copy />}
             {t(copiado ? "cuentas.widget.copiado" : "cuentas.widget.copiar")}

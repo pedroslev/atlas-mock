@@ -11,6 +11,7 @@ export const cuentas: NamespaceDict = {
     "widget.descripcion": "Ajustá cómo se ve y copiá el script para pegarlo en el HTML del sitio. Cada parámetro se puede seguir cambiando en el script.",
     "widget.sinClave": "Para usar el widget hace falta una clave pública vigente con la capacidad «{capacidad}».",
     "widget.crearClave": "Crear clave",
+    "widget.sinPermisoVerClaves": "Para copiar el widget hace falta ver las claves de acceso API. Pedile ese permiso a tu Administrador.",
     "widget.sinPermisoClave": "No tenés permiso para crear claves: pedile una a tu Administrador.",
     "widget.clave": "Clave pública",
     "widget.claveAyuda": "Solo aparecen claves vigentes con la capacidad de este canal. Para limitar en qué sitios funciona el widget, cargá sus dominios en la clave.",
