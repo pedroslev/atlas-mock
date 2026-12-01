@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -197,8 +198,14 @@ export function EliminarFlujo({
           <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
             {cuentas.map((c) => (
               <li key={c.id}>
-                <Link href={`/cuentas/${c.id}`} target="_blank" className="hover:underline">
+                <Link
+                  href={`/cuentas/${c.id}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+                  data-testid={`eliminar-cuenta-${c.id}`}
+                >
                   {c.nombre}
+                  <ExternalLink className="size-3.5" />
                 </Link>
               </li>
             ))}

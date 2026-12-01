@@ -145,23 +145,27 @@ export default function FlujoPage() {
   // borrador propio, se previsualiza contra la publicada y el borrador se crea
   // al aplicar.
   const destino = merge?.tipo === "publicada" ? propio : ultimoPropio;
-  const calculo =
-    merge &&
-    mergear(
-      destino?.base ?? vigente?.workflow ?? flujoVacio(),
-      destino?.workflow ?? vigente?.workflow ?? flujoVacio(),
-      merge.tipo === "publicada" ? (vigente?.workflow ?? flujoVacio()) : merge.origen.workflow,
-      elecciones,
+  const calcular = (m: Merge, el: Record<string, Lado>) => {
+    const d = m.tipo === "publicada" ? propio : ultimoPropio;
+    return mergear(
+      d?.base ?? vigente?.workflow ?? flujoVacio(),
+      d?.workflow ?? vigente?.workflow ?? flujoVacio(),
+      m.tipo === "publicada" ? (vigente?.workflow ?? flujoVacio()) : m.origen.workflow,
+      el,
     );
+  };
+  const calculo = merge && calcular(merge, elecciones);
   const pendientes = calculo ? calculo.conflictos.filter((c) => !elecciones[c.nodoId]).length : 0;
   const otroLado =
     merge?.tipo === "borrador"
       ? nombreUsuario(merge.origen.duenoId)
       : t("workflows.conflictos.publicada", { usuario: vigente ? nombreUsuario(vigente.publicadaPor) : "" });
 
+  // Al entrar al merge, el lienzo se centra en el primer conflicto.
   function empezarMerge(m: Merge) {
     setElecciones({});
-    setEnfoque(undefined);
+    const primero = calcular(m, {}).conflictos[0]?.nodoId;
+    setEnfoque(primero ? { id: primero } : undefined);
     setMerge(m);
     setPanelAbierto(true);
   }
@@ -197,8 +201,9 @@ export default function FlujoPage() {
   const editable = !!propio && !merge;
 
   // Texto del encabezado: qué se está viendo.
-  const viendo =
-    vista.tipo === "borrador"
+  const viendo = merge
+    ? t(merge.tipo === "publicada" ? "workflows.viendo.traer" : "workflows.viendo.merge")
+    : vista.tipo === "borrador"
       ? propio
         ? t("workflows.viendo.tuBorrador", { hora: hora(propio.editadoEl) })
         : t("workflows.viendo.ajeno", { usuario: nombreUsuario(vista.b.duenoId) })
@@ -235,21 +240,24 @@ export default function FlujoPage() {
 
   // Barra fina arriba del lienzo: una sola a la vez, según lo que pasa.
   let barra: React.ReactNode = null;
+  const textoMerge = !merge
+    ? ""
+    : merge.tipo === "borrador"
+      ? t("workflows.barra.merge", { nombre: merge.origen.nombre, usuario: otroLado })
+      : t("workflows.barra.traerMerge", {
+          n: vigente?.numero ?? 0,
+          usuario: vigente ? nombreUsuario(vigente.publicadaPor) : "",
+        });
   if (merge && calculo) {
     barra = (
       <BarraLienzo tono="merge" testid="barra-merge">
-        <span className="min-w-0 flex-1">
-          {merge.tipo === "borrador"
-            ? t("workflows.barra.merge", { nombre: merge.origen.nombre, usuario: otroLado })
-            : t("workflows.barra.traerMerge", {
-                n: vigente?.numero ?? 0,
-                usuario: vigente ? nombreUsuario(vigente.publicadaPor) : "",
-              })}
-          {" · "}
-          <strong>
-            {pendientes > 0 ? t("workflows.barra.pendientes", { n: pendientes }) : t("workflows.barra.sinPendientes")}
-          </strong>
+        {/* Un renglón: el texto se corta con «…» y se lee entero al pasar el mouse. */}
+        <span className="min-w-0 flex-1 truncate" title={textoMerge}>
+          {textoMerge}
         </span>
+        <strong className="shrink-0 whitespace-nowrap">
+          {pendientes > 0 ? t("workflows.barra.pendientes", { n: pendientes }) : t("workflows.barra.sinPendientes")}
+        </strong>
         <Button size="sm" variant="ghost" onClick={() => setMerge(null)} data-testid="merge-cancelar">
           {t("common.acciones.cancelar")}
         </Button>
@@ -350,7 +358,8 @@ export default function FlujoPage() {
             </div>
           ) : (
             <>
-              <h1 className="truncate text-base font-semibold" title={wf.nombre}>
+              {/* El nombre se corta último: antes se achica «qué estás viendo». */}
+              <h1 className="max-w-xs shrink-0 truncate text-base font-semibold" title={wf.nombre}>
                 {wf.nombre}
               </h1>
               <ActionTooltip label={t("workflows.renombrar.titulo")}>
@@ -570,7 +579,7 @@ function BarraLienzo({
     <div
       data-testid={testid}
       className={cn(
-        "flex flex-wrap items-center gap-2 border-b px-3 py-1.5 text-sm",
+        "flex min-h-11 items-center gap-2 border-b px-3 py-1.5 text-sm",
         tono === "info" && "bg-muted/60",
         tono === "aviso" && "bg-amber-100 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100",
         tono === "merge" && "bg-orange-100 text-orange-950 dark:bg-orange-950/40 dark:text-orange-100",

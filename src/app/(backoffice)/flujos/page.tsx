@@ -89,6 +89,8 @@ export default function WorkflowsPage() {
     () => [
       {
         accessorKey: "nombre",
+        // Anchos pensados para que todo entre a 1440 sin scroll horizontal.
+        size: 220,
         header: t("common.comunes.nombre"),
         Cell: ({ row }) => {
           const Icono = infoCanal(row.original.canal).icon;
@@ -102,6 +104,7 @@ export default function WorkflowsPage() {
       },
       {
         id: "canal",
+        size: 140,
         header: t("workflows.col.canal"),
         accessorFn: (wf) => t(infoCanal(wf.canal).tKey),
         filterVariant: "select",
@@ -109,6 +112,7 @@ export default function WorkflowsPage() {
       },
       {
         id: "estado",
+        size: 120,
         header: t("common.comunes.estado"),
         accessorFn: (wf) => (publicada(wf) ? "publicado" : "sin-publicar"),
         enableColumnFilter: false,
@@ -116,6 +120,7 @@ export default function WorkflowsPage() {
       },
       {
         id: "cuentas",
+        size: 220,
         header: t("workflows.col.cuentas"),
         accessorFn: (wf) => cuentasDe(wf.id).map((c) => c.nombre).join(", "),
         // Filtro por cuenta: muestra los workflows que usa la cuenta elegida.
@@ -126,6 +131,7 @@ export default function WorkflowsPage() {
       },
       {
         id: "ultimaPublicacion",
+        size: 150,
         header: t("workflows.col.ultimaPublicacion"),
         accessorFn: (wf) => publicada(wf)?.publicadaEl ?? "",
         enableColumnFilter: false,
@@ -143,6 +149,7 @@ export default function WorkflowsPage() {
       },
       {
         id: "creadoPor",
+        size: 140,
         header: t("workflows.col.creadoPor"),
         accessorFn: (wf) => nombreUsuario(wf.creadoPor),
         Cell: ({ cell }) => <span className="text-muted-foreground">{cell.getValue<string>()}</span>,

@@ -57,6 +57,10 @@ function Item({
   );
 }
 
+// Contenido de cada solapa: scroll propio, con lugar reservado para la barra de
+// scroll y aire a la derecha para que nada toque el borde.
+const CONTENIDO = "min-h-0 flex-1 overflow-y-auto py-2 pr-3 pl-2 [scrollbar-gutter:stable]";
+
 export type Seleccion = { tipo: "version"; numero: number } | { tipo: "borrador"; id: string } | null;
 
 export function PanelFlujo({
@@ -105,7 +109,7 @@ export function PanelFlujo({
       </div>
 
       {/* Versiones: la más nueva arriba; click muestra esa versión en el lienzo. */}
-      <TabsContent value="versiones" className="min-h-0 flex-1 overflow-y-auto p-2">
+      <TabsContent value="versiones" className={CONTENIDO}>
         {wf.versiones.length === 0 ? (
           <p className="p-2 text-sm text-muted-foreground">{t("workflows.publicada.ninguna")}</p>
         ) : (
@@ -137,7 +141,12 @@ export function PanelFlujo({
                   <span className="text-xs text-muted-foreground">
                     {t("workflows.panel.por", { usuario: nombreUsuario(v.publicadaPor), fecha: fechaCorta(v.publicadaEl) })}
                   </span>
-                  {v.descripcion && <span className="text-xs break-words">{v.descripcion}</span>}
+                  {/* Descripción de la versión: una línea; entera al pasar el mouse. */}
+                  {v.descripcion && (
+                    <span className="truncate text-xs" title={v.descripcion} data-testid={`version-${v.numero}-descripcion`}>
+                      {v.descripcion}
+                    </span>
+                  )}
                 </Item>
               ))}
             </ul>
@@ -147,7 +156,7 @@ export function PanelFlujo({
       </TabsContent>
 
       {/* Borradores: propios editables, ajenos en solo lectura. */}
-      <TabsContent value="borradores" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
+      <TabsContent value="borradores" className={cn(CONTENIDO, "flex flex-col gap-2")}>
         <Button variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
           <Plus />
           {t("workflows.borradores.nuevo")}
@@ -202,7 +211,7 @@ export function PanelFlujo({
       </TabsContent>
 
       {/* Cuentas que usan el flujo: publicar cambia lo que atienden todas. */}
-      <TabsContent value="cuentas" className="min-h-0 flex-1 overflow-y-auto p-2">
+      <TabsContent value="cuentas" className={CONTENIDO}>
         <p className="p-2 text-sm text-muted-foreground">{t("workflows.cuentas.descripcion")}</p>
         {cuentas.length === 0 ? (
           <p className="p-2 text-sm text-muted-foreground">{t("workflows.sinCuentas")}</p>
@@ -253,7 +262,7 @@ export function PanelMerge({
   const cuenta = (m: MarcaMerge) => Object.values(marcas).filter((x) => x === m).length;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3" data-testid="panel-merge">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-3 pr-4 pl-3 [scrollbar-gutter:stable]" data-testid="panel-merge">
       <h2 className="text-sm font-semibold">{t("workflows.merge.titulo")}</h2>
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
         <Badge className="bg-green-600/15 text-green-700 dark:text-green-400">{t("workflows.merge.nuevos", { n: cuenta("N") })}</Badge>
