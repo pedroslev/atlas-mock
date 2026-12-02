@@ -905,14 +905,15 @@ const clasificacionesSistema: Clasificacion[] = [
     },
   },
   // ATLAS-1444: no viene de un corte telefónico (no tiene código Q.850): la
-  // asigna Atlas antes de llamar, así que se muestra siempre.
+  // asigna Atlas antes de llamar, así que se muestra siempre. A diferencia del
+  // resto con «Dejar este medio», no marca el número como inválido en la ficha.
   {
     id: "sys-lista-exclusion",
     efecto: "Dejar este medio",
     nombre: "Contacto en lista de exclusión",
     tipo: "No efectivo",
     sistema: {
-      explicacion: "Está en la lista de exclusión de la campaña: no se lo contacta.",
+      explicacion: "Está en la lista de exclusión de la campaña: no se lo contacta desde esa campaña. No marca el número como inválido en la ficha del cliente.",
     },
   },
 ];

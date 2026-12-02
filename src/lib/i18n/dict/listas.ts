@@ -151,6 +151,12 @@ export const listas: NamespaceDict = {
       "{n} contactos no son válidos y no se van a importar. Descargalos para corregirlos y volver a importarlos.",
     "imp.noValidosAvisoQuitar":
       "{n} contactos no son válidos y no se van a quitar. Descargalos para corregirlos y volver a cargarlos.",
+    "imp.noValidosAvisoImportarUno":
+      "1 contacto no es válido y no se va a importar. Descargalo para corregirlo y volver a importarlo.",
+    "imp.noValidosAvisoQuitarUno":
+      "1 contacto no es válido y no se va a quitar. Descargalo para corregirlo y volver a cargarlo.",
+    "tareas.mensaje": "Se quitaron {n} tareas pendientes de {k} campañas.",
+    "tareas.mensajeUna": "Se quitaron {n} tareas pendientes de 1 campaña.",
     "imp.motivo.canal": "El canal no se reconoce: tiene que ser Llamada, WhatsApp o Email.",
     "imp.motivo.sentido": "El sentido no se reconoce: tiene que ser Saliente, Entrante o Bidireccional.",
     "imp.res.tareas": "Tareas pendientes quitadas",
@@ -354,6 +360,12 @@ export const listas: NamespaceDict = {
       "{n} contacts are not valid and will not be imported. Download them to fix them and import them again.",
     "imp.noValidosAvisoQuitar":
       "{n} contacts are not valid and will not be removed. Download them to fix them and load them again.",
+    "imp.noValidosAvisoImportarUno":
+      "1 contact is not valid and will not be imported. Download it to fix it and import it again.",
+    "imp.noValidosAvisoQuitarUno":
+      "1 contact is not valid and will not be removed. Download it to fix it and load it again.",
+    "tareas.mensaje": "{n} pending tasks were removed from {k} campaigns.",
+    "tareas.mensajeUna": "{n} pending tasks were removed from 1 campaign.",
     "imp.motivo.canal": "Unknown channel: it must be Call, WhatsApp or Email.",
     "imp.motivo.sentido": "Unknown direction: it must be Outbound, Inbound or Both ways.",
     "imp.res.tareas": "Pending tasks removed",

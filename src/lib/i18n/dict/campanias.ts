@@ -74,6 +74,8 @@ export const campanias: NamespaceDict = {
     vacioFeriados: "No se encontró ningún grupo de feriados.",
     verFeriados: "Ver fechas del grupo",
     listaExclusion: "Lista de exclusión",
+    avisoListaFlujos:
+      "Los flujos que derivan a esta campaña suman la salida obligatoria «En lista de exclusión»: conectala en cada cuenta. Mientras no esté conectada, las llamadas de quienes están en la lista como Entrante o Bidireccional terminan en esa salida.",
     buscarListaExclusion: "Buscar lista de exclusión...",
     vacioListaExclusion: "No se encontró ninguna lista de exclusión.",
     verContactos: "Ver contactos de la lista",
@@ -334,6 +336,8 @@ export const campanias: NamespaceDict = {
     vacioFeriados: "No holiday groups found.",
     verFeriados: "View the group's dates",
     listaExclusion: "Exclusion list",
+    avisoListaFlujos:
+      "Flows that route to this campaign get the required «In exclusion list» exit: connect it in each account. Until it is connected, calls from people on the list as Inbound or Both ways end at that exit.",
     buscarListaExclusion: "Search exclusion list...",
     vacioListaExclusion: "No exclusion lists found.",
     verContactos: "View the list's contacts",

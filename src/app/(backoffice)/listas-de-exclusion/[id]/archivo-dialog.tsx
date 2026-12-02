@@ -499,9 +499,10 @@ export function ArchivoDialog({
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
                   <span className="flex flex-1 items-start gap-2">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
-                    {t(modo === "importar" ? "listas.imp.noValidosAvisoImportar" : "listas.imp.noValidosAvisoQuitar", {
-                      n: cuenta.invalido,
-                    })}
+                    {t(
+                      "listas.imp.noValidosAviso" + (modo === "importar" ? "Importar" : "Quitar") + (cuenta.invalido === 1 ? "Uno" : ""),
+                      { n: cuenta.invalido }
+                    )}
                   </span>
                   <Button variant="outline" size="sm" onClick={descargarNoValidos}>
                     <Download />

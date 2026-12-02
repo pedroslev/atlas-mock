@@ -89,7 +89,9 @@ export function ContactosExcluidos({
   // MOCK: se pasa por sessionStorage. REAL: lo devuelve el servicio al guardar.
   useEffect(() => {
     const alConfirmar = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("a[data-guarda-cambios]")) return;
+      const boton = (e.target as HTMLElement).closest("a[data-guarda-cambios]");
+      // Bloqueado (nombre vacío o repetido): no guarda, no hay aviso.
+      if (!boton || boton.getAttribute("aria-disabled") === "true") return;
       const tareas = tareasQuitadas(guardados, contactos, campanias);
       try {
         if (tareas > 0) sessionStorage.setItem(AVISO_TAREAS, JSON.stringify({ lista: listaNombre, tareas, campanias }));
@@ -358,6 +360,12 @@ export function ContactosExcluidos({
               data-guarda-cambios
               onClick={() => {
                 const accion = pendiente;
+                // Guardar puede sacar tareas de las campañas: se avisa en la tarjeta.
+                const tareas = tareasQuitadas(guardados, contactos, campanias);
+                if (tareas > 0)
+                  setMensaje(
+                    t(campanias === 1 ? "listas.tareas.mensajeUna" : "listas.tareas.mensaje", { n: tareas, k: campanias })
+                  );
                 setGuardados(contactos);
                 setPendiente(null);
                 if (accion) abrir(accion);

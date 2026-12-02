@@ -215,6 +215,10 @@ export function CampaniaHerencia({
               </Button>
             </ActionTooltip>
           </div>
+          {/* ATLAS-1444: asignar otra lista suma la salida obligatoria en los flujos. */}
+          {listaExclusionId && listaExclusionId !== initialListaExclusionId && (
+            <span className="text-xs text-warning">{t("campanias.avisoListaFlujos")}</span>
+          )}
         </div>
       </div>
 

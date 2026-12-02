@@ -46,7 +46,9 @@ import {
 // value vacío).
 const NINGUNA = "ninguna";
 
-const tipificaciones = clasificaciones.filter((c) => c.sistema);
+// «Contacto en lista de exclusión» la asigna Atlas antes de llamar: no viene de
+// un corte, así que no se vincula a un código (ATLAS-1444).
+const tipificaciones = clasificaciones.filter((c) => c.sistema && c.id !== "sys-lista-exclusion");
 
 // Solapa "Causas de corte" de Telefonía (propuesta 2026-10-16, a validar con
 // Pedro): qué tipificación de sistema le corresponde a cada código Q.850 que

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
 import {
@@ -82,6 +83,10 @@ export function ProyectoHerencia({
     },
   ];
 
+  // ATLAS-1444: asignar otra lista suma la salida obligatoria en los flujos que
+  // derivan a las campañas que la heredan.
+  const [listaCambiada, setListaCambiada] = useState(false);
+
   return (
     <Card>
       <CardHeader>
@@ -95,10 +100,18 @@ export function ProyectoHerencia({
               id={campo.id}
               items={campo.items}
               defaultValue={campo.inicial}
+              onChange={
+                campo.id === "lista-exclusion"
+                  ? (v) => setListaCambiada(!!v && v !== campo.inicial)
+                  : undefined
+              }
               placeholder={t("proyectos.herencia.sinAsignar")}
               searchPlaceholder={campo.buscar}
               emptyLabel={campo.vacio}
             />
+            {campo.id === "lista-exclusion" && listaCambiada && (
+              <span className="text-xs text-warning">{t("campanias.avisoListaFlujos")}</span>
+            )}
           </div>
         ))}
       </CardContent>

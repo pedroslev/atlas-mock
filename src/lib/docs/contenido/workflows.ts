@@ -818,7 +818,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "In exclusion list — Shown on phone accounts when the chosen campaign has an exclusion list (its own or the project's). If the caller is in that list, with channel Call and direction Inbound or Both ways, the interaction is not routed and continues here. Unconnected, it is routed as usual.",
+              "In exclusion list — Shown on phone accounts when the chosen campaign has an exclusion list (its own or the project's). If the caller is in that list, with channel Call and direction Inbound or Both ways, the interaction is not routed and continues here. It is required: if left unconnected, the node is flagged as unconnected on confirm.",
               "Out of hours — If the campaign is closed or it is a holiday, the interaction is not routed and continues here, for example to another on-call campaign. Unconnected, no diversion is applied. If the caller is also in the exclusion list, «In exclusion list» wins."
             ]
           }
