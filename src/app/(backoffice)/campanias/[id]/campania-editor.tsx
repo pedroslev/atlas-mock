@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { UserMinus, UserPlus } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { CampoUnico } from "@/components/layout/campos-unicos";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,10 +87,13 @@ export function CampaniaEditor({
   campania,
   nombreProyecto,
   nombresExistentes,
+  tab,
 }: {
   campania: Campania;
   nombreProyecto?: string;
   nombresExistentes: string[];
+  /** Valor de ?tab= que la page lee de searchParams. */
+  tab?: string;
 }) {
   const t = useT();
   // campaigns.parameters, levantado acá (no en cada solapa) porque
@@ -99,7 +101,7 @@ export function CampaniaEditor({
   // habilitado — ver ADR-BD-002 / parametrizacion-propuesta.md.
   const [parametros, setParametros] = useState<CampaniaParametros>(campania.parametros);
   // "Asignar usuarios" del listado de campañas abre directamente esta solapa.
-  const solapa = useSearchParams().get("tab") === "usuarios" ? "usuarios" : "general";
+  const solapa = tab === "usuarios" ? "usuarios" : "general";
 
   return (
     <Tabs defaultValue={solapa}>

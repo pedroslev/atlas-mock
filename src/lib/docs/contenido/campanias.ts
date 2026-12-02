@@ -267,16 +267,16 @@ export const contenido: ContenidoPagina = {
             items: [
               "Permitir espera (hold) — Permite poner la interacción en espera. Aplica a Telefonía y Videollamada/Audio. Por defecto: activado.",
               "Permitir cortar llamada — Permite cortar la llamada en curso. Aplica a Telefonía y Videollamada/Audio. Por defecto: activado.",
-              "Permitir agregar bookmark — Permite agregar un bookmark durante la llamada. Aplica a todos los canales (llamadas, chat, etc.). Por defecto: activado.",
+              "Permitir agregar marca — Permite agregar una marca durante la llamada. Aplica a todos los canales (llamadas, chat, etc.). Por defecto: activado.",
               "Permitir silenciar (mute) — Permite usar el botón de silenciar durante la llamada. Aplica a Telefonía y Videollamada/Audio. Por defecto: activado.",
-              "Permitir tipificar — Permite que el agente cargue un resultado de gestión en la interacción. Aplica a todos los canales. Por defecto: activado.",
-              "Obligar tipificación — Obliga a cargar un resultado de gestión antes de salir del «ACW» (el tiempo de trabajo posterior a la llamada, cuando el agente cierra su gestión). Aplica a todos los canales. Por defecto: desactivado.",
+              "Permitir clasificar — Permite que el agente cargue un resultado de gestión en la interacción. Aplica a todos los canales. Por defecto: activado.",
+              "Obligar clasificación — Obliga a cargar un resultado de gestión antes de salir del «ACW» (el tiempo de trabajo posterior a la llamada, cuando el agente cierra su gestión). Aplica a todos los canales. Por defecto: desactivado.",
             ],
           },
           {
             tipo: "nota",
             texto:
-              "«Obligar tipificación» depende de «Permitir tipificar»: si apagás «Permitir tipificar», «Obligar tipificación» queda apagado y deshabilitado, y su texto explica «Deshabilitado porque esta campaña no permite tipificar (Controles del agente → Permitir tipificar).». Tiene sentido: no se puede obligar a hacer algo que no está permitido.",
+              "«Obligar clasificación» depende de «Permitir clasificar»: si apagás «Permitir clasificar», «Obligar clasificación» queda apagado y deshabilitado, y su texto explica «Deshabilitado porque esta campaña no permite clasificar (Controles del agente → Permitir clasificar).». Tiene sentido: no se puede obligar a hacer algo que no está permitido.",
           },
         ],
       },
@@ -319,7 +319,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "La conversación — No se elige: si se graba algo, siempre se graba la conversación. Se muestra con un tilde cuando hay algo para grabar y con «No» cuando no.",
               "La espera — Sigue grabando mientras la llamada está en espera (hold). Por defecto: activado.",
-              "El trabajo posterior — Graba el tiempo posterior a la llamada, mientras el agente tipifica la gestión (ACW). Por defecto: activado.",
+              "El trabajo posterior — Graba el tiempo posterior a la llamada, mientras el agente clasifica la gestión (ACW). Por defecto: activado.",
             ],
           },
           {
@@ -372,7 +372,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Nombre — Cómo identificás la URL en la lista, por ejemplo «Ficha del cliente». Texto libre.",
-              "URL — La dirección, con el formato «https://…». Admite variables como {{userid}} o {{iditeraccion}}, que se reemplazan por datos de la interacción (la pantalla las indica como «a definir»).",
+              "URL — La dirección, con el formato «https://…». Admite variables del asesor, la interacción, la campaña y el cliente, como {{asesor.id}} o {{interaccion.id}}: al escribir {{ se despliega la lista.",
               "Modo de apertura — «Dentro de Hermes» (la página se muestra dentro de la pantalla del agente) o «Pestaña nueva» (se abre en otra pestaña del navegador). Una URL nueva arranca en «Dentro de Hermes».",
               "Momento de apertura — «Al inicio de la interacción», «Al finalizar la interacción» o «Manual». Una URL nueva arranca en «Manual».",
             ],
@@ -545,7 +545,7 @@ export const contenido: ContenidoPagina = {
               "Cargá los horarios en el proyecto — Así todas sus campañas los heredan. Personalizá en una campaña solo cuando de verdad difiera.",
               "Un campo vacío no es un error — Quiere decir que la campaña hereda del proyecto.",
               "No encontrás una cuenta saliente — Revisá que sea de telefonía y de uso saliente o ambas.",
-              "«Obligar tipificación» está deshabilitado — Activá antes «Permitir tipificar».",
+              "«Obligar clasificación» está deshabilitado — Activá antes «Permitir clasificar».",
               "«La espera» de la grabación está deshabilitada — Activá audio o pantalla y asegurate de que «Permitir espera (hold)» esté activo en «Controles del agente».",
               "Una URL no se abre sola — Revisá que su «Momento de apertura» no sea «Manual».",
               "No podés eliminar un proyecto — Todavía tiene campañas: eliminalas primero.",
@@ -588,9 +588,9 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "Project — Every campaign belongs to one. It inherits business hours, classification group, mark group, template group, holiday group and exclusion list from it.",
+              "Project — Every campaign belongs to one. It inherits business hours, classification group, bookmark group, template group, holiday group and exclusion list from it.",
               "Accounts — A campaign can have outbound accounts associated: the lines calls are made from. See «Outbound accounts» below and the «Accounts» documentation.",
-              "Classifications, Marks, Holidays and Exclusion lists — The campaign picks groups or lists that already exist in those sections. From here they are only assigned and viewed; their content is edited in each section.",
+              "Classifications, Bookmarks, Holidays and Exclusion lists — The campaign picks groups or lists that already exist in those sections. From here they are only assigned and viewed; their content is edited in each section.",
               "Users — The assigned agents are the ones who operate the campaign.",
               "Working groups — Recording is also configured in the working group, and the most restrictive of the two wins (see «Recording»).",
             ],
@@ -742,7 +742,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Classification group — The classifications (interaction outcomes) the agent can record. The eye («View the group's classifications») shows each classification with its type. It is edited in «Classifications».",
-              "Mark group — The marks the agent can add to the interaction. The eye («View the group's marks») shows each mark with its description, if it has one. It is edited in «Marks».",
+              "Bookmark group — The bookmarks the agent can add to the interaction. The eye («View the group's bookmarks») shows each bookmark with its description, if it has one. It is edited in «Bookmarks».",
               "Template group — The message templates the agent can use. The eye («View the group's templates») shows each template with its description and channels. It is edited in «Message templates».",
               "Holidays — The holiday group the campaign respects. The eye («View the group's dates») shows each date with its description. It is edited in «Holidays».",
               "Exclusion list — Contacts the campaign must not call. The eye («View the list's contacts») shows each contact with its type. It is edited in «Exclusion lists».",
@@ -752,8 +752,8 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "pasos",
             items: [
-              "Click the field: a list opens with a search box («Search classification group...», «Search mark group...», etc.).",
-              "Type to filter and choose an option. If nothing matches, the list says, for example, «No mark groups found.».",
+              "Click the field: a list opens with a search box («Search classification group...», «Search bookmark group...», etc.).",
+              "Type to filter and choose an option. If nothing matches, the list says, for example, «No bookmark groups found.».",
               "To go back to inheriting from the project, click the chosen option again: it is unchecked and the field is left empty.",
             ],
           },
@@ -928,7 +928,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Name — How you identify the URL in the list, for example «Customer record». Free text.",
-              "URL — The address, in the «https://…» format. It accepts variables such as {{userid}} or {{iditeraccion}}, which are replaced by data from the interaction (the screen marks them as «to be defined»).",
+              "URL — The address, in the «https://…» format. It accepts agent, interaction, campaign and customer variables, such as {{asesor.id}} or {{interaccion.id}}: typing {{ opens the list.",
               "Open mode — «Inside Hermes» (the page is shown inside the agent's screen) or «New tab» (it opens in another browser tab). A new URL starts as «Inside Hermes».",
               "Opening moment — «At interaction start», «At interaction end» or «Manual». A new URL starts as «Manual».",
             ],
@@ -985,7 +985,7 @@ export const contenido: ContenidoPagina = {
               "Description — Free multi-line text. Optional.",
               "Objective — Free multi-line text. Optional.",
               "Classification group — Optional. The project's campaigns use it unless they pick another. The selection fields work as described in «Inheritance: groups and lists».",
-              "Mark group, template group, holiday group and exclusion list — Optional. Same criterion.",
+              "Bookmark group, template group, holiday group and exclusion list — Optional. Same criterion.",
               "Business hours — See «Edit a project».",
             ],
           },
@@ -1020,7 +1020,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Classification group — Chosen from a searchable list («Search classification group...»). With no choice it reads «Unassigned». Clicking the chosen option again removes it.",
-              "Mark group, template group, holiday group and exclusion list — Same: each with its own search and «Unassigned».",
+              "Bookmark group, template group, holiday group and exclusion list — Same: each with its own search and «Unassigned».",
             ],
           },
           { tipo: "sub", texto: "Business hours" },
@@ -1082,7 +1082,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Membership — A campaign belongs to a single project, chosen when it is created.",
-              "Inheritance — Classification group, mark group, template group, holiday group, exclusion list and business hours are inherited from the project while the campaign does not define them.",
+              "Inheritance — Classification group, bookmark group, template group, holiday group, exclusion list and business hours are inherited from the project while the campaign does not define them.",
               "No copy — The campaign references groups and lists; if you edit a group in its section, the change reaches every campaign that uses it.",
               "Deleting a campaign — Confirmed before removal. While a project has campaigns, it cannot be deleted.",
               "Deleting a project — Final, and the history of all its campaigns is lost (see «Delete a project»).",

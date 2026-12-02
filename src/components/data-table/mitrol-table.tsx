@@ -436,11 +436,18 @@ export function MitrolTable<T extends MRT_RowData>({
 
 
   // Placeholder determinístico (mismo en server y primer render de cliente):
-  // reserva alto para evitar salto de layout y usa tokens, así se ve bien en
-  // light y dark hasta que la tabla real monta con el tema correcto.
+  // mide igual que la tabla real para que no haya salto al montar — mismo
+  // flex `1 1 0` con piso de 16rem que el Paper (muiTablePaperProps) y una
+  // barra de 52px como la top toolbar (muiTopToolbarProps). Usa tokens, así
+  // se ve bien en light y dark hasta que la tabla real monta con su tema.
   if (mode === "server") {
     return (
-      <div className="h-64 w-full animate-pulse rounded-xl bg-muted/40 ring-1 ring-foreground/10" />
+      <div
+        data-testid="mitrol-table-placeholder"
+        className="flex min-h-64 w-full flex-1 animate-pulse flex-col rounded-xl bg-muted/40 ring-1 ring-foreground/10"
+      >
+        <div className="h-[52px] shrink-0 border-b border-foreground/5" />
+      </div>
     );
   }
 

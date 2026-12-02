@@ -117,7 +117,13 @@ import {
 // lo recibe el cliente según el tipo de canal (chat y redes, email, SMS). Si
 // un dato falta, la variable queda visible tal cual: el asesor la completa.
 // Se carga solo al abrir el selector: el listado completo de emojis es pesado.
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
+// Mientras baja el chunk, un hueco del mismo tamaño con que se usa el
+// selector (width/height={300} abajo): el popover no cambia de tamaño al
+// aparecer la grilla de emojis.
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+  ssr: false,
+  loading: () => <div data-testid="emoji-picker-cargando" className="h-[300px] w-[300px]" />,
+});
 
 // Categorías del selector de emojis, en el orden en que se muestran; el
 // nombre visible sale del diccionario (idioma del aplicativo).
@@ -435,27 +441,26 @@ export function PlantillaEditor({
       clienteAdicional: [],
       campania: [],
       asesor: [],
+      interaccion: [],
     };
     for (const v of variablesVisiblesPara(usuarioActualId)) grupos[v.origen].push(v);
     return grupos;
   }, []);
 
-  // Autocompletado al escribir el prefijo del cliente: usa las mismas variables
-  // (ya filtradas por el permiso Ver) que "Insertar variable" ofrece en los
-  // grupos "Cliente ·". Una instancia para el mensaje y otra para el asunto.
-  const variablesCliente = useMemo(
-    () => [...porOrigen.clienteBasicos, ...porOrigen.clienteContacto, ...porOrigen.clienteAdicional],
-    [porOrigen]
-  );
+  // Autocompletado: las mismas variables (las de cliente, ya filtradas por el
+  // permiso Ver) que ofrece "Insertar variable", en el mismo orden. El prefijo
+  // del cliente muestra solo las de cliente; "{{", todas. Una instancia para
+  // el mensaje y otra para el asunto.
+  const variablesVisibles = useMemo(() => Object.values(porOrigen).flat(), [porOrigen]);
   const autoMensaje = useAutocompletadoVariables({
     setValor: setContenido,
-    variables: variablesCliente,
+    variables: variablesVisibles,
     // Que "Insertar variable" siga insertando donde quedó el cursor.
     alElegir: (cursor) => (cursorRef.current = { a: cursor, b: cursor }),
   });
   const autoAsunto = useAutocompletadoVariables({
     setValor: setAsunto,
-    variables: variablesCliente,
+    variables: variablesVisibles,
   });
 
   useCambiosDeValor("plantilla", {

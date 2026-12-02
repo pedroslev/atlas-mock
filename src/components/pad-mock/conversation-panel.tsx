@@ -117,7 +117,15 @@ export function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={hiloRef} onScroll={actualizarVivo} className="h-full overflow-y-auto p-4">
-        <MensajesChat mensajes={mensajes} escuchar />
+        <MensajesChat
+          mensajes={mensajes}
+          escuchar
+          onImagenCargada={() => {
+            // Si el asesor estaba en el vivo, una imagen que termina de cargar
+            // no lo saca de ahí: se vuelve a bajar al último mensaje.
+            if (!fueraDelVivo) hiloRef.current?.scrollTo({ top: hiloRef.current.scrollHeight });
+          }}
+        />
       </div>
 
       {fueraDelVivo && (
@@ -139,7 +147,13 @@ export function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
 // Se carga solo al abrir el selector: el listado completo de emojis es
 // pesado. Misma librería y configuración que el editor de plantillas de
 // Olimpo (ATLAS-1191), para que los dos selectores se vean igual.
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
+// Mientras baja el chunk, un hueco del mismo tamaño con que se usa el
+// selector (width/height={300} abajo): el popover no cambia de tamaño al
+// aparecer la grilla de emojis.
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+  ssr: false,
+  loading: () => <div data-testid="emoji-picker-cargando" className="h-[300px] w-[300px]" />,
+});
 
 // Categorías del selector de emojis, en el orden en que se muestran; el
 // nombre visible sale del diccionario (idioma del aplicativo).
@@ -1048,9 +1062,11 @@ export function ConversationPanel({
           <>
             <IconoEnCurso icono={Phone} activo={!enEspera} />
             <p className="text-sm">{t("padMock.llamadaInterna.enCursoCon", { nombre: nombreInterno ?? "" })}</p>
+            {/* min-w-[5ch]: el cronómetro centrado no cambia de ancho al pasar de
+                "9:59" a "10:00" (con tabular-nums y mono, 5ch alcanza para mm:ss). */}
             <span
               className={cn(
-                "font-mono text-2xl font-bold tabular-nums",
+                "min-w-[5ch] font-mono text-2xl font-bold tabular-nums",
                 enEspera ? "text-warning" : "text-foreground"
               )}
             >
@@ -1087,9 +1103,11 @@ export function ConversationPanel({
               ? t("padMock.conversationPanel.webcallEnCurso")
               : t("padMock.conversationPanel.llamadaEnCurso")}
       </p>
+      {/* min-w-[5ch]: el cronómetro centrado no cambia de ancho al pasar de
+          "9:59" a "10:00" (con tabular-nums y mono, 5ch alcanza para mm:ss). */}
       <span
         className={cn(
-          "font-mono text-2xl font-bold tabular-nums",
+          "min-w-[5ch] font-mono text-2xl font-bold tabular-nums",
           enEspera && !finalizada ? "text-warning" : "text-foreground"
         )}
       >

@@ -147,6 +147,9 @@ export type InteractionUrlEntry = {
   // ATLAS-1227: solo para "blank" — la pestaña se cierra al terminar la
   // interacción.
   closeOnEnd?: boolean;
+  // Hermes agrega el token del asesor al final de la URL (frame y blank) para
+  // que la aplicación opere el PAD con la SDK. Apagado por defecto.
+  sendAgentToken?: boolean;
 };
 
 export type CampaniaParametros = {
@@ -510,6 +513,9 @@ export type ShortcutButtonEntry = {
   nombre: string;
   url: string;
   openAs: ShortcutButtonOpenAs;
+  // Mismo tilde que en las URLs por interacción: Hermes agrega el token del
+  // asesor al final de la URL. Apagado por defecto.
+  sendAgentToken?: boolean;
 };
 
 export type GrupoTrabajo = {
@@ -630,7 +636,7 @@ export const campanias: Campania[] = [
         {
           id: "url-camp1-1",
           nombre: "Ficha del cliente",
-          url: "https://olimpo.bancosur.com/ficha-cliente?dni={{userid}}&interaccion={{iditeraccion}}",
+          url: "https://olimpo.bancosur.com/ficha-cliente?dni={{cliente.numero_identificacion}}&interaccion={{interaccion.id}}",
           openAs: "frame",
           mode: "start",
         },
@@ -674,7 +680,7 @@ export const campanias: Campania[] = [
         {
           id: "url-camp4-1",
           nombre: "Ticket relacionado",
-          url: "https://olimpo.bancosur.com/tickets?cliente={{userid}}",
+          url: "https://olimpo.bancosur.com/tickets?cliente={{cliente.id_externo}}",
           openAs: "blank",
           mode: "start",
         },

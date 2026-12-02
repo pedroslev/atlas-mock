@@ -27,7 +27,7 @@ export const grabacion: NamespaceDict = {
     "holdDesc": "Sigue grabando mientras la llamada está en espera (hold).",
     "acw": "El trabajo posterior",
     "acwDesc":
-      "Graba el tiempo posterior a la llamada, mientras el agente tipifica la gestión (ACW).",
+      "Graba el tiempo posterior a la llamada, mientras el agente clasifica la gestión (ACW).",
 
 
     "dependeHold":
@@ -39,6 +39,7 @@ export const grabacion: NamespaceDict = {
       "Entre la campaña y el grupo de trabajo gana lo más restrictivo: si la campaña tiene algo apagado, eso no se graba aunque acá esté encendido.",
   },
   en: {
+    "alcanceAudio": "Telephony, Webcall, Video call",
     "titulo": "Recording",
     "descCampania": "What gets recorded in this campaign, and at which moments.",
     "descGrupo":
@@ -71,6 +72,7 @@ export const grabacion: NamespaceDict = {
       "Between the campaign and the working group, the most restrictive one wins: if the campaign has something off, that isn't recorded even if it's on here.",
   },
   pt: {
+    "alcanceAudio": "Telefonia, Webcall, Videochamada",
     "titulo": "Gravação",
     "descCampania": "O que se grava nesta campanha, e em que momentos.",
     "descGrupo":
@@ -92,7 +94,7 @@ export const grabacion: NamespaceDict = {
     "holdDesc": "Continua gravando enquanto a chamada está em espera (hold).",
     "acw": "O trabalho posterior",
     "acwDesc":
-      "Grava o período posterior à chamada, enquanto o agente tipifica o atendimento (ACW).",
+      "Grava o período posterior à chamada, enquanto o agente classifica o atendimento (ACW).",
 
 
     "dependeHold":
@@ -104,6 +106,7 @@ export const grabacion: NamespaceDict = {
       "Entre a campanha e o grupo de trabalho vence o mais restritivo: se a campanha tiver algo desligado, isso não é gravado mesmo que aqui esteja ligado.",
   },
   ca: {
+    "alcanceAudio": "Telefonia, Webcall, Videotrucada",
     "titulo": "Gravació",
     "descCampania": "Què es grava en aquesta campanya, i en quins moments.",
     "descGrupo":
@@ -125,7 +128,7 @@ export const grabacion: NamespaceDict = {
     "holdDesc": "Continua gravant mentre la trucada està en espera (hold).",
     "acw": "La feina posterior",
     "acwDesc":
-      "Grava el temps posterior a la trucada, mentre l'agent tipifica la gestió (ACW).",
+      "Grava el temps posterior a la trucada, mentre l'agent classifica la gestió (ACW).",
 
 
     "dependeHold":

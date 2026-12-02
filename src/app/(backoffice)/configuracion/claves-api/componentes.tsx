@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, KeyRound, ShieldAlert, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { EtiquetaAlternada } from "@/components/layout/etiqueta-alternada";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,8 +67,14 @@ export function BotonCopiar({
       data-testid={testId}
     >
       {copiada ? <Check /> : <Copy />}
-      {!soloIcono &&
-        (copiada ? t("clavesApi.creada.copiada") : t("clavesApi.creada.copiar"))}
+      {/* Ancho fijo al pasar a "Copiada" (ver EtiquetaAlternada). */}
+      {!soloIcono && (
+        <EtiquetaAlternada
+          activa={copiada}
+          si={t("clavesApi.creada.copiada")}
+          no={t("clavesApi.creada.copiar")}
+        />
+      )}
     </Button>
   );
 }
@@ -171,9 +178,15 @@ export function DominiosPermitidos({
           {t("common.acciones.agregar")}
         </Button>
       </div>
-      {error && (
-        <p className="text-xs text-destructive">{t("clavesApi.dominios.invalido")}</p>
-      )}
+      {/* Línea reservada siempre (min-h-4 = una línea text-xs): el error de
+          dominio aparece y se va sin empujar la lista. */}
+      <p
+        data-testid="clave-api-dominio-error"
+        role={error ? "alert" : undefined}
+        className="min-h-4 text-xs text-destructive"
+      >
+        {error && t("clavesApi.dominios.invalido")}
+      </p>
       {dominios.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {dominios.map((d) => (

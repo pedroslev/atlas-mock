@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Send, X } from "lucide-react";
 import { TIPOS_CUENTA } from "@/components/cuentas/tipos";
+import { EtiquetaAlternada } from "@/components/layout/etiqueta-alternada";
 import {
   Dialog,
   DialogContent,
@@ -394,7 +395,12 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
         {clave && puedeClaves("ver") && (
           <Button onClick={copiar} data-testid="widget-copiar">
             {copiado ? <Check /> : <Copy />}
-            {t(copiado ? "cuentas.widget.copiado" : "cuentas.widget.copiar")}
+            {/* Ancho fijo al pasar a "Copiado" (ver EtiquetaAlternada). */}
+            <EtiquetaAlternada
+              activa={copiado}
+              si={t("cuentas.widget.copiado")}
+              no={t("cuentas.widget.copiar")}
+            />
           </Button>
         )}
       </DialogFooter>

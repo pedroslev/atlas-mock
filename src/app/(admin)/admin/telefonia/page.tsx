@@ -809,11 +809,15 @@ export default function TelefoniaPage() {
                 aria-invalid={numeroRepetido}
                 autoFocus
               />
-              {numeroRepetido && (
-                <span className="text-xs text-destructive">
-                  {t("admin.telefonia.numeros.numeroRepetido")}
-                </span>
-              )}
+              {/* Línea reservada siempre (min-h-4 = una línea text-xs): el
+                  aviso de número repetido no estira el diálogo al aparecer. */}
+              <span
+                data-testid="telefonia-numero-repetido"
+                role={numeroRepetido ? "alert" : undefined}
+                className="min-h-4 text-xs text-destructive"
+              >
+                {numeroRepetido && t("admin.telefonia.numeros.numeroRepetido")}
+              </span>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="on-direction">

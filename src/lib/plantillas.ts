@@ -52,7 +52,9 @@ export type OrigenVariable =
   | "clienteContacto"
   | "clienteAdicional"
   | "campania"
-  | "asesor";
+  | "asesor"
+  // Solo URLs de Hermes por interacción (variables-url.ts); las plantillas no la usan.
+  | "interaccion";
 
 export type VariablePlantilla = {
   clave: string;
@@ -128,8 +130,12 @@ export const usuarioActualId = agentes[0].id;
 /** Etiqueta visible de una variable: la de la ficha para el cliente, traducida para el resto. */
 export function nombreVariable(clave: string, t: (k: string) => string): string {
   const v = variablesPlantilla.find((x) => x.clave === clave);
-  if (!v) return clave;
-  return v.nombre ?? t(`plantillas.variable.${clave}`);
+  return v ? nombreDeVariable(v, t) : clave;
+}
+
+/** Igual que nombreVariable, para una variable que puede no estar en el catálogo de plantillas (URLs de Hermes). */
+export function nombreDeVariable(v: VariablePlantilla, t: (k: string) => string): string {
+  return v.nombre ?? t(`plantillas.variable.${v.clave}`);
 }
 const RE_ARCHIVO = /^\s*\[\[archivo:([^\]]+)\]\]\s*$/gm;
 

@@ -142,7 +142,7 @@ export const contenido: ContenidoPagina = {
               "Campaigns — Your campaigns, grouped by project.",
               "Customers — The customer base.",
               "Accounts — The accounts interactions come in and go out through, and the flow each one is handled with.",
-              "Classifications and Marks — How interactions are qualified.",
+              "Classifications and Bookmarks — How interactions are qualified.",
               "Holidays and Exclusion lists — Calendars and contact restrictions.",
               "Users, Groups and roles and Auxiliary states — Who operates, with which permissions and which states they can take.",
               "API access keys — The keys that let another system of your company, such as your website, connect."

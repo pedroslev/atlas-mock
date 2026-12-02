@@ -297,9 +297,11 @@ export function CenterColumn({
                 : interno
                   ? t("padMock.llamadaInterna.titulo")
                   : t("padMock.centerColumn.llamada")}
+            {/* min-w-[5ch]: la solapa no cambia de ancho al pasar de "—"
+                (sonando) a "0:00" ni de "9:59" a "10:00". */}
             <span
               className={cn(
-                "font-mono text-sm font-bold tabular-nums",
+                "min-w-[5ch] font-mono text-sm font-bold tabular-nums",
                 enEspera ? "text-warning" : "text-foreground"
               )}
             >
