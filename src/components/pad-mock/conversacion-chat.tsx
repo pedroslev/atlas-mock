@@ -69,10 +69,12 @@ function AdjuntoEnMensaje({
   adjunto,
   deAgente,
   onAbrir,
+  onImagenCargada,
 }: {
   adjunto: AdjuntoChat;
   deAgente: boolean;
   onAbrir: () => void;
+  onImagenCargada?: () => void;
 }) {
   const t = useT();
   // Nota de voz: se escucha en la burbuja. Sin archivo real (las del cliente
@@ -99,8 +101,17 @@ function AdjuntoEnMensaje({
         aria-label={t("padMock.visor.abrir", { nombre: adjunto.nombre })}
         className="block cursor-zoom-in overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
+        {/* Caja de tamaño fijo (el adjunto no trae sus dimensiones): la
+            burbuja mide lo mismo antes y después de que cargue la imagen, así
+            el hilo no salta. object-cover recorta para llenar la miniatura. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={adjunto.url} alt={adjunto.nombre} className="max-h-48 object-cover" />
+        <img
+          src={adjunto.url}
+          alt={adjunto.nombre}
+          data-testid="chat-adjunto-imagen"
+          onLoad={onImagenCargada}
+          className="h-48 w-64 max-w-full object-cover"
+        />
       </button>
     );
   }
@@ -131,7 +142,18 @@ function AdjuntoEnMensaje({
 //
 // escuchar (chat en curso): al lado de cada mensaje del cliente con texto,
 // un botón lo lee en voz alta (otra vez, lo detiene). De a uno por vez.
-export function MensajesChat({ mensajes, escuchar = false }: { mensajes: MensajeChat[]; escuchar?: boolean }) {
+//
+// onImagenCargada: avisa cuando termina de cargar la imagen de un adjunto,
+// para que el hilo en vivo vuelva a quedar abajo si estaba ahí.
+export function MensajesChat({
+  mensajes,
+  escuchar = false,
+  onImagenCargada,
+}: {
+  mensajes: MensajeChat[];
+  escuchar?: boolean;
+  onImagenCargada?: () => void;
+}) {
   const t = useT();
   const voz = useLeerEnVozAlta();
   const [visor, setVisor] = useState<{ adjunto: AdjuntoChat; deCliente: boolean } | null>(null);
@@ -159,6 +181,7 @@ export function MensajesChat({ mensajes, escuchar = false }: { mensajes: Mensaje
                     adjunto={a}
                     deAgente={m.autor === "agente"}
                     onAbrir={() => setVisor({ adjunto: a, deCliente: m.autor === "cliente" })}
+                    onImagenCargada={onImagenCargada}
                   />
                 ))}
               </div>

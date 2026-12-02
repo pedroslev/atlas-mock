@@ -25,7 +25,10 @@ import {
 import { GrabacionSettings } from "@/components/grabacion/grabacion-settings";
 import { ArchivoCampo } from "@/components/archivos/archivo-campo";
 import { MAX_MB_IMAGEN_VIDEO } from "@/components/cuentas/parametros-cuenta";
+import { CampoConVariables } from "@/components/workflow/campo-con-variables";
+import { TildeTokenAsesor, ErrorUrlHermes } from "@/components/hermes-url/tilde-token-asesor";
 import { useT } from "@/lib/i18n";
+import { errorUrlVariables, VARIABLES_URL_INTERACCION } from "@/lib/variables-url";
 import type {
   AgentControlsParams,
   AgentOperationSettingsParams,
@@ -472,6 +475,7 @@ function nuevaUrlExterna(): InteractionUrlEntry {
     url: "",
     openAs: "frame",
     mode: "manual",
+    sendAgentToken: false,
   };
 }
 
@@ -494,6 +498,15 @@ export function UrlsExternasTab({
     onChange(value.filter((entry) => entry.id !== id));
   }
 
+  // Texto del error de variables de la URL, o null si la URL es válida.
+  function mensajeErrorUrl(url: string): string | null {
+    const error = errorUrlVariables(url, VARIABLES_URL_INTERACCION);
+    if (!error) return null;
+    return error.tipo === "reservada"
+      ? t("campanias.parametros.urlErrorReservada")
+      : t("campanias.parametros.urlErrorVariable", { variable: `{{${error.variable}}}` });
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -505,7 +518,9 @@ export function UrlsExternasTab({
           <p className="text-sm text-muted-foreground">{t("campanias.parametros.sinUrls")}</p>
         )}
 
-        {value.map((entry) => (
+        {value.map((entry) => {
+          const errorUrl = mensajeErrorUrl(entry.url);
+          return (
           <div key={entry.id} className="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-foreground/10">
             <div className="flex items-start gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -531,12 +546,18 @@ export function UrlsExternasTab({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`url-${entry.id}`}>{t("campanias.parametros.url")}</Label>
-              <Input
+              {/* "{{" despliega las variables de la URL (CampoConVariables ya es relative). */}
+              <CampoConVariables
                 id={`url-${entry.id}`}
+                data-testid={`campania-url-externa-url-${entry.id}`}
+                variables={VARIABLES_URL_INTERACCION}
                 value={entry.url}
-                onChange={(e) => actualizar(entry.id, { url: e.target.value })}
+                onChange={(url) => actualizar(entry.id, { url })}
                 placeholder={t("campanias.parametros.urlPlaceholder")}
+                aria-invalid={!!errorUrl}
+                aria-describedby={errorUrl ? `campania-url-externa-error-${entry.id}` : undefined}
               />
+              <ErrorUrlHermes id={`campania-url-externa-error-${entry.id}`} mensaje={errorUrl} />
               <p className="text-xs text-muted-foreground">{t("campanias.parametros.urlAyuda")}</p>
             </div>
 
@@ -600,8 +621,18 @@ export function UrlsExternasTab({
                 </span>
               </label>
             )}
+
+            {/* Visible en frame y blank: en los dos casos Hermes agrega el token. */}
+            <TildeTokenAsesor
+              id={`campania-url-externa-token-${entry.id}`}
+              checked={!!entry.sendAgentToken}
+              onChange={(c) => actualizar(entry.id, { sendAgentToken: c })}
+              titulo={t("campanias.parametros.sendAgentToken")}
+              descripcion={t("campanias.parametros.sendAgentTokenDesc")}
+            />
           </div>
-        ))}
+          );
+        })}
 
         <Button
           type="button"

@@ -18,8 +18,10 @@ export default async function SistemaExternoPage({
   const { id } = await searchParams;
   const config = (id && sistemasExternosMock[id]) || SISTEMA_EXTERNO_DEFAULT;
 
+  // h-dvh: alto real del viewport en mobile (h-screen salta con la barra
+  // del navegador).
   return (
-    <div className="h-screen w-full">
+    <div className="h-dvh w-full">
       <SistemaExternoView config={config} />
     </div>
   );

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { EtiquetaAlternada } from "@/components/layout/etiqueta-alternada";
 import { RowActions } from "@/components/data-table/row-actions";
 import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-table";
 import { Button } from "@/components/ui/button";
@@ -216,7 +217,12 @@ export default function StaffPage() {
           <TabsContent value="personas" className="contents">
             <Button data-testid="staff-sincronizar" disabled={sincronizando} onClick={sincronizar}>
               <RefreshCw className={sincronizando ? "animate-spin" : undefined} />
-              {t(sincronizando ? "staff.sync.enCurso" : "staff.sync.boton")}
+              {/* Ancho fijo al pasar a "En curso" (ver EtiquetaAlternada). */}
+              <EtiquetaAlternada
+                activa={sincronizando}
+                si={t("staff.sync.enCurso")}
+                no={t("staff.sync.boton")}
+              />
             </Button>
           </TabsContent>
           <TabsContent value="grupos" className="contents">

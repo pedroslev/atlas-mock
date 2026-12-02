@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BotonConfirmar, CamposUnicos } from "@/components/layout/campos-unicos";
@@ -14,10 +13,15 @@ export function generateStaticParams() {
 
 export default async function EditarCampaniaPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   const { id } = await params;
+  // ?tab= se lee en el server y baja como prop: así el editor se renderiza
+  // completo desde el primer HTML, sin Suspense que lo haga aparecer de golpe.
+  const { tab } = await searchParams;
   const campania = getCampania(id);
   if (!campania) notFound();
 
@@ -49,14 +53,12 @@ export default async function EditarCampaniaPage({
         }
       />
 
-      {/* Suspense: el editor lee ?tab= de la URL (useSearchParams). */}
-      <Suspense>
-        <CampaniaEditor
-          campania={campania}
-          nombreProyecto={proyecto?.nombre}
-          nombresExistentes={campanias.filter((c) => c.id !== id).map((c) => c.nombre)}
-        />
-      </Suspense>
+      <CampaniaEditor
+        campania={campania}
+        nombreProyecto={proyecto?.nombre}
+        nombresExistentes={campanias.filter((c) => c.id !== id).map((c) => c.nombre)}
+        tab={tab}
+      />
     </div>
     </CamposUnicos>
   );

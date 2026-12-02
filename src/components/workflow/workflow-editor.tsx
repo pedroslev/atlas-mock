@@ -1079,6 +1079,10 @@ export function WorkflowEditor({
   // Al abrir, acomoda el flujo una vez que todos los nodos están medidos.
   const ordenadoInicial = useRef(false);
   const [flujoOrdenado, setFlujoOrdenado] = useState(false);
+  // Nodos y conexiones quedan ocultos (visibility, siguen midiéndose) hasta
+  // la última alineación: el reacomodo inicial no es contenido, y si se ve
+  // los nodos saltan dos veces de lugar.
+  const [alineado, setAlineado] = useState(false);
   useEffect(() => {
     if (ordenadoInicial.current || !nodes.every((n) => n.measured?.width)) return;
     ordenadoInicial.current = true;
@@ -1088,7 +1092,10 @@ export function WorkflowEditor({
     // acomodarse: con el lienzo recién montado, alinear en el mismo ciclo a
     // veces toma las posiciones o el tamaño anteriores.
     setTimeout(alinearArriba, 60);
-    setTimeout(alinearArriba, 250);
+    setTimeout(() => {
+      alinearArriba();
+      setAlineado(true);
+    }, 250);
   }, [nodes, edges, setNodes, alinearArriba]);
 
   // Si hay un nodo enfocado, un cambio de tamaño no realinea (perdería el foco).
@@ -1287,6 +1294,9 @@ export function WorkflowEditor({
         style={fullscreen || llenar || alto === undefined ? undefined : { height: alto }}
       >
         <ReactFlow
+          // Ver `alineado`: solo el viewport (nodos y conexiones); el fondo y
+          // los controles se ven desde el primer momento.
+          className={cn(!alineado && "[&_.react-flow__viewport]:invisible")}
           nodes={nodosEnLienzo}
           edges={conexionesEnLienzo}
           onInit={(instancia) => {

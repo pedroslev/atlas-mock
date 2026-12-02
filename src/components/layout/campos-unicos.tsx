@@ -86,7 +86,15 @@ export function CampoUnico({
         onChange={(e) => setValor(e.target.value)}
         aria-invalid={repetido}
       />
-      {repetido && <MensajeRepetido campo={campo} />}
+      {/* Línea reservada siempre (min-h-4 = una línea text-xs): el aviso de
+          repetido aparece y se va sin empujar lo que sigue. */}
+      <span
+        data-testid={`${id}-repetido`}
+        role={repetido ? "alert" : undefined}
+        className="block min-h-4"
+      >
+        {repetido && <MensajeRepetido campo={campo} />}
+      </span>
     </>
   );
 }

@@ -22,7 +22,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GrabacionSettings } from "@/components/grabacion/grabacion-settings";
+import { CampoConVariables } from "@/components/workflow/campo-con-variables";
+import { TildeTokenAsesor, ErrorUrlHermes } from "@/components/hermes-url/tilde-token-asesor";
 import { useT } from "@/lib/i18n";
+import {
+  errorUrlVariables,
+  esVariableDeInteraccion,
+  VARIABLES_URL_ACCESO_RAPIDO,
+} from "@/lib/variables-url";
 import { cn } from "@/lib/utils";
 import type {
   RecordingSettingsParams,
@@ -39,6 +46,7 @@ function nuevoAccesoRapido(): ShortcutButtonEntry {
     nombre: "",
     url: "",
     openAs: "frame",
+    sendAgentToken: false,
   };
 }
 
@@ -204,6 +212,19 @@ export function GrupoConfigHermesTab({
     setShortcuts((cur) => cur.filter((s) => s.id !== id));
   }
 
+  // Texto del error de variables del acceso rápido, o null si la URL es
+  // válida. Solo admite las del asesor: no hay interacción en curso, así que
+  // las de interacción, campaña o cliente tienen su propio mensaje.
+  function mensajeErrorUrl(url: string): string | null {
+    const error = errorUrlVariables(url, VARIABLES_URL_ACCESO_RAPIDO);
+    if (!error) return null;
+    if (error.tipo === "reservada") return t("grupos.shortcuts.urlErrorReservada");
+    const variable = `{{${error.variable}}}`;
+    return esVariableDeInteraccion(error.variable)
+      ? t("grupos.shortcuts.urlErrorVariable", { variable })
+      : t("grupos.shortcuts.urlErrorVariableNoExiste", { variable });
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -284,7 +305,9 @@ export function GrupoConfigHermesTab({
             <p className="text-sm text-muted-foreground">{t("grupos.shortcuts.sin")}</p>
           )}
 
-          {shortcuts.map((entry) => (
+          {shortcuts.map((entry) => {
+            const errorUrl = mensajeErrorUrl(entry.url);
+            return (
             <div key={entry.id} className="flex flex-col gap-3 rounded-lg p-3 ring-1 ring-foreground/10">
               <div className="flex items-start gap-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -310,12 +333,18 @@ export function GrupoConfigHermesTab({
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor={`sb-url-${entry.id}`}>{t("grupos.shortcuts.url")}</Label>
-                <Input
+                {/* "{{" despliega las variables del asesor (CampoConVariables ya es relative). */}
+                <CampoConVariables
                   id={`sb-url-${entry.id}`}
+                  data-testid={`grupo-acceso-rapido-url-${entry.id}`}
+                  variables={VARIABLES_URL_ACCESO_RAPIDO}
                   value={entry.url}
-                  onChange={(e) => actualizar(entry.id, { url: e.target.value })}
+                  onChange={(url) => actualizar(entry.id, { url })}
                   placeholder={t("grupos.shortcuts.urlPlaceholder")}
+                  aria-invalid={!!errorUrl}
+                  aria-describedby={errorUrl ? `grupo-acceso-rapido-error-${entry.id}` : undefined}
                 />
+                <ErrorUrlHermes id={`grupo-acceso-rapido-error-${entry.id}`} mensaje={errorUrl} />
                 <p className="text-xs text-muted-foreground">{t("grupos.shortcuts.urlAyuda")}</p>
               </div>
 
@@ -336,8 +365,17 @@ export function GrupoConfigHermesTab({
                   </SelectContent>
                 </Select>
               </div>
+
+              <TildeTokenAsesor
+                id={`grupo-acceso-rapido-token-${entry.id}`}
+                checked={!!entry.sendAgentToken}
+                onChange={(c) => actualizar(entry.id, { sendAgentToken: c })}
+                titulo={t("grupos.shortcuts.sendAgentToken")}
+                descripcion={t("grupos.shortcuts.sendAgentTokenDesc")}
+              />
             </div>
-          ))}
+            );
+          })}
 
           <Button
             type="button"

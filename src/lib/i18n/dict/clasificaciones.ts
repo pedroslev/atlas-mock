@@ -80,6 +80,8 @@ export const clasificaciones: NamespaceDict = {
     "miembros.sistemaNota": "Las clasificaciones de sistema no se agregan a grupos: aplican solas en todas las campañas.",
   },
   en: {
+    "miembros.padreSinHijas": "Without its children: the agent closes with this classification.",
+    "miembros.agregarAyuda": "Adding a child also brings in its parent classification. Adding a parent doesn't bring in its children: the parent alone is also a result the agent can close with. To add them, use \"Select its children\".",
     "nuevoGrupo.placeholder": "E.g.: Sales",
     "titulo": "Classifications",
     "descripcion":
@@ -153,6 +155,8 @@ export const clasificaciones: NamespaceDict = {
     "miembros.sistemaNota": "System classifications aren't added to groups: they apply automatically in every campaign.",
   },
   pt: {
+    "miembros.padreSinHijas": "Sem as filhas: o agente encerra com esta classificação.",
+    "miembros.agregarAyuda": "Adicionar uma filha também traz a classificação pai. Adicionar um pai não traz as filhas: o pai sozinho também é um resultado com o qual o agente pode encerrar. Para incluí-las, use \"Marcar as filhas\".",
     "nuevoGrupo.placeholder": "Ex.: Vendas",
     "titulo": "Classificações",
     "descripcion":
@@ -160,7 +164,7 @@ export const clasificaciones: NamespaceDict = {
 
     "tab.grupos": "Grupos",
     "tab.catalogo": "Catálogo",
-    "tab.sistema": "De sistema",
+    "tab.sistema": "Do sistema",
 
     "nuevoGrupo": "Novo grupo",
     "nuevaClasificacion": "Nova classificação",
@@ -226,6 +230,8 @@ export const clasificaciones: NamespaceDict = {
     "miembros.sistemaNota": "As classificações de sistema não são adicionadas a grupos: aplicam-se sozinhas em todas as campanhas.",
   },
   ca: {
+    "miembros.padreSinHijas": "Sense les filles: l'agent tanca amb aquesta classificació.",
+    "miembros.agregarAyuda": "Afegir una filla també n'afegeix la classificació pare. Afegir un pare no n'afegeix les filles: el pare sol també és un resultat amb què l'agent pot tancar. Per sumar-les, fes servir \"Marca'n les filles\".",
     "nuevoGrupo.placeholder": "Ex.: Vendes",
     "titulo": "Classificacions",
     "descripcion":

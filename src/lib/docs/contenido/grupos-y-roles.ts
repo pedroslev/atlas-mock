@@ -393,7 +393,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "One row per module and three checkboxes: “Read”, “Write” and “Delete”. The modules are: Projects, Campaigns, Clientes, Accounts, Flows, Classifications, Marks, Holidays, Exclusion lists, Users, Groups and roles and Auxiliary states.",
+              "One row per module and three checkboxes: “Read”, “Write” and “Delete”. The modules are: Projects, Campaigns, Clientes, Accounts, Flows, Classifications, Bookmarks, Holidays, Exclusion lists, Users, Groups and roles and Auxiliary states.",
           },
           {
             tipo: "lista",

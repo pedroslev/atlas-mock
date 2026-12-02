@@ -127,11 +127,15 @@ export function WorkflowCuenta({
           </Button>
           )}
         </div>
-        {requerido && !elegido && (
-          <p className="text-xs text-destructive" data-testid="cuenta-flujo-requerido">
-            {t("cuentas.workflow.requerido")}
-          </p>
-        )}
+        {/* Línea reservada siempre (min-h-4 = una línea text-xs): el aviso de
+            flujo requerido aparece y se va sin empujar la ayuda de abajo. */}
+        <p
+          className="min-h-4 text-xs text-destructive"
+          data-testid="cuenta-flujo-requerido"
+          role={requerido && !elegido ? "alert" : undefined}
+        >
+          {requerido && !elegido && t("cuentas.workflow.requerido")}
+        </p>
         <p className="text-xs text-muted-foreground">{t("cuentas.workflow.ayuda")}</p>
       </CardContent>
     </Card>

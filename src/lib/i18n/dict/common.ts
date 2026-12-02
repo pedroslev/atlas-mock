@@ -102,6 +102,8 @@ export const common: NamespaceDict = {
     "404.volver": "Volver al inicio",
   },
   en: {
+    "nav.clientes": "Customers",
+    "tabla.restablecer": "Reset filters and columns",
     "acciones.duplicar": "Duplicate",
     "repetido.nombre": "This name already exists. Change it to continue.",
     "repetido.nombrePadre": "This name already exists under the same parent classification. Change it to continue.",
@@ -116,7 +118,7 @@ export const common: NamespaceDict = {
     "nav.cuentas": "Accounts",
     "nav.workflows": "Flows",
     "nav.clasificaciones": "Classifications",
-    "nav.marcas": "Marks",
+    "nav.marcas": "Bookmarks",
     "nav.plantillas": "Message templates",
     "nav.feriados": "Holidays",
     "nav.listasExclusion": "Exclusion lists",
@@ -196,6 +198,7 @@ export const common: NamespaceDict = {
     "404.volver": "Back to home",
   },
   pt: {
+    "tabla.restablecer": "Redefinir filtros e colunas",
     "acciones.duplicar": "Duplicar",
     "repetido.nombre": "Já existe com este nome. Altere-o para continuar.",
     "repetido.nombrePadre": "Já existe com este nome na mesma classificação pai. Altere-o para continuar.",
@@ -291,6 +294,8 @@ export const common: NamespaceDict = {
     "404.volver": "Voltar ao início",
   },
   ca: {
+    "nav.clientes": "Clients",
+    "tabla.restablecer": "Restableix els filtres i les columnes",
     "acciones.duplicar": "Duplica",
     "repetido.nombre": "Ja existeix amb aquest nom. Canvia'l per poder continuar.",
     "repetido.nombrePadre": "Ja existeix amb aquest nom a la mateixa classificació pare. Canvia'l per poder continuar.",

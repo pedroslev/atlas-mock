@@ -124,7 +124,25 @@ export default function FlujoPage() {
           <Link href="/flujos">{t("workflows.volver")}</Link>
         </Button>
       </div>
-    ) : null;
+    ) : (
+      // Hidratando un flujo creado en el navegador (todavía no se sabe si
+      // existe): esqueleto con la misma geometría del espacio de trabajo
+      // (encabezado de min-h-14, lienzo y panel de 340px abierto por defecto)
+      // para que al aparecer el flujo nada se corra.
+      <div
+        className="-mx-4 -mb-4 flex min-h-0 flex-1 flex-col sm:-mx-6 sm:-mb-6"
+        data-testid="espacio-flujo-cargando"
+        aria-busy
+      >
+        <div className="min-h-14 border-b" />
+        <div className="flex min-h-0 flex-1">
+          <div className="min-h-0 flex-1 p-2">
+            <div className="h-full animate-pulse rounded-xl bg-muted/40 ring-1 ring-foreground/10" />
+          </div>
+          <div className="w-[340px] shrink-0 border-l" />
+        </div>
+      </div>
+    );
   }
 
   const vigente = publicada(wf);
