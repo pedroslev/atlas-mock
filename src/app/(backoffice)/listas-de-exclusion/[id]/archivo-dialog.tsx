@@ -1,7 +1,18 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Check, FileSpreadsheet, FileText, Plus, RefreshCw, TriangleAlert, Upload, X } from "lucide-react";
+import {
+  Check,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Info,
+  Plus,
+  RefreshCw,
+  TriangleAlert,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -39,14 +50,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import type { CanalExclusion, ContactoExcluido, SentidoExclusion } from "@/lib/mock-data";
 import {
   CANALES,
+  CANALES_NUMERO,
   SENTIDOS,
   USUARIO_ACTUAL,
   clave,
   combinarSentido,
+  descargarCsv,
+  descargarEjemplo,
   nuevoId,
+  tareasQuitadas,
   validarContacto,
   type Limpieza,
 } from "@/lib/listas-exclusion";
@@ -58,6 +74,13 @@ import { listas as listasDict } from "@/lib/i18n/dict/listas";
 // Importar contactos y Quitar contactos por archivo (ATLAS-1444). Es el mismo
 // asistente: Archivo → Limpieza (y Modo, al importar) → Vista previa. Se guarda
 // al terminar, con barra de progreso cancelable.
+// - Archivo: explica qué archivo se espera y ofrece uno de ejemplo. Si el archivo
+//   no trae Canal, se elige para todo el archivo (un número puede ir a Llamada y
+//   WhatsApp a la vez: queda un contacto por canal).
+// - Vista previa: los no válidos se avisan (no se cargan) y se pueden descargar
+//   con su motivo antes de confirmar.
+// - Resultado: si se sumaron contactos que excluyen salientes, cuántas tareas
+//   pendientes se sacaron de las campañas que usan la lista.
 // MOCK: el archivo se simula con los botones "Simular archivo"; las reglas de
 // limpieza recordadas son de ejemplo.
 // REAL: lee .txt, .csv, .xlsx y .xls (primera hoja); procesa en el servicio.
@@ -67,6 +90,11 @@ type ModoImportar = "agregar" | "reemplazar";
 type Simulado = "unaColumna" | "columnas" | "excel";
 type Paso = "archivo" | "opciones" | "vista";
 type Estado = "valido" | "repetido" | "invalido";
+type Motivo = "canal" | "sentido" | "numero" | "email";
+/** Canal elegido para todo el archivo cuando no trae la columna. */
+type CanalTodo = CanalExclusion | "ambos";
+
+const canalesDe = (c: CanalTodo): CanalExclusion[] => (c === "ambos" ? CANALES_NUMERO : [c]);
 
 const ARCHIVOS: Record<Simulado, { nombre: string; columnas: string[]; filas: string[][] }> = {
   unaColumna: {
@@ -125,12 +153,13 @@ const sentidoDeTexto = (v: string): SentidoExclusion | null =>
 type Fila = {
   original: string;
   limpio: string;
-  canal: CanalExclusion | null;
+  /** Uno, o Llamada y WhatsApp si se eligieron los dos para todo el archivo. */
+  canales: CanalExclusion[] | null;
   sentido: SentidoExclusion | null;
   estado: Estado;
-  enLista?: boolean;
-  /** Sentido que tiene hoy en la lista, si ya está. */
-  actual?: SentidoExclusion;
+  motivo?: Motivo;
+  /** Canales en los que ya está en la lista, con su sentido actual. */
+  existentes: { canal: CanalExclusion; sentido: SentidoExclusion }[];
 };
 
 type Resultado = {
@@ -140,6 +169,7 @@ type Resultado = {
   quitados: number;
   noEstaban: number;
   noValidos: number;
+  tareas: number;
   cancelado: boolean;
 };
 
@@ -147,12 +177,15 @@ export function ArchivoDialog({
   modo,
   listaId,
   contactos,
+  campanias,
   onClose,
   onGuardado,
 }: {
   modo: ModoArchivo;
   listaId: string;
   contactos: ContactoExcluido[];
+  /** Campañas que usan la lista (propia o heredada del proyecto). */
+  campanias: number;
   onClose: () => void;
   onGuardado: (nuevos: ContactoExcluido[]) => void;
 }) {
@@ -160,7 +193,7 @@ export function ArchivoDialog({
   const [paso, setPaso] = useState<Paso>("archivo");
   const [simulado, setSimulado] = useState<Simulado>("unaColumna");
   const [cargado, setCargado] = useState(false);
-  const [canalTodo, setCanalTodo] = useState<CanalExclusion>("calline");
+  const [canalTodo, setCanalTodo] = useState<CanalTodo>("calline");
   const [sentidoTodo, setSentidoTodo] = useState<SentidoExclusion>("saliente");
   const recordadas = REGLAS_RECORDADAS[listaId];
   const [limpieza, setLimpieza] = useState<Limpieza>(recordadas ?? { prefijos: [], caracteres: "" });
@@ -180,38 +213,44 @@ export function ArchivoDialog({
   const filas = useMemo<Fila[]>(() => {
     const vistos = new Set<string>();
     const enLista = new Map(contactos.map((c) => [clave(c), c.sentido]));
-    return archivo.filas.map((f) => {
-      const canal = iCanal >= 0 ? canalDeTexto(f[iCanal]) : canalTodo;
+    return archivo.filas.map((f): Fila => {
+      const canalFila = iCanal >= 0 ? canalDeTexto(f[iCanal]) : null;
+      const canales = iCanal >= 0 ? (canalFila ? [canalFila] : null) : canalesDe(canalTodo);
       // Al quitar, el sentido no importa: se quita el contacto de ese canal.
       const sentido = modo === "quitar" ? sentidoTodo : iSentido >= 0 ? sentidoDeTexto(f[iSentido]) : sentidoTodo;
-      const v = canal ? validarContacto(f[0], canal, limpieza) : null;
-      if (!canal || !sentido || !v?.ok) {
-        return { original: f[0], limpio: v?.ok ? v.valor : "", canal, sentido, estado: "invalido" as const };
-      }
-      const k = clave({ contacto: v.valor, canal });
+      const base = { original: f[0], canales, sentido, existentes: [] };
+      if (!canales) return { ...base, limpio: "", estado: "invalido", motivo: "canal" };
+      const v = validarContacto(f[0], canales[0], limpieza);
+      if (!v.ok) return { ...base, limpio: "", estado: "invalido", motivo: v.motivo };
+      if (!sentido) return { ...base, limpio: v.valor, estado: "invalido", motivo: "sentido" };
+      const k = canales.map((c) => clave({ contacto: v.valor, canal: c })).join("+");
       const estado: Estado = vistos.has(k) ? "repetido" : "valido";
       vistos.add(k);
-      return { original: f[0], limpio: v.valor, canal, sentido, estado, enLista: enLista.has(k), actual: enLista.get(k) };
+      const existentes = canales.flatMap((c) => {
+        const s = enLista.get(clave({ contacto: v.valor, canal: c }));
+        return s ? [{ canal: c, sentido: s }] : [];
+      });
+      return { ...base, limpio: v.valor, estado, existentes };
     });
   }, [archivo, iCanal, iSentido, canalTodo, sentidoTodo, limpieza, contactos, modo]);
 
   const validas = filas.filter((f) => f.estado === "valido");
-  // Ya están en la lista con otro sentido y elegir cambia el resultado (si el
+  // Ya está en la lista con otro sentido y elegir cambia el resultado (si el
   // archivo trae Bidireccional, las dos opciones dan lo mismo).
+  const conOtroSentido = (f: Fila) => f.existentes.find((e) => e.sentido !== f.sentido);
   const otroSentido = (f: Fila) =>
     modo === "importar" &&
     modoImp === "agregar" &&
     f.estado === "valido" &&
-    !!f.actual &&
-    f.actual !== f.sentido &&
-    f.sentido !== "bidireccional";
+    f.sentido !== "bidireccional" &&
+    !!conOtroSentido(f);
   const cuenta = {
     todos: filas.length,
     valido: validas.length,
     repetido: filas.filter((f) => f.estado === "repetido").length,
     invalido: filas.filter((f) => f.estado === "invalido").length,
-    enLista: validas.filter((f) => f.enLista).length,
-    noEnLista: validas.filter((f) => !f.enLista).length,
+    enLista: validas.filter((f) => f.existentes.length > 0).length,
+    noEnLista: validas.filter((f) => f.existentes.length === 0).length,
     otroSentido: validas.filter(otroSentido).length,
   };
   const orden: Record<Estado, number> = { invalido: 0, repetido: 1, valido: 2 };
@@ -221,15 +260,17 @@ export function ArchivoDialog({
       filtro === "todos"
         ? true
         : filtro === "enLista"
-          ? f.estado === "valido" && f.enLista
+          ? f.estado === "valido" && f.existentes.length > 0
           : filtro === "noEnLista"
-            ? f.estado === "valido" && !f.enLista
+            ? f.estado === "valido" && f.existentes.length === 0
             : filtro === "otroSentido"
               ? otroSentido(f)
               : f.estado === filtro
     );
 
-  const combinaciones = [...new Set(validas.map((f) => `${f.canal}|${f.sentido}`))];
+  const combinaciones = [
+    ...new Set(validas.flatMap((f) => (f.canales ?? []).map((c) => `${c}|${f.sentido}`))),
+  ];
   const textoCombinaciones = combinaciones
     .map((c) => {
       const [canal, sentido] = c.split("|");
@@ -237,11 +278,25 @@ export function ArchivoDialog({
     })
     .join(", ");
 
+  const textoMotivo = (m?: Motivo) =>
+    m === "canal" || m === "sentido" ? t(`listas.imp.motivo.${m}`) : m ? t(`listas.contactos.invalido.${m}`) : "";
+  const textoCanales = (cs: CanalExclusion[] | null) =>
+    cs ? cs.map((c) => t(`listas.canal.${c}`)).join(", ") : "—";
+
   // Procesa de a una fila por paso: cancelar guarda lo procesado hasta ahí.
   function procesar() {
     cancelar.current = false;
     const lista = [...contactos];
-    const r: Resultado = { agregados: 0, yaEstaban: 0, actualizados: 0, quitados: 0, noEstaban: 0, noValidos: cuenta.invalido, cancelado: false };
+    const r: Resultado = {
+      agregados: 0,
+      yaEstaban: 0,
+      actualizados: 0,
+      quitados: 0,
+      noEstaban: 0,
+      noValidos: cuenta.invalido,
+      tareas: 0,
+      cancelado: false,
+    };
     const enArchivo = new Set<string>();
     let i = 0;
     setProgreso({ hecho: 0, total: validas.length });
@@ -249,25 +304,33 @@ export function ArchivoDialog({
       if (cancelar.current) return terminar(true);
       if (i >= validas.length) return terminar(false);
       const f = validas[i++];
-      const canal = f.canal as CanalExclusion;
       const sentido = f.sentido as SentidoExclusion;
-      const k = clave({ contacto: f.limpio, canal });
-      enArchivo.add(k);
-      const j = lista.findIndex((c) => clave(c) === k);
-      if (modo === "quitar") {
-        if (j >= 0) {
-          lista.splice(j, 1);
-          r.quitados++;
-        } else r.noEstaban++;
-      } else if (j >= 0) {
-        const nuevo =
-          modoImp === "agregar" && decision !== "nuevo" ? combinarSentido(lista[j].sentido, sentido) : sentido;
-        if (nuevo !== lista[j].sentido) r.actualizados++;
-        else r.yaEstaban++;
-        lista[j] = { ...lista[j], sentido: nuevo };
-      } else {
-        lista.unshift({ id: nuevoId(), contacto: f.limpio, canal, sentido, fechaAlta: new Date().toISOString(), usuarioAlta: USUARIO_ACTUAL });
-        r.agregados++;
+      for (const canal of f.canales ?? []) {
+        const k = clave({ contacto: f.limpio, canal });
+        enArchivo.add(k);
+        const j = lista.findIndex((c) => clave(c) === k);
+        if (modo === "quitar") {
+          if (j >= 0) {
+            lista.splice(j, 1);
+            r.quitados++;
+          } else r.noEstaban++;
+        } else if (j >= 0) {
+          const nuevo =
+            modoImp === "agregar" && decision !== "nuevo" ? combinarSentido(lista[j].sentido, sentido) : sentido;
+          if (nuevo !== lista[j].sentido) r.actualizados++;
+          else r.yaEstaban++;
+          lista[j] = { ...lista[j], sentido: nuevo };
+        } else {
+          lista.unshift({
+            id: nuevoId(),
+            contacto: f.limpio,
+            canal,
+            sentido,
+            fechaAlta: new Date().toISOString(),
+            usuarioAlta: USUARIO_ACTUAL,
+          });
+          r.agregados++;
+        }
       }
       setProgreso({ hecho: i, total: validas.length });
       setTimeout(paso, 350);
@@ -282,6 +345,8 @@ export function ArchivoDialog({
           return !quitar;
         });
       }
+      // Quitar contactos de la lista no vuelve a cargar tareas.
+      if (modo === "importar") r.tareas = tareasQuitadas(contactos, final, campanias);
       onGuardado(final);
       setProgreso(null);
       setResultado({ ...r, cancelado });
@@ -289,14 +354,14 @@ export function ArchivoDialog({
     setTimeout(paso, 350);
   }
 
+  // Contacto tal como venía en el archivo y el motivo, para corregir y volver a cargar.
   function descargarNoValidos() {
-    const csv = ["Contacto"].concat(filas.filter((f) => f.estado === "invalido").map((f) => `"${f.original}"`)).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "no-validos.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    const comillas = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const csv = [["Contacto", "Motivo"]]
+      .concat(filas.filter((f) => f.estado === "invalido").map((f) => [f.original, textoMotivo(f.motivo)]))
+      .map((fila) => fila.map(comillas).join(";"))
+      .join("\n");
+    descargarCsv("no-validos.csv", csv);
   }
 
   const procesando = progreso !== null;
@@ -334,7 +399,13 @@ export function ArchivoDialog({
 
         <div className="max-h-[60vh] overflow-y-auto">
           {resultado ? (
-            <ResultadoVista modo={modo} r={resultado} modoImp={modoImp} onDescargar={descargarNoValidos} />
+            <ResultadoVista
+              modo={modo}
+              r={resultado}
+              modoImp={modoImp}
+              campanias={campanias}
+              onDescargar={descargarNoValidos}
+            />
           ) : procesando ? (
             <div className="flex flex-col gap-3 py-6">
               <span className="text-sm">{t("listas.imp.procesando", { hecho: progreso.hecho, total: progreso.total })}</span>
@@ -424,6 +495,20 @@ export function ArchivoDialog({
                   </button>
                 ))}
               </div>
+              {cuenta.invalido > 0 && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+                  <span className="flex flex-1 items-start gap-2">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    {t(modo === "importar" ? "listas.imp.noValidosAvisoImportar" : "listas.imp.noValidosAvisoQuitar", {
+                      n: cuenta.invalido,
+                    })}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={descargarNoValidos}>
+                    <Download />
+                    {t("listas.imp.descargarNoValidos")}
+                  </Button>
+                </div>
+              )}
               {modo === "importar" && modoImp === "reemplazar" && combinaciones.length > 0 && (
                 <p className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
@@ -462,22 +547,28 @@ export function ArchivoDialog({
                       <TableRow key={i}>
                         <TableCell className="font-mono text-xs">{f.original}</TableCell>
                         <TableCell className="font-mono text-xs">{f.limpio || "—"}</TableCell>
-                        <TableCell>{f.canal ? t(`listas.canal.${f.canal}`) : "—"}</TableCell>
+                        <TableCell>{textoCanales(f.canales)}</TableCell>
                         {modo === "importar" && (
                           <TableCell>{f.sentido ? t(`listas.sentido.${f.sentido}`) : "—"}</TableCell>
                         )}
                         <TableCell>
                           {f.estado === "invalido" ? (
-                            <Badge variant="destructive">{t("listas.imp.est.invalido")}</Badge>
+                            <ActionTooltip label={textoMotivo(f.motivo)}>
+                              <Badge variant="destructive" tabIndex={0} className="cursor-help">
+                                {t("listas.imp.est.invalido")}
+                              </Badge>
+                            </ActionTooltip>
                           ) : f.estado === "repetido" ? (
                             <Badge variant="warning">{t("listas.imp.est.repetido")}</Badge>
                           ) : otroSentido(f) ? (
                             <Badge variant="info">
-                              {t("listas.imp.est.otroSentido", { sentido: t(`listas.sentido.${f.actual}`) })}
+                              {t("listas.imp.est.otroSentido", {
+                                sentido: t(`listas.sentido.${conOtroSentido(f)?.sentido}`),
+                              })}
                             </Badge>
                           ) : modo === "quitar" ? (
-                            <Badge variant={f.enLista ? "info" : "neutral"}>
-                              {t(f.enLista ? "listas.imp.est.enLista" : "listas.imp.est.noEnLista")}
+                            <Badge variant={f.existentes.length > 0 ? "info" : "neutral"}>
+                              {t(f.existentes.length > 0 ? "listas.imp.est.enLista" : "listas.imp.est.noEnLista")}
                             </Badge>
                           ) : (
                             <Badge variant="success">{t("listas.imp.est.valido")}</Badge>
@@ -559,6 +650,25 @@ export function ArchivoDialog({
   );
 }
 
+// Qué archivo se espera, con un archivo de ejemplo para descargar.
+function FormatoEsperado() {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3 text-sm">
+      <span className="font-medium">{t("listas.imp.formato.titulo")}</span>
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
+        <li>{t("listas.imp.formato.unaColumna")}</li>
+        <li>{t("listas.imp.formato.columnas")}</li>
+        <li>{t("listas.imp.formato.descargado")}</li>
+      </ul>
+      <Button variant="outline" size="sm" className="self-start" onClick={descargarEjemplo}>
+        <Download />
+        {t("listas.imp.formato.ejemplo")}
+      </Button>
+    </div>
+  );
+}
+
 function PasoArchivo({
   cargado,
   simulado,
@@ -576,8 +686,8 @@ function PasoArchivo({
   onSimular: (s: Simulado) => void;
   onCargar: () => void;
   onCambiar: () => void;
-  canalTodo: CanalExclusion;
-  setCanalTodo: (c: CanalExclusion) => void;
+  canalTodo: CanalTodo;
+  setCanalTodo: (c: CanalTodo) => void;
   sentidoTodo: SentidoExclusion;
   setSentidoTodo: (s: SentidoExclusion) => void;
   modo: ModoArchivo;
@@ -616,6 +726,7 @@ function PasoArchivo({
             </button>
           ))}
         </div>
+        <FormatoEsperado />
       </div>
     );
   }
@@ -623,6 +734,7 @@ function PasoArchivo({
   const Icono = simulado === "excel" ? FileSpreadsheet : FileText;
   const faltaCanal = !archivo.columnas.includes("Canal");
   const faltaSentido = !archivo.columnas.includes("Sentido");
+  const opcionesCanal: CanalTodo[] = ["calline", "wsp", "ambos", "email"];
 
   return (
     <div className="flex flex-col gap-5">
@@ -656,19 +768,22 @@ function PasoArchivo({
           <Label htmlFor="imp-canal">{t("listas.contactos.canal")}</Label>
           {faltaCanal ? (
             <>
-              <Select value={canalTodo} onValueChange={(v) => setCanalTodo(v as CanalExclusion)}>
+              <Select value={canalTodo} onValueChange={(v) => setCanalTodo(v as CanalTodo)}>
                 <SelectTrigger id="imp-canal" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CANALES.map((c) => (
+                  {opcionesCanal.map((c) => (
                     <SelectItem key={c} value={c}>
-                      {t(`listas.canal.${c}`)}
+                      {c === "ambos" ? t("listas.imp.canalAmbos") : t(`listas.canal.${c}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <span className="text-xs text-muted-foreground">{t("listas.imp.paraTodoAyuda")}</span>
+              <span className="text-xs text-muted-foreground">
+                {t("listas.imp.paraTodoAyuda")}
+                {canalTodo === "ambos" && ` ${t("listas.contactos.canalesAyuda")}`}
+              </span>
             </>
           ) : (
             <span className="text-sm text-muted-foreground">{t("listas.imp.deCadaFila")}</span>
@@ -763,18 +878,60 @@ function PasoLimpieza({
           </Button>
           <span className="text-xs text-muted-foreground">{t("listas.imp.prefijoAyuda")}</span>
         </div>
-        <div className="mt-2 flex flex-col gap-1">
-          <Label htmlFor="imp-caracteres" className="text-xs">{t("listas.imp.caracteres")}</Label>
-          <Input
-            id="imp-caracteres"
-            className="w-40 font-mono"
-            placeholder="- / ( ) ."
-            value={limpieza.caracteres}
-            onChange={(e) => setLimpieza({ ...limpieza, caracteres: e.target.value })}
-          />
-          <span className="text-xs text-muted-foreground">{t("listas.imp.caracteresAyuda")}</span>
-        </div>
+        <CaracteresAQuitar
+          caracteres={limpieza.caracteres}
+          onChange={(caracteres) => setLimpieza({ ...limpieza, caracteres })}
+        />
       </div>
+    </div>
+  );
+}
+
+// Caracteres a quitar: cada carácter que se escribe queda como una etiqueta que
+// se puede borrar, y un ejemplo en vivo muestra el efecto en un número.
+function CaracteresAQuitar({ caracteres, onChange }: { caracteres: string; onChange: (c: string) => void }) {
+  const t = useT();
+  const lista = [...new Set([...caracteres.replace(/\s/g, "")])];
+  const [a, b] = [lista[0], lista[1] ?? lista[0]];
+  const antes = a ? `11${a}4222${b}3344` : "";
+  const v = a ? validarContacto(antes, "calline", { prefijos: [], caracteres }) : null;
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      <Label htmlFor="imp-caracteres" className="text-xs">
+        {t("listas.imp.caracteres")}
+      </Label>
+      <div className="flex min-h-9 w-full max-w-sm flex-wrap items-center gap-1.5 rounded-md border bg-background px-2 py-1">
+        {lista.map((c) => (
+          <Badge key={c} variant="neutral" className="gap-1 font-mono">
+            {c}
+            <button
+              type="button"
+              aria-label={t("listas.imp.caracteresQuitar", { c })}
+              onClick={() => onChange(lista.filter((x) => x !== c).join(""))}
+              className="rounded-sm hover:text-destructive"
+            >
+              <X className="size-3" />
+            </button>
+          </Badge>
+        ))}
+        <input
+          id="imp-caracteres"
+          className="min-w-12 flex-1 bg-transparent font-mono text-sm outline-none"
+          placeholder={lista.length === 0 ? ".#*" : ""}
+          value=""
+          onChange={(e) => onChange([...new Set([...lista, ...e.target.value.replace(/\s/g, "")])].join(""))}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && lista.length > 0) onChange(lista.slice(0, -1).join(""));
+          }}
+        />
+      </div>
+      <span className="text-xs text-muted-foreground">{t("listas.imp.caracteresAyuda")}</span>
+      {v?.ok && (
+        <span className="font-mono text-xs text-info">
+          {t("listas.imp.caracteresEjemplo", { antes, despues: v.valor })}
+        </span>
+      )}
+      <span className="text-xs text-muted-foreground">{t("listas.imp.caracteresSiempre")}</span>
     </div>
   );
 }
@@ -783,11 +940,13 @@ function ResultadoVista({
   modo,
   r,
   modoImp,
+  campanias,
   onDescargar,
 }: {
   modo: ModoArchivo;
   r: Resultado;
   modoImp: ModoImportar;
+  campanias: number;
   onDescargar: () => void;
 }) {
   const t = useT();
@@ -815,6 +974,24 @@ function ResultadoVista({
             <span className="text-xs text-muted-foreground">{t(k as string)}</span>
           </div>
         ))}
+        {r.tareas > 0 && (
+          <div className="flex flex-col rounded-lg border px-3 py-2">
+            <span className="text-lg font-semibold">
+              {r.tareas.toLocaleString("es-AR")}{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                ({t(campanias === 1 ? "listas.imp.res.tareasCampaniasUna" : "listas.imp.res.tareasCampanias", { k: campanias })})
+              </span>
+            </span>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              {t("listas.imp.res.tareas")}
+              <ActionTooltip label={t("listas.tareas.ayuda")}>
+                <button type="button" aria-label={t("listas.tareas.ayuda")} className="flex">
+                  <Info className="size-3.5" />
+                </button>
+              </ActionTooltip>
+            </span>
+          </div>
+        )}
       </div>
       {r.cancelado && (
         <p className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
@@ -825,10 +1002,10 @@ function ResultadoVista({
       <p className="text-sm text-muted-foreground">{t("listas.imp.guardado")}</p>
       {r.noValidos > 0 && (
         <Button variant="outline" size="sm" className="self-start" onClick={onDescargar}>
+          <Download />
           {t("listas.imp.descargarNoValidos")}
         </Button>
       )}
     </div>
   );
 }
-

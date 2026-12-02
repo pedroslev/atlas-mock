@@ -12,6 +12,12 @@ import type {
 export const CANALES: CanalExclusion[] = ["calline", "wsp", "email"];
 export const SENTIDOS: SentidoExclusion[] = ["saliente", "entrante", "bidireccional"];
 
+// Tipo de contacto (ATLAS-1444): un número puede ir a Llamada y WhatsApp a la
+// vez (una carga, un contacto por canal); un email solo a Email.
+export type TipoContacto = "numero" | "email";
+export const CANALES_NUMERO: CanalExclusion[] = ["calline", "wsp"];
+export const tipoDeCanal = (c: CanalExclusion): TipoContacto => (c === "email" ? "email" : "numero");
+
 export type Limpieza = {
   prefijos: { id: string; prefijo: string; reemplazo: string }[];
   caracteres: string;
@@ -64,6 +70,53 @@ export function combinarSentido(
 
 export const clave = (c: Pick<ContactoExcluido, "contacto" | "canal">) =>
   `${c.canal}|${c.contacto}`;
+
+const excluyeSalientes = (s?: SentidoExclusion) => s === "saliente" || s === "bidireccional";
+
+/**
+ * Tareas pendientes que se sacan de las campañas que usan la lista al guardar
+ * un cambio (ATLAS-1444): las de contactos que quedaron excluidos para salientes
+ * (nuevos como Saliente o Bidireccional, o que pasaron de Entrante a uno de esos).
+ * Se cierran con la clasificación de sistema «Contacto en lista de exclusión».
+ * Quitar un contacto de la lista no vuelve a cargar sus tareas.
+ * MOCK: inventa la cantidad a partir de los contactos que cambiaron.
+ * REAL: la calcula el servicio al guardar.
+ */
+export function tareasQuitadas(
+  antes: ContactoExcluido[],
+  despues: ContactoExcluido[],
+  campanias: number
+): number {
+  if (campanias === 0) return 0;
+  const previos = new Map(antes.map((c) => [clave(c), c.sentido]));
+  const nuevos = despues.filter(
+    (c) => excluyeSalientes(c.sentido) && !excluyeSalientes(previos.get(clave(c)))
+  ).length;
+  return Math.ceil(nuevos / 2);
+}
+
+// MOCK: clave de sessionStorage con el aviso de tareas quitadas al Confirmar.
+export const AVISO_TAREAS = "listas.tareasQuitadas";
+
+/** Baja un .csv de ejemplo para importar, con los títulos que lee la importación. */
+export function descargarEjemplo() {
+  const csv = [
+    "Contacto;Canal;Sentido",
+    "+54 11 4222-3344;Llamada;Saliente",
+    "+54 9 11 6011-2233;WhatsApp;Bidireccional",
+    "reclamos@ejemplo.com;Email;Saliente",
+  ].join("\n");
+  descargarCsv("ejemplo-lista-de-exclusion.csv", csv);
+}
+
+export function descargarCsv(nombre: string, csv: string) {
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function formatearFecha(iso?: string) {
   if (!iso) return "";

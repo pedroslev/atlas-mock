@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Download,
   FileMinus,
@@ -33,7 +33,14 @@ import {
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-table";
 import type { ContactoExcluido } from "@/lib/mock-data";
-import { CANALES, SENTIDOS, descargarLista, formatearFecha } from "@/lib/listas-exclusion";
+import {
+  AVISO_TAREAS,
+  CANALES,
+  SENTIDOS,
+  descargarLista,
+  formatearFecha,
+  tareasQuitadas,
+} from "@/lib/listas-exclusion";
 import { useT } from "@/lib/i18n";
 import { ContactoDialog } from "./contacto-dialog";
 import { ArchivoDialog, type ModoArchivo } from "./archivo-dialog";
@@ -56,10 +63,13 @@ export function ContactosExcluidos({
   initialContactos,
   listaId,
   listaNombre,
+  campanias,
 }: {
   initialContactos: ContactoExcluido[];
   listaId: string;
   listaNombre: string;
+  /** Campañas que usan la lista (propia o heredada del proyecto). */
+  campanias: number;
 }) {
   const t = useT();
   const [contactos, setContactos] = useState(initialContactos);
@@ -73,6 +83,21 @@ export function ContactosExcluidos({
   const [mensaje, setMensaje] = useState("");
 
   const hayPendientes = contactos !== guardados;
+
+  // Confirmar (el botón de la cabecera, que vuelve al listado) guarda lo
+  // pendiente: si eso saca tareas de las campañas, el listado lo avisa.
+  // MOCK: se pasa por sessionStorage. REAL: lo devuelve el servicio al guardar.
+  useEffect(() => {
+    const alConfirmar = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest("a[data-guarda-cambios]")) return;
+      const tareas = tareasQuitadas(guardados, contactos, campanias);
+      try {
+        if (tareas > 0) sessionStorage.setItem(AVISO_TAREAS, JSON.stringify({ lista: listaNombre, tareas, campanias }));
+      } catch {}
+    };
+    document.addEventListener("click", alConfirmar, true);
+    return () => document.removeEventListener("click", alConfirmar, true);
+  }, [guardados, contactos, campanias, listaNombre]);
 
   function abrir(accion: AccionMasiva) {
     if (accion === "importar") setArchivo("importar");
@@ -282,6 +307,7 @@ export function ContactosExcluidos({
           modo={archivo}
           listaId={listaId}
           contactos={contactos}
+          campanias={campanias}
           onClose={() => setArchivo(null)}
           onGuardado={guardarMasiva}
         />

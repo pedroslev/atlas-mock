@@ -323,7 +323,7 @@ export function SalidaFueraDeHorario() {
 // Salida "En lista de exclusión" de la Derivación a campaña (ATLAS-1444): si
 // quien inicia la interacción está en la lista de la campaña (propia o heredada
 // del proyecto) con sentido Entrante o Bidireccional, no se deriva y sigue por
-// acá. Opcional, igual que "Fuera de horario": sin conectar, no hay desvío.
+// acá. Obligatoria: sin conectar, el nodo queda marcado como sin conectar.
 // Si además la campaña está fuera de horario, manda esta salida.
 function SalidaListaExclusion({ lista }: { lista: string }) {
   const t = useT();
@@ -333,7 +333,7 @@ function SalidaListaExclusion({ lista }: { lista: string }) {
       type="source"
       id="in_exclusion_list"
       position={Position.Right}
-      className={cn(PUNTO_SALIDA, "!bg-muted-foreground")}
+      className={cn(PUNTO_SALIDA, "!bg-secondary")}
     />
   );
   if (compacto) {
@@ -1404,8 +1404,8 @@ export function CaseNode({ id, data }: NodeProps & { data: CaseData }) {
 
 // ---------------------------------------------------------------------------
 // Derivación a campaña — deriva la interacción a la campaña elegida. Es
-// terminal: no tiene salidas de flujo (propuesta §4.1), salvo las
-// transversales opcionales ("En lista de exclusión", ATLAS-1444). La salida "Fuera de horario"
+// terminal: no tiene salidas de flujo (propuesta §4.1), salvo
+// "En lista de exclusión" (obligatoria si la campaña tiene lista, ATLAS-1444). La salida "Fuera de horario"
 // la ofrecen los nodos anteriores cuando todos sus caminos llegan acá (§4.2).
 
 export type DerivacionData = Comun & {

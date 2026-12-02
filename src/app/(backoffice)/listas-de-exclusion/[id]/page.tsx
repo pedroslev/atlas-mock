@@ -139,6 +139,7 @@ export default async function EditarListaExclusionPage({
               initialContactos={lista.contactos}
               listaId={lista.id}
               listaNombre={lista.nombre}
+              campanias={usos.campanias.length}
             />
           </CardContent>
         </Card>

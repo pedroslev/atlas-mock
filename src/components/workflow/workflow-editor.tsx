@@ -157,7 +157,9 @@ function NotaNode({ data }: { data: { texto?: string; onChange: (p: Record<strin
 
 // Salidas que pueden quedar sin conectar sin que falte nada
 // (propuesta-motor-workflows.md §5): el camino termina ahí.
-const SALIDAS_OPCIONALES = new Set(["error", "timeout", "other", "out_of_hours", "in_exclusion_list"]);
+// "En lista de exclusión" (in_exclusion_list) es obligatoria (ATLAS-1444): el tenant
+// decide qué pasa con quien está en la lista; no se deriva por defecto.
+const SALIDAS_OPCIONALES = new Set(["error", "timeout", "other", "out_of_hours"]);
 
 // Nodos con algo sin conectar: una salida obligatoria sin destino, o un nodo al
 // que no llega ninguna conexión. Las salidas se leen de los puntos realmente
@@ -721,7 +723,7 @@ export function WorkflowEditor({
       sourceHandle: e.sourceHandle,
       // La salida out_of_hours se dibuja distinta (punteada, tono neutro):
       // es la excepción transversal, no el camino principal del nodo.
-      ...(e.sourceHandle === "out_of_hours" || e.sourceHandle === "in_exclusion_list"
+      ...(e.sourceHandle === "out_of_hours"
         ? { style: { strokeDasharray: "4 3" }, className: "!stroke-muted-foreground" }
         : {}),
     })) ?? [],
@@ -745,7 +747,7 @@ export function WorkflowEditor({
     (connection: Connection) => {
       if (!isValidConnection(connection)) return;
       const extra =
-        connection.sourceHandle === "out_of_hours" || connection.sourceHandle === "in_exclusion_list"
+        connection.sourceHandle === "out_of_hours"
           ? { style: { strokeDasharray: "4 3" }, className: "!stroke-muted-foreground" }
           : {};
       setEdges((eds) => addEdge({ ...connection, ...extra, type: "quitable" }, eds));

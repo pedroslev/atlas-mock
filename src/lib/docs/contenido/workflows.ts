@@ -407,7 +407,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "En lista de exclusión — Aparece en las cuentas telefónicas cuando la campaña elegida tiene lista de exclusión (propia o heredada del proyecto). Si quien llama está en esa lista, con canal Llamada y sentido Entrante o Bidireccional, la interacción no deriva y sigue por acá: por ejemplo, un mensaje y fin, u otra campaña. Sin conectar, se deriva como siempre. Si al cambiar de campaña la nueva no tiene lista, la salida y su conexión desaparecen.",
+              "En lista de exclusión — Aparece en las cuentas telefónicas cuando la campaña elegida tiene lista de exclusión (propia o heredada del proyecto). Si quien llama está en esa lista, con canal Llamada y sentido Entrante o Bidireccional, la interacción no deriva y sigue por acá: por ejemplo, un mensaje y fin, u otra campaña. Es obligatoria: sin conectar, el nodo queda marcado como sin conectar al confirmar. Si al cambiar de campaña la nueva no tiene lista, la salida y su conexión desaparecen.",
               "Fuera de horario — Si la campaña está cerrada o es feriado, la interacción no deriva y sigue por acá, por ejemplo hacia otra campaña de guardia. Sin conectar, no se aplica ningún desvío. Si además quien llama está en la lista de exclusión, manda «En lista de exclusión»."
             ]
           }

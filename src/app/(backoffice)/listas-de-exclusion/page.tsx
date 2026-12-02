@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Info, Plus, X } from "lucide-react";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { PageHeader } from "@/components/layout/page-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import {
@@ -11,7 +12,7 @@ import {
 } from "@/components/data-table/mitrol-table";
 import { Button } from "@/components/ui/button";
 import { listasExclusion, type ListaExclusion } from "@/lib/mock-data";
-import { descargarLista } from "@/lib/listas-exclusion";
+import { AVISO_TAREAS, descargarLista } from "@/lib/listas-exclusion";
 import { useT } from "@/lib/i18n";
 
 export default function ListasDeExclusionPage() {
@@ -66,6 +67,8 @@ export default function ListasDeExclusionPage() {
         }
       />
 
+      <AvisoTareas />
+
       <MitrolTable
         columns={columns}
         data={listasExclusion}
@@ -96,6 +99,47 @@ export default function ListasDeExclusionPage() {
           ),
         }}
       />
+    </div>
+  );
+}
+
+// Al volver del detalle con Confirmar (ATLAS-1444): si guardar sacó tareas
+// pendientes de las campañas que usan la lista, se avisa cuántas.
+// MOCK: lo deja el detalle en sessionStorage. REAL: lo devuelve el servicio al guardar.
+function AvisoTareas() {
+  const t = useT();
+  const [aviso, setAviso] = useState<{ lista: string; tareas: number; campanias: number } | null>(null);
+  useEffect(() => {
+    try {
+      const guardado = sessionStorage.getItem(AVISO_TAREAS);
+      sessionStorage.removeItem(AVISO_TAREAS);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee una vez al entrar
+      if (guardado) setAviso(JSON.parse(guardado));
+    } catch {}
+  }, []);
+  if (!aviso) return null;
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 px-3 py-2 text-sm" role="status">
+      <span className="flex flex-1 items-center gap-1.5">
+        {t(aviso.campanias === 1 ? "listas.tareas.avisoUna" : "listas.tareas.aviso", {
+          lista: aviso.lista,
+          n: aviso.tareas,
+          k: aviso.campanias,
+        })}
+        <ActionTooltip label={t("listas.tareas.ayuda")}>
+          <button type="button" aria-label={t("listas.tareas.ayuda")} className="flex text-muted-foreground">
+            <Info className="size-3.5" />
+          </button>
+        </ActionTooltip>
+      </span>
+      <button
+        type="button"
+        aria-label={t("common.acciones.cerrar")}
+        onClick={() => setAviso(null)}
+        className="text-muted-foreground hover:text-foreground"
+      >
+        <X className="size-4" />
+      </button>
     </div>
   );
 }

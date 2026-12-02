@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,13 +29,16 @@ import type {
 } from "@/lib/mock-data";
 import {
   CANALES,
+  CANALES_NUMERO,
   SENTIDOS,
   USUARIO_ACTUAL,
   clave,
   combinarSentido,
   nuevoId,
   validarContacto,
+  type TipoContacto,
 } from "@/lib/listas-exclusion";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import {
   AlertDialog,
@@ -56,13 +60,14 @@ import {
 import { EleccionSentido, type DecisionSentido } from "./eleccion-sentido";
 
 // Agregar contactos (varios, uno por línea) y Editar un contacto (ATLAS-1444).
-// Es el mismo diálogo: Editar lo abre con Contacto, Canal y Sentido cargados.
-// - Agregar: si el contacto ya está con ese canal y otro sentido, un modal
-//   lista esos contactos y el usuario elige: dejarlos con el sentido nuevo o
-//   pasarlos a Bidireccional (una elección para todos). Si el sentido nuevo es
-//   Bidireccional no pregunta: las dos opciones dan lo mismo.
-// - Editar: si queda igual a otro de la lista con ese canal, avisa y no guarda
-//   (editar es corregir un contacto, no juntar dos).
+// - Agregar: primero Tipo de contacto (Número o Email), Canales (un número va a
+//   Llamada, WhatsApp o los dos) y Sentido; después los contactos, que se validan
+//   línea por línea mientras se escriben. "Agregar {n}" carga solo los válidos:
+//   cada número una vez por canal marcado. Si alguno ya está con ese canal y otro
+//   sentido, un modal pide elegir: el sentido nuevo o Bidireccional (una elección
+//   para todos). Si el sentido nuevo es Bidireccional no pregunta.
+// - Editar: un contacto con un canal; se valida mientras se escribe. Si queda
+//   igual a otro de la lista con ese canal, avisa y no guarda.
 // Lo aplicado queda pendiente hasta el Confirmar de la pantalla.
 export function ContactoDialog({
   open,
@@ -79,38 +84,59 @@ export function ContactoDialog({
 }) {
   return (
     <DialogConAviso open={open} onOpenChange={onOpenChange}>
-      {open && (
-        <Formulario
-          key={editando?.id ?? "nuevo"}
-          contactos={contactos}
-          editando={editando}
-          onAplicar={(nuevos, resumen) => {
-            onAplicar(nuevos, resumen);
-            onOpenChange(false);
-          }}
-        />
-      )}
+      {open &&
+        (editando ? (
+          <Editar
+            key={editando.id}
+            contactos={contactos}
+            editando={editando}
+            onAplicar={(nuevos) => {
+              onAplicar(nuevos, "");
+              onOpenChange(false);
+            }}
+          />
+        ) : (
+          <Agregar
+            contactos={contactos}
+            onAplicar={(nuevos, resumen) => {
+              onAplicar(nuevos, resumen);
+              onOpenChange(false);
+            }}
+          />
+        ))}
     </DialogConAviso>
   );
 }
 
-function Formulario({
+const MAX_INVALIDAS_VISIBLES = 5;
+
+function Agregar({
   contactos,
-  editando,
   onAplicar,
 }: {
   contactos: ContactoExcluido[];
-  editando?: ContactoExcluido;
   onAplicar: (nuevos: ContactoExcluido[], resumen: string) => void;
 }) {
   const t = useT();
-  const [texto, setTexto] = useState(editando?.contacto ?? "");
-  const [canal, setCanal] = useState<CanalExclusion>(editando?.canal ?? "calline");
-  const [sentido, setSentido] = useState<SentidoExclusion>(editando?.sentido ?? "saliente");
-  const [invalidas, setInvalidas] = useState<string[]>([]);
-  const [error, setError] = useState("");
+  const [tipo, setTipo] = useState<TipoContacto>("numero");
+  const [canalesNumero, setCanalesNumero] = useState<CanalExclusion[]>(["calline"]);
+  const [sentido, setSentido] = useState<SentidoExclusion>("saliente");
+  const [texto, setTexto] = useState("");
 
-  // Con líneas inválidas, lo válido queda aplicado en el diálogo y lo que no,
+  const canales: CanalExclusion[] = tipo === "email" ? ["email"] : canalesNumero;
+  // Las reglas de formato son las mismas para Llamada y WhatsApp.
+  const canalValidacion: CanalExclusion = tipo === "email" ? "email" : "calline";
+
+  // Validación en vivo, línea por línea.
+  const lineas = texto
+    .split(/\r?\n/)
+    .map((l, i) => ({ texto: l.trim(), nro: i + 1 }))
+    .filter((l) => l.texto);
+  const analizadas = lineas.map((l) => ({ ...l, v: validarContacto(l.texto, canalValidacion) }));
+  const invalidas = analizadas.filter((l) => !l.v.ok);
+  const validos = [...new Set(analizadas.flatMap((l) => (l.v.ok ? [l.v.valor] : [])))];
+
+  // Con líneas no válidas, lo válido queda aplicado en el diálogo y lo que no,
   // en el cuadro para corregirlo. "Cerrar" se queda con lo aplicado.
   type Parcial = { nuevos: ContactoExcluido[]; agregados: number; actualizados: number; ya: number };
   const [parcial, setParcial] = useState<Parcial | null>(null);
@@ -118,24 +144,20 @@ function Formulario({
     t("listas.contactos.resultado", { agregados: p.agregados, actualizados: p.actualizados, ya: p.ya });
 
   // Contactos que ya están con otro sentido: esperan la elección del modal.
-  const [conflictos, setConflictos] = useState<{ contacto: string; actual: SentidoExclusion }[] | null>(null);
+  type Conflicto = { contacto: string; canal: CanalExclusion; actual: SentidoExclusion };
+  const [conflictos, setConflictos] = useState<Conflicto[] | null>(null);
   const [decision, setDecision] = useState<DecisionSentido | null>(null);
 
   function agregar(eleccion?: DecisionSentido) {
-    const lineas = texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const base = parcial?.nuevos ?? contactos;
     if (!eleccion && sentido !== "bidireccional") {
-      const vistos = new Set<string>();
-      const encontrados: { contacto: string; actual: SentidoExclusion }[] = [];
-      for (const linea of lineas) {
-        const v = validarContacto(linea, canal);
-        if (!v.ok) continue;
-        const k = clave({ contacto: v.valor, canal });
-        if (vistos.has(k)) continue;
-        vistos.add(k);
-        const existente = base.find((c) => clave(c) === k);
-        if (existente && existente.sentido !== sentido) {
-          encontrados.push({ contacto: v.valor, actual: existente.sentido });
+      const encontrados: Conflicto[] = [];
+      for (const valor of validos) {
+        for (const canal of canales) {
+          const existente = base.find((c) => clave(c) === clave({ contacto: valor, canal }));
+          if (existente && existente.sentido !== sentido) {
+            encontrados.push({ contacto: valor, canal, actual: existente.sentido });
+          }
         }
       }
       if (encontrados.length > 0) {
@@ -145,138 +167,101 @@ function Formulario({
       }
     }
     const resultado = [...base];
-    const malas: string[] = [];
     let agregados = parcial?.agregados ?? 0;
     let actualizados = parcial?.actualizados ?? 0;
     let ya = parcial?.ya ?? 0;
-    for (const linea of lineas) {
-      const v = validarContacto(linea, canal);
-      if (!v.ok) {
-        malas.push(linea);
-        continue;
-      }
-      const i = resultado.findIndex((c) => clave(c) === clave({ contacto: v.valor, canal }));
-      if (i >= 0) {
-        const actual = resultado[i].sentido;
-        const final = eleccion === "nuevo" ? sentido : combinarSentido(actual, sentido);
-        resultado[i] = { ...resultado[i], sentido: final };
-        if (final !== actual) actualizados++;
-        else ya++;
-      } else {
-        resultado.unshift({
-          id: nuevoId(),
-          contacto: v.valor,
-          canal,
-          sentido,
-          fechaAlta: new Date().toISOString(),
-          usuarioAlta: USUARIO_ACTUAL,
-        });
-        agregados++;
+    for (const valor of validos) {
+      for (const canal of canales) {
+        const i = resultado.findIndex((c) => clave(c) === clave({ contacto: valor, canal }));
+        if (i >= 0) {
+          const actual = resultado[i].sentido;
+          const final = eleccion === "nuevo" ? sentido : combinarSentido(actual, sentido);
+          resultado[i] = { ...resultado[i], sentido: final };
+          if (final !== actual) actualizados++;
+          else ya++;
+        } else {
+          resultado.unshift({
+            id: nuevoId(),
+            contacto: valor,
+            canal,
+            sentido,
+            fechaAlta: new Date().toISOString(),
+            usuarioAlta: USUARIO_ACTUAL,
+          });
+          agregados++;
+        }
       }
     }
-    if (malas.length > 0) {
+    if (invalidas.length > 0) {
       setParcial({ nuevos: resultado, agregados, actualizados, ya });
-      setTexto(malas.join("\n"));
-      setInvalidas(malas);
+      setTexto(invalidas.map((l) => l.texto).join("\n"));
       return;
     }
     onAplicar(resultado, resumenDe({ agregados, actualizados, ya }));
   }
 
-  function editar() {
-    if (!editando) return;
-    const v = validarContacto(texto, canal);
-    if (!v.ok) {
-      setError(t(`listas.contactos.invalido.${v.motivo}`));
-      return;
-    }
-    const repetido = contactos.some(
-      (c) => c.id !== editando.id && clave(c) === clave({ contacto: v.valor, canal })
-    );
-    if (repetido) {
-      setError(t("listas.contactos.repetido"));
-      return;
-    }
-    onAplicar(
-      contactos.map((c) => (c.id === editando.id ? { ...c, contacto: v.valor, canal, sentido } : c)),
-      ""
+  function alternarCanal(c: CanalExclusion, marcado: boolean) {
+    setCanalesNumero((prev) =>
+      marcado ? CANALES_NUMERO.filter((x) => x === c || prev.includes(x)) : prev.filter((x) => x !== c)
     );
   }
 
   return (
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>
-          {t(editando ? "listas.contactos.editarTitulo" : "listas.contactos.agregarTitulo")}
-        </DialogTitle>
+        <DialogTitle>{t("listas.contactos.agregarTitulo")}</DialogTitle>
         {parcial && <DialogDescription>{resumenDe(parcial)}</DialogDescription>}
       </DialogHeader>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="contacto-excluido">
-            {t(editando ? "listas.contactos.contacto" : "listas.contactos.lineas")}
-          </Label>
-          {editando ? (
-            <Input
-              id="contacto-excluido"
-              value={texto}
-              aria-invalid={!!error}
-              onChange={(e) => {
-                setTexto(e.target.value);
-                setError("");
-              }}
-            />
-          ) : (
-            <Textarea
-              id="contacto-excluido"
-              rows={5}
-              className="font-mono"
-              placeholder={t("listas.contactos.lineasPlaceholder")}
-              value={texto}
-              aria-invalid={invalidas.length > 0}
-              onChange={(e) => {
-                setTexto(e.target.value);
-                setInvalidas([]);
-              }}
-            />
-          )}
-          {error ? (
-            <span className="text-xs text-destructive">{error}</span>
-          ) : invalidas.length > 0 ? (
-            <span className="text-xs text-destructive">
-              {t("listas.contactos.invalidas")}{" "}
-              {t(canal === "email" ? "listas.contactos.invalido.email" : "listas.contactos.invalido.numero")}
-            </span>
-          ) : (
-            !editando && (
-              <span className="text-xs text-muted-foreground">{t("listas.contactos.lineasAyuda")}</span>
-            )
-          )}
-        </div>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">{t("listas.contactos.tipo")}</legend>
+          <div className="inline-flex w-fit rounded-lg border p-0.5" role="radiogroup">
+            {(["numero", "email"] as TipoContacto[]).map((tp) => (
+              <button
+                key={tp}
+                type="button"
+                role="radio"
+                aria-checked={tipo === tp}
+                onClick={() => setTipo(tp)}
+                className={cn(
+                  "rounded-md px-3 py-1 text-sm",
+                  tipo === tp ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                )}
+              >
+                {t(`listas.contactos.tipo.${tp}`)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="canal-contacto">{t("listas.contactos.canal")}</Label>
-            <Select
-              value={canal}
-              onValueChange={(v) => {
-                setCanal(v as CanalExclusion);
-                setError("");
-                setInvalidas([]);
-              }}
-            >
-              <SelectTrigger id="canal-contacto" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CANALES.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {t(`listas.canal.${c}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {!editando && (
-              <span className="text-xs text-muted-foreground">{t("listas.contactos.canalAyuda")}</span>
+            <span className="text-sm font-medium">{t("listas.contactos.canales")}</span>
+            {tipo === "email" ? (
+              <span className="text-sm text-muted-foreground">{t("listas.canal.email")}</span>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-4">
+                  {CANALES_NUMERO.map((c) => (
+                    <label key={c} className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={canalesNumero.includes(c)}
+                        onCheckedChange={(v) => alternarCanal(c, v === true)}
+                        aria-invalid={canalesNumero.length === 0}
+                      />
+                      {t(`listas.canal.${c}`)}
+                    </label>
+                  ))}
+                </div>
+                <span
+                  className={cn(
+                    "text-xs",
+                    canalesNumero.length === 0 ? "text-destructive" : "text-muted-foreground"
+                  )}
+                >
+                  {t(canalesNumero.length === 0 ? "listas.contactos.canalesFalta" : "listas.contactos.canalesAyuda")}
+                </span>
+              </>
             )}
           </div>
           <div className="flex flex-col gap-1.5">
@@ -296,18 +281,57 @@ function Formulario({
             <span className="text-xs text-muted-foreground">{t(`listas.sentido.ayuda.${sentido}`)}</span>
           </div>
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="contacto-excluido">{t("listas.contactos.lineas")}</Label>
+          <Textarea
+            id="contacto-excluido"
+            rows={5}
+            className="font-mono"
+            placeholder={t(`listas.contactos.lineasPlaceholder.${tipo}`)}
+            value={texto}
+            aria-invalid={invalidas.length > 0}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+          {lineas.length === 0 ? (
+            <span className="text-xs text-muted-foreground">{t("listas.contactos.lineasAyuda")}</span>
+          ) : (
+            <div className="flex flex-col gap-1 text-xs">
+              <span className="text-muted-foreground">
+                {t("listas.contactos.conteo", { n: validos.length, m: invalidas.length })}
+              </span>
+              {invalidas.length > 0 && (
+                <ul className="flex flex-col gap-0.5 text-destructive">
+                  {parcial && <li>{t("listas.contactos.invalidas")}</li>}
+                  {invalidas.slice(0, MAX_INVALIDAS_VISIBLES).map((l) => (
+                    <li key={l.nro}>
+                      {t("listas.contactos.lineaInvalida", {
+                        n: l.nro,
+                        texto: l.texto,
+                        motivo: t(`listas.contactos.invalido.${tipo}`),
+                      })}
+                    </li>
+                  ))}
+                  {invalidas.length > MAX_INVALIDAS_VISIBLES && (
+                    <li>{t("listas.contactos.masInvalidas", { n: invalidas.length - MAX_INVALIDAS_VISIBLES })}</li>
+                  )}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">{t("common.acciones.cancelar")}</Button>
         </DialogClose>
-        {parcial && !editando && (
+        {parcial && (
           <Button variant="outline" onClick={() => onAplicar(parcial.nuevos, resumenDe(parcial))}>
             {t("common.acciones.cerrar")}
           </Button>
         )}
-        <Button onClick={() => (editando ? editar() : agregar())} disabled={!texto.trim()}>
-          {t(editando ? "common.acciones.guardar" : "common.acciones.agregar")}
+        <Button onClick={() => agregar()} disabled={validos.length === 0 || canales.length === 0}>
+          {t("listas.contactos.agregarN", { n: validos.length })}
         </Button>
       </DialogFooter>
 
@@ -328,13 +352,15 @@ function Formulario({
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("listas.contactos.contacto")}</TableHead>
+                  <TableHead>{t("listas.contactos.canal")}</TableHead>
                   <TableHead>{t("listas.conflicto.sentidoActual")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {conflictos?.map((c) => (
-                  <TableRow key={c.contacto}>
+                  <TableRow key={clave(c)}>
                     <TableCell className="font-mono text-xs">{c.contacto}</TableCell>
+                    <TableCell>{t(`listas.canal.${c.canal}`)}</TableCell>
                     <TableCell>{t(`listas.sentido.${c.actual}`)}</TableCell>
                   </TableRow>
                 ))}
@@ -364,6 +390,108 @@ function Formulario({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </DialogContent>
+  );
+}
+
+function Editar({
+  contactos,
+  editando,
+  onAplicar,
+}: {
+  contactos: ContactoExcluido[];
+  editando: ContactoExcluido;
+  onAplicar: (nuevos: ContactoExcluido[]) => void;
+}) {
+  const t = useT();
+  const [texto, setTexto] = useState(editando.contacto);
+  const [canal, setCanal] = useState<CanalExclusion>(editando.canal);
+  const [sentido, setSentido] = useState<SentidoExclusion>(editando.sentido);
+  const [repetido, setRepetido] = useState(false);
+
+  // Validación en vivo con el formato del canal elegido.
+  const v = texto.trim() ? validarContacto(texto, canal) : null;
+  const error = v && !v.ok ? t(`listas.contactos.invalido.${v.motivo}`) : repetido ? t("listas.contactos.repetido") : "";
+
+  function guardar() {
+    if (!v?.ok) return;
+    const existe = contactos.some(
+      (c) => c.id !== editando.id && clave(c) === clave({ contacto: v.valor, canal })
+    );
+    if (existe) {
+      setRepetido(true);
+      return;
+    }
+    onAplicar(contactos.map((c) => (c.id === editando.id ? { ...c, contacto: v.valor, canal, sentido } : c)));
+  }
+
+  return (
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>{t("listas.contactos.editarTitulo")}</DialogTitle>
+      </DialogHeader>
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="canal-contacto">{t("listas.contactos.canal")}</Label>
+            <Select
+              value={canal}
+              onValueChange={(c) => {
+                setCanal(c as CanalExclusion);
+                setRepetido(false);
+              }}
+            >
+              <SelectTrigger id="canal-contacto" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CANALES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {t(`listas.canal.${c}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="sentido-contacto">{t("listas.contactos.sentido")}</Label>
+            <Select value={sentido} onValueChange={(s) => setSentido(s as SentidoExclusion)}>
+              <SelectTrigger id="sentido-contacto" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SENTIDOS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {t(`listas.sentido.${s}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="text-xs text-muted-foreground">{t(`listas.sentido.ayuda.${sentido}`)}</span>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="contacto-excluido">{t("listas.contactos.contacto")}</Label>
+          <Input
+            id="contacto-excluido"
+            value={texto}
+            aria-invalid={!!error}
+            onChange={(e) => {
+              setTexto(e.target.value);
+              setRepetido(false);
+            }}
+          />
+          {error && <span className="text-xs text-destructive">{error}</span>}
+        </div>
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button variant="outline">{t("common.acciones.cancelar")}</Button>
+        </DialogClose>
+        <Button onClick={guardar} disabled={!v?.ok}>
+          {t("common.acciones.guardar")}
+        </Button>
+      </DialogFooter>
     </DialogContent>
   );
 }

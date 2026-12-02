@@ -94,18 +94,20 @@ export const contenido: ContenidoPagina = {
             tipo: "pasos",
             items: [
               "Tocá «Agregar contactos».",
-              "En «Contactos», escribí o pegá uno por línea: teléfonos (+54 11 4000-0000) o mails.",
-              "Elegí el «Canal» y el «Sentido» (por defecto, «Llamada» y «Saliente»). Se aplican a todo lo cargado.",
-              "Tocá «Agregar».",
+              "Elegí el «Tipo de contacto»: «Número» o «Email».",
+              "Para números, marcá los «Canales»: «Llamada», «WhatsApp» o los dos (por defecto, «Llamada»). Cada número se carga una vez por canal marcado. Para mails, el canal es «Email».",
+              "Elegí el «Sentido» (por defecto, «Saliente»). Se aplica a todo lo cargado.",
+              "En «Contactos», escribí o pegá uno por línea. Mientras escribís, debajo se ve cuántos son válidos y cuáles no, con su motivo.",
+              "Tocá «Agregar {n}»: se cargan solo los válidos.",
             ],
           },
           {
             tipo: "lista",
             items: [
-              "Validación — Los números quedan solo con dígitos (sin el + inicial, espacios, guiones ni paréntesis) y tienen que tener entre 8 y 15. Los mails tienen que tener formato texto@dominio. Un mail no se acepta como «Llamada» ni un número como «Email».",
-              "Líneas no válidas — Lo válido se agrega y lo que no queda en el cuadro, en rojo, para corregirlo. «Cerrar» se queda con lo agregado.",
+              "Validación — Los números quedan solo con dígitos (sin el + inicial, espacios, guiones ni paréntesis) y tienen que tener entre 8 y 15. Los mails tienen que tener formato texto@dominio. Cada línea se valida con el formato del tipo elegido.",
+              "Líneas no válidas — Se marcan mientras se escribe (Línea, valor y motivo). Al agregar, lo válido se carga y lo que no queda en el cuadro para corregirlo. «Cerrar» se queda con lo agregado.",
               "Repetidos — Si el contacto ya está con ese canal, no se duplica. Si está con otro sentido, un aviso lista esos contactos con su sentido actual y elegís: dejarlos con el sentido nuevo o pasarlos a Bidireccional. El diálogo informa cuántos se agregaron, cuántos cambiaron de sentido y cuántos ya estaban.",
-              "Editar — El lápiz de cada fila abre el mismo diálogo con el contacto, el canal y el sentido cargados. Si el resultado queda igual a otro contacto de la lista con ese canal, avisa «Ese contacto ya está en la lista.» y no guarda. Para achicar un sentido (de Bidireccional a Saliente), se edita el contacto, o se lo vuelve a cargar con el sentido nuevo y se elige dejarlo así.",
+              "Editar — El lápiz de cada fila abre un diálogo con el canal, el sentido y el contacto cargados; el contacto se valida mientras se escribe. Si el resultado queda igual a otro contacto de la lista con ese canal, avisa «Ese contacto ya está en la lista.» y no guarda. Para achicar un sentido (de Bidireccional a Saliente), se edita el contacto, o se lo vuelve a cargar con el sentido nuevo y se elige dejarlo así.",
               "Quitar — La cruz roja de cada fila lo saca de la lista, sin pedir confirmación.",
             ],
           },
@@ -128,9 +130,9 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "pasos",
             items: [
-              "Archivo — .txt (uno por línea), .csv, .xlsx o .xls (primera hoja). Con una sola columna se toma como Contacto, sin fila de títulos. Con varias, la primera fila lleva los títulos: se usan Contacto, Canal y Sentido, y el resto se ignora. Si el archivo no trae Canal o Sentido, se elige un valor para todo el archivo.",
-              "Limpieza (y Modo, al importar) — Reglas opcionales para números: reemplazar prefijos (solo al comienzo del número) y quitar caracteres. La lista recuerda las reglas de su última importación. Modo «Agregar» suma lo del archivo; si alguno ya estaba con otro sentido, la vista previa lo marca y elegís si queda con el sentido del archivo o pasa a Bidireccional; «Reemplazar la lista» deja la lista igual al archivo solo para las combinaciones de canal y sentido que trae, y a los que ya estaban les deja el sentido del archivo.",
-              "Vista previa — Contadores que también filtran (Total, Válidos, Repetidos en el archivo, No válidos; al quitar, además Están y No están en la lista) y una tabla con el valor original, el valor después de limpiar y el estado. Lo no válido y lo repetido aparece primero.",
+              "Archivo — .txt (uno por línea), .csv, .xlsx o .xls (primera hoja). Con una sola columna se toma como Contacto, sin fila de títulos. Con varias, la primera fila lleva los títulos: se usan Contacto, Canal y Sentido, y el resto se ignora. Si el archivo no trae Canal o Sentido, se elige un valor para todo el archivo; el canal puede ser «Llamada y WhatsApp» (cada número queda una vez por canal). Antes de cargarlo, «Cómo tiene que ser el archivo» lo explica y «Descargar archivo de ejemplo» baja un .csv con los títulos.",
+              "Limpieza (y Modo, al importar) — Reglas opcionales para números: reemplazar prefijos (solo al comienzo del número) y «Caracteres a quitar»: se escriben todos juntos (por ejemplo .#*), cada uno queda como una etiqueta que se puede borrar y un ejemplo muestra el efecto en un número. La lista recuerda las reglas de su última importación. Modo «Agregar» suma lo del archivo; si alguno ya estaba con otro sentido, la vista previa lo marca y elegís si queda con el sentido del archivo o pasa a Bidireccional; «Reemplazar la lista» deja la lista igual al archivo solo para las combinaciones de canal y sentido que trae, y a los que ya estaban les deja el sentido del archivo.",
+              "Vista previa — Contadores que también filtran (Total, Válidos, Repetidos en el archivo, No válidos; al quitar, además Están y No están en la lista) y una tabla con el valor original, el valor después de limpiar y el estado. Lo no válido y lo repetido aparece primero. Si hay no válidos, un aviso dice que no se cargan y «Descargar no válidos» los baja con su motivo para corregirlos; el motivo también se ve al pasar el mouse por el estado.",
             ],
           },
           {
@@ -139,7 +141,7 @@ export const contenido: ContenidoPagina = {
               "Canal y Sentido en el archivo — Aceptan los nombres sin importar mayúsculas (llamada, WHATSAPP, Saliente…). Un valor que no se reconoce marca la fila como no válida.",
               "Reemplazar — Pide confirmación y avisa qué combinaciones de canal y sentido se van a vaciar de lo que no viene en el archivo.",
               "Quitar por archivo — Quita el contacto del canal indicado; el sentido no importa. Un número que está como Llamada y como WhatsApp, quitado de Llamada, sigue como WhatsApp.",
-              "Al confirmar — Barra de progreso, cancelable: lo procesado hasta el momento queda guardado. El resultado muestra Agregados, Ya estaban, Actualizados (cambió el sentido), Quitados y No válidos, con descarga de los no válidos.",
+              "Al confirmar — Barra de progreso, cancelable: lo procesado hasta el momento queda guardado. El resultado muestra Agregados, Ya estaban, Actualizados (cambió el sentido), Quitados y No válidos, con descarga de los no válidos. Si se sumaron contactos que tenían tareas pendientes en campañas que usan la lista, muestra «Tareas pendientes quitadas» y en cuántas campañas: esas tareas se cierran con la clasificación «Contacto en lista de exclusión». Lo mismo se avisa en el listado al tocar «Confirmar». Quitar un contacto de la lista no vuelve a cargar sus tareas.",
             ],
           },
         ],
