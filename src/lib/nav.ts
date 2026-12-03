@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Eye,
   Megaphone,
   Landmark,
   Tags,
@@ -100,5 +101,11 @@ export const configuracionItems: ConfigItem[] = [
     labelKey: "common.nav.conectarIa",
     icon: Sparkles,
     visible: puedeConectarIa,
+  },
+  {
+    href: "/configuracion/supervisores",
+    labelKey: "common.nav.supervisores",
+    icon: Eye,
+    visible: () => puedeModulo("Supervisores generales", "lectura"),
   },
 ];

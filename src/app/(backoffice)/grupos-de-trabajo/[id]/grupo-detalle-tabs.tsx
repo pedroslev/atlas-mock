@@ -17,6 +17,8 @@ import { GrupoMiembros } from "./grupo-miembros";
 import { GrupoPermisos } from "./grupo-permisos";
 import { GrupoConfigHermesTab } from "../grupo-config-hermes";
 import { GrupoFichaClienteTab } from "../grupo-ficha-cliente";
+import { CampoArea } from "@/components/supervision/campo-area";
+import { SupervisoresCard } from "@/components/supervision/supervisores-card";
 
 // Solapas del detalle de grupo. Componente cliente porque la solapa
 // "Config. Hermes" solo tiene sentido si el grupo tiene acceso a Hermes (ver
@@ -58,6 +60,9 @@ export function GrupoDetalleTabs({
             <T k="clientes.grupo.tab" />
           </TabsTrigger>
         )}
+        <TabsTrigger value="supervisores">
+          <T k="supervision.tab" />
+        </TabsTrigger>
       </TabsList>
 
       {/* forceMount: el nombre conserva lo escrito y sigue bloqueando Confirmar
@@ -87,6 +92,7 @@ export function GrupoDetalleTabs({
               </Label>
               <Textarea id="descripcion" defaultValue={grupo.descripcion} rows={3} />
             </div>
+            <CampoArea grupoId={grupo.id} />
           </CardContent>
         </Card>
 
@@ -100,6 +106,7 @@ export function GrupoDetalleTabs({
           onAccesoHermesChange={setAccesoHermes}
           initialPermisosClavesApi={grupo.permisosClavesApi}
           initialAccesoIa={grupo.accesoIa}
+          initialPermisosSupervision={grupo.permisosSupervision ?? []}
         />
       </TabsContent>
 
@@ -120,6 +127,10 @@ export function GrupoDetalleTabs({
           <GrupoFichaClienteTab grupoId={grupo.id} />
         </TabsContent>
       )}
+
+      <TabsContent forceMount value="supervisores" className="data-[state=inactive]:hidden">
+        <SupervisoresCard tipo="grupo" destinoId={grupo.id} />
+      </TabsContent>
     </Tabs>
   );
 }

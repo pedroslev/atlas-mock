@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AuxMultiSelect } from "../aux-multi-select";
+import { CampoArea } from "@/components/supervision/campo-area";
 import { useT } from "@/lib/i18n";
 import { getGrupoTrabajo, gruposTrabajo } from "@/lib/mock-data";
 
@@ -75,6 +76,8 @@ export default function NuevoGrupoTrabajoPage({
                 placeholder={t("common.comunes.opcional")}
               />
             </div>
+            {/* Por defecto sin área; al duplicar, la del original (ATLAS-1620). */}
+            <CampoArea areaInicialDe={original?.id} />
           </CardContent>
         </Card>
 

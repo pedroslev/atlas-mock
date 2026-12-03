@@ -18,6 +18,7 @@ import { proyectos, getProyecto } from "@/lib/mock-data";
 import { ProyectoHerencia } from "./proyecto-herencia";
 import { ProyectoEliminar } from "./proyecto-eliminar";
 import { BusinessHoursEditor } from "../business-hours-editor";
+import { SupervisoresCard } from "@/components/supervision/supervisores-card";
 
 export function generateStaticParams() {
   return proyectos.map((p) => ({ id: p.id }));
@@ -140,6 +141,8 @@ export default async function EditarProyectoPage({
           </CardContent>
         </Card>
       </div>
+
+      <SupervisoresCard tipo="proyecto" destinoId={proyecto.id} />
 
       <ProyectoEliminar nombre={proyecto.nombre} proyectoId={proyecto.id} />
     </div>
