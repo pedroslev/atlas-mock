@@ -23,7 +23,8 @@ export default function NuevaAreaPage() {
   const s = useSupervision();
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const repetido = seRepite(nombre, s.areas.map((a) => a.nombre));
+  // «Sin área» es el rótulo de los grupos sin área: no se puede usar como nombre.
+  const repetido = seRepite(nombre, [t("supervision.area.sin"), ...s.areas.map((a) => a.nombre)]);
 
   return (
     <div className="flex flex-col gap-6">

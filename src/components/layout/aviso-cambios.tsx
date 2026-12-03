@@ -76,6 +76,8 @@ function fotoDeCampos(raiz: Element): string {
 function pantallaAnterior(pathname: string) {
   // /plantillas/catalogo y /plantillas/grupos no son pantallas.
   if (pathname.startsWith("/plantillas/")) return "/plantillas";
+  // Tampoco /grupos-de-trabajo/areas.
+  if (pathname.startsWith("/grupos-de-trabajo/areas/")) return "/grupos-de-trabajo";
   return pathname.split("/").slice(0, -1).join("/") || "/";
 }
 

@@ -22,9 +22,22 @@ const SIN_AREA = "ninguna";
 const delArea = (s: Supervision, areaId: string) =>
   s.asignaciones.filter((a) => a.tipo === "area" && a.destinoId === areaId).map((a) => a.usuarioId);
 
-/** Quienes nombran esa área en un límite de proyecto o campaña. */
-const porLimite = (s: Supervision, areaId: string) =>
-  s.asignaciones.filter((a) => a.limite?.areaIds.includes(areaId)).map((a) => a.usuarioId);
+/** Quienes ven a todo el grupo sin importar su área: generales y asignados al grupo. */
+const sinImportarArea = (s: Supervision, grupoId: string) =>
+  s.asignaciones
+    .filter((a) => a.tipo === "general" || (a.tipo === "grupo" && a.destinoId === grupoId))
+    .map((a) => a.usuarioId);
+
+/** Límites de proyecto o campaña que, al cambiar de área, pasan a incluir al grupo o dejan de hacerlo. */
+const porLimite = (s: Supervision, grupoId: string, antes: string, despues: string) =>
+  s.asignaciones
+    .filter(
+      (a) =>
+        a.limite &&
+        !a.limite.grupoIds.includes(grupoId) &&
+        a.limite.areaIds.includes(antes) !== a.limite.areaIds.includes(despues)
+    )
+    .map((a) => a.usuarioId);
 
 export function CampoArea({ grupoId, areaInicialDe }: { grupoId?: string; areaInicialDe?: string }) {
   const t = useT();
@@ -41,9 +54,10 @@ export function CampoArea({ grupoId, areaInicialDe }: { grupoId?: string; areaIn
   const cambia = Boolean(grupoId) && area !== guardada;
   const antes = cambia ? delArea(s, guardada) : [];
   const despues = cambia ? delArea(s, area) : [];
-  const pierden = antes.filter((id) => !despues.includes(id));
-  const ganan = despues.filter((id) => !antes.includes(id));
-  const limites = cambia ? [...porLimite(s, guardada), ...porLimite(s, area)] : [];
+  const siempre = cambia ? sinImportarArea(s, grupoId!) : [];
+  const pierden = antes.filter((id) => !despues.includes(id) && !siempre.includes(id));
+  const ganan = despues.filter((id) => !antes.includes(id) && !siempre.includes(id));
+  const limites = cambia ? porLimite(s, grupoId!, guardada, area) : [];
 
   return (
     <div className="flex flex-col gap-1.5">

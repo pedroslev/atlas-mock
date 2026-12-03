@@ -142,12 +142,15 @@ export function SupervisoresCard({ tipo, destinoId }: { tipo: Destino; destinoId
           <CardDescription>{t(`supervision.desc.${tipo}`)}</CardDescription>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {/* Marcar filas no es un cambio: no dispara el aviso de cambios sin guardar. */}
+          <div data-no-vigilar className="contents">
           <QuitarVarios
             nombres={lista.filter((a) => marcados.includes(a.usuarioId)).map((a) => usuario(a.usuarioId)?.nombre ?? "")}
             titulo={t("supervision.quitarVariosTitulo", { n: marcados.length })}
             ayuda={t("supervision.quitarAyuda")}
             onConfirmar={() => quitar(marcados)}
           />
+          </div>
           <Button variant="outline" size="sm" onClick={() => setAgregando(true)}>
             <UserPlus />
             {t("supervision.agregar")}
@@ -159,7 +162,9 @@ export function SupervisoresCard({ tipo, destinoId }: { tipo: Destino; destinoId
           {lista.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("supervision.vacio")}</p>
           ) : (
-            <CasillaTodos ids={lista.map((a) => a.usuarioId)} marcados={marcados} onChange={setMarcados} />
+            <div data-no-vigilar>
+              <CasillaTodos ids={lista.map((a) => a.usuarioId)} marcados={marcados} onChange={setMarcados} />
+            </div>
           )}
           {lista.map((a) => {
             const nombre = usuario(a.usuarioId)?.nombre ?? "";
@@ -170,6 +175,7 @@ export function SupervisoresCard({ tipo, destinoId }: { tipo: Destino; destinoId
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <Checkbox
+                    data-no-vigilar
                     aria-label={nombre}
                     checked={marcados.includes(a.usuarioId)}
                     onCheckedChange={(v) =>
@@ -225,7 +231,12 @@ export function SupervisoresCard({ tipo, destinoId }: { tipo: Destino; destinoId
                 <Persona id={a.usuarioId} />
                 <span className="text-muted-foreground">
                   {origen}
-                  {veA && ` · ${t("supervision.veA", { detalle: detalleLimite(t, s, veA.limite) || t("supervision.nadie") })}`}
+                  {veA &&
+                    ` · ${
+                      veA.limite && limiteVacio(s, veA.limite)
+                        ? t("supervision.nadie")
+                        : t("supervision.veA", { detalle: detalleLimite(t, s, veA.limite) })
+                    }`}
                 </span>
               </div>
             ))}

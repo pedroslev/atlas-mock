@@ -3,6 +3,8 @@
 // Permisos de supervisión del grupo (ATLAS-1620): qué pueden hacer sus miembros
 // sobre lo que supervisan. Ver en vivo no está: viene con la asignación.
 // Susurrar, intervenir y tomar incluyen monitorear.
+// MOCK: lo tildado queda en la pantalla y no persiste, como el resto de la solapa.
+// REAL: se guarda con los permisos del grupo (working_groups.permissions).
 
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";

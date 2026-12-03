@@ -52,10 +52,13 @@ function Editor({ area }: { area: Area }) {
   const t = useT();
   const router = useRouter();
   const s = useSupervision();
-  const [nombre, setNombre] = useState(area.nombre);
-  const [descripcion, setDescripcion] = useState(area.descripcion ?? "");
+  // null = sin tocar: se muestra lo guardado, que llega después del primer dibujo.
+  const [nombreEditado, setNombre] = useState<string | null>(null);
+  const [descripcionEditada, setDescripcion] = useState<string | null>(null);
+  const nombre = nombreEditado ?? area.nombre;
+  const descripcion = descripcionEditada ?? area.descripcion ?? "";
   const [eliminando, setEliminando] = useState(false);
-  const repetido = seRepite(nombre, s.areas.filter((a) => a.id !== area.id).map((a) => a.nombre));
+  const repetido = seRepite(nombre, [t("supervision.area.sin"), ...s.areas.filter((a) => a.id !== area.id).map((a) => a.nombre)]);
   const grupos = gruposDeArea(s, area.id);
 
   return (
