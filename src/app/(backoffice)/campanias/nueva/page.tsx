@@ -29,7 +29,8 @@ import { campanias, getCampania, getProyecto, proyectos } from "@/lib/mock-data"
 //
 // Duplicar (ATLAS-1291) abre esta misma alta con los datos de la campaña original.
 // MOCK: los parámetros y los agentes asociados no se ven acá y Crear no persiste.
-// REAL: el alta recibe la campaña de origen y copia también parámetros y agentes.
+// REAL: el alta recibe la campaña de origen y copia también parámetros, agentes y
+// los supervisores asignados en ella, cada uno con su «Ve a» (ATLAS-1620).
 export default function NuevaCampaniaPage({
   searchParams,
 }: {
