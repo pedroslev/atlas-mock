@@ -525,17 +525,15 @@ export type PermisoSupervision =
   | "susurrar"
   | "intervenir"
   | "tomar"
-  | "finalizar"
   | "marcar"
   | "verPantalla"
   | "notificar"
   | "desloguear"
-  | "cambiarEstado"
   | "revisar";
 
 export const todosLosPermisosSupervision: PermisoSupervision[] = [
-  "monitorear", "susurrar", "intervenir", "tomar", "finalizar", "marcar",
-  "verPantalla", "notificar", "desloguear", "cambiarEstado", "revisar",
+  "monitorear", "susurrar", "intervenir", "tomar", "marcar",
+  "verPantalla", "notificar", "desloguear", "revisar",
 ];
 
 export type GrupoTrabajo = {

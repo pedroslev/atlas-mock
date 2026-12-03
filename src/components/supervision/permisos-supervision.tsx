@@ -5,18 +5,16 @@
 // Susurrar, intervenir y tomar incluyen monitorear.
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/lib/i18n";
 import type { PermisoSupervision } from "@/lib/mock-data";
 
 const SECCIONES: { titulo: string; permisos: PermisoSupervision[] }[] = [
-  { titulo: "interaccion", permisos: ["monitorear", "susurrar", "intervenir", "tomar", "finalizar", "marcar"] },
-  { titulo: "agente", permisos: ["verPantalla", "notificar", "desloguear", "cambiarEstado"] },
+  { titulo: "interaccion", permisos: ["monitorear", "susurrar", "intervenir", "tomar", "marcar"] },
+  { titulo: "agente", permisos: ["verPantalla", "notificar", "desloguear"] },
   { titulo: "revision", permisos: ["revisar"] },
 ];
 
-const EN_REVISION: PermisoSupervision[] = ["finalizar", "marcar", "cambiarEstado"];
 const INCLUYEN_MONITOREAR: PermisoSupervision[] = ["susurrar", "intervenir", "tomar"];
 
 export function PermisosSupervision({ iniciales }: { iniciales: PermisoSupervision[] }) {
@@ -57,7 +55,6 @@ export function PermisosSupervision({ iniciales }: { iniciales: PermisoSupervisi
                 />
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   {t(`supervision.permiso.${p}`)}
-                  {EN_REVISION.includes(p) && <Badge variant="secondary">{t("supervision.permisos.enRevision")}</Badge>}
                 </span>
                 <span className="text-muted-foreground">{t(`supervision.permiso.${p}.ayuda`)}</span>
               </label>
