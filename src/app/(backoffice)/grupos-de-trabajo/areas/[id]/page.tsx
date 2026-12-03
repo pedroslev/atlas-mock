@@ -1,8 +1,8 @@
 "use client";
 
-// Edición de un área (ATLAS-1620): nombre, descripción, sus grupos (solo para
-// ver: el área se elige en cada grupo) y sus supervisores. Un área con grupos
-// no se elimina.
+// Edición de un área (ATLAS-1620): nombre, descripción y supervisores. Qué
+// grupos tiene se ve en el listado y el área se elige en cada grupo. Un área
+// con grupos no se elimina.
 // REAL: Confirmar guarda el área y sus supervisores; eliminar borra también las
 // asignaciones hechas en el área.
 
@@ -100,25 +100,6 @@ function Editor({ area }: { area: Area }) {
                 <Label htmlFor="descripcion">{t("common.comunes.descripcion")}</Label>
                 <Textarea id="descripcion" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={3} />
               </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("supervision.area.grupos")}</CardTitle>
-              <CardDescription>{t("supervision.area.gruposAyuda")}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              {grupos.length === 0 && <p className="text-sm text-muted-foreground">{t("supervision.area.sinGrupos")}</p>}
-              {grupos.map((g) => (
-                <Link
-                  key={g.id}
-                  href={`/grupos-de-trabajo/${g.id}`}
-                  className="rounded-lg px-3 py-2 text-sm font-medium ring-1 ring-foreground/10 hover:underline"
-                >
-                  {g.nombre}
-                </Link>
-              ))}
             </CardContent>
           </Card>
 
