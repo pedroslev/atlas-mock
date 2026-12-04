@@ -33,7 +33,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Proyecto — Toda campaña pertenece a uno. De él hereda horarios, grupo de clasificaciones, grupo de marcas, grupo de plantillas, grupo de feriados y lista de exclusión.",
-              "Cuentas — Una campaña puede tener asociadas cuentas salientes: las líneas desde las que se hacen las llamadas. Ver «Cuentas salientes» más abajo y la documentación de «Cuentas».",
+              "Cuentas — Una campaña puede tener asociadas cuentas salientes: las líneas desde las que se hacen las llamadas. Ver «Cuentas salientes manuales» más abajo y la documentación de «Cuentas».",
               "Clasificaciones, Marcas, Feriados y Listas de exclusión — La campaña elige grupos o listas que ya existen en esas secciones. Desde acá solo se asignan y se ven; el contenido se edita en cada sección.",
               "Usuarios — Los agentes asignados son los que operan la campaña.",
               "Grupos de trabajo — La grabación se configura también en el grupo de trabajo, y entre los dos gana lo más restrictivo (ver «Grabación»).",
@@ -57,7 +57,7 @@ export const contenido: ContenidoPagina = {
               "Proyecto — El grupo al que pertenece la campaña. Si el proyecto no se encuentra, figura «Sin proyecto».",
               "Nombre — El nombre de la campaña. Es un enlace: lleva a su edición.",
               "Usuarios asignados — Cuántos usuarios operan la campaña.",
-              "Cuentas salientes — Cuántas cuentas salientes tiene asociadas.",
+              "Cuentas salientes manuales — Cuántas cuentas salientes tiene asociadas.",
             ],
           },
           {
@@ -111,7 +111,7 @@ export const contenido: ContenidoPagina = {
               "En «Campañas» tocá «Nueva campaña» (o «Nueva campaña en este proyecto» desde la edición de un proyecto).",
               "En «Información general» escribí el «Nombre» y elegí el «Proyecto».",
               "Si querés, completá «Descripción» y «Objetivo».",
-              "Si la campaña va a hacer llamadas salientes, elegí sus «Cuentas salientes». Es opcional.",
+              "Si la campaña va a hacer llamadas salientes, elegí sus «Cuentas salientes manuales». Es opcional.",
               "A la derecha, en «Configuración heredada del proyecto», asigná grupos o listas solo si la campaña necesita algo distinto del proyecto, y activá «Personalizar» en los horarios si querés horarios propios.",
               "Tocá «Crear campaña». «Cancelar» vuelve al listado sin crear nada.",
             ],
@@ -126,11 +126,11 @@ export const contenido: ContenidoPagina = {
               "Objetivo — Opcional. Texto libre de varias líneas: para qué existe la campaña.",
             ],
           },
-          { tipo: "sub", texto: "Cuentas salientes" },
+          { tipo: "sub", texto: "Cuentas salientes manuales" },
           {
             tipo: "p",
             texto:
-              "Las líneas desde las que se pueden realizar llamadas para esta campaña. Es opcional; podés asociarlas más adelante. El detalle está en «Cuentas salientes».",
+              "Las líneas desde las que se pueden realizar llamadas para esta campaña. Es opcional; podés asociarlas más adelante. El detalle está en «Cuentas salientes manuales».",
           },
           { tipo: "sub", texto: "Configuración heredada del proyecto" },
           {
@@ -169,7 +169,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "En la solapa «General» están «Nombre», «Descripción» y «Objetivo» (los mismos que en el alta; acá no llevan asterisco), «Cuentas salientes», «Configuración heredada del proyecto» y «Horarios de atención». Cuando la campaña tiene proyecto, la tarjeta de herencia aclara «Se toma de <proyecto>, salvo lo que personalices acá.»; si no, dice «Podés personalizarla para esta campaña.».",
+              "En la solapa «General» están «Nombre», «Descripción» y «Objetivo» (los mismos que en el alta; acá no llevan asterisco), «Cuentas salientes manuales», «Configuración heredada del proyecto» y «Horarios de atención». Cuando la campaña tiene proyecto, la tarjeta de herencia aclara «Se toma de <proyecto>, salvo lo que personalices acá.»; si no, dice «Podés personalizarla para esta campaña.».",
           },
         ],
       },
@@ -233,7 +233,7 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "cuentas-salientes",
-        titulo: "Cuentas salientes",
+        titulo: "Cuentas salientes manuales",
         bloques: [
           {
             tipo: "p",
@@ -589,7 +589,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Project — Every campaign belongs to one. It inherits business hours, classification group, bookmark group, template group, holiday group and exclusion list from it.",
-              "Accounts — A campaign can have outbound accounts associated: the lines calls are made from. See «Outbound accounts» below and the «Accounts» documentation.",
+              "Accounts — A campaign can have outbound accounts associated: the lines calls are made from. See «Manual outbound accounts» below and the «Accounts» documentation.",
               "Classifications, Bookmarks, Holidays and Exclusion lists — The campaign picks groups or lists that already exist in those sections. From here they are only assigned and viewed; their content is edited in each section.",
               "Users — The assigned agents are the ones who operate the campaign.",
               "Working groups — Recording is also configured in the working group, and the most restrictive of the two wins (see «Recording»).",
@@ -613,7 +613,7 @@ export const contenido: ContenidoPagina = {
               "Project — The group the campaign belongs to. If the project can't be found, it reads «No project».",
               "Name — The campaign name. It is a link: it opens the campaign editor.",
               "Assigned users — How many users operate the campaign.",
-              "Outbound accounts — How many outbound accounts it has associated.",
+              "Manual outbound accounts — How many outbound accounts it has associated.",
             ],
           },
           {
@@ -667,7 +667,7 @@ export const contenido: ContenidoPagina = {
               "In «Campaigns» click «New campaign» (or «New campaign in this project» from a project editor).",
               "Under «General information» type the «Name» and choose the «Project».",
               "If you want, fill in «Description» and «Goal».",
-              "If the campaign will place outbound calls, choose its «Outbound accounts». It is optional.",
+              "If the campaign will place outbound calls, choose its «Manual outbound accounts». It is optional.",
               "On the right, under «Configuration inherited from the project», assign groups or lists only if the campaign needs something different from the project, and turn on «Customize» in business hours if you want its own hours.",
               "Click «Create campaign». «Cancel» goes back to the list without creating anything.",
             ],
@@ -682,11 +682,11 @@ export const contenido: ContenidoPagina = {
               "Goal — Optional. Free multi-line text: what the campaign is for.",
             ],
           },
-          { tipo: "sub", texto: "Outbound accounts" },
+          { tipo: "sub", texto: "Manual outbound accounts" },
           {
             tipo: "p",
             texto:
-              "The lines that can be used to place calls for this campaign. It is optional; you can associate them later. Details are in «Outbound accounts».",
+              "The lines that can be used to place calls for this campaign. It is optional; you can associate them later. Details are in «Manual outbound accounts».",
           },
           { tipo: "sub", texto: "Configuration inherited from the project" },
           {
@@ -725,7 +725,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "The «General» tab holds «Name», «Description» and «Goal» (the same as on creation; here they carry no asterisk), «Outbound accounts», «Configuration inherited from the project» and «Business hours». When the campaign has a project, the inheritance card clarifies «Taken from <project>, except for what you customize here.»; otherwise it reads «You can customize it for this campaign.».",
+              "The «General» tab holds «Name», «Description» and «Goal» (the same as on creation; here they carry no asterisk), «Manual outbound accounts», «Configuration inherited from the project» and «Business hours». When the campaign has a project, the inheritance card clarifies «Taken from <project>, except for what you customize here.»; otherwise it reads «You can customize it for this campaign.».",
           },
         ],
       },
@@ -789,7 +789,7 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "cuentas-salientes",
-        titulo: "Outbound accounts",
+        titulo: "Manual outbound accounts",
         bloques: [
           {
             tipo: "p",

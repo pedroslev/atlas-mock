@@ -122,13 +122,10 @@ function TipificacionSelector({
   tipificaciones,
   value,
   onChange,
-  disabled,
 }: {
   tipificaciones: Tipificacion[];
   value: string | undefined;
   onChange: (id: string) => void;
-  /** Deshabilitado mientras la interacción sigue en curso. */
-  disabled?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -142,7 +139,6 @@ function TipificacionSelector({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          disabled={disabled}
           className="w-48 min-w-0 shrink-0 justify-between font-normal"
         >
           <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
@@ -272,7 +268,7 @@ export function InteractionControls({
   const [comentarioMarca, setComentarioMarca] = useState("");
   const [dialpadAbierto, setDialpadAbierto] = useState(false);
   const [digitosMarcados, setDigitosMarcados] = useState("");
-  // Flujo a pedido: Corto → tipifico → recién ahí se habilita Cerrar
+  // Flujo a pedido: Corto → (tipificación elegida antes o ahora) → Cerrar
   // interacción. El botón de la derecha es el mismo, cambia
   // de rol según "cortada".
   const [cortadaLocal, setCortadaLocal] = useState(false);
@@ -281,8 +277,9 @@ export function InteractionControls({
     (v: boolean) => (onCortar && v ? onCortar() : setCortadaLocal(v)),
     [onCortar]
   );
-  // Sin preselección, y recién se puede elegir con la interacción cortada
-  // (ATLAS-736: el worker toma la tipificación en ACW, no durante la llamada).
+  // Sin preselección. Se puede elegir durante la interacción, pero queda solo
+  // en el PAD: se envía al cerrar la interacción, en ACW (el worker toma la
+  // tipificación en ACW, no durante la llamada).
   const [tipSeleccionada, setTipSeleccionada] = useState<string | undefined>(undefined);
   // Con tipificación opcional se puede cerrar sin elegir ninguna.
   const puedeCerrar = !tipificacionObligatoria || !!tipSeleccionada;
@@ -449,7 +446,6 @@ export function InteractionControls({
         tipificaciones={tipificaciones}
         value={tipSeleccionada}
         onChange={setTipSeleccionada}
-        disabled={!cortada}
       />
       {/* Si la campaña exige tipificar (tomado de hermes-front, acw-panel). */}
       <Badge variant={tipificacionObligatoria ? "warning" : "neutral"} className="shrink-0">
@@ -647,9 +643,9 @@ export function InteractionControls({
           </PopoverContent>
         </Popover>
 
-        {/* Flujo de dos pasos a pedido: primero cortar, después tipificar,
-            y recién ahí el mismo botón cierra la interacción de verdad
-            (deshabilitado hasta que haya tipificación elegida). */}
+        {/* Flujo de dos pasos a pedido: primero cortar y recién ahí el mismo
+            botón cierra la interacción de verdad, enviando la tipificación
+            (deshabilitado hasta que haya una elegida, antes o después de cortar). */}
         <ControlButton
           icon={cortada ? X : chat ? CircleX : PhoneOff}
           label={
