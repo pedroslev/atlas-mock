@@ -484,11 +484,13 @@ export default function ClientesPage() {
                 ) : (
                   <>
                     <span className="font-medium">
-                      {t("clientes.masivo.seleccionados", { n: seleccionados.length })}
+                      {t(seleccionados.length === 1 ? "clientes.masivo.seleccionados.uno" : "clientes.masivo.seleccionados", {
+                        n: seleccionados.length,
+                      })}
                       {ocultos > 0 && (
                         <span className="font-normal text-amber-600 dark:text-amber-400">
                           {" "}
-                          {t("clientes.masivo.ocultos", { n: ocultos })}
+                          {t(ocultos === 1 ? "clientes.masivo.ocultos.uno" : "clientes.masivo.ocultos", { n: ocultos })}
                         </span>
                       )}
                     </span>
