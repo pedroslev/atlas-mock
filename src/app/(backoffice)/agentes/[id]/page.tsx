@@ -23,6 +23,7 @@ import {
   partirNombre,
 } from "@/lib/mock-data";
 import { AgenteEliminar } from "./agente-eliminar";
+import { QueSupervisa } from "@/components/supervision/que-supervisa";
 
 // Los módulos de permiso viven en mock-data en español (no se toca ese
 // archivo): acá se mapean a claves de traducción. Los nombres coinciden con
@@ -39,6 +40,7 @@ const MODULO_KEYS: Record<string, string> = {
   "Agentes y roles": "common.nav.usuarios",
   "Grupos de trabajo": "common.nav.gruposRoles",
   "Estados auxiliares": "common.nav.estadosAuxiliares",
+  "Supervisores generales": "common.nav.supervisores",
 };
 
 export function generateStaticParams() {
@@ -216,6 +218,8 @@ export default async function EditarAgentePage({
         </CardContent>
         </Card>
       </div>
+
+      <QueSupervisa usuarioId={agente.id} />
 
       <Card>
         <CardHeader>

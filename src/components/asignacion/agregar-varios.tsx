@@ -168,8 +168,10 @@ export function QuitarVarios({
   nombres,
   extra,
   ayuda,
+  titulo,
   onConfirmar,
 }: {
+  titulo?: string;
   nombres: string[];
   extra?: string;
   ayuda?: string;
@@ -186,7 +188,7 @@ export function QuitarVarios({
       <Dialog open={abierto} onOpenChange={setAbierto}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("asignacion.quitarTitulo", { n: nombres.length })}</DialogTitle>
+            <DialogTitle>{titulo ?? t("asignacion.quitarTitulo", { n: nombres.length })}</DialogTitle>
             <DialogDescription>{nombres.join(", ")}</DialogDescription>
           </DialogHeader>
           {extra && <p className="text-sm text-destructive">{extra}</p>}

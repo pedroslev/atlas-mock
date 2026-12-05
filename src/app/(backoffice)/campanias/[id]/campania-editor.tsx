@@ -72,6 +72,7 @@ import {
   ClienteTab,
 } from "../campania-parametros";
 import { PlantillasDefectoTab } from "../plantillas-defecto";
+import { SupervisoresCard } from "@/components/supervision/supervisores-card";
 
 // Sin campo de estado (campaigns no tiene estado en el DER) y sin solapa de
 // listas de contactos (contact_list queda fuera de fase 0) — feedback de
@@ -101,7 +102,7 @@ export function CampaniaEditor({
   // habilitado — ver ADR-BD-002 / parametrizacion-propuesta.md.
   const [parametros, setParametros] = useState<CampaniaParametros>(campania.parametros);
   // "Asignar usuarios" del listado de campañas abre directamente esta solapa.
-  const solapa = tab === "usuarios" ? "usuarios" : "general";
+  const solapa = tab === "usuarios" || tab === "supervisores" ? tab : "general";
 
   return (
     <Tabs defaultValue={solapa}>
@@ -124,6 +125,7 @@ export function CampaniaEditor({
           {t("campanias.tab.urlInteraccion")}
         </TabsTrigger>
         <TabsTrigger value="usuarios">{t("common.nav.usuarios")}</TabsTrigger>
+        <TabsTrigger value="supervisores">{t("supervision.tab")}</TabsTrigger>
       </TabsList>
 
       {/* forceMount: el nombre conserva lo escrito y sigue bloqueando Confirmar
@@ -270,6 +272,10 @@ export function CampaniaEditor({
 
       <TabsContent forceMount value="usuarios" className="data-[state=inactive]:hidden">
         <UsuariosTab campaniaId={campania.id} initialUsuarioIds={campania.usuariosAsignados} />
+      </TabsContent>
+
+      <TabsContent forceMount value="supervisores" className="data-[state=inactive]:hidden">
+        <SupervisoresCard tipo="campania" destinoId={campania.id} />
       </TabsContent>
     </Tabs>
   );

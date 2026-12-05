@@ -45,6 +45,7 @@ import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 const PANTALLAS_CON_AVISO = [
   /^\/(agentes|campanias|clasificaciones|cuentas|feriados|grupos-de-trabajo|listas-de-exclusion|marcadores|proyectos|configuracion\/claves-api|plantillas\/catalogo|plantillas\/grupos)\/[^/]+$/,
   /^\/clientes\/importar$/,
+  /^\/grupos-de-trabajo\/areas\/[^/]+$/,
   // Alta de flujo. El espacio de trabajo (/flujos/<id>) no entra: se guarda solo.
   /^\/flujos\/nuevo$/,
 ];
@@ -75,6 +76,8 @@ function fotoDeCampos(raiz: Element): string {
 function pantallaAnterior(pathname: string) {
   // /plantillas/catalogo y /plantillas/grupos no son pantallas.
   if (pathname.startsWith("/plantillas/")) return "/plantillas";
+  // Tampoco /grupos-de-trabajo/areas.
+  if (pathname.startsWith("/grupos-de-trabajo/areas/")) return "/grupos-de-trabajo";
   return pathname.split("/").slice(0, -1).join("/") || "/";
 }
 
