@@ -49,13 +49,17 @@ import {
   guardarBorrador,
   mergear,
   mergearBorradores,
+  nombreDeNumero,
   nombreRepetido,
   nombreUsuario,
+  nombreVersion,
   publicada,
   publicarBorrador,
   renombrarBorrador,
   renombrarWorkflow,
+  restaurarDirecto,
   restaurarVersion,
+  siguienteEtiqueta,
   erroresDeFlujo,
   traerCambios,
   useWorkflow,
@@ -65,7 +69,7 @@ import {
   type VersionWorkflow,
 } from "@/lib/mock-workflows";
 import { cn } from "@/lib/utils";
-import { PanelFlujo, PanelMerge } from "./panel-flujo";
+import { PanelFlujo, PanelMerge, type Solapa } from "./panel-flujo";
 import { PublicarDialogo } from "./publicar-dialogo";
 
 const opcionesCampania = campanias.map((c) => ({ id: c.id, nombre: c.nombre }));
@@ -79,8 +83,8 @@ type Merge = { tipo: "borrador"; origen: Borrador } | { tipo: "publicada" };
 // Espacio de trabajo de un flujo, al estilo n8n: el lienzo en el centro, el
 // encabezado con lo que se está viendo y las acciones, y el panel lateral con
 // versiones, borradores y cuentas. El estado es linkeable: `?borrador=<id>` o
-// `?version=<n|publicada>`. Sin parámetros abre el último borrador propio o,
-// si no hay, la versión publicada en solo lectura.
+// `?version=<n|publicada>`. Sin parámetros abre la versión publicada en solo
+// lectura; sin versión, el último borrador propio.
 export default function FlujoPage() {
   const t = useT();
   const router = useRouter();
@@ -91,6 +95,9 @@ export default function FlujoPage() {
   const { sinConectar } = useEstadoConexiones();
 
   const [panelAbierto, setPanelAbierto] = useState(true);
+  const [solapa, setSolapa] = useState<Solapa>("versiones");
+  // Versión que se está por restaurar directo (diálogo abierto).
+  const [restaurando, setRestaurando] = useState<VersionWorkflow | null>(null);
   const [merge, setMerge] = useState<Merge | null>(null);
   const [elecciones, setElecciones] = useState<Record<string, Lado>>({});
   const [enfoque, setEnfoque] = useState<{ id: string }>();
@@ -163,10 +170,10 @@ export default function FlujoPage() {
     ? { tipo: "version", v: versionPedida }
     : borradorPedido
       ? { tipo: "borrador", b: borradorPedido }
-      : ultimoPropio
-        ? { tipo: "borrador", b: ultimoPropio }
-        : vigente
-          ? { tipo: "version", v: vigente }
+      : vigente
+        ? { tipo: "version", v: vigente }
+        : ultimoPropio
+          ? { tipo: "borrador", b: ultimoPropio }
           : { tipo: "vacio" };
 
   const propio = vista.tipo === "borrador" && vista.b.duenoId === usuarioActual.id ? vista.b : undefined;
@@ -245,15 +252,22 @@ export default function FlujoPage() {
         ? t("workflows.viendo.tuBorrador", { hora: hora(propio.editadoEl) })
         : t("workflows.viendo.ajeno", { usuario: nombreUsuario(vista.b.duenoId) })
       : vista.tipo === "version"
-        ? t("workflows.viendo.version", { n: vista.v.numero })
+        ? t("workflows.viendo.version", { n: nombreVersion(vista.v) })
         : t("workflows.viendo.vacio");
 
-  // «Editar» aparece cuando no hay borrador propio: crea uno desde la
-  // publicada (o vacío) y deja el lienzo editable en el lugar.
-  const puedeEditar = propios.length === 0 && !merge;
-  const editar = () => {
+  // «Editar» aparece mientras no se ve un borrador propio: abre el último
+  // borrador propio o, si no hay, crea uno desde la publicada (o vacío). El
+  // lienzo queda editable en el lugar y el panel pasa a Borradores.
+  const puedeEditar = !propio && !merge;
+  const nuevoBorrador = () => {
     const nuevo = crearBorrador(wf.id);
     if (nuevo) ir({ borrador: nuevo });
+  };
+  const editar = () => {
+    setSolapa("borradores");
+    setPanelAbierto(true);
+    if (ultimoPropio) ir({ borrador: ultimoPropio.id });
+    else nuevoBorrador();
   };
 
   function publicar(descripcion: string) {
@@ -281,6 +295,25 @@ export default function FlujoPage() {
     if (nuevo) ir({ borrador: nuevo });
   }
 
+  // Restaurar directo: abre el diálogo con la versión en el lienzo, para que
+  // los avisos de nodos sin conectar y los errores se lean sobre ella.
+  function pedirRestaurarDirecto(numero: number) {
+    const v = wf!.versiones.find((x) => x.numero === numero);
+    if (!v) return;
+    ir({ version: numero });
+    marcarSinConectar();
+    setMostrarErrores(true);
+    setRestaurando(v);
+  }
+  const erroresRestaurar = restaurando ? erroresDeFlujo(restaurando.workflow, wf.canal !== "sipcall") : [];
+
+  function confirmarRestaurarDirecto(descripcion: string) {
+    if (!restaurando) return;
+    setRestaurando(null);
+    ir({ version: "publicada" });
+    restaurarDirecto(wf!.id, restaurando.numero, descripcion);
+  }
+
   // Barra fina arriba del lienzo: una sola a la vez, según lo que pasa.
   let barra: React.ReactNode = null;
   const textoMerge = !merge
@@ -288,7 +321,7 @@ export default function FlujoPage() {
     : merge.tipo === "borrador"
       ? t("workflows.barra.merge", { nombre: merge.origen.nombre, usuario: otroLado })
       : t("workflows.barra.traerMerge", {
-          n: vigente?.numero ?? 0,
+          n: vigente ? nombreVersion(vigente) : "",
           usuario: vigente ? nombreUsuario(vigente.publicadaPor) : "",
         });
   if (merge && calculo) {
@@ -313,7 +346,7 @@ export default function FlujoPage() {
     barra = (
       <BarraLienzo tono="aviso" testid="barra-desactualizado">
         <span className="min-w-0 flex-1">
-          {t("workflows.barra.desactualizado", { n: vigente.numero, usuario: nombreUsuario(vigente.publicadaPor) })}
+          {t("workflows.barra.desactualizado", { n: nombreVersion(vigente), usuario: nombreUsuario(vigente.publicadaPor) })}
         </span>
         <Button size="sm" onClick={() => empezarMerge({ tipo: "publicada" })} data-testid="barra-traer">
           {t("workflows.barra.traer")}
@@ -325,12 +358,17 @@ export default function FlujoPage() {
     barra = (
       <BarraLienzo tono="info" testid="barra-version">
         <span className="min-w-0 flex-1">
-          {t(esVigente ? "workflows.barra.versionVigente" : "workflows.barra.version", { n: vista.v.numero })}
+          {t(esVigente ? "workflows.barra.versionVigente" : "workflows.barra.version", { n: nombreVersion(vista.v) })}
         </span>
         {!esVigente && (
-          <Button size="sm" variant="outline" onClick={() => restaurar(vista.v.numero)} data-testid="barra-restaurar">
-            {t("workflows.barra.restaurar")}
-          </Button>
+          <>
+            <Button size="sm" onClick={() => pedirRestaurarDirecto(vista.v.numero)} data-testid="barra-restaurar-directo">
+              {t("workflows.barra.restaurarDirecto")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => restaurar(vista.v.numero)} data-testid="barra-restaurar">
+              {t("workflows.barra.restaurar")}
+            </Button>
+          </>
         )}
         {salirOVolver}
       </BarraLienzo>
@@ -418,7 +456,7 @@ export default function FlujoPage() {
             {t(canal.tKey)}
           </Badge>
           {vigente ? (
-            <Badge className="shrink-0 bg-success/15 text-success">{t("workflows.estado.publicado", { n: vigente.numero })}</Badge>
+            <Badge className="shrink-0 bg-success/15 text-success">{t("workflows.estado.publicado", { n: nombreVersion(vigente) })}</Badge>
           ) : (
             <Badge variant="secondary" className="shrink-0">{t("workflows.estado.sinPublicar")}</Badge>
           )}
@@ -552,7 +590,10 @@ export default function FlujoPage() {
                 }
                 onVerVersion={(numero) => ir({ version: numero })}
                 onAbrirBorrador={(borrador) => ir({ borrador })}
-                onNuevoBorrador={editar}
+                solapa={solapa}
+                onSolapa={setSolapa}
+                onNuevoBorrador={nuevoBorrador}
+                onRestaurarDirecto={pedirRestaurarDirecto}
                 onRestaurar={restaurar}
                 onDuplicarVersion={(numero) => setDuplicando({ numero })}
                 onRenombrarBorrador={setRenombrandoBorrador}
@@ -567,7 +608,8 @@ export default function FlujoPage() {
         <PublicarDialogo
           open={publicando}
           onOpenChange={setPublicando}
-          numero={(vigente?.numero ?? 0) + 1}
+          numero={String(siguienteEtiqueta(wf))}
+          reemplaza={vigente && nombreVersion(vigente)}
           sinConectar={sinConectar}
           cuentas={cuentas}
           errores={errores.map((e) => ({
@@ -584,12 +626,33 @@ export default function FlujoPage() {
         />
       )}
 
+      {/* Restaurar directo: el mismo diálogo de publicar, sobre la versión elegida. */}
+      <PublicarDialogo
+        open={restaurando !== null}
+        onOpenChange={(abre) => !abre && setRestaurando(null)}
+        restaurar
+        numero={restaurando ? `${restaurando.etiqueta ?? restaurando.numero}*` : ""}
+        reemplaza={vigente && nombreVersion(vigente)}
+        sinConectar={sinConectar}
+        cuentas={cuentas}
+        errores={erroresRestaurar.map((e) => ({
+          id: e.nodo.id,
+          nombre: nombreNodo(e.nodo),
+          errores: e.errores.map((x) => t(`workflows.error.${x}`)),
+        }))}
+        onIrANodo={(id) => {
+          setRestaurando(null);
+          setEnfoque({ id });
+        }}
+        onPublicar={confirmarRestaurarDirecto}
+      />
+
       <NombreDialog
         open={duplicando !== null}
         onOpenChange={(abre) => !abre && setDuplicando(null)}
         titulo={
           duplicando?.numero
-            ? t("workflows.duplicarVersion.titulo", { n: duplicando.numero })
+            ? t("workflows.duplicarVersion.titulo", { n: nombreDeNumero(wf, duplicando.numero) })
             : t("workflows.duplicar.titulo")
         }
         descripcion={duplicando?.numero ? t("workflows.duplicarVersion.descripcion") : t("workflows.duplicar.descripcion")}

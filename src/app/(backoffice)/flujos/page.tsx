@@ -25,6 +25,7 @@ import {
   duplicarWorkflow,
   nombreRepetido,
   nombreUsuario,
+  nombreVersion,
   publicada,
   useWorkflows,
   type WorkflowCatalogo,
@@ -69,7 +70,7 @@ function EstadoWorkflow({ wf }: { wf: WorkflowCatalogo }) {
   const t = useT();
   const v = publicada(wf);
   return v ? (
-    <Badge className="bg-success/15 text-success">{t("workflows.estado.publicado", { n: v.numero })}</Badge>
+    <Badge className="bg-success/15 text-success">{t("workflows.estado.publicado", { n: nombreVersion(v) })}</Badge>
   ) : (
     <Badge variant="secondary">{t("workflows.estado.sinPublicar")}</Badge>
   );
