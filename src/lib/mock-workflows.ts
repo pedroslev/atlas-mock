@@ -29,7 +29,12 @@ export const MAX_VERSIONES = 10;
 
 /** Una versión publicada. La última de `versiones` es la que atiende. */
 export type VersionWorkflow = {
+  // Número interno, creciente: identifica la versión en la URL (`?version=<n>`).
   numero: number;
+  // Número que se muestra. Sin valor, el interno. Una restauración directa
+  // muestra el de la versión que restauró, con «*» (`restaurada`).
+  etiqueta?: number;
+  restaurada?: boolean;
   workflow: Workflow;
   publicadaPor: string; // id de usuario
   publicadaEl: string; // ISO
@@ -61,6 +66,8 @@ export type WorkflowCatalogo = {
   creadoEl: string;
   versiones: VersionWorkflow[];
   borradores: Borrador[];
+  // Última etiqueta usada por una publicación: no se pierde al recortar el historial.
+  ultimaEtiqueta?: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -81,6 +88,23 @@ export const nombreBorrador = (usuarioId: string, iso: string) =>
   `Borrador de ${nombreUsuario(usuarioId)} · ${fechaCorta(iso)}`;
 
 export const publicada = (wf: WorkflowCatalogo): VersionWorkflow | undefined => wf.versiones.at(-1);
+
+/** Lo que se muestra después de la «v»: «2», o «2*» si restauró directo la v2. */
+export const nombreVersion = (v: VersionWorkflow) => `${v.etiqueta ?? v.numero}${v.restaurada ? "*" : ""}`;
+
+/** Nombre de la versión con ese número interno (la base de un borrador); si ya salió del historial, el número. */
+export const nombreDeNumero = (wf: WorkflowCatalogo, numero: number) => {
+  const v = wf.versiones.find((x) => x.numero === numero);
+  return v ? nombreVersion(v) : String(numero);
+};
+
+/** Etiqueta de la próxima publicación: cuenta publicaciones, no restauraciones. */
+export const siguienteEtiqueta = (wf: WorkflowCatalogo) =>
+  (wf.ultimaEtiqueta ??
+    Math.max(0, ...wf.versiones.filter((v) => !v.restaurada).map((v) => v.etiqueta ?? v.numero))) + 1;
+
+// Número interno de la próxima versión, publicada o restaurada.
+const siguienteNumero = (wf: WorkflowCatalogo) => (publicada(wf)?.numero ?? 0) + 1;
 
 /** Cuentas que usan el workflow (la asignación vive en la cuenta). */
 export const cuentasDe = (workflowId: string) => cuentas.filter((c) => c.workflowId === workflowId);
@@ -637,12 +661,42 @@ export function publicarBorrador(id: string, borradorId: string, descripcion?: s
   const wf = store.read().find((w) => w.id === id);
   const b = wf?.borradores.find((x) => x.id === borradorId);
   if (!wf || !b || !estaAlDia(wf, b)) return false;
-  const numero = (publicada(wf)?.numero ?? 0) + 1;
+  const numero = siguienteNumero(wf);
+  const etiqueta = siguienteEtiqueta(wf);
   cambiar(id, (w) => ({
     ...w,
+    ultimaEtiqueta: etiqueta,
     // Se guardan las últimas MAX_VERSIONES.
-    versiones: [...w.versiones, { numero, workflow: copia(b.workflow), publicadaPor: usuarioActual.id, publicadaEl: ahora(), descripcion: descripcion?.trim() || undefined }].slice(-MAX_VERSIONES),
+    versiones: [...w.versiones, { numero, etiqueta, workflow: copia(b.workflow), publicadaPor: usuarioActual.id, publicadaEl: ahora(), descripcion: descripcion?.trim() || undefined }].slice(-MAX_VERSIONES),
     borradores: w.borradores.filter((x) => x.id !== borradorId),
+  }));
+  return true;
+}
+
+/**
+ * Restaurar directo: una versión del historial vuelve a atender sin pasar por
+ * un borrador. Crea una versión nueva con su contenido, que se muestra con el
+ * número de la restaurada y «*». Los borradores siguen con su base: tendrán
+ * que traer cambios antes de publicar.
+ */
+export function restaurarDirecto(id: string, numero: number, descripcion?: string) {
+  const wf = store.read().find((w) => w.id === id);
+  const v = wf?.versiones.find((x) => x.numero === numero);
+  if (!wf || !v || v === publicada(wf)) return false;
+  const nueva: VersionWorkflow = {
+    numero: siguienteNumero(wf),
+    etiqueta: v.etiqueta ?? v.numero,
+    restaurada: true,
+    workflow: copia(v.workflow),
+    publicadaPor: usuarioActual.id,
+    publicadaEl: ahora(),
+    descripcion: descripcion?.trim() || undefined,
+  };
+  cambiar(id, (w) => ({
+    ...w,
+    // Se fija antes de recortar: la próxima publicación sigue la numeración.
+    ultimaEtiqueta: siguienteEtiqueta(w) - 1,
+    versiones: [...w.versiones, nueva].slice(-MAX_VERSIONES),
   }));
   return true;
 }

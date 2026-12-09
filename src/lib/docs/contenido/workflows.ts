@@ -69,12 +69,12 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Si tenés un borrador, se abre el último tuyo y lo editás ahí. Si no, se ve la versión publicada en solo lectura y «Editar» crea tu borrador desde ella."
+            "texto": "Se abre la versión publicada en solo lectura. «Editar» abre tu último borrador o, si no tenés, crea uno desde la publicada, y el panel pasa a Borradores. Un flujo sin versión publicada abre tu último borrador."
           },
           {
             "tipo": "lista",
             "items": [
-              "Versiones — Las últimas 10 publicadas, la más nueva arriba, con quién y cuándo. Tocar una la muestra en el lienzo en solo lectura; la barra de arriba ofrece «Restaurar en un borrador» y «Volver a mi borrador» (o «Salir»). El menú de cada versión tiene «Restaurar en un borrador» y «Duplicar como flujo nuevo».",
+              "Versiones — Las últimas 10 publicadas, la más nueva arriba, con quién y cuándo. Tocar una la muestra en el lienzo en solo lectura; la barra de arriba ofrece «Restaurar esta versión», «Restaurar en un borrador» y «Volver a mi borrador» (o «Salir»). El menú de cada versión tiene las mismas dos formas de restaurar y «Duplicar como flujo nuevo». «Restaurar esta versión» la vuelve a poner a atender sin pasar por un borrador; en la lista se ve con su número y un asterisco (v2*).",
               "Borradores — «Nuevo borrador» y la lista, los tuyos primero, con de qué versión salen y la última edición. Los tuyos se renombran o eliminan desde su menú.",
               "Cuentas — Las cuentas que usan el flujo. Publicar cambia lo que atienden todas."
             ]
@@ -95,7 +95,7 @@ export const contenido: ContenidoPagina = {
               "Combinar con mi borrador — Desde el borrador de otro, combina sus cambios con tu borrador (si no tenés, se crea uno). El lienzo muestra el resultado: N verde es lo que agrega el otro lado, M naranja lo que modifica, D rojo lo que borra; los conflictos llevan borde naranja y «!». En el panel, tocá un conflicto para centrarlo y elegí «Quedarme con este» en el lado que queda. «Aplicar combinación» se habilita con todo resuelto; el borrador de origen se borra.",
               "Eliminar borrador — Con tu borrador abierto, en el menú «…» del encabezado; también desde el menú del borrador en la solapa Borradores. Se pierden sus cambios y la versión publicada no cambia.",
               "Traer cambios — Si alguien publicó después de que saliera tu borrador, una barra lo avisa y «Publicar» queda bloqueado hasta traer esos cambios, con la misma combinación.",
-              "Publicar — Abre «Publicar vN» con una descripción opcional y, si aplican, los avisos de nodos sin conectar y de cuentas que cambian. Las interacciones en curso terminan con la versión con la que arrancaron."
+              "Publicar — Abre «Publicar vN» con una descripción opcional, el aviso de que reemplaza a la versión publicada y, si aplican, los de nodos sin conectar y de cuentas que cambian. Las interacciones en curso terminan con la versión con la que arrancaron."
             ]
           }
         ]
@@ -548,12 +548,12 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "If you have a draft, your latest one opens and you edit it there. If not, the published version shows read only and «Edit» creates your draft from it."
+            "texto": "The published version opens read only. «Edit» opens your latest draft or, if you have none, creates one from the published version, and the panel switches to Drafts. A flow without a published version opens your latest draft."
           },
           {
             "tipo": "lista",
             "items": [
-              "Versions — The last 10 published, newest on top, with who and when. Tapping one shows it on the canvas read only; the top bar offers «Restore into a draft» and «Back to my draft» (or «Exit»). Each version's menu has «Restore into a draft» and «Duplicate as a new flow».",
+              "Versions — The last 10 published, newest on top, with who and when. Tapping one shows it on the canvas read only; the top bar offers «Restore this version», «Restore into a draft» and «Back to my draft» (or «Exit»). Each version's menu has the same two ways to restore and «Duplicate as a new flow». «Restore this version» puts it back in service without going through a draft; the list shows it with its number and an asterisk (v2*).",
               "Drafts — «New draft» and the list, yours first, with the version they come from and the last edit. Yours are renamed or deleted from their menu.",
               "Accounts — The accounts using the flow. Publishing changes what all of them serve."
             ]
@@ -574,7 +574,7 @@ export const contenido: ContenidoPagina = {
               "Merge into my draft — From someone else's draft, brings their changes into your draft (one is created if you have none). The canvas shows the result: green N is what the other side adds, orange M what it modifies, red D what it deletes; conflicts have an orange border and «!». In the panel, tap a conflict to center it and choose «Keep this one» on the side that stays. «Apply merge» is enabled once everything is resolved; the source draft is deleted.",
               "Delete draft — With your draft open, in the header «…» menu; also from the draft's menu in the Drafts tab. Its changes are lost and the published version does not change.",
               "Bring in changes — If someone published after your draft started, a bar warns you and «Publish» stays blocked until you bring those changes in, with the same merge.",
-              "Publish — Opens «Publish vN» with an optional description and, when they apply, the warnings about unconnected nodes and accounts that change. Interactions in progress finish with the version they started with."
+              "Publish — Opens «Publish vN» with an optional description, the warning that it replaces the published version and, when they apply, the warnings about unconnected nodes and accounts that change. Interactions in progress finish with the version they started with."
             ]
           }
         ]
