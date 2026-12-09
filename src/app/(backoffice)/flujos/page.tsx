@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { infoCanal } from "@/components/cuentas/tipos";
 import { EliminarFlujo, LinkCuenta, NombreDialog } from "@/components/workflow/dialogos-catalogo";
 import { useT } from "@/lib/i18n";
+import { puedeModulo } from "@/lib/mock-claves-api";
 import { type Cuenta } from "@/lib/mock-data";
 import {
   borrarWorkflow,
@@ -167,12 +168,15 @@ export default function WorkflowsPage() {
         title={t("common.nav.workflows")}
         description={t("workflows.descripcion")}
         actions={
-          <Button asChild data-testid="nuevo-flujo">
-            <Link href="/flujos/nuevo">
-              <Plus />
-              {t("workflows.nuevo")}
-            </Link>
-          </Button>
+          // Crear un flujo exige Flujos.escritura.
+          puedeModulo("Flujos", "escritura") && (
+            <Button asChild data-testid="nuevo-flujo">
+              <Link href="/flujos/nuevo">
+                <Plus />
+                {t("workflows.nuevo")}
+              </Link>
+            </Button>
+          )
         }
       />
 
@@ -192,12 +196,13 @@ export default function WorkflowsPage() {
             <RowActions
               actions={[
                 { label: t("workflows.accion.abrir"), href: `/flujos/${row.original.id}` },
-                { label: t("common.acciones.duplicar"), onSelect: () => setDuplicando(row.original) },
-                {
-                  label: t("common.acciones.eliminar"),
-                  separatorBefore: true,
-                  onSelect: () => setEliminando(row.original),
-                },
+                // Duplicar con Flujos.escritura; eliminar con Flujos.eliminacion.
+                ...(puedeModulo("Flujos", "escritura")
+                  ? [{ label: t("common.acciones.duplicar"), onSelect: () => setDuplicando(row.original) }]
+                  : []),
+                ...(puedeModulo("Flujos", "eliminacion")
+                  ? [{ label: t("common.acciones.eliminar"), separatorBefore: true, onSelect: () => setEliminando(row.original) }]
+                  : []),
               ]}
             />
           ),

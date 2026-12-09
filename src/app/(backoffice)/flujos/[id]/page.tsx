@@ -35,7 +35,7 @@ import { EliminarFlujo, NombreDialog } from "@/components/workflow/dialogos-cata
 import { useEstadoConexiones, marcarSinConectar } from "@/components/workflow/estado-conexiones";
 import { WorkflowEditor } from "@/components/workflow/workflow-editor";
 import { useT } from "@/lib/i18n";
-import { usuarioActual } from "@/lib/mock-claves-api";
+import { puedeModulo, usuarioActual } from "@/lib/mock-claves-api";
 import { campanias, type Workflow } from "@/lib/mock-data";
 import {
   borrarBorrador,
@@ -153,6 +153,11 @@ export default function FlujoPage() {
   }
 
   const vigente = publicada(wf);
+  // Sin Flujos.escritura el espacio de trabajo es solo lectura: no hay editar,
+  // publicar, restaurar, combinar, renombrar ni duplicar. Eliminar el flujo
+  // exige Flujos.eliminacion.
+  const escribe = puedeModulo("Flujos", "escritura");
+  const elimina = puedeModulo("Flujos", "eliminacion");
   const cuentas = cuentasDe(wf.id);
   const canal = infoCanal(wf.canal);
   const propios = wf.borradores
@@ -258,7 +263,7 @@ export default function FlujoPage() {
   // «Editar» aparece mientras no se ve un borrador propio: abre el último
   // borrador propio o, si no hay, crea uno desde la publicada (o vacío). El
   // lienzo queda editable en el lugar y el panel pasa a Borradores.
-  const puedeEditar = !propio && !merge;
+  const puedeEditar = escribe && !propio && !merge;
   const nuevoBorrador = () => {
     const nuevo = crearBorrador(wf.id);
     if (nuevo) ir({ borrador: nuevo });
@@ -360,7 +365,7 @@ export default function FlujoPage() {
         <span className="min-w-0 flex-1">
           {t(esVigente ? "workflows.barra.versionVigente" : "workflows.barra.version", { n: nombreVersion(vista.v) })}
         </span>
-        {!esVigente && (
+        {!esVigente && escribe && (
           <>
             <Button size="sm" onClick={() => pedirRestaurarDirecto(vista.v.numero)} data-testid="barra-restaurar-directo">
               {t("workflows.barra.restaurarDirecto")}
@@ -378,9 +383,11 @@ export default function FlujoPage() {
     barra = (
       <BarraLienzo tono="info" testid="barra-ajeno">
         <span className="min-w-0 flex-1">{t("workflows.barra.ajeno", { usuario: nombreUsuario(ajeno.duenoId) })}</span>
-        <Button size="sm" onClick={() => empezarMerge({ tipo: "borrador", origen: ajeno })} data-testid="mergear-en-mio">
-          {t("workflows.mergear.titulo")}
-        </Button>
+        {escribe && (
+          <Button size="sm" onClick={() => empezarMerge({ tipo: "borrador", origen: ajeno })} data-testid="mergear-en-mio">
+            {t("workflows.mergear.titulo")}
+          </Button>
+        )}
         {salirOVolver}
       </BarraLienzo>
     );
@@ -438,17 +445,19 @@ export default function FlujoPage() {
               <h1 className="max-w-xs shrink-0 truncate text-base font-semibold" title={wf.nombre}>
                 {wf.nombre}
               </h1>
-              <ActionTooltip label={t("workflows.renombrar.titulo")}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("workflows.renombrar.titulo")}
-                  onClick={() => setRenombrando(wf.nombre)}
-                  data-testid="renombrar-flujo"
-                >
-                  <Pencil />
-                </Button>
-              </ActionTooltip>
+              {escribe && (
+                <ActionTooltip label={t("workflows.renombrar.titulo")}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("workflows.renombrar.titulo")}
+                    onClick={() => setRenombrando(wf.nombre)}
+                    data-testid="renombrar-flujo"
+                  >
+                    <Pencil />
+                  </Button>
+                </ActionTooltip>
+              )}
             </>
           )}
           <Badge variant="outline" className="shrink-0">
@@ -490,6 +499,7 @@ export default function FlujoPage() {
               {t("workflows.editar")}
             </Button>
           )}
+          {escribe && (
           <Button
             size="sm"
             disabled={!propio || !!merge || !!desactualizado}
@@ -502,6 +512,8 @@ export default function FlujoPage() {
           >
             {t("workflows.publicar")}
           </Button>
+          )}
+          {(escribe || elimina) && (
           <DropdownMenu>
             <ActionTooltip label={t("inicio.tabla.masAcciones")}>
               <DropdownMenuTrigger asChild>
@@ -511,11 +523,15 @@ export default function FlujoPage() {
               </DropdownMenuTrigger>
             </ActionTooltip>
             <DropdownMenuContent align="end" className="w-max">
-              <DropdownMenuItem onSelect={() => setDuplicando({})}>{t("workflows.menu.duplicar")}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => setEliminando(true)}>
-                {t("workflows.menu.eliminar")}
-              </DropdownMenuItem>
+              {escribe && (
+                <DropdownMenuItem onSelect={() => setDuplicando({})}>{t("workflows.menu.duplicar")}</DropdownMenuItem>
+              )}
+              {escribe && elimina && <DropdownMenuSeparator />}
+              {elimina && (
+                <DropdownMenuItem variant="destructive" onSelect={() => setEliminando(true)}>
+                  {t("workflows.menu.eliminar")}
+                </DropdownMenuItem>
+              )}
               {/* Viendo un borrador propio: eliminarlo, a la vista. */}
               {propio && !merge && (
                 <>
@@ -531,6 +547,7 @@ export default function FlujoPage() {
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
       </header>
 
@@ -555,7 +572,7 @@ export default function FlujoPage() {
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl text-center ring-1 ring-foreground/10">
                 <p className="max-w-sm text-sm text-muted-foreground">{t("workflows.vacio")}</p>
-                <Button onClick={editar}>{t("workflows.editar")}</Button>
+                {escribe && <Button onClick={editar}>{t("workflows.editar")}</Button>}
               </div>
             )}
           </div>
@@ -590,6 +607,7 @@ export default function FlujoPage() {
                 }
                 onVerVersion={(numero) => ir({ version: numero })}
                 onAbrirBorrador={(borrador) => ir({ borrador })}
+                escribe={escribe}
                 solapa={solapa}
                 onSolapa={setSolapa}
                 onNuevoBorrador={nuevoBorrador}

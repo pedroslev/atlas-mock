@@ -70,6 +70,7 @@ export function PanelFlujo({
   wf,
   cuentas,
   seleccion,
+  escribe,
   solapa,
   onSolapa,
   onVerVersion,
@@ -84,6 +85,8 @@ export function PanelFlujo({
   wf: WorkflowCatalogo;
   cuentas: Cuenta[];
   seleccion: Seleccion;
+  // Con Flujos.escritura: restaurar, duplicar y crear borradores.
+  escribe: boolean;
   // La solapa la controla el espacio de trabajo: «Editar» pasa a Borradores.
   solapa: Solapa;
   onSolapa: (solapa: Solapa) => void;
@@ -132,6 +135,7 @@ export function PanelFlujo({
                   seleccionado={seleccion?.tipo === "version" && seleccion.numero === v.numero}
                   onClick={() => onVerVersion(v.numero)}
                   acciones={
+                    escribe && (
                     <RowActions
                       actions={[
                         ...(v.numero === vigente?.numero
@@ -143,6 +147,7 @@ export function PanelFlujo({
                         { label: t("workflows.panel.duplicarVersion"), onSelect: () => onDuplicarVersion(v.numero) },
                       ]}
                     />
+                    )
                   }
                 >
                   <span className="flex items-center gap-2 font-medium">
@@ -170,10 +175,12 @@ export function PanelFlujo({
 
       {/* Borradores: propios editables, ajenos en solo lectura. */}
       <TabsContent value="borradores" className={cn(CONTENIDO, "flex flex-col gap-2")}>
-        <Button variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
-          <Plus />
-          {t("workflows.borradores.nuevo")}
-        </Button>
+        {escribe && (
+          <Button variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
+            <Plus />
+            {t("workflows.borradores.nuevo")}
+          </Button>
+        )}
         {borradores.length === 0 ? (
           <p className="p-2 text-sm text-muted-foreground">{t("workflows.borradores.ninguno")}</p>
         ) : (
