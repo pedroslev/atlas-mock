@@ -39,6 +39,10 @@ function asuntoRespuesta(hilo: MensajeMail[]) {
   return conRe(hilo[0]?.asunto ?? "");
 }
 
+// MOCK: el grupo de plantillas de la campaña de ejemplo. REAL: el de la campaña
+// de la interacción (ListAgentCampaigns), como en el chat.
+const GRUPO_PLANTILLAS_MAIL_MOCK = "pg-email-comercial";
+
 // Tipografía de la firma en la vista previa (el iframe no hereda la de la app).
 const CSS_FIRMA = "body{margin:6px 8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#1f2937}";
 
@@ -149,14 +153,21 @@ export function ConversacionMail({
   const datos = { ...datosCliente, "campania.nombre": campania ?? "", "asesor.nombre": "Marina" };
   // «{{» en el asunto y en el mensaje: inserta el dato del cliente, o su
   // marcador ([NOMBRE]) si falta, que bloquea Enviar hasta completarlo.
+  const faltante = (clave: string) => marcadorFaltante(clave);
   const varsAsunto = useVariablesHermes(datos, setAsunto);
   const varsTexto = useVariablesHermes(datos, setTexto);
-  const sinDato = [...new Set([...variablesPendientes(asunto, datos), ...variablesPendientes(texto, datos)])];
+  const sinDato = [
+    ...new Set([
+      ...variablesPendientes(asunto, datos),
+      ...variablesPendientes(texto, datos),
+      // Plantilla HTML: lo que le falta también bloquea Enviar.
+      ...(plantillaHtml ? variablesPendientes(resolverVariables(plantillaHtml.contenido, datos, { faltante }).texto, datos) : []),
+    ]),
+  ];
 
   // Elegir plantilla: resuelve las variables con los datos del cliente; el
   // asunto de la plantilla solo se usa en un mail nuevo (la respuesta sigue
   // el hilo). Sus archivos quedan adjuntos.
-  const faltante = (clave: string) => marcadorFaltante(clave);
   const usarPlantilla = (p: Plantilla) => {
     if (nuevo && p.asunto) setAsunto(resolverVariables(p.asunto, datos, { faltante }).texto);
     if (p.bodyFormat === "html") setPlantillaHtmlId(p.id);
@@ -244,7 +255,11 @@ export function ConversacionMail({
                   setAsunto(e.target.value);
                   varsAsunto.evaluar(e.currentTarget);
                 }}
-                onKeyDown={varsAsunto.onKeyDown}
+                onKeyDown={(e) => {
+                  varsAsunto.onKeyDown(e);
+                  // Enter en el asunto no envía: se envía con el botón.
+                  if (!e.defaultPrevented && e.key === "Enter") e.preventDefault();
+                }}
                 onSelect={(e) => varsAsunto.evaluar(e.currentTarget)}
                 onBlur={varsAsunto.cerrar}
                 placeholder={t("padMock.mail.asuntoPlaceholder")}
@@ -325,7 +340,14 @@ export function ConversacionMail({
                 {t("padMock.mail.plantilla")}
               </Button>
               {dialogoAbierto && (
-                <DialogoPlantillas canal="email" datos={datos} open={dialogoAbierto} onOpenChange={setDialogoAbierto} onElegir={usarPlantilla} />
+                <DialogoPlantillas
+                  canal="email"
+                  grupoId={GRUPO_PLANTILLAS_MAIL_MOCK}
+                  datos={datos}
+                  open={dialogoAbierto}
+                  onOpenChange={setDialogoAbierto}
+                  onElegir={usarPlantilla}
+                />
               )}
               <Button type="button" variant="outline" size="sm" onClick={() => archivo.current?.click()} data-testid="mail-adjuntar">
                 <Paperclip />

@@ -390,6 +390,7 @@ export const workflows: NamespaceDict = {
     "prop.valor": "Valor",
     "prop.operador": "Operador",
     "prop.timeoutSeg": "Espera (s)",
+    "error.plantilla": "falta escolher o modelo",
   },
   ca: {
     "descripcion": "Munta els fluxos d'atenció i tria a cada compte quin fa servir. Cada flux té una versió publicada, que és la que atén, i esborranys per preparar canvis.",
@@ -517,5 +518,6 @@ export const workflows: NamespaceDict = {
     "prop.valor": "Valor",
     "prop.operador": "Operador",
     "prop.timeoutSeg": "Espera (s)",
+    "error.plantilla": "falta triar la plantilla",
   },
 };

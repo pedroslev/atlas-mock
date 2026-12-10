@@ -414,6 +414,11 @@ export const grupos: NamespaceDict = {
     "miembros.permisosIndividuales": "+ permissões individuais",
     "miembros.quitar": "Remover do grupo",
     "miembros.quitarAria": "Remover {nombre} do grupo",
+    "permisos.dominiosDescripcion": "Define o que este grupo pode fazer com os domínios com que as contas de e-mail enviam. Sem «Ver» não há nenhum outro, e o grupo não vê a opção no menu.",
+    "permisos.configuracionEncabezado": "E-mail",
+    "permisos.dominios.lectura": "Ver",
+    "permisos.dominios.escritura": "Adicionar",
+    "permisos.dominios.eliminacion": "Excluir",
   },
   ca: {
     "shortcuts.urlErrorVariableNoExiste": "La variable {variable} no existeix.",
@@ -537,5 +542,10 @@ export const grupos: NamespaceDict = {
     "miembros.permisosIndividuales": "+ permisos individuals",
     "miembros.quitar": "Treu del grup",
     "miembros.quitarAria": "Treu {nombre} del grup",
+    "permisos.dominiosDescripcion": "Defineix què pot fer aquest grup amb els dominis amb què envien els comptes de correu. Sense «Veure» no n'hi ha cap altre, i el grup no veu l'opció al menú.",
+    "permisos.configuracionEncabezado": "Correu",
+    "permisos.dominios.lectura": "Veure",
+    "permisos.dominios.escritura": "Afegir",
+    "permisos.dominios.eliminacion": "Eliminar",
   },
 };

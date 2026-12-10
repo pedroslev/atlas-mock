@@ -106,7 +106,8 @@ export function CuentaForm({ cuenta }: { cuenta?: Cuenta }) {
           </CardContent>
         </Card>
 
-        {tipo === "Chat" && (
+        {/* Chat y email: capacidad del asesor configurable en la cuenta. */}
+        {(tipo === "Chat" || tipo === "Email") && (
           <div className="mt-4">
             <CapacidadChat
               {...capacidad}

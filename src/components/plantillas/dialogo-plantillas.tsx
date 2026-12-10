@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AdjuntosChips, MensajeRenderizado } from "@/components/plantillas/mensaje-renderizado";
-import { plantillas, tipoRenderDeCanal, type CanalPlantilla, type Plantilla } from "@/lib/mock-data";
+import { getPlantillasDeGrupo, plantillas, tipoRenderDeCanal, type CanalPlantilla, type Plantilla } from "@/lib/mock-data";
 import {
   aTextoPlano,
   datosEjemplo,
@@ -41,8 +41,11 @@ export function DialogoPlantillas({
   onOpenChange,
   onElegir,
   seleccionadaId,
+  grupoId,
 }: {
   canal: CanalPlantilla;
+  /** Hermes: solo las del grupo de plantillas de la campaña. Sin grupo, el catálogo (nodos del flujo). */
+  grupoId?: string;
   datos?: DatosVariables;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,7 +57,7 @@ export function DialogoPlantillas({
   const [marcadaId, setMarcadaId] = useState<string | undefined>(seleccionadaId);
   const q = busqueda.trim().toLowerCase();
   // Solo las activas del canal.
-  const opciones = plantillas.filter(
+  const opciones = (grupoId ? getPlantillasDeGrupo(grupoId) : plantillas).filter(
     (p) =>
       p.activa &&
       p.canales.includes(canal) &&

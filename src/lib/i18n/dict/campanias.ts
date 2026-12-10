@@ -222,6 +222,7 @@ export const campanias: NamespaceDict = {
     "parametros.alcanceTodos": "Omnicanal",
     "parametros.alcanceConEspera": "Telefonía, Webcall, Videollamada",
     "parametros.alcanceChats": "Chat, y el chat de Webcall y Videollamada",
+    "parametros.alcanceChatsMail": "Chat, Mail, y el chat de Webcall y Videollamada",
     "parametros.alcanceTiempoReal": "Webcall, Videollamada",
     "parametros.alcanceChat": "Chat",
     "parametros.alcanceTelefoniaWebcall": "Telefonía, Webcall",
@@ -343,6 +344,7 @@ export const campanias: NamespaceDict = {
     "parametros.alcanceChat": "Chat",
     "parametros.alcanceTiempoReal": "Webcall, Video call",
     "parametros.alcanceChats": "Chat, and the Webcall and Video call chat",
+    "parametros.alcanceChatsMail": "Chat, Mail, and the Webcall and Video call chat",
     "parametros.alcanceConEspera": "Telephony, Webcall, Video call",
     "parametros.alcanceTodos": "Omnichannel",
     "plantillasDefecto.desc": "The template Hermes preloads when the chat reaches the agent. Chosen from the chat templates in the campaign's template group (General tab).",
@@ -593,6 +595,7 @@ export const campanias: NamespaceDict = {
     "parametros.alcanceChat": "Chat",
     "parametros.alcanceTiempoReal": "Webcall, Videochamada",
     "parametros.alcanceChats": "Chat, e o chat de Webcall e Videochamada",
+    "parametros.alcanceChatsMail": "Chat, Mail, e o chat de Webcall e Videochamada",
     "parametros.alcanceConEspera": "Telefonia, Webcall, Videochamada",
     "parametros.alcanceTodos": "Omnicanal",
     "plantillasDefecto.desc": "O modelo que o Hermes deixa carregado quando o chat chega ao atendente. É escolhido entre os modelos de chat do grupo de modelos da campanha (aba Geral).",
@@ -700,9 +703,9 @@ export const campanias: NamespaceDict = {
     proyectoVacio: "Nenhum projeto encontrado.",
     objetivo: "Objetivo",
     cuentasSalientesDescNueva:
-      "Linhas a partir das quais é possível realizar chamadas para esta campanha. É opcional; você pode associá-las mais adiante.",
+      "Linhas e caixas de e-mail a partir das quais o atendente liga ou envia e-mails nesta campanha. É opcional; você pode associá-las depois.",
     cuentasSalientesDesc:
-      "Linhas a partir das quais é possível realizar chamadas para esta campanha.",
+      "Linhas e caixas de e-mail a partir das quais o atendente liga ou envia e-mails nesta campanha.",
     configHeredada: "Configuração herdada do projeto",
     configHeredadaDescNueva:
       "Tudo o que você deixar sem atribuição aqui assume a configuração do projeto escolhido. Você pode personalizá-lo a qualquer momento na edição da campanha.",
@@ -845,6 +848,7 @@ export const campanias: NamespaceDict = {
     "parametros.alcanceChat": "Xat",
     "parametros.alcanceTiempoReal": "Webcall, Videotrucada",
     "parametros.alcanceChats": "Xat, i el xat de Webcall i Videotrucada",
+    "parametros.alcanceChatsMail": "Xat, Correu, i el xat de Webcall i Videotrucada",
     "parametros.alcanceConEspera": "Telefonia, Webcall, Videotrucada",
     "parametros.alcanceTodos": "Omnicanal",
     "plantillasDefecto.desc": "La plantilla que Hermes deixa carregada quan el xat arriba a l'agent. Es tria entre les plantilles de xat del grup de plantilles de la campanya (pestanya General).",
@@ -952,9 +956,9 @@ export const campanias: NamespaceDict = {
     proyectoVacio: "No s'ha trobat cap projecte.",
     objetivo: "Objectiu",
     cuentasSalientesDescNueva:
-      "Línies des de les quals es poden fer trucades per a aquesta campanya. És opcional; les pots associar més endavant.",
+      "Línies i bústies de correu des de les quals l'assessor truca o envia correus en aquesta campanya. És opcional; les pots associar més endavant.",
     cuentasSalientesDesc:
-      "Línies des de les quals es poden fer trucades per a aquesta campanya.",
+      "Línies i bústies de correu des de les quals l'assessor truca o envia correus en aquesta campanya.",
     configHeredada: "Configuració heretada del projecte",
     configHeredadaDescNueva:
       "Tot allò que deixis sense assignar aquí pren la configuració del projecte escollit. Ho pots personalitzar en qualsevol moment des de l'edició de la campanya.",

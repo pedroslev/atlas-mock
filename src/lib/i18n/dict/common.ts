@@ -294,6 +294,7 @@ export const common: NamespaceDict = {
     "404.titulo": "Perdemos o rastro desta página",
     "404.descripcion": "O endereço que você procura não está conectado a nenhuma tela do Atlas. Pode ter sido movido ou nunca ter existido. Volte ao início e seguimos.",
     "404.volver": "Voltar ao início",
+    "nav.dominiosEmail": "Domínios de e-mail",
   },
   ca: {
     "nav.clientes": "Clients",
@@ -390,5 +391,6 @@ export const common: NamespaceDict = {
     "404.titulo": "Hem perdut el fil d'aquesta pàgina",
     "404.descripcion": "L'adreça que cerques no està connectada a cap pantalla de l'Atlas. Pot ser que s'hagi mogut o que no hagi existit mai. Torna a l'inici i seguim.",
     "404.volver": "Torna a l'inici",
+    "nav.dominiosEmail": "Dominis de correu",
   },
 };

@@ -244,7 +244,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Solo aparecen cuentas de telefonía (tipo Llamada) cuyo uso es saliente o ambas. No se ofrecen las cuentas de chat, videollamada, webcall, WhatsApp, SMS ni email, ni las telefónicas solo de entrada: en esos canales es siempre el cliente quien inicia la interacción, así que una campaña no origina por ellos. Si no hay ninguna que cumpla, la lista dice «No se encontró ninguna cuenta.».",
+              "Aparecen las cuentas de telefonía (tipo Llamada) cuyo uso es saliente o ambas, y las cuentas de email: desde su casilla el asesor escribe mails nuevos. No se ofrecen las cuentas de chat, videollamada, webcall, WhatsApp ni SMS, ni las telefónicas solo de entrada: en esos canales es siempre el cliente quien inicia la interacción, así que una campaña no origina por ellos. Si no hay ninguna que cumpla, la lista dice «No se encontró ninguna cuenta.».",
           },
           {
             tipo: "nota",
@@ -800,7 +800,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "Only telephony accounts (type Llamada) whose use is outbound or both are listed. Chat, video call, webcall, WhatsApp, SMS and email accounts are not offered, nor are inbound-only phone accounts: on those channels it is always the customer who starts the interaction, so a campaign does not originate through them. If none matches, the list reads «No accounts found.».",
+              "Telephony accounts (type Llamada) whose use is outbound or both are listed, and email accounts: the agent writes new mails from their mailbox. Chat, video call, webcall, WhatsApp and SMS accounts are not offered, nor are inbound-only phone accounts: on those channels it is always the customer who starts the interaction, so a campaign does not originate through them. If none matches, the list reads «No accounts found.».",
           },
           {
             tipo: "nota",
