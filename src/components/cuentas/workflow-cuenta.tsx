@@ -16,7 +16,9 @@ import { publicada, useWorkflows, type CanalWorkflow } from "@/lib/mock-workflow
 // porque el selector (en CuentaForm) y «Confirmar» (en la PageHeader de la
 // página) no comparten un padre de cliente. `inicial` es el que tenía la
 // cuenta al abrirla: cambiarlo avisa antes de guardar.
-type Eleccion = { requerido: boolean; elegido?: string; inicial?: string };
+// `faltaDato`: el formulario tiene un dato obligatorio sin completar (por
+// ejemplo, la dirección de una cuenta de email) y «Confirmar» no guarda.
+type Eleccion = { requerido: boolean; elegido?: string; inicial?: string; faltaDato?: boolean };
 
 let eleccion: Eleccion = { requerido: false };
 const oyentes = new Set<() => void>();
@@ -31,6 +33,11 @@ const suscribir = (avisar: () => void) => {
   return () => oyentes.delete(avisar);
 };
 const leer = () => eleccion;
+
+/** Marca si falta un dato obligatorio del formulario de la cuenta. */
+export function fijarFaltaDato(falta: boolean) {
+  if (eleccion.faltaDato !== falta) fijar({ faltaDato: falta });
+}
 
 export function useWorkflowElegido() {
   return useSyncExternalStore(suscribir, leer, leer);

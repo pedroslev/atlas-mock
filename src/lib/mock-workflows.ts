@@ -20,8 +20,8 @@ import { usuarioActual } from "@/lib/mock-claves-api";
 
 // Canal del workflow, con los nombres de la base (`sipcall` = telefonía).
 // Se elige al crear el workflow y no cambia: los nodos se adaptan a él.
-export type CanalWorkflow = "sipcall" | "chat" | "videocall" | "webcall";
-export const CANALES_WORKFLOW: CanalWorkflow[] = ["sipcall", "chat", "videocall", "webcall"];
+export type CanalWorkflow = "sipcall" | "chat" | "videocall" | "webcall" | "email";
+export const CANALES_WORKFLOW: CanalWorkflow[] = ["sipcall", "chat", "videocall", "webcall", "email"];
 
 // Historial: se guardan hasta 10 versiones publicadas; al entrar la 11ª se
 // descarta la más vieja.
@@ -213,20 +213,27 @@ export function mergear(
 // sin campaña, mensaje sin texto, opción sin título y variable inválida. Las
 // partes sin conectar no son error: avisan pero no bloquean.
 
-export type ErrorNodo = "campania" | "texto" | "opcion" | "variable";
+export type ErrorNodo = "campania" | "texto" | "opcion" | "variable" | "plantilla";
 const VARIABLE_VALIDA = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const sinTitulo = (opciones?: { titulo?: string }[]) => (opciones ?? []).some((o) => !o.titulo?.trim());
 
-/** Errores de cada nodo del flujo; `soloTexto` = canal de texto (chat, videollamada, webcall). */
-export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean): { nodo: WorkflowNode; errores: ErrorNodo[] }[] {
+/** Errores de cada nodo del flujo; `soloTexto` = canal de texto (chat, videollamada, webcall, email). */
+export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean, email = false): { nodo: WorkflowNode; errores: ErrorNodo[] }[] {
   return flujo.nodes
     .map((nodo) => {
       const d = (nodo.data ?? {}) as Record<string, unknown>;
       const errores: ErrorNodo[] = [];
       if (nodo.type === "derivacion" && !nodo.campaniaId) errores.push("campania");
-      if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
+      // Responder email: cuerpo escrito o una plantilla elegida.
+      if (nodo.type === "play" && email) {
+        if (d.emailContenido === "plantilla") {
+          if (!d.plantillaId) errores.push("plantilla");
+        } else if (!String(d.texto ?? "").trim()) errores.push("texto");
+      } else if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
         const tipo = (d.tipoMensaje as string | undefined) ?? "texto";
-        if (tipo !== "adjunto" && tipo !== "carrusel" && !String(d.texto ?? "").trim()) errores.push("texto");
+        if (tipo === "plantilla") {
+          if (!d.plantillaId) errores.push("plantilla");
+        } else if (tipo !== "adjunto" && tipo !== "carrusel" && !String(d.texto ?? "").trim()) errores.push("texto");
         const tarjetas = (d.tarjetas as { botones?: { titulo?: string }[] }[] | undefined) ?? [];
         if (
           (tipo === "botones" && sinTitulo(d.botones as { titulo?: string }[])) ||
@@ -400,6 +407,17 @@ const SEMILLA: WorkflowCatalogo[] = [
     ],
   },
   {
+    // Mail entrante a la casilla de ventas: deriva a la campaña de ventas.
+    id: "wf-email-ventas",
+    nombre: "Email ventas",
+    descripcion: "Mails que llegan a ventas@bancosur.com.",
+    canal: "email",
+    creadoPor: "ag-5",
+    creadoEl: "2026-12-02T10:00:00-03:00",
+    versiones: versiones([[grafo([bienvenida("Recibimos tu mail, en breve te responde un asesor.")], "camp-6"), "ag-5", "2026-12-02T10:30:00-03:00"]]),
+    borradores: [],
+  },
+  {
     // Asignado a dos cuentas: publicar cambia lo que atienden las dos.
     id: "wf-webcall",
     nombre: "Webcall atención web",
@@ -483,9 +501,19 @@ const SEMILLA: WorkflowCatalogo[] = [
 // Store
 
 // La clave lleva versión: al cambiar la semilla, lo guardado con la anterior se descarta.
-const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v2", SEMILLA);
+const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v3", SEMILLA);
 
 /** Catálogo completo, reactivo (también a cambios en otra pestaña). */
+/**
+ * Flujos que usan la plantilla en un nodo (Enviar mensaje con tipo Plantilla o
+ * Responder email), en su versión publicada o en un borrador. Una plantilla en
+ * uso no se puede eliminar.
+ */
+export function flujosQueUsanPlantilla(catalogo: WorkflowCatalogo[], plantillaId: string): WorkflowCatalogo[] {
+  const usa = (w: Workflow) => w.nodes.some((n) => (n.data as Record<string, unknown> | undefined)?.plantillaId === plantillaId);
+  return catalogo.filter((wf) => wf.versiones.some((v) => usa(v.workflow)) || wf.borradores.some((b) => usa(b.workflow)));
+}
+
 export function useWorkflows() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }

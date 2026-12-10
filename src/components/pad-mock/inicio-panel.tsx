@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { NuevaInteraccionForm } from "@/components/pad-mock/nueva-interaccion-form";
 import { LlamadaInternaDirectorio } from "@/components/pad-mock/llamada-interna-directorio";
 import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat";
+import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import {
@@ -176,7 +177,8 @@ export function InicioPanel({
         enableColumnFilter: false,
         enableColumnActions: false,
         Cell: ({ row }) =>
-          row.original.canal === "chat" && row.original.conversacion ? (
+          (row.original.canal === "chat" && row.original.conversacion) ||
+          (row.original.canal === "mail" && row.original.hiloMail) ? (
             <button
               type="button"
               onClick={() => setConversacionId(row.original.id)}
@@ -362,6 +364,14 @@ export function InicioPanel({
               initialState: { sorting: [{ id: "fecha", desc: true }] },
             }}
           />
+          {conversacion?.hiloMail && (
+            <ConversacionMailDialog
+              open
+              onOpenChange={(o) => !o && setConversacionId(null)}
+              titulo={`${t("padMock.centerColumn.mail")} · ${conversacion.fecha} ${conversacion.hora} · ${conversacion.nombreCliente ?? conversacion.numeroCliente}`}
+              hilo={conversacion.hiloMail}
+            />
+          )}
           {conversacion?.conversacion && (
             <ConversacionChatDialog
               open

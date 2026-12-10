@@ -36,6 +36,7 @@ import {
   GitBranch,
   Maximize2,
   Minimize2,
+  Mail,
   MessageSquare,
   Volume2,
   Keyboard,
@@ -94,12 +95,16 @@ import {
 // Los macroestados son los mismos en todos los canales; lo que cambia es el
 // texto (y las propiedades de cada nodo) según la cuenta. Estas claves eligen
 // el título y la descripción de PLAY y COLLECT cuando la cuenta es de texto.
-const claveTitulo = (type: string, soloTexto: boolean) =>
-  soloTexto && (type === "play" || type === "collect")
+const claveTitulo = (type: string, soloTexto: boolean, email = false) =>
+  email && type === "play"
+    ? "cuentas.flujo.play.email.titulo"
+    : soloTexto && (type === "play" || type === "collect")
     ? `cuentas.flujo.${type}.texto${type === "play" ? ".titulo" : ""}`
     : `cuentas.flujo.${type}`;
-const claveDescripcion = (type: string, soloTexto: boolean) =>
-  soloTexto && (type === "play" || type === "collect")
+const claveDescripcion = (type: string, soloTexto: boolean, email = false) =>
+  email && type === "play"
+    ? "cuentas.flujo.play.email.descripcion"
+    : soloTexto && (type === "play" || type === "collect")
     ? `cuentas.flujo.${type}.descripcionTexto`
     : `cuentas.flujo.${type}.descripcion`;
 
@@ -532,7 +537,7 @@ function ConexionQuitable({
   const hayNodoSeleccionado = nodes.some((n) => n.selected);
   const atenuada = hayNodoSeleccionado && !selected && !origen.selected && !destino.selected;
   const nombreDestino =
-    (destino.data.titulo as string | undefined) ?? t(claveTitulo(destino.type ?? "", destino.data.soloTexto === true));
+    (destino.data.titulo as string | undefined) ?? t(claveTitulo(destino.type ?? "", destino.data.soloTexto === true, destino.data.email === true));
 
   return (
     <>
@@ -734,6 +739,7 @@ export function WorkflowEditor({
   initialWorkflow,
   campanias,
   soloTexto,
+  email = false,
   soloLectura = false,
   onChange,
   llenar = false,
@@ -745,6 +751,9 @@ export function WorkflowEditor({
   campanias: { id: string; nombre: string }[];
   // Canales de texto (chat, videollamada, webcall): el PLAY solo envía texto.
   soloTexto: boolean;
+  // Canal email: PLAY es «Responder email» y no hay COLLECT. El flujo es solo
+  // entrante: si el cliente contesta, el mail vuelve a entrar por la cuenta.
+  email?: boolean;
   // Solo lectura: se puede recorrer (mover el lienzo, zoom) pero no cambiar
   // nada. Versiones publicadas, historial y borradores de otro usuario.
   soloLectura?: boolean;
@@ -1208,8 +1217,9 @@ export function WorkflowEditor({
             onRemoveExit: (handleId: string) => removeExit(n.id, handleId),
             // Derivación
             campanias,
-            // PLAY
+            // PLAY y COLLECT
             soloTexto,
+            email,
             onSubirAudio: subirAudio,
             // Solo lectura: el nodo no muestra sus acciones (ayuda, duplicar, contraer, quitar).
             soloLectura,
@@ -1442,10 +1452,10 @@ export function WorkflowEditor({
                     </Button>
                   </ActionTooltip>
                 </div>
-                {PALETA.map(({ type, icono }) => {
-                  const Icono = soloTexto && type === "play" ? MessageSquare : icono;
+                {PALETA.filter(({ type }) => !(email && type === "collect")).map(({ type, icono }) => {
+                  const Icono = email && type === "play" ? Mail : soloTexto && type === "play" ? MessageSquare : icono;
                   return (
-                  <ActionTooltip key={type} label={t(claveDescripcion(type, soloTexto))}>
+                  <ActionTooltip key={type} label={t(claveDescripcion(type, soloTexto, email))}>
                     <Button
                       type="button"
                       variant="outline"
@@ -1455,7 +1465,7 @@ export function WorkflowEditor({
                       onClick={() => addNodo(type)}
                     >
                       <Icono />
-                      {t(claveTitulo(type, soloTexto))}
+                      {t(claveTitulo(type, soloTexto, email))}
                     </Button>
                   </ActionTooltip>
                   );

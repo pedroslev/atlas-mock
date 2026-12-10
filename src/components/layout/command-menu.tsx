@@ -13,9 +13,10 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { KeyRound, Sparkles } from "lucide-react";
+import {
+  AtSign, KeyRound, Sparkles } from "lucide-react";
 import { navItemVisible, navItems } from "@/lib/nav";
-import { puedeClaves, puedeConectarIa } from "@/lib/mock-claves-api";
+import { puedeClaves, puedeConectarIa, puedeModulo } from "@/lib/mock-claves-api";
 import { campanias, proyectos, cuentas, getProyecto } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 
@@ -109,6 +110,18 @@ export function CommandMenu({
                 >
                   <KeyRound />
                   {t("common.nav.clavesApi")}
+                  <CommandShortcut>{t("common.nav.configuracion")}</CommandShortcut>
+                </CommandItem>
+              )}
+              {/* Dominios de email: mismo permiso que la pantalla (Dominios de email.lectura). */}
+              {puedeModulo("Dominios de email", "lectura") && (
+                <CommandItem
+                  onSelect={() => go("/configuracion/dominios-email")}
+                  keywords={["email", "mail", "correo", "dominio", "domain", "dns", "dkim", "configuración", "settings"]}
+                  data-testid="buscador-dominios-email"
+                >
+                  <AtSign />
+                  {t("common.nav.dominiosEmail")}
                   <CommandShortcut>{t("common.nav.configuracion")}</CommandShortcut>
                 </CommandItem>
               )}

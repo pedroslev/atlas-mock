@@ -6,14 +6,13 @@ import { ConfirmarCuenta } from "@/components/cuentas/confirmar-cuenta";
 import { T } from "@/lib/i18n";
 import { cuentas } from "@/lib/mock-data";
 import { CuentaForm } from "@/components/cuentas/cuenta-form";
+import { TIPOS_CUENTA } from "@/components/cuentas/tipos";
 
 export function generateStaticParams() {
   return cuentas.map((c) => ({ id: c.id }));
 }
 
-// Fase 0: solo cuentas telefónicas — el tipo es fijo y los campos de
-// valorización quedan ocultos (una llamada vale siempre 100: un asesor
-// atiende una llamada a la vez). Feedback de producto 2026-07-16.
+// Detalle de cuenta: el tipo es fijo y se muestra como subtítulo.
 export default async function EditarCuentaPage({
   params,
 }: {
@@ -27,7 +26,7 @@ export default async function EditarCuentaPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         title={cuenta.nombre}
-        description={<T k="cuentas.detalle.subtitulo" />}
+        description={<T k={TIPOS_CUENTA.find((x) => x.value === cuenta.tipo)?.tKey ?? "cuentas.detalle.subtitulo"} />}
         backHref="/cuentas"
         actions={
           <>

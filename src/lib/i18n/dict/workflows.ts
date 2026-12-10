@@ -114,6 +114,7 @@ export const workflows: NamespaceDict = {
     "error.texto": "el mensaje no tiene texto",
     "error.opcion": "hay una opción sin título",
     "error.variable": "la variable no es válida",
+    "error.plantilla": "falta elegir la plantilla",
     "publicar.sinConectar": "{n} nodo(s) sin conectar (marcados en rojo)",
     "publicar.sinConectarAyuda": "Se puede publicar igual: una interacción que llegue a una salida sin conectar termina ahí.",
     "publicar.cuentas": "Cambia lo que atienden {n} cuenta(s)",
@@ -241,6 +242,7 @@ export const workflows: NamespaceDict = {
     "error.texto": "the message has no text",
     "error.opcion": "there is an option without a title",
     "error.variable": "the variable is not valid",
+    "error.plantilla": "no template chosen",
     "publicar.sinConectar": "{n} unconnected node(s) (outlined in red)",
     "publicar.sinConectarAyuda": "You can publish anyway: an interaction that reaches an unconnected exit ends there.",
     "publicar.cuentas": "Changes what {n} account(s) serve",
@@ -388,6 +390,7 @@ export const workflows: NamespaceDict = {
     "prop.valor": "Valor",
     "prop.operador": "Operador",
     "prop.timeoutSeg": "Espera (s)",
+    "error.plantilla": "falta escolher o modelo",
   },
   ca: {
     "descripcion": "Munta els fluxos d'atenció i tria a cada compte quin fa servir. Cada flux té una versió publicada, que és la que atén, i esborranys per preparar canvis.",
@@ -515,5 +518,6 @@ export const workflows: NamespaceDict = {
     "prop.valor": "Valor",
     "prop.operador": "Operador",
     "prop.timeoutSeg": "Espera (s)",
+    "error.plantilla": "falta triar la plantilla",
   },
 };

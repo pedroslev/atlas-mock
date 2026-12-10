@@ -442,6 +442,7 @@ export function PlantillaEditor({
       campania: [],
       asesor: [],
       interaccion: [],
+      email: [], // solo flujos de email, no plantillas
     };
     for (const v of variablesVisiblesPara(usuarioActualId)) grupos[v.origen].push(v);
     return grupos;

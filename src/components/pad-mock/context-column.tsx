@@ -18,6 +18,7 @@ import { CANAL_ICON, type HistorialEntrada } from "@/lib/pad-mock/data";
 import { ALTO_CABECERA_COLUMNA } from "@/lib/pad-mock/layout";
 import { HistorialDetailDialog } from "@/components/pad-mock/historial-detail-dialog";
 import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat";
+import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
 import { ResizeHandle } from "@/components/pad-mock/resize-handle";
 
 // En un chat no hay teléfono: la ficha muestra el nombre del cliente.
@@ -274,7 +275,9 @@ export function ContextColumn({
                 entrada={h}
                 onVerMas={() => setDetalleId(h.id)}
                 onVerConversacion={
-                  h.canal === "chat" && h.conversacion ? () => setConversacionId(h.id) : undefined
+                  (h.canal === "chat" && h.conversacion) || (h.canal === "mail" && h.hiloMail)
+                    ? () => setConversacionId(h.id)
+                    : undefined
                 }
               />
             ))}
@@ -292,6 +295,14 @@ export function ContextColumn({
       </div>
 
       <HistorialDetailDialog entrada={detalle} open={detalleId !== null} onOpenChange={(o) => !o && setDetalleId(null)} />
+      {conversacion?.hiloMail && (
+        <ConversacionMailDialog
+          open
+          onOpenChange={(o) => !o && setConversacionId(null)}
+          titulo={`${t("padMock.centerColumn.mail")} · ${conversacion.fecha} · ${conversacion.agente}`}
+          hilo={conversacion.hiloMail}
+        />
+      )}
       {conversacion?.conversacion && (
         <ConversacionChatDialog
           open

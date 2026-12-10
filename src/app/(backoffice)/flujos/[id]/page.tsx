@@ -183,10 +183,16 @@ export default function FlujoPage() {
 
   const propio = vista.tipo === "borrador" && vista.b.duenoId === usuarioActual.id ? vista.b : undefined;
   // Errores que bloquean publicar el borrador propio abierto.
-  const errores = propio ? erroresDeFlujo(propio.workflow, wf.canal !== "sipcall") : [];
+  const errores = propio ? erroresDeFlujo(propio.workflow, wf.canal !== "sipcall", wf.canal === "email") : [];
   const nombreNodo = (n: { type: string; data?: Record<string, unknown> }) =>
     (n.data?.titulo as string | undefined) ||
-    t(n.type === "play" && wf.canal !== "sipcall" ? "cuentas.flujo.play.texto.titulo" : `cuentas.flujo.${n.type}`);
+    t(
+      n.type === "play" && wf.canal === "email"
+        ? "cuentas.flujo.play.email.titulo"
+        : n.type === "play" && wf.canal !== "sipcall"
+          ? "cuentas.flujo.play.texto.titulo"
+          : `cuentas.flujo.${n.type}`
+    );
   const desactualizado = propio && !estaAlDia(wf, propio);
 
   // --- Merge -------------------------------------------------------------
@@ -310,7 +316,7 @@ export default function FlujoPage() {
     setMostrarErrores(true);
     setRestaurando(v);
   }
-  const erroresRestaurar = restaurando ? erroresDeFlujo(restaurando.workflow, wf.canal !== "sipcall") : [];
+  const erroresRestaurar = restaurando ? erroresDeFlujo(restaurando.workflow, wf.canal !== "sipcall", wf.canal === "email") : [];
 
   function confirmarRestaurarDirecto(descripcion: string) {
     if (!restaurando) return;
@@ -562,6 +568,7 @@ export default function FlujoPage() {
                 initialWorkflow={contenido}
                 campanias={opcionesCampania}
                 soloTexto={wf.canal !== "sipcall"}
+                email={wf.canal === "email"}
                 soloLectura={!editable}
                 onChange={editable ? autoguardar(propio.id) : undefined}
                 marcas={calculo?.marcas}

@@ -24,9 +24,9 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 
-// whatsapp/mail/sms todavía no tienen pantalla de interacción activa:
-// aparecen en historial y en el armado de campañas salientes. "chat" sí
-// tiene su pantalla (conversation-panel.tsx).
+// whatsapp y sms todavía no tienen pantalla de interacción activa: aparecen
+// en historial. "chat" tiene su pantalla (conversation-panel.tsx) y "mail" la
+// suya (conversacion-mail.tsx): el hilo entrante y el mail nuevo saliente.
 export type CanalMock = "llamada" | "webcall" | "videollamada" | "chat" | "whatsapp" | "mail" | "sms";
 
 export const CANAL_ICON: Record<CanalMock, LucideIcon> = {
@@ -55,12 +55,18 @@ export const CANAL_LABEL: Record<CanalMock, string> = {
 // (mismo criterio que el resto de pad-mock: separado del pad real). Cada
 // campaña trae sus propias cuentas salientes; el modal las filtra según la
 // campaña elegida, no muestra todas las cuentas del tenant.
-export type CuentaSaliente = { id: string; nombre: string; canal: CanalMock; identificador: string };
+export type CuentaSaliente = {
+  id: string;
+  nombre: string;
+  canal: CanalMock;
+  identificador: string;
+  /** Mail: motivo por el que la cuenta no puede enviar (ej. dominio sin verificar). */
+  errorEnvio?: string;
+};
 export type CampaniaSaliente = { id: string; nombre: string; cuentas: CuentaSaliente[] };
 
-// Solo cuentas de llamada: es el único canal en el que el agente inicia la
-// interacción (el chat siempre lo inicia el cliente — ver
-// entrantesMock). camp-4 (Soporte técnico) solo atiende chats, así que
+// Cuentas de llamada y de email: los canales en los que el agente inicia la
+// interacción (el chat siempre lo inicia el cliente — ver entrantesMock). camp-4 (Soporte técnico) solo atiende chats, así que
 // no figura acá — sigue en campaniasAgenteMock ("Mi turno").
 export const campaniasSalientesMock: CampaniaSaliente[] = [
   {
@@ -75,6 +81,16 @@ export const campaniasSalientesMock: CampaniaSaliente[] = [
     nombre: "Lanzamiento Tarjeta Plus",
     cuentas: [
       { id: "acc-3", nombre: "Línea Ventas", canal: "llamada", identificador: "+54 11 4900-3000" },
+      // Cuenta de email como saliente manual de la campaña: el asesor escribe un mail nuevo.
+      { id: "acc-email-ventas", nombre: "Email Ventas", canal: "mail", identificador: "ventas@bancosur.com" },
+      // Dominio todavía sin verificar: el envío falla y el hilo lo muestra.
+      {
+        id: "acc-email-promos",
+        nombre: "Email Promociones",
+        canal: "mail",
+        identificador: "novedades@promos.bancosur.com",
+        errorEnvio: "El dominio promos.bancosur.com todavía no está verificado.",
+      },
     ],
   },
 ];
@@ -130,8 +146,10 @@ export type FilaCola = {
   retenidaDesde?: number;
   /** Momento en que arrancó — para la duración que queda en el historial. */
   iniciadaEn?: number;
-  /** Chat, webcall o videollamada: id en entrantesMock. */
+  /** Chat, webcall, videollamada o mail entrante: id en entrantesMock. */
   entranteId?: string;
+  /** Mail saliente manual: cuenta de email de la campaña desde la que se escribe. */
+  cuentaSaliente?: CuentaSaliente;
   /** Entrante sin atención forzada que el agente todavía no aceptó/atendió. */
   porAceptar?: boolean;
 };
@@ -190,9 +208,34 @@ export const ADJUNTOS_CHAT = {
 // Videollamada: mismos controles que la webcall, más los de video. El video
 // va en su solapa y, si la cuenta tiene "Chat durante la llamada", el chat en
 // otra solapa al lado.
+// Un mail del hilo. `automatica`: la respuesta automática del flujo de la cuenta.
+export type MensajeMail = {
+  autor: "cliente" | "agente";
+  de: string;
+  para: string;
+  asunto: string;
+  texto: string;
+  fecha: string;
+  adjuntos?: AdjuntoChat[];
+  automatica?: boolean;
+  /** Saliente que no se pudo enviar: el motivo. */
+  fallido?: string;
+};
+
+// Lo propio de una interacción de email: la casilla de la cuenta, el
+// remitente y la firma (Olimpo → Cuentas) y el hilo hasta que llega al asesor.
+export type DatosMail = {
+  casilla: string;
+  remitente: string;
+  firma: string;
+  hilo: MensajeMail[];
+  /** Motivo por el que la cuenta no puede enviar; cada envío queda fallido. */
+  errorEnvio?: string;
+};
+
 export type InteraccionEntrante = {
   id: string;
-  canal: "llamada" | "chat" | "webcall" | "videollamada";
+  canal: "llamada" | "chat" | "webcall" | "videollamada" | "mail";
   nombre: string;
   campania: string;
   /** Cuenta por la que entra (Olimpo → Cuentas). */
@@ -215,7 +258,13 @@ export type InteraccionEntrante = {
   datosCliente?: Record<string, string>;
   /** Lo conversado por chat hasta que llega al agente. */
   mensajes: MensajeChat[];
+  /** Solo mail. */
+  mail?: DatosMail;
 };
+
+/** Firma de ejemplo de las cuentas de email de Banco Sur (HTML saneado). */
+export const FIRMA_MAIL_EJEMPLO =
+  '<p><strong>Equipo de Atención</strong><br>Banco Sur · <a href="https://www.bancosur.com">bancosur.com</a></p>';
 
 export const entrantesMock: InteraccionEntrante[] = [
   // Llamadas de cliente (para probar el mock desde Inicio).
@@ -346,9 +395,59 @@ export const entrantesMock: InteraccionEntrante[] = [
       { autor: "cliente", texto: "Buenas, ¿alguien me puede ayudar con una consulta?", hora: "15:40:21" },
     ],
   },
+  {
+    // Mail entrante: entró por el reenvío de soporte@bancosur.com, el flujo
+    // de la cuenta mandó la respuesta automática y lo derivó a la campaña.
+    // El segundo mail del cliente es del mismo hilo: se sumó a la
+    // interacción sin otra respuesta automática.
+    id: "ml-1",
+    canal: "mail",
+    nombre: "Juan García",
+    campania: "Soporte técnico Nivel 1",
+    cuenta: "Email Soporte",
+    atencionForzada: true,
+    claveHistorial: "juan-garcia",
+    datosCliente: { "cliente.nombre": "Juan", "cliente.apellido": "García", "cliente.email": "juan.garcia@empresa.com" },
+    mensajes: [],
+    mail: {
+      casilla: "soporte@bancosur.com",
+      remitente: "Soporte Banco Sur",
+      firma: FIRMA_MAIL_EJEMPLO,
+      hilo: [
+        {
+          autor: "cliente",
+          de: "Juan García <juan.garcia@empresa.com>",
+          para: "soporte@bancosur.com",
+          asunto: "Consulta sobre mi factura de noviembre",
+          texto:
+            "Buen día,\n\nEn la factura de noviembre me aparece un cargo de mantenimiento que no reconozco. Les adjunto el comprobante.\n\n¿Me pueden explicar de qué se trata?\n\nGracias,\nJuan",
+          fecha: "10/12 09:12",
+          adjuntos: [{ nombre: "comprobante-48213.pdf", tamano: "64 KB", esImagen: false, url: "/pad-mock/comprobante-48213.pdf" }],
+        },
+        {
+          autor: "agente",
+          automatica: true,
+          de: "Soporte Banco Sur <soporte@bancosur.com>",
+          para: "juan.garcia@empresa.com",
+          asunto: "Re: Consulta sobre mi factura de noviembre",
+          texto: "Hola Juan, recibimos tu mail y en breve te responde un asesor.",
+          fecha: "10/12 09:12",
+        },
+        {
+          autor: "cliente",
+          de: "Juan García <juan.garcia@empresa.com>",
+          para: "soporte@bancosur.com",
+          asunto: "Re: Consulta sobre mi factura de noviembre",
+          texto: "Les agrego mi número de cliente: 3345789.",
+          fecha: "10/12 09:20",
+        },
+      ],
+    },
+  },
 ];
 
 // Llamada, webcall y videollamada ocupan al asesor entero (Olimpo → Cuentas).
+// El mail, como el chat, no.
 export function ocupaAlAsesorEntero(canal: CanalMock) {
   return canal === "llamada" || canal === "webcall" || canal === "videollamada";
 }
@@ -430,6 +529,8 @@ export type HistorialEntrada = {
   hilo: { autor: "cliente" | "agente"; texto: string }[];
   /** Chat: lo conversado, para el modal "Ver conversación". */
   conversacion?: MensajeChat[];
+  /** Mail: la conversación completa (todas sus interacciones, por conversation_ref). */
+  hiloMail?: MensajeMail[];
 };
 
 export const historialPorCliente: Record<string, HistorialEntrada[]> = {
@@ -488,6 +589,11 @@ export const historialPorCliente: Record<string, HistorialEntrada[]> = {
       resumenIA:
         "La clienta reportó por mail un cobro duplicado del servicio adicional. Se le pidió el número de comprobante para investigar y no volvió a responder. Reclamo quedó abierto.",
       duracion: "—",
+      hiloMail: [
+        { autor: "cliente", de: "Laura Gómez <laura.gomez@mail.com>", para: "soporte@bancosur.com", asunto: "Cobro duplicado", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen.", fecha: "03/06 10:02" },
+        { autor: "agente", automatica: true, de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Hola Laura, recibimos tu mail y en breve te responde un asesor.", fecha: "03/06 10:02" },
+        { autor: "agente", de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?", fecha: "03/06 11:15" },
+      ],
       hilo: [
         { autor: "cliente", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen." },
         { autor: "agente", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?" },
@@ -609,6 +715,8 @@ export type HistorialAgenteEntrada = {
   interno?: boolean;
   /** Chat: lo conversado, para el modal "Ver conversación". */
   conversacion?: MensajeChat[];
+  /** Mail: la conversación completa (todas sus interacciones, por conversation_ref). */
+  hiloMail?: MensajeMail[];
 };
 
 export const historialAgenteMock: HistorialAgenteEntrada[] = [
@@ -634,7 +742,17 @@ export const historialAgenteMock: HistorialAgenteEntrada[] = [
   },
   { id: "ha-2", fecha: "18/08/2026", hora: "13:35", canal: "whatsapp", numeroCliente: "8871023", nombreCliente: "Nicolás Aguirre", campania: "Soporte WhatsApp", duracion: "6:12", tipificacion: "Consulta resuelta" },
   { id: "ha-3", fecha: "18/08/2026", hora: "13:18", canal: "whatsapp", numeroCliente: "5512980", campania: "Soporte WhatsApp", duracion: "4:02", tipificacion: "Deriva a Logística" },
-  { id: "ha-4", fecha: "18/08/2026", hora: "12:59", canal: "mail", numeroCliente: "6603317", nombreCliente: "Diego Peralta", campania: "Consultas por mail", duracion: "—", tipificacion: "Sin resolución" },
+  {
+    id: "ha-4", fecha: "18/08/2026", hora: "12:59", canal: "mail", numeroCliente: "6603317", nombreCliente: "Diego Peralta", campania: "Consultas por mail", duracion: "—", tipificacion: "Sin resolución",
+    // Dos interacciones de la misma conversación: la segunda empezó cuando el
+    // cliente respondió con la primera ya cerrada (sin otra respuesta automática).
+    hiloMail: [
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Consulta por tarjeta adicional", texto: "Hola, ¿cómo pido una tarjeta adicional para mi hija?", fecha: "15/08 09:40" },
+      { autor: "agente", automatica: true, de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, recibimos tu mail y en breve te responde un asesor.", fecha: "15/08 09:40" },
+      { autor: "agente", de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, la pedís desde Home Banking → Tarjetas → Adicionales. ¿Necesitás algo más?", fecha: "15/08 10:05" },
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Re: Consulta por tarjeta adicional", texto: "No me aparece la opción Adicionales.", fecha: "18/08 12:59" },
+    ],
+  },
   { id: "ha-5", fecha: "18/08/2026", hora: "12:41", canal: "llamada", numeroCliente: "3345789", nombreCliente: "Valentina Ibarra", campania: "Reclamos facturación", duracion: "5:56", tipificacion: "Cargo a revisar por Facturación" },
   { id: "ha-6", fecha: "18/08/2026", hora: "12:20", canal: "llamada", numeroCliente: "7729015", campania: "Cobranzas tempranas", duracion: "1:01", tipificacion: "Cliente solicita rellamado" },
 ];
