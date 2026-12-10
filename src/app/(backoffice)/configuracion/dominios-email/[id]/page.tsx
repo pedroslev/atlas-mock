@@ -45,12 +45,7 @@ export default function DominioEmailPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={dominio.dominio}
-        description={
-          <span className="flex items-center gap-2">
-            <EstadoDominioBadge estado={dominio.estado} />
-            <span data-testid="dominio-proveedor-detalle">{t(`cuentas.dominios.proveedor.${dominio.proveedor}`)}</span>
-          </span>
-        }
+        description={<EstadoDominioBadge estado={dominio.estado} />}
         backHref="/configuracion/dominios-email"
         actions={
           <Button variant="outline" onClick={() => verificar(dominio.id)} data-testid="dominio-verificar">
@@ -66,9 +61,7 @@ export default function DominioEmailPage() {
           <CardDescription>
             {dominio.estado === "verificado"
               ? t("cuentas.dominios.registros.descVerificado")
-              : t("cuentas.dominios.registros.descPendiente", {
-                  proveedor: t(`cuentas.dominios.proveedor.${dominio.proveedor}`),
-                })}
+              : t("cuentas.dominios.registros.descPendiente")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

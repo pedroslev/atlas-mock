@@ -8,13 +8,11 @@ import { cuentas } from "@/lib/mock-data";
 // de email envía con un dominio del tenant, nunca con uno de Mitrol
 // (ADR-IDIGITALES-001 §Email): el tenant publica en su DNS los registros que
 // muestra esta pantalla y la cuenta no envía hasta que el dominio se verifica.
-// Proveedor por dominio: Amazon SES o SendGrid. El dominio se da de alta en el
-// proveedor elegido, que entrega los registros; acá solo se muestran y se
-// verifican. Las cuentas que envían con el dominio salen por ese proveedor.
+// El tenant no elige ni conoce el proveedor: Mitrol envía por Amazon SES. Al
+// agregar el dominio, la plataforma lo da de alta en SES, que entrega los
+// registros; acá solo se muestran y se verifican.
 
 export type EstadoDominio = "pendiente" | "verificado" | "error";
-export type ProveedorEmail = "ses" | "sendgrid";
-export const PROVEEDORES_EMAIL: ProveedorEmail[] = ["ses", "sendgrid"];
 
 /** Un registro que el tenant publica en el DNS de su dominio. */
 export type RegistroDns = {
@@ -31,7 +29,6 @@ export type RegistroDns = {
 export type DominioEmail = {
   id: string;
   dominio: string;
-  proveedor: ProveedorEmail;
   estado: EstadoDominio;
   registros: RegistroDns[];
   creadoEl: string;
@@ -39,21 +36,9 @@ export type DominioEmail = {
   ultimaVerificacion?: string;
 };
 
-/** Registros que pide el proveedor para un dominio nuevo. */
-export function registrosPara(dominio: string, proveedor: ProveedorEmail, ok = false): RegistroDns[] {
-  return proveedor === "ses" ? registrosSes(dominio, ok) : registrosSendgrid(dominio, ok);
-}
-
-// SendGrid (domain authentication): dos CNAME de DKIM y uno para la dirección
-// de rebotes, que además cubre SPF. `u1234567.wl123` es la cuenta de ejemplo.
-function registrosSendgrid(dominio: string, ok: boolean): RegistroDns[] {
-  const cuenta = "u1234567.wl123.sendgrid.net";
-  return [
-    { uso: "dkim", tipo: "CNAME", nombre: `s1._domainkey.${dominio}`, valor: `s1.domainkey.${cuenta}`, ok },
-    { uso: "dkim", tipo: "CNAME", nombre: `s2._domainkey.${dominio}`, valor: `s2.domainkey.${cuenta}`, ok },
-    { uso: "rebotes", tipo: "CNAME", nombre: `em1234.${dominio}`, valor: cuenta, ok },
-    { uso: "dmarc", tipo: "TXT", nombre: `_dmarc.${dominio}`, valor: "v=DMARC1; p=none;", ok },
-  ];
+/** Registros que pide SES para un dominio nuevo. */
+export function registrosPara(dominio: string, ok = false): RegistroDns[] {
+  return registrosSes(dominio, ok);
 }
 
 // Amazon SES: DKIM fácil (tres CNAME), MAIL FROM propio (MX y SPF) y DMARC.
@@ -79,9 +64,8 @@ const semilla: DominioEmail[] = [
   {
     id: "dom-1",
     dominio: "bancosur.com",
-    proveedor: "ses",
     estado: "verificado",
-    registros: registrosPara("bancosur.com", "ses", true),
+    registros: registrosPara("bancosur.com", true),
     creadoEl: "2026-11-02T10:00:00-03:00",
     verificadoEl: "2026-11-02T10:40:00-03:00",
     ultimaVerificacion: "2026-12-10T08:00:00-03:00",
@@ -89,16 +73,15 @@ const semilla: DominioEmail[] = [
   {
     id: "dom-2",
     dominio: "promos.bancosur.com",
-    proveedor: "sendgrid",
     estado: "pendiente",
     // Ya publicó la firma pero todavía no SPF, DMARC ni rebotes.
-    registros: registrosPara("promos.bancosur.com", "sendgrid").map((r) => (r.uso === "dkim" ? { ...r, ok: true } : r)),
+    registros: registrosPara("promos.bancosur.com").map((r) => (r.uso === "dkim" ? { ...r, ok: true } : r)),
     creadoEl: "2026-12-09T16:00:00-03:00",
     ultimaVerificacion: "2026-12-10T08:00:00-03:00",
   },
 ];
 
-const store = createMockStore("atlas-dominios-email-v2", semilla);
+const store = createMockStore("atlas-dominios-email-v3", semilla);
 
 /** Cuentas de email que envían con el dominio. */
 export function cuentasDelDominio(id: string) {
@@ -116,13 +99,12 @@ export function useDominiosEmail() {
 
   // Alta: el proveedor devuelve los registros a publicar; el dominio queda
   // pendiente hasta la primera verificación exitosa.
-  const agregar = useCallback((dominio: string, proveedor: ProveedorEmail) => {
+  const agregar = useCallback((dominio: string) => {
     const nuevo: DominioEmail = {
       id: `dom-${Date.now()}`,
       dominio,
-      proveedor,
       estado: "pendiente",
-      registros: registrosPara(dominio, proveedor),
+      registros: registrosPara(dominio),
       creadoEl: new Date().toISOString(),
     };
     store.write([...store.read(), nuevo]);

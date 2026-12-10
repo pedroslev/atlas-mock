@@ -17,21 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  cuentasDelDominio,
-  dominioValido,
-  PROVEEDORES_EMAIL,
-  useDominiosEmail,
-  type DominioEmail,
-  type ProveedorEmail,
-} from "@/lib/mock-dominios-email";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { cuentasDelDominio, dominioValido, useDominiosEmail, type DominioEmail } from "@/lib/mock-dominios-email";
 import { useT } from "@/lib/i18n";
 import { useFormatoFecha } from "../claves-api/componentes";
 import { EstadoDominioBadge } from "./estado-dominio";
@@ -46,8 +32,6 @@ export default function DominiosEmailPage() {
   const { dominios, agregar, eliminar } = useDominiosEmail();
   const [alta, setAlta] = useState(false);
   const [nuevo, setNuevo] = useState("");
-  // Amazon SES es el proveedor por defecto.
-  const [proveedor, setProveedor] = useState<ProveedorEmail>("ses");
 
   // El dominio se compara en minúsculas y sin espacios; se rechaza uno mal
   // formado o uno que el tenant ya cargó.
@@ -66,13 +50,6 @@ export default function DominiosEmailPage() {
         accessorKey: "dominio",
         header: t("cuentas.dominios.col.dominio"),
         Cell: ({ cell }) => <span className="font-medium">{cell.getValue<string>()}</span>,
-      },
-      {
-        accessorKey: "proveedor",
-        header: t("cuentas.dominios.col.proveedor"),
-        Cell: ({ row }) => (
-          <span className="text-muted-foreground">{t(`cuentas.dominios.proveedor.${row.original.proveedor}`)}</span>
-        ),
       },
       {
         accessorKey: "estado",
@@ -142,7 +119,7 @@ export default function DominiosEmailPage() {
         }}
       />
 
-      <Dialog open={alta} onOpenChange={(v) => { setAlta(v); if (!v) { setNuevo(""); setProveedor("ses"); } }}>
+      <Dialog open={alta} onOpenChange={(v) => { setAlta(v); if (!v) setNuevo(""); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("cuentas.dominios.agregar")}</DialogTitle>
@@ -160,22 +137,6 @@ export default function DominiosEmailPage() {
             />
             {error && <p className="text-xs text-destructive">{error}</p>}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="dominio-proveedor">{t("cuentas.dominios.col.proveedor")}</Label>
-            <Select value={proveedor} onValueChange={(v) => setProveedor(v as ProveedorEmail)}>
-              <SelectTrigger id="dominio-proveedor" className="w-full" data-testid="dominio-proveedor">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PROVEEDORES_EMAIL.map((p) => (
-                  <SelectItem key={p} value={p} data-testid={`dominio-proveedor-${p}`}>
-                    {t(`cuentas.dominios.proveedor.${p}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">{t("cuentas.dominios.proveedorDesc")}</p>
-          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAlta(false)}>
               {t("common.acciones.cancelar")}
@@ -183,7 +144,7 @@ export default function DominiosEmailPage() {
             <Button
               disabled={!normalizado || !!error}
               data-testid="dominio-confirmar"
-              onClick={() => router.push(`/configuracion/dominios-email/${agregar(normalizado, proveedor)}`)}
+              onClick={() => router.push(`/configuracion/dominios-email/${agregar(normalizado)}`)}
             >
               {t("cuentas.dominios.agregar")}
             </Button>
