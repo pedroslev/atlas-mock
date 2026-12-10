@@ -27,7 +27,7 @@ import type { AdjuntoChat, DatosMail, MensajeMail } from "@/lib/pad-mock/data";
 // en References la raíz del hilo (conversation_ref, ADR-IDIGITALES-001).
 // MOCK: el envío agrega el mail al hilo local; los adjuntos solo guardan
 // nombre y tamaño. REAL: hermes-worker publica el mensaje saliente y lo envía
-// el Channel Gateway por SES.
+// atlas-gateway por SES.
 
 /** «Re: » + el asunto, sin repetir «Re:». */
 function conRe(asunto: string) {
