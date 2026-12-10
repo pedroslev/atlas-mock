@@ -97,11 +97,11 @@ export const configuracionItems: ConfigItem[] = [
     visible: () => puedeClaves("ver"),
   },
   {
-    // Dominios de envío de las cuentas de email: mismos permisos que Cuentas.
+    // Dominios de envío de las cuentas de email: sin permiso propio, como Cuentas.
     href: "/configuracion/dominios-email",
     labelKey: "common.nav.dominiosEmail",
     icon: AtSign,
-    visible: () => puedeModulo("Cuentas", "lectura"),
+    visible: () => true,
   },
   {
     href: "/configuracion/conectar-ia",

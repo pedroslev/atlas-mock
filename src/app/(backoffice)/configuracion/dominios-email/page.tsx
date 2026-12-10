@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, ShieldAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-table";
@@ -32,14 +32,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { puedeModulo } from "@/lib/mock-claves-api";
 import { useT } from "@/lib/i18n";
 import { useFormatoFecha } from "../claves-api/componentes";
 import { EstadoDominioBadge } from "./estado-dominio";
 
 // Dominios de envío del tenant (ADR-IDIGITALES-001 §Email). Cada fila abre el
-// detalle con los registros DNS a publicar. Los permisos son los de Cuentas:
-// el dominio existe solo para que las cuentas de email envíen.
+// detalle con los registros DNS a publicar. Sin permisos propios, igual que
+// la pantalla de Cuentas: el dominio existe solo para que las cuentas de email envíen.
 export default function DominiosEmailPage() {
   const t = useT();
   const router = useRouter();
@@ -49,7 +48,6 @@ export default function DominiosEmailPage() {
   const [nuevo, setNuevo] = useState("");
   // Amazon SES es el proveedor por defecto.
   const [proveedor, setProveedor] = useState<ProveedorEmail>("ses");
-  const puedeEditar = puedeModulo("Cuentas", "escritura");
 
   // El dominio se compara en minúsculas y sin espacios; se rechaza uno mal
   // formado o uno que el tenant ya cargó.
@@ -102,30 +100,16 @@ export default function DominiosEmailPage() {
     [t, fecha]
   );
 
-  if (!puedeModulo("Cuentas", "lectura")) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title={t("common.nav.dominiosEmail")} />
-        <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-          {t("cuentas.dominios.sinAcceso")}
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.dominiosEmail")}
         description={t("cuentas.dominios.descripcion")}
         actions={
-          puedeEditar && (
-            <Button onClick={() => setAlta(true)} data-testid="dominio-agregar">
-              <Plus />
-              {t("cuentas.dominios.agregar")}
-            </Button>
-          )
+          <Button onClick={() => setAlta(true)} data-testid="dominio-agregar">
+            <Plus />
+            {t("cuentas.dominios.agregar")}
+          </Button>
         }
       />
 
@@ -139,7 +123,7 @@ export default function DominiosEmailPage() {
           }),
           // Eliminar es la única acción de la fila; un dominio con cuentas no
           // se elimina (las cuentas se quedarían sin poder enviar).
-          enableRowActions: puedeEditar,
+          enableRowActions: true,
           renderRowActions: ({ row }) =>
             cuentasDelDominio(row.original.id).length > 0 ? null : (
               <RowActions

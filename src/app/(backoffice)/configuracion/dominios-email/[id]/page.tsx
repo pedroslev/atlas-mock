@@ -15,7 +15,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cuentasDelDominio, useDominiosEmail } from "@/lib/mock-dominios-email";
-import { puedeModulo } from "@/lib/mock-claves-api";
 import { useT } from "@/lib/i18n";
 import { BotonCopiar, useFormatoFecha } from "../../claves-api/componentes";
 import { EstadoDominioBadge } from "../estado-dominio";
@@ -54,12 +53,10 @@ export default function DominioEmailPage() {
         }
         backHref="/configuracion/dominios-email"
         actions={
-          puedeModulo("Cuentas", "escritura") && (
-            <Button variant="outline" onClick={() => verificar(dominio.id)} data-testid="dominio-verificar">
-              <RefreshCw />
-              {t("cuentas.dominios.verificar")}
-            </Button>
-          )
+          <Button variant="outline" onClick={() => verificar(dominio.id)} data-testid="dominio-verificar">
+            <RefreshCw />
+            {t("cuentas.dominios.verificar")}
+          </Button>
         }
       />
 
