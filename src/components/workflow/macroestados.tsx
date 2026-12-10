@@ -1147,8 +1147,6 @@ export type CollectData = Comun & {
   esperaSeg?: number;
   reintentos?: number;
   soloTexto?: boolean; // chat/videollamada: captura texto libre
-  // Canal email (`email` de Comun): espera el próximo mail del cliente en el hilo, en horas.
-  esperaHoras?: number;
 };
 
 export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
@@ -1158,17 +1156,9 @@ export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
 
   return (
     <NodoMacroestado
-      icono={data.email ? <Mail className="size-4 text-secondary" /> : <Keyboard className="size-4 text-secondary" />}
-      tituloPorDefecto={t(
-        data.email ? "cuentas.flujo.collect.email" : data.soloTexto ? "cuentas.flujo.collect.texto" : "cuentas.flujo.collect"
-      )}
-      descripcion={t(
-        data.email
-          ? "cuentas.flujo.collect.descripcionEmail"
-          : data.soloTexto
-            ? "cuentas.flujo.collect.descripcionTexto"
-            : "cuentas.flujo.collect.descripcion"
-      )}
+      icono={<Keyboard className="size-4 text-secondary" />}
+      tituloPorDefecto={t(data.soloTexto ? "cuentas.flujo.collect.texto" : "cuentas.flujo.collect")}
+      descripcion={t(data.soloTexto ? "cuentas.flujo.collect.descripcionTexto" : "cuentas.flujo.collect.descripcion")}
       ayuda="capturar"
       data={data}
       resumen={data.variable && `→ ${data.variable}`}
@@ -1223,21 +1213,6 @@ export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
         </Campo>
         </>
         )}
-        {data.email ? (
-          // Un mail se contesta en horas, no en segundos; sin reintentos.
-          <Campo id={`${id}-espera`} label={t("cuentas.flujo.collect.esperaHoras")}>
-            <Input
-              id={`${id}-espera`}
-              type="number"
-              min={1}
-              className="h-7"
-              value={data.esperaHoras ?? 24}
-              onChange={numero("esperaHoras")}
-              data-testid={`collect-${id}-espera-horas`}
-            />
-          </Campo>
-        ) : (
-        <>
         <Campo id={`${id}-espera`} label={t("cuentas.flujo.collect.espera")}>
           <Input
             id={`${id}-espera`}
@@ -1258,8 +1233,6 @@ export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
             onChange={numero("reintentos")}
           />
         </Campo>
-        </>
-        )}
       </div>
     </NodoMacroestado>
   );

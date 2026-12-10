@@ -96,17 +96,15 @@ import {
 // texto (y las propiedades de cada nodo) según la cuenta. Estas claves eligen
 // el título y la descripción de PLAY y COLLECT cuando la cuenta es de texto.
 const claveTitulo = (type: string, soloTexto: boolean, email = false) =>
-  email && (type === "play" || type === "collect")
-    ? `cuentas.flujo.${type}.email${type === "play" ? ".titulo" : ""}`
+  email && type === "play"
+    ? "cuentas.flujo.play.email.titulo"
     : soloTexto && (type === "play" || type === "collect")
     ? `cuentas.flujo.${type}.texto${type === "play" ? ".titulo" : ""}`
     : `cuentas.flujo.${type}`;
 const claveDescripcion = (type: string, soloTexto: boolean, email = false) =>
   email && type === "play"
     ? "cuentas.flujo.play.email.descripcion"
-    : email && type === "collect"
-      ? "cuentas.flujo.collect.descripcionEmail"
-      : soloTexto && (type === "play" || type === "collect")
+    : soloTexto && (type === "play" || type === "collect")
     ? `cuentas.flujo.${type}.descripcionTexto`
     : `cuentas.flujo.${type}.descripcion`;
 
@@ -753,7 +751,8 @@ export function WorkflowEditor({
   campanias: { id: string; nombre: string }[];
   // Canales de texto (chat, videollamada, webcall): el PLAY solo envía texto.
   soloTexto: boolean;
-  // Canal email: PLAY es «Responder email» y COLLECT espera el próximo mail.
+  // Canal email: PLAY es «Responder email» y no hay COLLECT. El flujo es solo
+  // entrante: si el cliente contesta, el mail vuelve a entrar por la cuenta.
   email?: boolean;
   // Solo lectura: se puede recorrer (mover el lienzo, zoom) pero no cambiar
   // nada. Versiones publicadas, historial y borradores de otro usuario.
@@ -1453,9 +1452,8 @@ export function WorkflowEditor({
                     </Button>
                   </ActionTooltip>
                 </div>
-                {PALETA.map(({ type, icono }) => {
-                  const Icono =
-                    email && (type === "play" || type === "collect") ? Mail : soloTexto && type === "play" ? MessageSquare : icono;
+                {PALETA.filter(({ type }) => !(email && type === "collect")).map(({ type, icono }) => {
+                  const Icono = email && type === "play" ? Mail : soloTexto && type === "play" ? MessageSquare : icono;
                   return (
                   <ActionTooltip key={type} label={t(claveDescripcion(type, soloTexto, email))}>
                     <Button
