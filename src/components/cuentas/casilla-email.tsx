@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import {
 import { BotonCopiar, useFormatoFecha } from "@/app/(backoffice)/configuracion/claves-api/componentes";
 import { FirmaEmail } from "./firma-email";
 import { useDominiosEmail } from "@/lib/mock-dominios-email";
+import { fijarFaltaDato } from "@/components/cuentas/workflow-cuenta";
 import type { Cuenta } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 
@@ -35,6 +36,13 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
   const [usuario, setUsuario] = useState(cuenta?.identificador.split("@")[0] ?? "");
   const [dominioId, setDominioId] = useState(cuenta?.email?.dominioId ?? dominios[0]?.id ?? "");
   const dominio = dominios.find((d) => d.id === dominioId);
+  // La dirección es el identificador y el remitente: obligatoria al crear y
+  // fija después (el detalle la muestra sin editar).
+  const fija = cuenta !== undefined;
+  useEffect(() => {
+    fijarFaltaDato(!fija && (usuario === "" || !dominio));
+    return () => fijarFaltaDato(false);
+  }, [fija, usuario, dominio]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,12 +68,14 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
                   id="email-usuario"
                   className="max-w-56"
                   value={usuario}
+                  readOnly={fija}
+                  disabled={fija}
                   onChange={(e) => setUsuario(e.target.value.trim().toLowerCase())}
                   placeholder={t("cuentas.email.usuarioPlaceholder")}
                   data-testid="email-usuario"
                 />
                 <span className="text-muted-foreground">@</span>
-                <Select value={dominioId} onValueChange={setDominioId}>
+                <Select value={dominioId} onValueChange={setDominioId} disabled={fija}>
                   <SelectTrigger className="w-64" aria-label={t("cuentas.email.dominio")} data-testid="email-dominio">
                     <SelectValue />
                   </SelectTrigger>

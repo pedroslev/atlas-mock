@@ -55,7 +55,14 @@ export const CANAL_LABEL: Record<CanalMock, string> = {
 // (mismo criterio que el resto de pad-mock: separado del pad real). Cada
 // campaña trae sus propias cuentas salientes; el modal las filtra según la
 // campaña elegida, no muestra todas las cuentas del tenant.
-export type CuentaSaliente = { id: string; nombre: string; canal: CanalMock; identificador: string };
+export type CuentaSaliente = {
+  id: string;
+  nombre: string;
+  canal: CanalMock;
+  identificador: string;
+  /** Mail: motivo por el que la cuenta no puede enviar (ej. dominio sin verificar). */
+  errorEnvio?: string;
+};
 export type CampaniaSaliente = { id: string; nombre: string; cuentas: CuentaSaliente[] };
 
 // Cuentas de llamada y de email: los canales en los que el agente inicia la
@@ -76,6 +83,14 @@ export const campaniasSalientesMock: CampaniaSaliente[] = [
       { id: "acc-3", nombre: "Línea Ventas", canal: "llamada", identificador: "+54 11 4900-3000" },
       // Cuenta de email como saliente manual de la campaña: el asesor escribe un mail nuevo.
       { id: "acc-email-ventas", nombre: "Email Ventas", canal: "mail", identificador: "ventas@bancosur.com" },
+      // Dominio todavía sin verificar: el envío falla y el hilo lo muestra.
+      {
+        id: "acc-email-promos",
+        nombre: "Email Promociones",
+        canal: "mail",
+        identificador: "novedades@promos.bancosur.com",
+        errorEnvio: "El dominio promos.bancosur.com todavía no está verificado.",
+      },
     ],
   },
 ];
@@ -203,6 +218,8 @@ export type MensajeMail = {
   fecha: string;
   adjuntos?: AdjuntoChat[];
   automatica?: boolean;
+  /** Saliente que no se pudo enviar: el motivo. */
+  fallido?: string;
 };
 
 // Lo propio de una interacción de email: la casilla de la cuenta, el
@@ -212,6 +229,8 @@ export type DatosMail = {
   remitente: string;
   firma: string;
   hilo: MensajeMail[];
+  /** Motivo por el que la cuenta no puede enviar; cada envío queda fallido. */
+  errorEnvio?: string;
 };
 
 export type InteraccionEntrante = {
@@ -510,6 +529,8 @@ export type HistorialEntrada = {
   hilo: { autor: "cliente" | "agente"; texto: string }[];
   /** Chat: lo conversado, para el modal "Ver conversación". */
   conversacion?: MensajeChat[];
+  /** Mail: la conversación completa (todas sus interacciones, por conversation_ref). */
+  hiloMail?: MensajeMail[];
 };
 
 export const historialPorCliente: Record<string, HistorialEntrada[]> = {
@@ -568,6 +589,11 @@ export const historialPorCliente: Record<string, HistorialEntrada[]> = {
       resumenIA:
         "La clienta reportó por mail un cobro duplicado del servicio adicional. Se le pidió el número de comprobante para investigar y no volvió a responder. Reclamo quedó abierto.",
       duracion: "—",
+      hiloMail: [
+        { autor: "cliente", de: "Laura Gómez <laura.gomez@mail.com>", para: "soporte@bancosur.com", asunto: "Cobro duplicado", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen.", fecha: "03/06 10:02" },
+        { autor: "agente", automatica: true, de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Hola Laura, recibimos tu mail y en breve te responde un asesor.", fecha: "03/06 10:02" },
+        { autor: "agente", de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?", fecha: "03/06 11:15" },
+      ],
       hilo: [
         { autor: "cliente", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen." },
         { autor: "agente", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?" },
@@ -689,6 +715,8 @@ export type HistorialAgenteEntrada = {
   interno?: boolean;
   /** Chat: lo conversado, para el modal "Ver conversación". */
   conversacion?: MensajeChat[];
+  /** Mail: la conversación completa (todas sus interacciones, por conversation_ref). */
+  hiloMail?: MensajeMail[];
 };
 
 export const historialAgenteMock: HistorialAgenteEntrada[] = [
@@ -714,7 +742,17 @@ export const historialAgenteMock: HistorialAgenteEntrada[] = [
   },
   { id: "ha-2", fecha: "18/08/2026", hora: "13:35", canal: "whatsapp", numeroCliente: "8871023", nombreCliente: "Nicolás Aguirre", campania: "Soporte WhatsApp", duracion: "6:12", tipificacion: "Consulta resuelta" },
   { id: "ha-3", fecha: "18/08/2026", hora: "13:18", canal: "whatsapp", numeroCliente: "5512980", campania: "Soporte WhatsApp", duracion: "4:02", tipificacion: "Deriva a Logística" },
-  { id: "ha-4", fecha: "18/08/2026", hora: "12:59", canal: "mail", numeroCliente: "6603317", nombreCliente: "Diego Peralta", campania: "Consultas por mail", duracion: "—", tipificacion: "Sin resolución" },
+  {
+    id: "ha-4", fecha: "18/08/2026", hora: "12:59", canal: "mail", numeroCliente: "6603317", nombreCliente: "Diego Peralta", campania: "Consultas por mail", duracion: "—", tipificacion: "Sin resolución",
+    // Dos interacciones de la misma conversación: la segunda empezó cuando el
+    // cliente respondió con la primera ya cerrada (sin otra respuesta automática).
+    hiloMail: [
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Consulta por tarjeta adicional", texto: "Hola, ¿cómo pido una tarjeta adicional para mi hija?", fecha: "15/08 09:40" },
+      { autor: "agente", automatica: true, de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, recibimos tu mail y en breve te responde un asesor.", fecha: "15/08 09:40" },
+      { autor: "agente", de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, la pedís desde Home Banking → Tarjetas → Adicionales. ¿Necesitás algo más?", fecha: "15/08 10:05" },
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Re: Consulta por tarjeta adicional", texto: "No me aparece la opción Adicionales.", fecha: "18/08 12:59" },
+    ],
+  },
   { id: "ha-5", fecha: "18/08/2026", hora: "12:41", canal: "llamada", numeroCliente: "3345789", nombreCliente: "Valentina Ibarra", campania: "Reclamos facturación", duracion: "5:56", tipificacion: "Cargo a revisar por Facturación" },
   { id: "ha-6", fecha: "18/08/2026", hora: "12:20", canal: "llamada", numeroCliente: "7729015", campania: "Cobranzas tempranas", duracion: "1:01", tipificacion: "Cliente solicita rellamado" },
 ];

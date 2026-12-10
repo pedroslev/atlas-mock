@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, FileText, LayoutTemplate, Paperclip, Send, X } from "lucide-react";
+import { AlertCircle, Bot, FileText, LayoutTemplate, Mail, Paperclip, Send, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,7 +87,7 @@ function Adjuntos({ adjuntos }: { adjuntos: AdjuntoChat[] }) {
 
 // Un mail del hilo, como en un cliente de correo: remitente, destinatario,
 // fecha, asunto, cuerpo y adjuntos.
-function TarjetaMail({ mail }: { mail: MensajeMail }) {
+export function TarjetaMail({ mail }: { mail: MensajeMail }) {
   const t = useT();
   return (
     <article
@@ -113,6 +114,13 @@ function TarjetaMail({ mail }: { mail: MensajeMail }) {
       <p className="text-sm font-medium">{mail.asunto}</p>
       <p className="whitespace-pre-wrap text-sm">{mail.texto}</p>
       {mail.adjuntos && mail.adjuntos.length > 0 && <Adjuntos adjuntos={mail.adjuntos} />}
+      {/* Saliente que no se pudo enviar: el asesor ve el motivo en el hilo. */}
+      {mail.fallido && (
+        <p className="flex items-center gap-1.5 text-xs text-destructive" data-testid="mail-fallido">
+          <AlertCircle className="size-3.5 shrink-0" />
+          {t("padMock.mail.noEnviado", { motivo: mail.fallido })}
+        </p>
+      )}
     </article>
   );
 }
@@ -202,6 +210,9 @@ export function ConversacionMail({
         texto: plantillaHtml ? `${t("padMock.mail.plantillaEnviada")}: ${plantillaHtml.nombre}` : texto,
         fecha,
         adjuntos: adjuntos.length ? adjuntos : undefined,
+        // MOCK: la cuenta con un error conocido falla siempre. REAL: el estado
+        // llega por el evento de envío de atlas-gateway.
+        fallido: mail.errorEnvio,
       },
     ]);
     setAsunto((a) => (nuevo ? conRe(a) : a));
@@ -377,5 +388,37 @@ export function ConversacionMail({
         </form>
       )}
     </div>
+  );
+}
+
+// Historial: la conversación completa de un mail (todas sus interacciones,
+// por conversation_ref), con las respuestas automáticas del flujo.
+export function ConversacionMailDialog({
+  open,
+  onOpenChange,
+  titulo,
+  hilo,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  titulo: string;
+  hilo: MensajeMail[];
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl" data-testid="conversacion-mail">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-1.5 text-base">
+            <Mail className="size-4 text-muted-foreground" />
+            {titulo}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex max-h-[65vh] flex-col gap-3 overflow-y-auto pr-1">
+          {hilo.map((m, i) => (
+            <TarjetaMail key={i} mail={m} />
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

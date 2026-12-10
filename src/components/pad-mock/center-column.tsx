@@ -148,6 +148,7 @@ export function CenterColumn({
       remitente: mailSaliente.cuenta.nombre,
       firma: FIRMA_MAIL_EJEMPLO,
       hilo: [],
+      errorEnvio: mailSaliente.cuenta.errorEnvio,
     });
   const mail = datosMail !== undefined;
   const paraMail = mailSaliente?.para ?? entrante?.datosCliente?.["cliente.email"] ?? "";

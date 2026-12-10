@@ -242,6 +242,7 @@ export const plantillas: NamespaceDict = {
     "selector.insertar": "Insertar debajo",
     "selector.reemplazar": "Reemplazar",
     "selector.adjuntoAgregado": "Archivos de la plantilla: en chat van como mensaje aparte, donde está el 📎 en el texto.",
+    "enUsoEnFlujos": "No se puede eliminar: la usan {n} flujo(s)",
   },
   en: {
     "variable.campania.id": "Campaign ID",
@@ -473,6 +474,7 @@ export const plantillas: NamespaceDict = {
     "selector.insertar": "Insert below",
     "selector.reemplazar": "Replace",
     "selector.adjuntoAgregado": "Template files: in chat they go as a separate message, where the 📎 is in the text.",
+    "enUsoEnFlujos": "Cannot delete: used by {n} flow(s)",
   },
   pt: {
     "variable.campania.id": "ID da campanha",
@@ -704,6 +706,7 @@ export const plantillas: NamespaceDict = {
     "dialogo.descripcion": "Busque por nome, descrição ou conteúdo e veja como o cliente o recebe antes de usá-lo.",
     "dialogo.asunto": "Assunto",
     "dialogo.usar": "Usar modelo",
+    "enUsoEnFlujos": "Não pode ser excluído: usado por {n} fluxo(s)",
   },
   ca: {
     "variable.campania.id": "Id de la campanya",
@@ -935,5 +938,6 @@ export const plantillas: NamespaceDict = {
     "dialogo.descripcion": "Cerca per nom, descripció o contingut i mira com la rep el client abans de fer-la servir.",
     "dialogo.asunto": "Assumpte",
     "dialogo.usar": "Fes servir la plantilla",
+    "enUsoEnFlujos": "No es pot eliminar: la fan servir {n} flux(os)",
   },
 };

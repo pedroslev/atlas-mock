@@ -824,8 +824,8 @@ export const cuentas: Cuenta[] = [
       ultimoRecibido: "2026-12-10T09:12:00-03:00",
     },
     interactionValue: 20,
-    provisioning: 1,
-    provisioningLock: 20,
+    provisioning: 0,
+    provisioningLock: 0,
   },
   {
     // Recién creada: Gmail mandó el código para confirmar el reenvío.
@@ -841,8 +841,8 @@ export const cuentas: Cuenta[] = [
       confirmacionReenvio: "482913057",
     },
     interactionValue: 20,
-    provisioning: 1,
-    provisioningLock: 20,
+    provisioning: 0,
+    provisioningLock: 0,
   },
   {
     id: "acc-4",

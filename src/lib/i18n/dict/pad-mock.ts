@@ -279,6 +279,7 @@ export const padMock: NamespaceDict = {
     "historial.verConversacion": "Ver conversación",
     "historial.chat": "Chat",
     "historialDetalle.bookmarks": "Marcas",
+    "mail.noEnviado": "No se envió: {motivo}",
   },
   en: {
     "leftNav.expandirMenu": "Expand menu",
@@ -517,6 +518,7 @@ export const padMock: NamespaceDict = {
     "historial.verConversacion": "View conversation",
     "historial.chat": "Chat",
     "historialDetalle.bookmarks": "Bookmarks",
+    "mail.noEnviado": "Not sent: {motivo}",
   },
   pt: {
     "leftNav.expandirMenu": "Expandir menu",
@@ -755,6 +757,7 @@ export const padMock: NamespaceDict = {
     "mail.finalizada": "E-mail encerrado. Se o cliente responder nesta conversa, entra como uma nova interação.",
     "callControls.finalizarMail": "Encerrar e-mail",
     "nuevaInteraccion.emailCliente": "E-mail do cliente",
+    "mail.noEnviado": "Não enviado: {motivo}",
   },
   ca: {
     "leftNav.expandirMenu": "Desplega el menú",
@@ -993,5 +996,6 @@ export const padMock: NamespaceDict = {
     "mail.finalizada": "Correu finalitzat. Si el client respon en aquest fil, entra com una interacció nova.",
     "callControls.finalizarMail": "Finalitza el correu",
     "nuevaInteraccion.emailCliente": "Correu del client",
+    "mail.noEnviado": "No s'ha enviat: {motivo}",
   },
 };

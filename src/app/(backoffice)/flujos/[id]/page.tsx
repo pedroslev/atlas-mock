@@ -186,7 +186,13 @@ export default function FlujoPage() {
   const errores = propio ? erroresDeFlujo(propio.workflow, wf.canal !== "sipcall", wf.canal === "email") : [];
   const nombreNodo = (n: { type: string; data?: Record<string, unknown> }) =>
     (n.data?.titulo as string | undefined) ||
-    t(n.type === "play" && wf.canal !== "sipcall" ? "cuentas.flujo.play.texto.titulo" : `cuentas.flujo.${n.type}`);
+    t(
+      n.type === "play" && wf.canal === "email"
+        ? "cuentas.flujo.play.email.titulo"
+        : n.type === "play" && wf.canal !== "sipcall"
+          ? "cuentas.flujo.play.texto.titulo"
+          : `cuentas.flujo.${n.type}`
+    );
   const desactualizado = propio && !estaAlDia(wf, propio);
 
   // --- Merge -------------------------------------------------------------

@@ -110,6 +110,7 @@ export function CuentaForm({ cuenta }: { cuenta?: Cuenta }) {
         {(tipo === "Chat" || tipo === "Email") && (
           <div className="mt-4">
             <CapacidadChat
+              unidad={tipo === "Email" ? "mail" : "chat"}
               {...capacidad}
               otrosCupo={otrosCupo}
               onChange={(c) => setCapacidad((prev) => ({ ...prev, ...c }))}

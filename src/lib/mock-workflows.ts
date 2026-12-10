@@ -504,6 +504,16 @@ const SEMILLA: WorkflowCatalogo[] = [
 const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v3", SEMILLA);
 
 /** Catálogo completo, reactivo (también a cambios en otra pestaña). */
+/**
+ * Flujos que usan la plantilla en un nodo (Enviar mensaje con tipo Plantilla o
+ * Responder email), en su versión publicada o en un borrador. Una plantilla en
+ * uso no se puede eliminar.
+ */
+export function flujosQueUsanPlantilla(catalogo: WorkflowCatalogo[], plantillaId: string): WorkflowCatalogo[] {
+  const usa = (w: Workflow) => w.nodes.some((n) => (n.data as Record<string, unknown> | undefined)?.plantillaId === plantillaId);
+  return catalogo.filter((wf) => wf.versiones.some((v) => usa(v.workflow)) || wf.borradores.some((b) => usa(b.workflow)));
+}
+
 export function useWorkflows() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
