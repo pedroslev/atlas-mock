@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CheckCircle2, CircleDashed, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +41,13 @@ export default function DominioEmailPage() {
   }
 
   const usadoPor = cuentasDelDominio(dominio.id);
+  // Pasos del alta, todos del lado del tenant. El tercero (reenvío) se ve
+  // hecho en la cuenta cuando llega el primer mail.
+  const pasos = [
+    { hecho: dominio.estado === "verificado", texto: t("cuentas.dominios.pasos.dns") },
+    { hecho: usadoPor.length > 0, texto: t("cuentas.dominios.pasos.cuenta"), link: true },
+    { hecho: usadoPor.some((c) => c.email?.ultimoRecibido), texto: t("cuentas.dominios.pasos.reenvio") },
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,6 +62,34 @@ export default function DominioEmailPage() {
           </Button>
         }
       />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("cuentas.dominios.pasos.titulo")}</CardTitle>
+          <CardDescription>{t("cuentas.dominios.pasos.desc")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className="flex flex-col gap-2 text-sm" data-testid="dominio-pasos">
+            {pasos.map((p, i) => (
+              <li key={i} className="flex items-start gap-2" data-testid={`dominio-paso-${i + 1}`}>
+                {p.hecho ? (
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                ) : (
+                  <CircleDashed className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                )}
+                <span className={cn(p.hecho && "text-muted-foreground")}>
+                  {i + 1}. {p.texto}{" "}
+                  {p.link && !p.hecho && (
+                    <Link href="/cuentas/nueva" className="font-medium text-foreground underline">
+                      {t("cuentas.dominios.pasos.crearCuenta")}
+                    </Link>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

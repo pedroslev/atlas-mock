@@ -10,16 +10,17 @@ import { cuentas } from "@/lib/mock-data";
 // muestra esta pantalla y la cuenta no envía hasta que el dominio se verifica.
 // El tenant no elige ni conoce el proveedor: Mitrol envía por Amazon SES. Al
 // agregar el dominio, la plataforma lo da de alta en SES, que entrega los
-// registros; acá solo se muestran y se verifican.
+// registros; acá solo se muestran y se verifican. Todo es autoservicio: el
+// tenant agrega el dominio, carga los registros en su DNS y la verificación es
+// automática, sin intervención de Mitrol.
 
 export type EstadoDominio = "pendiente" | "verificado" | "error";
 
 /** Un registro que el tenant publica en el DNS de su dominio. */
 export type RegistroDns = {
-  // Para qué sirve: firma (DKIM), autorización de envío (SPF), política
-  // (DMARC) o dirección de rebotes (return-path).
-  uso: "dkim" | "spf" | "dmarc" | "rebotes";
-  tipo: "CNAME" | "TXT" | "MX";
+  // Para qué sirve: firma (DKIM) o política (DMARC).
+  uso: "dkim" | "dmarc";
+  tipo: "CNAME" | "TXT";
   nombre: string;
   valor: string;
   // Resultado de la última verificación de este registro.
@@ -36,14 +37,15 @@ export type DominioEmail = {
   ultimaVerificacion?: string;
 };
 
-/** Registros que pide SES para un dominio nuevo. */
-export function registrosPara(dominio: string, ok = false): RegistroDns[] {
-  return registrosSes(dominio, ok);
-}
-
-// Amazon SES: DKIM fácil (tres CNAME), MAIL FROM propio (MX y SPF) y DMARC.
-function registrosSes(dominio: string, ok: boolean): RegistroDns[] {
-  // En SES los selectores DKIM son tokens que genera SES; acá van fijos de ejemplo.
+/**
+ * Lo mínimo que el tenant carga en su DNS para enviar con SES:
+ * - Tres CNAME de DKIM (Easy DKIM). Alcanzan para que SPF y DMARC den bien
+ *   alineados por DKIM, así que no se pide MAIL FROM propio ni SPF.
+ * - DMARC solo si el dominio (o su dominio padre) no tiene uno: Gmail y Yahoo
+ *   lo exigen para envío masivo. Si ya existe, no se pide.
+ * Los tokens los genera SES al dar de alta el dominio; acá van de ejemplo.
+ */
+export function registrosPara(dominio: string, ok = false, pedirDmarc = true): RegistroDns[] {
   const dkim = ["k7q2x", "m3p9z", "t5w1c"].map<RegistroDns>((token) => ({
     uso: "dkim",
     tipo: "CNAME",
@@ -51,13 +53,8 @@ function registrosSes(dominio: string, ok: boolean): RegistroDns[] {
     valor: `${token}.dkim.amazonses.com`,
     ok,
   }));
-  return [
-    ...dkim,
-    // MAIL FROM propio: los rebotes vuelven a un subdominio del tenant.
-    { uso: "rebotes", tipo: "MX", nombre: `rebotes.${dominio}`, valor: "10 feedback-smtp.us-east-1.amazonses.com", ok },
-    { uso: "spf", tipo: "TXT", nombre: `rebotes.${dominio}`, valor: "v=spf1 include:amazonses.com ~all", ok },
-    { uso: "dmarc", tipo: "TXT", nombre: `_dmarc.${dominio}`, valor: "v=DMARC1; p=none;", ok },
-  ];
+  const dmarc: RegistroDns = { uso: "dmarc", tipo: "TXT", nombre: `_dmarc.${dominio}`, valor: "v=DMARC1; p=none;", ok };
+  return pedirDmarc ? [...dkim, dmarc] : dkim;
 }
 
 const semilla: DominioEmail[] = [
@@ -65,7 +62,8 @@ const semilla: DominioEmail[] = [
     id: "dom-1",
     dominio: "bancosur.com",
     estado: "verificado",
-    registros: registrosPara("bancosur.com", true),
+    // Ya tenía DMARC: solo se le pidieron los tres DKIM.
+    registros: registrosPara("bancosur.com", true, false),
     creadoEl: "2026-11-02T10:00:00-03:00",
     verificadoEl: "2026-11-02T10:40:00-03:00",
     ultimaVerificacion: "2026-12-10T08:00:00-03:00",
@@ -74,14 +72,14 @@ const semilla: DominioEmail[] = [
     id: "dom-2",
     dominio: "promos.bancosur.com",
     estado: "pendiente",
-    // Ya publicó la firma pero todavía no SPF, DMARC ni rebotes.
-    registros: registrosPara("promos.bancosur.com").map((r) => (r.uso === "dkim" ? { ...r, ok: true } : r)),
+    // Subdominio: hereda el DMARC de bancosur.com. Cargó dos de los tres DKIM.
+    registros: registrosPara("promos.bancosur.com", false, false).map((r, i) => (i < 2 ? { ...r, ok: true } : r)),
     creadoEl: "2026-12-09T16:00:00-03:00",
     ultimaVerificacion: "2026-12-10T08:00:00-03:00",
   },
 ];
 
-const store = createMockStore("atlas-dominios-email-v3", semilla);
+const store = createMockStore("atlas-dominios-email-v4", semilla);
 
 /** Cuentas de email que envían con el dominio. */
 export function cuentasDelDominio(id: string) {
