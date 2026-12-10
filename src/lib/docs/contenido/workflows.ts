@@ -181,7 +181,7 @@ export const contenido: ContenidoPagina = {
               "Audio — Se sube un archivo y se puede escuchar desde el macroestado.",
               "Se puede interrumpir marcando una tecla — Con el tilde, una tecla corta el audio y el flujo sigue al instante; la tecla la recibe el Capturar siguiente. Sin el tilde, el audio se escucha completo.",
               "Tipo de mensaje — Solo en cuentas de texto: Texto, Plantilla, Botones, Lista de opciones, Carrusel o Imagen o archivo. Cada tipo muestra sus propios campos.",
-              "Responder email — En cuentas de email el macroestado responde el mail en el mismo hilo, desde la casilla de la cuenta: una respuesta escrita (asunto y texto) o una plantilla de email, con la firma de la cuenta. Se envía una sola vez por hilo y nunca a mails automáticos (fuera de oficina, rebotes, no-reply): en esos casos sigue por Siguiente sin enviar.",
+              "Responder email — En cuentas de email el macroestado responde el mail en el mismo hilo, desde la casilla de la cuenta: una respuesta escrita (asunto y texto) o una plantilla de email, con la firma de la cuenta. Se envía una sola vez por hilo y nunca a mails automáticos (fuera de oficina, rebotes, envíos de listas o masivos, no-reply): en esos casos sigue por Siguiente sin enviar.",
               "Espera (s) — Con Botones, Lista de opciones o Carrusel: cuánto se espera la elección antes de salir por Sin respuesta.",
               "Mensaje — El texto que recibe el cliente. En Botones y Lista de opciones es el texto que acompaña a las opciones, y en Texto es el mensaje completo. En Carrusel es el mensaje que acompaña a las tarjetas."
             ]
