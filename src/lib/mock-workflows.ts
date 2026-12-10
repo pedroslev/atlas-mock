@@ -213,18 +213,23 @@ export function mergear(
 // sin campaña, mensaje sin texto, opción sin título y variable inválida. Las
 // partes sin conectar no son error: avisan pero no bloquean.
 
-export type ErrorNodo = "campania" | "texto" | "opcion" | "variable";
+export type ErrorNodo = "campania" | "texto" | "opcion" | "variable" | "plantilla";
 const VARIABLE_VALIDA = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const sinTitulo = (opciones?: { titulo?: string }[]) => (opciones ?? []).some((o) => !o.titulo?.trim());
 
-/** Errores de cada nodo del flujo; `soloTexto` = canal de texto (chat, videollamada, webcall). */
-export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean): { nodo: WorkflowNode; errores: ErrorNodo[] }[] {
+/** Errores de cada nodo del flujo; `soloTexto` = canal de texto (chat, videollamada, webcall, email). */
+export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean, email = false): { nodo: WorkflowNode; errores: ErrorNodo[] }[] {
   return flujo.nodes
     .map((nodo) => {
       const d = (nodo.data ?? {}) as Record<string, unknown>;
       const errores: ErrorNodo[] = [];
       if (nodo.type === "derivacion" && !nodo.campaniaId) errores.push("campania");
-      if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
+      // Responder email: cuerpo escrito o una plantilla elegida.
+      if (nodo.type === "play" && email) {
+        if (d.emailContenido === "plantilla") {
+          if (!d.plantillaId) errores.push("plantilla");
+        } else if (!String(d.texto ?? "").trim()) errores.push("texto");
+      } else if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
         const tipo = (d.tipoMensaje as string | undefined) ?? "texto";
         if (tipo !== "adjunto" && tipo !== "carrusel" && !String(d.texto ?? "").trim()) errores.push("texto");
         const tarjetas = (d.tarjetas as { botones?: { titulo?: string }[] }[] | undefined) ?? [];

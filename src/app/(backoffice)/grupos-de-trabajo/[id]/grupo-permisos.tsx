@@ -26,6 +26,7 @@ const MODULO_KEYS: Record<string, string> = {
   "Proyectos": "common.nav.proyectos",
   "Campañas": "common.nav.campanias",
   "Cuentas": "common.nav.cuentas",
+  "Dominios de email": "common.nav.dominiosEmail",
   "Flujos": "common.nav.workflows",
   "Clasificaciones": "common.nav.clasificaciones",
   "Marcas": "common.nav.marcas",

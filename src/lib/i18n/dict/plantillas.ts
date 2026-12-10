@@ -186,6 +186,10 @@ export const plantillas: NamespaceDict = {
     "editor.enlaceEsquemaInvalido": "La dirección debe empezar con http://, https://, mailto: o tel:.",
     "variable.campania.nombre": "Nombre de la campaña",
     "variable.asesor.nombre": "Nombre del asesor",
+    "variable.email.asunto": "Asunto del mail",
+    "variable.email.de": "Remitente del mail",
+    "variable.email.cuerpo": "Texto del mail",
+    "origen.email": "Mail recibido",
 
     "canal.chat": "Chat",
     "canal.email": "Email",
@@ -411,6 +415,10 @@ export const plantillas: NamespaceDict = {
     "editor.enlaceEsquemaInvalido": "The address must start with http://, https://, mailto: or tel:.",
     "variable.campania.nombre": "Campaign name",
     "variable.asesor.nombre": "Agent name",
+    "variable.email.asunto": "Mail subject",
+    "variable.email.de": "Mail sender",
+    "variable.email.cuerpo": "Mail text",
+    "origen.email": "Received mail",
 
     "canal.chat": "Chat",
     "canal.email": "Email",

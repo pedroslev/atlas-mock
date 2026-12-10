@@ -1268,6 +1268,8 @@ export const modulosPermisos = [
   // Clientes (propuesta 2026-10-14): mismos permisos que el resto.
   "Clientes",
   "Cuentas",
+  // Dominios de envío de las cuentas de email (Configuración → Dominios de email).
+  "Dominios de email",
   // Flujos: catálogo de workflows del menú lateral, mismos permisos que el resto.
   "Flujos",
   "Clasificaciones",
@@ -1290,6 +1292,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Campañas", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clientes", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Cuentas", acciones: ["lectura"] },
+      { modulo: "Dominios de email", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
     ],
@@ -1328,6 +1331,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Campañas", acciones: ["lectura"] },
       { modulo: "Clientes", acciones: ["lectura"] },
       { modulo: "Cuentas", acciones: ["lectura"] },
+      { modulo: "Dominios de email", acciones: ["lectura"] },
       { modulo: "Flujos", acciones: ["lectura"] },
       { modulo: "Clasificaciones", acciones: ["lectura"] },
     ],

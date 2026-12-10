@@ -8,6 +8,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import {
+  Mail,
   MessageSquare,
   Volume2,
   Keyboard,
@@ -47,6 +48,8 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
 import { CampoConVariables } from "@/components/workflow/campo-con-variables";
+import { plantillas } from "@/lib/mock-data";
+import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 
 // Los macroestados del editor: la derivación a campaña, el primer set de la
 // Fase 1 — PLAY, COLLECT, IF y CASE — y las herramientas HTTP y Calcular
@@ -60,6 +63,8 @@ import { CampoConVariables } from "@/components/workflow/campo-con-variables";
 // Lo que el editor le inyecta a cada nodo: la data propia del nodo más los
 // handlers para cambiarla o quitarlo.
 type Comun = {
+  // Canal email (lo pone el editor): IF y CASE ofrecen además los datos del mail.
+  email?: boolean;
   // Título que le puso el usuario. En el documento del workflow es el
   // `ui.name` del nodo (propuesta §4): metadata visual, no cambia la lógica.
   titulo?: string;
@@ -352,6 +357,11 @@ export type PlayData = Comun & {
   texto?: string; // mensaje que se envía (fuente "texto")
   // Chat, videollamada y webcall: el PLAY envía mensajes de texto, sin audio ni TTS.
   soloTexto: boolean;
+  // Canal email (`email` de Comun): el PLAY es «Responder email» (ver ResponderEmail).
+  emailContenido?: "escrito" | "plantilla"; // por defecto "escrito"
+  plantillaId?: string; // plantilla de email (contenido "plantilla")
+  asunto?: string; // por defecto ASUNTO_RESPUESTA
+  conFirma?: boolean; // agrega la firma de la cuenta; por defecto sí
   // Tipo de mensaje que se envía en cuentas de texto (propuesta-mensajes-enriquecidos
   // §2); sin valor es "texto", como antes de que existieran los demás.
   tipoMensaje?: TipoMensaje;
@@ -662,6 +672,9 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
     if (seraConOpciones && !eraConOpciones) data.onRemoveExit("next");
     data.onChange({ tipoMensaje: nuevo });
   };
+
+  // Canal email: el nodo es otro (asunto, cuerpo o plantilla, firma).
+  if (data.email) return <ResponderEmail id={id} data={data} />;
 
   return (
     <NodoMacroestado
@@ -1011,6 +1024,116 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
 }
 
 // ---------------------------------------------------------------------------
+// RESPONDER EMAIL — el PLAY del canal email. Responde en el mismo hilo, desde
+// la casilla de la cuenta (ADR-IDIGITALES-001 §Email): una respuesta
+// automática escrita en el nodo o una plantilla de email (texto o HTML, con
+// sus adjuntos). La firma de la cuenta se agrega al final.
+
+/** Asunto por defecto: el del mail del cliente con «Re:», así sigue en el mismo hilo. */
+export const ASUNTO_RESPUESTA = "Re: {{email.asunto}}";
+
+// Variables del mail que entró, además de las del cliente.
+const VARIABLES_EMAIL = [...variablesEmail, ...variablesPlantilla.filter((v) => v.origen.startsWith("cliente"))];
+
+function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
+  const t = useT();
+  const contenido = data.emailContenido ?? "escrito";
+  // Solo plantillas activas de email (catálogo de Plantillas de mensajes).
+  const deEmail = plantillas.filter((p) => p.activa && p.canales.includes("email"));
+  const plantilla = deEmail.find((p) => p.id === data.plantillaId);
+
+  return (
+    <NodoMacroestado
+      icono={<Mail className="size-4 text-secondary" />}
+      tituloPorDefecto={t("cuentas.flujo.play.email.titulo")}
+      descripcion={t("cuentas.flujo.play.email.descripcion")}
+      ayuda="reproducir"
+      data={data}
+      resumen={contenido === "plantilla" ? plantilla?.nombre : data.texto}
+      salidas={
+        <>
+          <Salida id="next" etiqueta={t("cuentas.flujo.salida.next")} />
+          <Salida id="error" etiqueta={t("cuentas.flujo.salida.error")} />
+        </>
+      }
+    >
+      <Campo id={`${id}-contenido`} label={t("cuentas.flujo.play.email.contenido")}>
+        <Select
+          value={contenido}
+          onValueChange={(v) => data.onChange({ emailContenido: v as "escrito" | "plantilla" })}
+        >
+          <SelectTrigger id={`${id}-contenido`} size="sm" className="w-full" data-testid={`email-${id}-contenido`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="escrito">{t("cuentas.flujo.play.email.escrito")}</SelectItem>
+            <SelectItem value="plantilla">{t("cuentas.flujo.play.email.plantilla")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </Campo>
+
+      {contenido === "plantilla" ? (
+        <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.email.plantilla")}>
+          {deEmail.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.email.sinPlantillas")}</p>
+          ) : (
+            <Select value={data.plantillaId ?? ""} onValueChange={(v) => data.onChange({ plantillaId: v })}>
+              <SelectTrigger id={`${id}-plantilla`} size="sm" className="w-full" data-testid={`email-${id}-plantilla`}>
+                <SelectValue placeholder={t("cuentas.flujo.play.email.elegirPlantilla")} />
+              </SelectTrigger>
+              <SelectContent>
+                {deEmail.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Campo>
+      ) : (
+        <>
+          <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>
+            <CampoConVariables
+              id={`${id}-asunto`}
+              className="h-7 text-xs"
+              value={data.asunto ?? ASUNTO_RESPUESTA}
+              onChange={(v) => data.onChange({ asunto: v })}
+              variables={VARIABLES_EMAIL}
+              data-testid={`email-${id}-asunto`}
+            />
+          </Campo>
+          <Campo id={`${id}-texto`} label={t("cuentas.flujo.play.email.cuerpo")}>
+            <CampoConVariables
+              multilinea
+              id={`${id}-texto`}
+              rows={5}
+              className="text-xs"
+              placeholder={t("cuentas.flujo.play.email.cuerpoPlaceholder")}
+              value={data.texto ?? ""}
+              onChange={(v) => data.onChange({ texto: v })}
+              variables={VARIABLES_EMAIL}
+              data-testid={`email-${id}-cuerpo`}
+            />
+          </Campo>
+        </>
+      )}
+
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={`${id}-firma`}
+          className="mt-0.5"
+          checked={data.conFirma ?? true}
+          onCheckedChange={(v) => data.onChange({ conFirma: v === true })}
+          data-testid={`email-${id}-firma`}
+        />
+        <Label htmlFor={`${id}-firma`} className="text-xs">
+          {t("cuentas.flujo.play.email.firma")}
+        </Label>
+      </div>
+    </NodoMacroestado>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // COLLECT — captura un dato del cliente y lo guarda en una variable. Mismo
 // nodo en todos los canales, propiedades según la cuenta:
 //   · telefonía: teclado del teléfono (DTMF), con mínimo de dígitos y tecla de fin.
@@ -1024,6 +1147,8 @@ export type CollectData = Comun & {
   esperaSeg?: number;
   reintentos?: number;
   soloTexto?: boolean; // chat/videollamada: captura texto libre
+  // Canal email (`email` de Comun): espera el próximo mail del cliente en el hilo, en horas.
+  esperaHoras?: number;
 };
 
 export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
@@ -1033,9 +1158,17 @@ export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
 
   return (
     <NodoMacroestado
-      icono={<Keyboard className="size-4 text-secondary" />}
-      tituloPorDefecto={t(data.soloTexto ? "cuentas.flujo.collect.texto" : "cuentas.flujo.collect")}
-      descripcion={t(data.soloTexto ? "cuentas.flujo.collect.descripcionTexto" : "cuentas.flujo.collect.descripcion")}
+      icono={data.email ? <Mail className="size-4 text-secondary" /> : <Keyboard className="size-4 text-secondary" />}
+      tituloPorDefecto={t(
+        data.email ? "cuentas.flujo.collect.email" : data.soloTexto ? "cuentas.flujo.collect.texto" : "cuentas.flujo.collect"
+      )}
+      descripcion={t(
+        data.email
+          ? "cuentas.flujo.collect.descripcionEmail"
+          : data.soloTexto
+            ? "cuentas.flujo.collect.descripcionTexto"
+            : "cuentas.flujo.collect.descripcion"
+      )}
       ayuda="capturar"
       data={data}
       resumen={data.variable && `→ ${data.variable}`}
@@ -1090,6 +1223,21 @@ export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
         </Campo>
         </>
         )}
+        {data.email ? (
+          // Un mail se contesta en horas, no en segundos; sin reintentos.
+          <Campo id={`${id}-espera`} label={t("cuentas.flujo.collect.esperaHoras")}>
+            <Input
+              id={`${id}-espera`}
+              type="number"
+              min={1}
+              className="h-7"
+              value={data.esperaHoras ?? 24}
+              onChange={numero("esperaHoras")}
+              data-testid={`collect-${id}-espera-horas`}
+            />
+          </Campo>
+        ) : (
+        <>
         <Campo id={`${id}-espera`} label={t("cuentas.flujo.collect.espera")}>
           <Input
             id={`${id}-espera`}
@@ -1110,6 +1258,8 @@ export function CollectNode({ id, data }: NodeProps & { data: CollectData }) {
             onChange={numero("reintentos")}
           />
         </Campo>
+        </>
+        )}
       </div>
     </NodoMacroestado>
   );
@@ -1152,11 +1302,13 @@ function ExpresionCel({
   valor,
   placeholder,
   onChange,
+  email,
 }: {
   id: string;
   valor?: string;
   placeholder: string;
   onChange: (v: string) => void;
+  email?: boolean;
 }) {
   const t = useT();
   return (
@@ -1169,6 +1321,7 @@ function ExpresionCel({
         placeholder={placeholder}
         value={valor ?? ""}
         onChange={onChange}
+        variables={email ? VARIABLES_EMAIL : undefined}
       />
     </Campo>
   );
@@ -1219,6 +1372,7 @@ export function IfNode({ id, data }: NodeProps & { data: IfData }) {
               placeholder="opcion"
               value={data.variable ?? ""}
               onChange={(variable) => data.onChange({ variable })}
+              variables={data.email ? VARIABLES_EMAIL : undefined}
             />
           </Campo>
           <Campo id={`${id}-operador`} label={t("cuentas.flujo.condicion.operador")}>
@@ -1250,6 +1404,7 @@ export function IfNode({ id, data }: NodeProps & { data: IfData }) {
         </div>
       ) : (
         <ExpresionCel
+          email={data.email}
           id={id}
           valor={data.cel}
           placeholder='opcion == "1" && intentos < 3'
@@ -1319,10 +1474,12 @@ export function CaseNode({ id, data }: NodeProps & { data: CaseData }) {
             placeholder="opcion"
             value={data.variable ?? ""}
             onChange={(variable) => data.onChange({ variable })}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
           />
         </Campo>
       ) : (
         <ExpresionCel
+          email={data.email}
           id={id}
           valor={data.cel}
           placeholder="int(opcion) % 3"

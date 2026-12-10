@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { cuentasDelDominio, useDominiosEmail } from "@/lib/mock-dominios-email";
 import { useT } from "@/lib/i18n";
+import { puedeModulo } from "@/lib/mock-claves-api";
 import { BotonCopiar, useFormatoFecha } from "../../claves-api/componentes";
 import { EstadoDominioBadge } from "../estado-dominio";
 
@@ -30,6 +31,16 @@ export default function DominioEmailPage() {
   const { id } = useParams<{ id: string }>();
   const { dominios, verificar } = useDominiosEmail();
   const dominio = dominios.find((d) => d.id === id);
+
+  // Ver el detalle y "Verificar ahora" (solo consulta el DNS) piden lectura.
+  if (!puedeModulo("Dominios de email", "lectura")) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={t("common.nav.dominiosEmail")} backHref="/configuracion/dominios-email" />
+        <p className="text-sm text-muted-foreground" data-testid="dominio-sin-acceso">{t("cuentas.dominios.sinAcceso")}</p>
+      </div>
+    );
+  }
 
   if (!dominio) {
     return (
