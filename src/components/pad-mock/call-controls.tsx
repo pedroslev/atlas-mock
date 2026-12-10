@@ -213,6 +213,7 @@ export function InteractionControls({
   onToggleEspera,
   onCerrarInteraccion,
   chat = false,
+  mail = false,
   llamadaWeb = false,
   video,
   interno = false,
@@ -230,6 +231,8 @@ export function InteractionControls({
   onToggleEspera: () => void;
   onCerrarInteraccion: () => void;
   chat?: boolean;
+  /** Mail: se maneja como el chat; el primer paso del botón es «Finalizar mail». */
+  mail?: boolean;
   /** Webcall o videollamada. */
   llamadaWeb?: boolean;
   /** Compartir pantalla (webcall y videollamada) y, solo en videollamada,
@@ -651,7 +654,9 @@ export function InteractionControls({
           label={
             cortada
               ? t("padMock.callControls.cerrarInteraccion")
-              : chat
+              : mail
+                ? t("padMock.callControls.finalizarMail")
+                : chat
                 ? t("padMock.callControls.finalizarChat")
                 : t("padMock.callControls.cortar")
           }

@@ -164,6 +164,8 @@ export function PadMockShell() {
         numeroCliente: numero,
         canal: cuenta.canal,
         esperaSeg: 0,
+        // Mail saliente manual: el centro abre el redactor con esta cuenta.
+        ...(cuenta.canal === "mail" && { cuentaSaliente: cuenta, iniciadaEn: Date.now() }),
       };
       setCola((cur) => [...cur, fila]);
       setUltimaCampaniaId(campania.id);
@@ -513,7 +515,8 @@ export function PadMockShell() {
     // El chat interno no fuerza ningún estado: el agente sigue en el suyo.
     if (!filaActiva || filaActiva.porAceptar || filaActiva.chatInterno) return undefined;
     const desde = filaActiva.iniciadaEn;
-    const eligeDespues = filaActiva.canal !== "chat";
+    // El mail se maneja como el chat: no ocupa al asesor entero.
+    const eligeDespues = filaActiva.canal !== "chat" && filaActiva.canal !== "mail";
     if (filaActiva.sonando) return { ...estadosForzados.conectando, desde, eligeDespues };
     if (finalizadas.includes(filaActiva.id)) return { ...estadosForzados.acw, desde, eligeDespues };
     return { ...estadosForzados.conectado, desde, eligeDespues };
@@ -603,6 +606,9 @@ export function PadMockShell() {
               onPedidoSolapaVideoVisto={setPedidoSolapaVideoVisto}
               finalizada={interaccionActivaId !== null && finalizadas.includes(interaccionActivaId)}
               onFinalizar={() => interaccionActivaId && finalizar(interaccionActivaId)}
+              mailSaliente={
+                filaActiva?.cuentaSaliente ? { cuenta: filaActiva.cuentaSaliente, para: filaActiva.numeroCliente } : undefined
+              }
             />
           )}
           {/* Llamada interna: no hay cliente, así que no se muestra el contexto. */}

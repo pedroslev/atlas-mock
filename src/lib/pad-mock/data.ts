@@ -24,9 +24,9 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 
-// whatsapp/mail/sms todavía no tienen pantalla de interacción activa:
-// aparecen en historial y en el armado de campañas salientes. "chat" sí
-// tiene su pantalla (conversation-panel.tsx).
+// whatsapp y sms todavía no tienen pantalla de interacción activa: aparecen
+// en historial. "chat" tiene su pantalla (conversation-panel.tsx) y "mail" la
+// suya (conversacion-mail.tsx): el hilo entrante y el mail nuevo saliente.
 export type CanalMock = "llamada" | "webcall" | "videollamada" | "chat" | "whatsapp" | "mail" | "sms";
 
 export const CANAL_ICON: Record<CanalMock, LucideIcon> = {
@@ -58,9 +58,8 @@ export const CANAL_LABEL: Record<CanalMock, string> = {
 export type CuentaSaliente = { id: string; nombre: string; canal: CanalMock; identificador: string };
 export type CampaniaSaliente = { id: string; nombre: string; cuentas: CuentaSaliente[] };
 
-// Solo cuentas de llamada: es el único canal en el que el agente inicia la
-// interacción (el chat siempre lo inicia el cliente — ver
-// entrantesMock). camp-4 (Soporte técnico) solo atiende chats, así que
+// Cuentas de llamada y de email: los canales en los que el agente inicia la
+// interacción (el chat siempre lo inicia el cliente — ver entrantesMock). camp-4 (Soporte técnico) solo atiende chats, así que
 // no figura acá — sigue en campaniasAgenteMock ("Mi turno").
 export const campaniasSalientesMock: CampaniaSaliente[] = [
   {
@@ -75,6 +74,8 @@ export const campaniasSalientesMock: CampaniaSaliente[] = [
     nombre: "Lanzamiento Tarjeta Plus",
     cuentas: [
       { id: "acc-3", nombre: "Línea Ventas", canal: "llamada", identificador: "+54 11 4900-3000" },
+      // Cuenta de email como saliente manual de la campaña: el asesor escribe un mail nuevo.
+      { id: "acc-email-ventas", nombre: "Email Ventas", canal: "mail", identificador: "ventas@bancosur.com" },
     ],
   },
 ];
@@ -130,8 +131,10 @@ export type FilaCola = {
   retenidaDesde?: number;
   /** Momento en que arrancó — para la duración que queda en el historial. */
   iniciadaEn?: number;
-  /** Chat, webcall o videollamada: id en entrantesMock. */
+  /** Chat, webcall, videollamada o mail entrante: id en entrantesMock. */
   entranteId?: string;
+  /** Mail saliente manual: cuenta de email de la campaña desde la que se escribe. */
+  cuentaSaliente?: CuentaSaliente;
   /** Entrante sin atención forzada que el agente todavía no aceptó/atendió. */
   porAceptar?: boolean;
 };
@@ -190,9 +193,32 @@ export const ADJUNTOS_CHAT = {
 // Videollamada: mismos controles que la webcall, más los de video. El video
 // va en su solapa y, si la cuenta tiene "Chat durante la llamada", el chat en
 // otra solapa al lado.
+// Un mail del hilo. `automatica`: la respuesta automática del flujo de la cuenta.
+export type MensajeMail = {
+  autor: "cliente" | "agente";
+  de: string;
+  para: string;
+  asunto: string;
+  texto: string;
+  fecha: string;
+  adjuntos?: AdjuntoChat[];
+  automatica?: boolean;
+};
+
+// Lo propio de una interacción de email: la casilla de la cuenta, el
+// remitente y la firma (Olimpo → Cuentas), el código de la interacción que
+// va en el asunto de cada saliente y el hilo hasta que llega al asesor.
+export type DatosMail = {
+  casilla: string;
+  remitente: string;
+  firma: string;
+  codigo: string;
+  hilo: MensajeMail[];
+};
+
 export type InteraccionEntrante = {
   id: string;
-  canal: "llamada" | "chat" | "webcall" | "videollamada";
+  canal: "llamada" | "chat" | "webcall" | "videollamada" | "mail";
   nombre: string;
   campania: string;
   /** Cuenta por la que entra (Olimpo → Cuentas). */
@@ -215,7 +241,13 @@ export type InteraccionEntrante = {
   datosCliente?: Record<string, string>;
   /** Lo conversado por chat hasta que llega al agente. */
   mensajes: MensajeChat[];
+  /** Solo mail. */
+  mail?: DatosMail;
 };
+
+/** Firma de ejemplo de las cuentas de email de Banco Sur (HTML saneado). */
+export const FIRMA_MAIL_EJEMPLO =
+  '<p><strong>Equipo de Atención</strong><br>Banco Sur · <a href="https://www.bancosur.com">bancosur.com</a></p>';
 
 export const entrantesMock: InteraccionEntrante[] = [
   // Llamadas de cliente (para probar el mock desde Inicio).
@@ -346,9 +378,60 @@ export const entrantesMock: InteraccionEntrante[] = [
       { autor: "cliente", texto: "Buenas, ¿alguien me puede ayudar con una consulta?", hora: "15:40:21" },
     ],
   },
+  {
+    // Mail entrante: entró por el reenvío de soporte@bancosur.com, el flujo
+    // de la cuenta mandó la respuesta automática y lo derivó a la campaña.
+    // El segundo mail del cliente es del mismo hilo: se sumó a la
+    // interacción sin otra respuesta automática.
+    id: "ml-1",
+    canal: "mail",
+    nombre: "Juan García",
+    campania: "Soporte técnico Nivel 1",
+    cuenta: "Email Soporte",
+    atencionForzada: true,
+    claveHistorial: "juan-garcia",
+    datosCliente: { "cliente.nombre": "Juan", "cliente.apellido": "García", "cliente.email": "juan.garcia@empresa.com" },
+    mensajes: [],
+    mail: {
+      casilla: "soporte@bancosur.com",
+      remitente: "Soporte Banco Sur",
+      firma: FIRMA_MAIL_EJEMPLO,
+      codigo: "A7K2",
+      hilo: [
+        {
+          autor: "cliente",
+          de: "Juan García <juan.garcia@empresa.com>",
+          para: "soporte@bancosur.com",
+          asunto: "Consulta sobre mi factura de noviembre",
+          texto:
+            "Buen día,\n\nEn la factura de noviembre me aparece un cargo de mantenimiento que no reconozco. Les adjunto el comprobante.\n\n¿Me pueden explicar de qué se trata?\n\nGracias,\nJuan",
+          fecha: "10/12 09:12",
+          adjuntos: [{ nombre: "comprobante-48213.pdf", tamano: "64 KB", esImagen: false, url: "/pad-mock/comprobante-48213.pdf" }],
+        },
+        {
+          autor: "agente",
+          automatica: true,
+          de: "Soporte Banco Sur <soporte@bancosur.com>",
+          para: "juan.garcia@empresa.com",
+          asunto: "Re: Consulta sobre mi factura de noviembre [#A7K2]",
+          texto: "Hola Juan, recibimos tu mail y en breve te responde un asesor.",
+          fecha: "10/12 09:12",
+        },
+        {
+          autor: "cliente",
+          de: "Juan García <juan.garcia@empresa.com>",
+          para: "soporte@bancosur.com",
+          asunto: "Re: Consulta sobre mi factura de noviembre [#A7K2]",
+          texto: "Les agrego mi número de cliente: 3345789.",
+          fecha: "10/12 09:20",
+        },
+      ],
+    },
+  },
 ];
 
 // Llamada, webcall y videollamada ocupan al asesor entero (Olimpo → Cuentas).
+// El mail, como el chat, no.
 export function ocupaAlAsesorEntero(canal: CanalMock) {
   return canal === "llamada" || canal === "webcall" || canal === "videollamada";
 }

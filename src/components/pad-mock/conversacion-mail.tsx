@@ -1,0 +1,339 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Bot, FileText, LayoutTemplate, Paperclip, Send, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { plantillas } from "@/lib/mock-data";
+import { quitarArchivos, resolverVariables } from "@/lib/plantillas";
+import { componerEmail } from "@/lib/componer-email";
+import { escaparHtml, sanearCss, sanearHtml } from "@/lib/sanear-email";
+import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { formatoTamano } from "@/components/pad-mock/conversation-panel";
+import type { AdjuntoChat, DatosMail, MensajeMail } from "@/lib/pad-mock/data";
+
+// Pantalla de una interacción de email en el PAD: el hilo y el redactor.
+// - Entrante: el hilo que llegó (con la respuesta automática del flujo, si la
+//   hubo) y el redactor para responder en el mismo hilo.
+// - Saliente manual: el asesor eligió una campaña con la cuenta de email como
+//   saliente y escribe un mail nuevo; al enviarlo, queda como hilo.
+// Todo mail saliente sale desde la casilla de la cuenta, con su firma, y lleva
+// el código de la interacción en el asunto ([#A7K2]) (ADR-IDIGITALES-001).
+// MOCK: el envío agrega el mail al hilo local; los adjuntos solo guardan
+// nombre y tamaño. REAL: hermes-worker publica el mensaje saliente y lo envía
+// el Channel Gateway por SES.
+
+/** Asunto con el código de la interacción al final, una sola vez. */
+function conCodigo(asunto: string, codigo: string) {
+  const marca = `[#${codigo}]`;
+  return asunto.includes(marca) ? asunto : `${asunto.trim()} ${marca}`.trim();
+}
+
+/** Asunto de la respuesta: «Re: » + el asunto original, sin repetir «Re:». */
+function asuntoRespuesta(hilo: MensajeMail[], codigo: string) {
+  const original = hilo[0]?.asunto ?? "";
+  return conCodigo(/^re:/i.test(original) ? original : `Re: ${original}`, codigo);
+}
+
+// Tipografía de la firma en la vista previa (el iframe no hereda la de la app).
+const CSS_FIRMA = "body{margin:6px 8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#1f2937}";
+
+// Documento aislado (iframe sin permisos) para HTML del tenant: firma y
+// plantillas HTML. Siempre saneado.
+function VistaHtml({ html, css = "", alto, testId }: { html: string; css?: string; alto: number; testId: string }) {
+  return (
+    <iframe
+      title={testId}
+      sandbox=""
+      srcDoc={componerEmail(sanearHtml(html), sanearCss(css))}
+      className="w-full rounded-md border bg-white"
+      style={{ height: alto }}
+      data-testid={testId}
+    />
+  );
+}
+
+function Adjuntos({ adjuntos }: { adjuntos: AdjuntoChat[] }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {adjuntos.map((a) => (
+        <a
+          key={a.nombre}
+          href={a.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            "flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
+            a.url ? "hover:bg-muted" : "pointer-events-none"
+          )}
+        >
+          <FileText className="size-3.5 text-muted-foreground" />
+          {a.nombre}
+          <span className="text-muted-foreground">· {a.tamano}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+// Un mail del hilo, como en un cliente de correo: remitente, destinatario,
+// fecha, asunto, cuerpo y adjuntos.
+function TarjetaMail({ mail }: { mail: MensajeMail }) {
+  const t = useT();
+  return (
+    <article
+      className={cn("flex flex-col gap-2 rounded-xl border bg-card p-4", mail.autor === "agente" && "border-primary/30 bg-primary/5")}
+      data-testid="mail-hilo-item"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2 text-xs">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium">{mail.de}</span>
+          <span className="text-muted-foreground">
+            {t("padMock.mail.para")}: {mail.para}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-muted-foreground">
+          {mail.automatica && (
+            <Badge variant="outline" className="gap-1 font-normal">
+              <Bot className="size-3" />
+              {t("padMock.mail.automatica")}
+            </Badge>
+          )}
+          {mail.fecha}
+        </div>
+      </header>
+      <p className="text-sm font-medium">{mail.asunto}</p>
+      <p className="whitespace-pre-wrap text-sm">{mail.texto}</p>
+      {mail.adjuntos && mail.adjuntos.length > 0 && <Adjuntos adjuntos={mail.adjuntos} />}
+    </article>
+  );
+}
+
+export function ConversacionMail({
+  mail,
+  para,
+  datosCliente,
+  finalizada = false,
+}: {
+  mail: DatosMail;
+  /** Dirección del cliente a la que se responde o escribe. */
+  para: string;
+  datosCliente?: Record<string, string>;
+  finalizada?: boolean;
+}) {
+  const t = useT();
+  const [hilo, setHilo] = useState<MensajeMail[]>(mail.hilo);
+  const nuevo = hilo.length === 0;
+  const [asunto, setAsunto] = useState(() => (nuevo ? "" : asuntoRespuesta(mail.hilo, mail.codigo)));
+  const [texto, setTexto] = useState("");
+  // Plantilla de email elegida: con cuerpo HTML se envía su HTML (vista previa
+  // abajo) en lugar del texto; con texto plano, se vuelca en el cuerpo.
+  const [plantillaHtmlId, setPlantillaHtmlId] = useState<string | null>(null);
+  const [adjuntos, setAdjuntos] = useState<AdjuntoChat[]>([]);
+  const archivo = useRef<HTMLInputElement>(null);
+  // Al llegar o enviar un mail, el hilo baja hasta el último.
+  const finHilo = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    finHilo.current?.scrollIntoView({ block: "end" });
+  }, [hilo.length]);
+
+  const deEmail = plantillas.filter((p) => p.activa && p.canales.includes("email"));
+  const plantillaHtml = deEmail.find((p) => p.id === plantillaHtmlId);
+  const datos = { ...datosCliente, "asesor.nombre": "Marina" };
+
+  // Elegir plantilla: resuelve las variables con los datos del cliente; el
+  // asunto de la plantilla solo se usa en un mail nuevo (la respuesta sigue
+  // el hilo). Sus archivos quedan adjuntos.
+  const usarPlantilla = (id: string) => {
+    const p = deEmail.find((x) => x.id === id);
+    if (!p) return;
+    if (nuevo && p.asunto) setAsunto(resolverVariables(p.asunto, datos).texto);
+    if (p.bodyFormat === "html") setPlantillaHtmlId(p.id);
+    else {
+      setPlantillaHtmlId(null);
+      // Las marcas [[archivo:…]] no van en el cuerpo: el archivo va adjunto.
+      setTexto(quitarArchivos(resolverVariables(p.contenido, datos).texto));
+    }
+    setAdjuntos((cur) => [
+      ...cur,
+      ...p.adjuntos.filter((a) => !cur.some((c) => c.nombre === a.nombre)).map((a) => ({ nombre: a.nombre, tamano: a.tamano, esImagen: false })),
+    ]);
+  };
+
+  const htmlPlantilla = plantillaHtml
+    ? quitarArchivos(resolverVariables(plantillaHtml.contenido, datos, { transformar: escaparHtml }).texto)
+    : "";
+  const puedeEnviar = !finalizada && asunto.trim() !== "" && (texto.trim() !== "" || plantillaHtml !== undefined);
+
+  const enviar = () => {
+    if (!puedeEnviar) return;
+    const fecha = new Date().toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+    setHilo((cur) => [
+      ...cur,
+      {
+        autor: "agente",
+        de: `${mail.remitente} <${mail.casilla}>`,
+        para,
+        asunto: conCodigo(asunto, mail.codigo),
+        // En el hilo del mock la plantilla HTML se ve por su nombre.
+        texto: plantillaHtml ? `${t("padMock.mail.plantillaEnviada")}: ${plantillaHtml.nombre}` : texto,
+        fecha,
+        adjuntos: adjuntos.length ? adjuntos : undefined,
+      },
+    ]);
+    setAsunto((a) => (nuevo ? conCodigo(/^re:/i.test(a) ? a : `Re: ${a}`, mail.codigo) : a));
+    setTexto("");
+    setPlantillaHtmlId(null);
+    setAdjuntos([]);
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {nuevo ? (
+          <p className="text-sm text-muted-foreground" data-testid="mail-nuevo-aviso">
+            {t("padMock.mail.nuevoAviso", { casilla: mail.casilla })}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3" data-testid="mail-hilo">
+            {hilo.map((m, i) => (
+              <TarjetaMail key={i} mail={m} />
+            ))}
+            <div ref={finHilo} />
+          </div>
+        )}
+      </div>
+
+      {finalizada ? (
+        <p className="border-t px-4 py-3 text-sm text-muted-foreground">{t("padMock.mail.finalizada")}</p>
+      ) : (
+        <form
+          className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-t bg-card p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enviar();
+          }}
+          data-testid="mail-redactor"
+        >
+          <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
+            <span className="text-xs text-muted-foreground">{t("padMock.mail.de")}</span>
+            <span className="text-xs">{mail.remitente} &lt;{mail.casilla}&gt;</span>
+            <span className="text-xs text-muted-foreground">{t("padMock.mail.para")}</span>
+            <span className="text-xs" data-testid="mail-para">{para}</span>
+            <Label htmlFor="mail-asunto" className="text-xs font-normal text-muted-foreground">
+              {t("padMock.mail.asunto")}
+            </Label>
+            <Input
+              id="mail-asunto"
+              className="h-8"
+              value={asunto}
+              onChange={(e) => setAsunto(e.target.value)}
+              placeholder={t("padMock.mail.asuntoPlaceholder")}
+              data-testid="mail-asunto"
+            />
+          </div>
+
+          {plantillaHtml ? (
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <LayoutTemplate className="size-3.5" />
+                  {plantillaHtml.nombre}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setPlantillaHtmlId(null)} data-testid="mail-quitar-plantilla">
+                  <X />
+                  {t("padMock.mail.quitarPlantilla")}
+                </Button>
+              </div>
+              <VistaHtml html={htmlPlantilla} css={plantillaHtml.cuerpoCss} alto={220} testId="mail-plantilla-vista" />
+            </div>
+          ) : (
+            <Textarea
+              rows={5}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder={t("padMock.mail.cuerpoPlaceholder")}
+              aria-label={t("padMock.mail.cuerpo")}
+              data-testid="mail-cuerpo"
+            />
+          )}
+
+          {adjuntos.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {adjuntos.map((a) => (
+                <span key={a.nombre} className="flex items-center gap-1 rounded-md border px-2 py-1 text-xs">
+                  <FileText className="size-3.5 text-muted-foreground" />
+                  {a.nombre}
+                  <button
+                    type="button"
+                    aria-label={t("padMock.mail.quitarAdjunto", { nombre: a.nombre })}
+                    onClick={() => setAdjuntos((cur) => cur.filter((x) => x.nombre !== a.nombre))}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* La firma de la cuenta se agrega sola al final; acá solo se ve. */}
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">{t("padMock.mail.firma")}</span>
+            <VistaHtml html={mail.firma} css={CSS_FIRMA} alto={56} testId="mail-firma" />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Select value="" onValueChange={usarPlantilla}>
+                <SelectTrigger size="sm" className="w-56" aria-label={t("padMock.mail.plantilla")} data-testid="mail-plantilla">
+                  <SelectValue placeholder={t("padMock.mail.plantilla")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {deEmail.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button type="button" variant="outline" size="sm" onClick={() => archivo.current?.click()} data-testid="mail-adjuntar">
+                <Paperclip />
+                {t("padMock.mail.adjuntar")}
+              </Button>
+              <input
+                ref={archivo}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  const nuevos = Array.from(e.target.files ?? []).map((f) => ({
+                    nombre: f.name,
+                    tamano: formatoTamano(f.size),
+                    esImagen: f.type.startsWith("image/"),
+                  }));
+                  setAdjuntos((cur) => [...cur, ...nuevos.filter((n) => !cur.some((c) => c.nombre === n.nombre))]);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+            <Button type="submit" disabled={!puedeEnviar} data-testid="mail-enviar">
+              <Send />
+              {t("padMock.mail.enviar")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
