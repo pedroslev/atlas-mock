@@ -19,6 +19,7 @@ import { TIPOS_CUENTA, canalDeTipo, esTelefonia, type TipoCuenta } from "@/compo
 import { WorkflowCuenta } from "@/components/cuentas/workflow-cuenta";
 import { useT } from "@/lib/i18n";
 import { ParametrosCuenta } from "@/components/cuentas/parametros-cuenta";
+import { CasillaEmail } from "@/components/cuentas/casilla-email";
 import type { Cuenta, UsoDeLinea as TipoUso } from "@/lib/mock-data";
 
 // Cuerpo de alta y detalle de cuenta: datos generales y el workflow que la
@@ -47,7 +48,7 @@ export function CuentaForm({ cuenta }: { cuenta?: Cuenta }) {
   const tKeyTipo = TIPOS_CUENTA.find((x) => x.value === tipo)?.tKey;
 
   // El workflow decide qué pasa con cada interacción que ENTRA. Si la línea
-  // solo origina llamadas, no aplica y no se pide. Chat, videollamada y webcall
+  // solo origina llamadas, no aplica y no se pide. Chat, videollamada, webcall y email
   // siempre reciben: el cliente es quien inicia la interacción.
   const recibe = !telefonia || uso === "entrante" || uso === "ambas";
 
@@ -141,6 +142,14 @@ export function CuentaForm({ cuenta }: { cuenta?: Cuenta }) {
         {(tipo === "Chat" || tipo === "Videollamada") && (
           <div className="mt-4">
             <ParametrosCuenta tipo={tipo} />
+          </div>
+        )}
+
+        {/* Email: casilla del tenant (dirección, remitente, firma) y la
+            dirección de entrada a la que reenvía su casilla. */}
+        {tipo === "Email" && (
+          <div className="mt-4">
+            <CasillaEmail cuenta={cuenta} />
           </div>
         )}
 

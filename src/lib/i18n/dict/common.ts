@@ -30,6 +30,7 @@ export const common: NamespaceDict = {
     "nav.configuracion": "Configuración",
     "nav.documentacion": "Documentación",
     "nav.clavesApi": "Claves de acceso API",
+    "nav.dominiosEmail": "Dominios de email",
 
     "header.buscar": "Buscar",
     "header.idioma": "Idioma",
@@ -128,6 +129,7 @@ export const common: NamespaceDict = {
     "nav.configuracion": "Settings",
     "nav.documentacion": "Documentation",
     "nav.clavesApi": "API access keys",
+    "nav.dominiosEmail": "Email domains",
 
     "header.buscar": "Search",
     "header.idioma": "Language",

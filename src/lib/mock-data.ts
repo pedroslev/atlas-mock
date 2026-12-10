@@ -291,6 +291,15 @@ export type Cuenta = {
   // Solo webcall y videollamada: además del audio (o del video), cliente y
   // asesor se escriben por chat durante la llamada.
   chatEnLlamada?: boolean;
+  // Solo email (ADR-IDIGITALES-001 §Email). `identificador` es la casilla del
+  // tenant (ej. soporte@bancosur.com), que es también el remitente.
+  email?: {
+    dominioId: string; // dominio de envío del tenant (mock-dominios-email.ts)
+    remitente: string; // nombre visible del remitente
+    firma?: string; // texto que se agrega al final de cada respuesta
+    entrada?: string; // dirección de entrada; se genera al crear la cuenta
+    ultimoRecibido?: string; // último mail recibido por la dirección de entrada
+  };
   // Capacidad del asesor: cada uno tiene 100. Voz, webcall y videollamada ocupan los 100
   // (una a la vez) y no lo piden. En chat el tenant define el cupo y el máximo
   // de simultáneas, y el resto se deriva:
@@ -805,6 +814,14 @@ export const cuentas: Cuenta[] = [
     nombre: "Email Ventas",
     tipo: "Email",
     identificador: "ventas@bancosur.com",
+    workflowId: "wf-email-ventas",
+    email: {
+      dominioId: "dom-1",
+      remitente: "Ventas Banco Sur",
+      firma: "Equipo de Ventas · Banco Sur",
+      entrada: "c-7f3a9k2m@entrada.servicio-email.invalid",
+      ultimoRecibido: "2026-12-10T09:12:00-03:00",
+    },
     interactionValue: 20,
     provisioning: 1,
     provisioningLock: 20,

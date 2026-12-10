@@ -20,8 +20,8 @@ import { usuarioActual } from "@/lib/mock-claves-api";
 
 // Canal del workflow, con los nombres de la base (`sipcall` = telefonía).
 // Se elige al crear el workflow y no cambia: los nodos se adaptan a él.
-export type CanalWorkflow = "sipcall" | "chat" | "videocall" | "webcall";
-export const CANALES_WORKFLOW: CanalWorkflow[] = ["sipcall", "chat", "videocall", "webcall"];
+export type CanalWorkflow = "sipcall" | "chat" | "videocall" | "webcall" | "email";
+export const CANALES_WORKFLOW: CanalWorkflow[] = ["sipcall", "chat", "videocall", "webcall", "email"];
 
 // Historial: se guardan hasta 10 versiones publicadas; al entrar la 11ª se
 // descarta la más vieja.
@@ -398,6 +398,17 @@ const SEMILLA: WorkflowCatalogo[] = [
         revision: 0,
       },
     ],
+  },
+  {
+    // Mail entrante a la casilla de ventas: deriva a la campaña de ventas.
+    id: "wf-email-ventas",
+    nombre: "Email ventas",
+    descripcion: "Mails que llegan a ventas@bancosur.com.",
+    canal: "email",
+    creadoPor: "ag-5",
+    creadoEl: "2026-12-02T10:00:00-03:00",
+    versiones: versiones([[grafo([bienvenida("Recibimos tu mail, en breve te responde un asesor.")], "camp-6"), "ag-5", "2026-12-02T10:30:00-03:00"]]),
+    borradores: [],
   },
   {
     // Asignado a dos cuentas: publicar cambia lo que atienden las dos.

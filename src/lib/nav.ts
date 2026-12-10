@@ -13,6 +13,7 @@ import {
   Contact,
   Settings,
   KeyRound,
+  AtSign,
   BookOpen,
   Sparkles,
   Workflow,
@@ -94,6 +95,13 @@ export const configuracionItems: ConfigItem[] = [
     labelKey: "common.nav.clavesApi",
     icon: KeyRound,
     visible: () => puedeClaves("ver"),
+  },
+  {
+    // Dominios de envío de las cuentas de email: mismos permisos que Cuentas.
+    href: "/configuracion/dominios-email",
+    labelKey: "common.nav.dominiosEmail",
+    icon: AtSign,
+    visible: () => puedeModulo("Cuentas", "lectura"),
   },
   {
     href: "/configuracion/conectar-ia",
