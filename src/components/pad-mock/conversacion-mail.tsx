@@ -24,21 +24,19 @@ import type { AdjuntoChat, DatosMail, MensajeMail } from "@/lib/pad-mock/data";
 // - Saliente manual: el asesor eligió una campaña con la cuenta de email como
 //   saliente y escribe un mail nuevo; al enviarlo, queda como hilo.
 // Todo mail saliente sale desde la casilla de la cuenta, con su firma, y lleva
-// el código de la interacción en el asunto ([#A7K2]) (ADR-IDIGITALES-001).
+// en References la raíz del hilo (dialogue_ref, ADR-IDIGITALES-001).
 // MOCK: el envío agrega el mail al hilo local; los adjuntos solo guardan
 // nombre y tamaño. REAL: hermes-worker publica el mensaje saliente y lo envía
 // el Channel Gateway por SES.
 
-/** Asunto con el código de la interacción al final, una sola vez. */
-function conCodigo(asunto: string, codigo: string) {
-  const marca = `[#${codigo}]`;
-  return asunto.includes(marca) ? asunto : `${asunto.trim()} ${marca}`.trim();
+/** «Re: » + el asunto, sin repetir «Re:». */
+function conRe(asunto: string) {
+  return /^re:/i.test(asunto.trim()) ? asunto.trim() : `Re: ${asunto.trim()}`;
 }
 
-/** Asunto de la respuesta: «Re: » + el asunto original, sin repetir «Re:». */
-function asuntoRespuesta(hilo: MensajeMail[], codigo: string) {
-  const original = hilo[0]?.asunto ?? "";
-  return conCodigo(/^re:/i.test(original) ? original : `Re: ${original}`, codigo);
+/** Asunto de la respuesta: el del primer mail del hilo, con «Re:». */
+function asuntoRespuesta(hilo: MensajeMail[]) {
+  return conRe(hilo[0]?.asunto ?? "");
 }
 
 // Tipografía de la firma en la vista previa (el iframe no hereda la de la app).
@@ -133,7 +131,7 @@ export function ConversacionMail({
   const t = useT();
   const [hilo, setHilo] = useState<MensajeMail[]>(mail.hilo);
   const nuevo = hilo.length === 0;
-  const [asunto, setAsunto] = useState(() => (nuevo ? "" : asuntoRespuesta(mail.hilo, mail.codigo)));
+  const [asunto, setAsunto] = useState(() => (nuevo ? "" : asuntoRespuesta(mail.hilo)));
   const [texto, setTexto] = useState("");
   // Plantilla de email elegida: con cuerpo HTML se envía su HTML (vista previa
   // abajo) en lugar del texto; con texto plano, se vuelca en el cuerpo.
@@ -188,14 +186,14 @@ export function ConversacionMail({
         autor: "agente",
         de: `${mail.remitente} <${mail.casilla}>`,
         para,
-        asunto: conCodigo(asunto, mail.codigo),
+        asunto: asunto.trim(),
         // En el hilo del mock la plantilla HTML se ve por su nombre.
         texto: plantillaHtml ? `${t("padMock.mail.plantillaEnviada")}: ${plantillaHtml.nombre}` : texto,
         fecha,
         adjuntos: adjuntos.length ? adjuntos : undefined,
       },
     ]);
-    setAsunto((a) => (nuevo ? conCodigo(/^re:/i.test(a) ? a : `Re: ${a}`, mail.codigo) : a));
+    setAsunto((a) => (nuevo ? conRe(a) : a));
     setTexto("");
     setPlantillaHtmlId(null);
     setAdjuntos([]);

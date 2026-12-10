@@ -147,7 +147,6 @@ export function CenterColumn({
       casilla: mailSaliente.cuenta.identificador,
       remitente: mailSaliente.cuenta.nombre,
       firma: FIRMA_MAIL_EJEMPLO,
-      codigo: "B3M9",
       hilo: [],
     });
   const mail = datosMail !== undefined;

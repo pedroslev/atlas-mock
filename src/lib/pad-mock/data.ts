@@ -206,13 +206,11 @@ export type MensajeMail = {
 };
 
 // Lo propio de una interacción de email: la casilla de la cuenta, el
-// remitente y la firma (Olimpo → Cuentas), el código de la interacción que
-// va en el asunto de cada saliente y el hilo hasta que llega al asesor.
+// remitente y la firma (Olimpo → Cuentas) y el hilo hasta que llega al asesor.
 export type DatosMail = {
   casilla: string;
   remitente: string;
   firma: string;
-  codigo: string;
   hilo: MensajeMail[];
 };
 
@@ -396,7 +394,6 @@ export const entrantesMock: InteraccionEntrante[] = [
       casilla: "soporte@bancosur.com",
       remitente: "Soporte Banco Sur",
       firma: FIRMA_MAIL_EJEMPLO,
-      codigo: "A7K2",
       hilo: [
         {
           autor: "cliente",
@@ -413,7 +410,7 @@ export const entrantesMock: InteraccionEntrante[] = [
           automatica: true,
           de: "Soporte Banco Sur <soporte@bancosur.com>",
           para: "juan.garcia@empresa.com",
-          asunto: "Re: Consulta sobre mi factura de noviembre [#A7K2]",
+          asunto: "Re: Consulta sobre mi factura de noviembre",
           texto: "Hola Juan, recibimos tu mail y en breve te responde un asesor.",
           fecha: "10/12 09:12",
         },
@@ -421,7 +418,7 @@ export const entrantesMock: InteraccionEntrante[] = [
           autor: "cliente",
           de: "Juan García <juan.garcia@empresa.com>",
           para: "soporte@bancosur.com",
-          asunto: "Re: Consulta sobre mi factura de noviembre [#A7K2]",
+          asunto: "Re: Consulta sobre mi factura de noviembre",
           texto: "Les agrego mi número de cliente: 3345789.",
           fecha: "10/12 09:20",
         },
