@@ -180,7 +180,8 @@ export const contenido: ContenidoPagina = {
               "Qué reproduce — Audio. Texto a voz (TTS) todavía no está disponible. En cuentas de texto es siempre Texto.",
               "Audio — Se sube un archivo y se puede escuchar desde el macroestado.",
               "Se puede interrumpir marcando una tecla — Con el tilde, una tecla corta el audio y el flujo sigue al instante; la tecla la recibe el Capturar siguiente. Sin el tilde, el audio se escucha completo.",
-              "Tipo de mensaje — Solo en cuentas de texto: Texto, Botones, Lista de opciones, Carrusel o Imagen o archivo. Cada tipo muestra sus propios campos.",
+              "Tipo de mensaje — Solo en cuentas de texto: Texto, Plantilla, Botones, Lista de opciones, Carrusel o Imagen o archivo. Cada tipo muestra sus propios campos.",
+              "Responder email — En cuentas de email el macroestado responde el mail en el mismo hilo, desde la casilla de la cuenta: una respuesta escrita (asunto y texto) o una plantilla de email, con la firma de la cuenta. Se envía una sola vez por hilo y nunca a mails automáticos (fuera de oficina, rebotes, no-reply): en esos casos sigue por Siguiente sin enviar.",
               "Espera (s) — Con Botones, Lista de opciones o Carrusel: cuánto se espera la elección antes de salir por Sin respuesta.",
               "Mensaje — El texto que recibe el cliente. En Botones y Lista de opciones es el texto que acompaña a las opciones, y en Texto es el mensaje completo. En Carrusel es el mensaje que acompaña a las tarjetas."
             ]
@@ -196,6 +197,7 @@ export const contenido: ContenidoPagina = {
               "Botones — Los botones que se muestran debajo del mensaje. Cada uno tiene un título, que es lo que lee la persona, y su propia salida en el macroestado. Las opciones se numeran (1, 2, 3; en el carrusel, tarjeta.botón: 1.1, 1.2, 2.1) y la salida lleva ese número.",
               "Lista de opciones — Un menú de opciones. Se completa el texto del botón que abre la lista y, por cada opción, su título y, si se quiere, una descripción. Cada opción tiene su propia salida en el macroestado.",
               "Carrusel — Tarjetas que la persona recorre deslizando, con un mensaje que las acompaña. Cada tarjeta tiene una imagen, un texto opcional y los botones que se quiera, cada uno con su título. Cada botón tiene su propia salida en el macroestado, numerada tarjeta.botón.",
+              "Plantilla — Una de las plantillas activas de canal chat de Plantillas de mensajes: se envía su texto y sus archivos, con los datos del cliente ya completados.",
               "Imagen o archivo — Se elige si se envía una Imagen o un Archivo, se sube desde el macroestado y se puede sumar un texto que lo acompañe. Se usa, por ejemplo, para cerrar un camino de autogestión con una imagen de instrucciones o un documento con los pasos a seguir.",
               "Imágenes admitidas — JPG, JPEG y PNG.",
               "Archivos admitidos — PDF, DOC, DOCX, XLS, XLSX y TXT."
@@ -212,7 +214,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "Siguiente — El audio terminó o se interrumpió, o el mensaje se envió (Texto e Imagen o archivo).",
+              "Siguiente — El audio terminó o se interrumpió, o el mensaje se envió (Texto, Plantilla, Imagen o archivo y Responder email).",
               "Una salida por opción — Con Botones, Lista de opciones o Carrusel: el flujo sigue por la salida de lo que la persona eligió.",
               "Otra respuesta — Con Botones, Lista de opciones o Carrusel: la persona escribió en vez de elegir.",
               "Sin respuesta — Con Botones, Lista de opciones o Carrusel: pasó la espera sin que la persona eligiera ni escribiera.",

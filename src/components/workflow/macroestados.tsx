@@ -377,7 +377,8 @@ export type PlayData = Comun & {
   onSubirAudio: (archivo: File) => { archivo: string; nombre: string; url: string };
 };
 
-export type TipoMensaje = "texto" | "botones" | "lista" | "carrusel" | "adjunto";
+// "plantilla": una plantilla de mensajes de canal chat (su texto y sus archivos).
+export type TipoMensaje = "texto" | "botones" | "lista" | "carrusel" | "adjunto" | "plantilla";
 export type AdjuntoTipo = "image" | "document";
 // `id` lo genera el editor y no se muestra: identifica la salida de la opción y es lo
 // que el canal devuelve cuando la persona elige. `titulo` es lo que lee la persona.
@@ -390,7 +391,7 @@ export type TarjetaMensaje = {
   botones: OpcionMensaje[];
 };
 
-const TIPOS_MENSAJE: TipoMensaje[] = ["texto", "botones", "lista", "carrusel", "adjunto"];
+const TIPOS_MENSAJE: TipoMensaje[] = ["texto", "plantilla", "botones", "lista", "carrusel", "adjunto"];
 const TIPOS_ADJUNTO: AdjuntoTipo[] = ["image", "document"];
 const ACEPTA_ADJUNTO: Record<AdjuntoTipo, string> = {
   image: ".jpg,.jpeg,.png",
@@ -693,7 +694,9 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
         data.soloTexto
           ? tipoMensaje === "texto"
             ? data.texto
-            : t(`cuentas.flujo.play.tipo.${tipoMensaje}`)
+            : tipoMensaje === "plantilla"
+              ? plantillas.find((p) => p.id === data.plantillaId)?.nombre
+              : t(`cuentas.flujo.play.tipo.${tipoMensaje}`)
           : data.audioNombre
       }
       salidas={
@@ -764,6 +767,12 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
             </SelectContent>
           </Select>
         </Campo>
+      )}
+
+      {/* Plantilla: una de las plantillas activas de canal chat, con su texto
+          y sus archivos; las variables se resuelven al enviar. */}
+      {fuente === "texto" && tipoMensaje === "plantilla" && (
+        <SelectorPlantilla id={id} canal="chat" valor={data.plantillaId} onChange={(plantillaId) => data.onChange({ plantillaId })} />
       )}
 
       {/* Texto del mensaje: el propio mensaje (texto) o el cuerpo que acompaña
@@ -1023,6 +1032,41 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
   );
 }
 
+// Selector de plantilla de mensajes (catálogo de Plantillas de mensajes): solo
+// las activas del canal. Lo usan Enviar mensaje (chat) y Responder email.
+function SelectorPlantilla({
+  id,
+  canal,
+  valor,
+  onChange,
+}: {
+  id: string;
+  canal: "chat" | "email";
+  valor?: string;
+  onChange: (plantillaId: string) => void;
+}) {
+  const t = useT();
+  const opciones = plantillas.filter((p) => p.activa && p.canales.includes(canal));
+  return (
+    <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
+      {opciones.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.sinPlantillas")}</p>
+      ) : (
+        <Select value={valor ?? ""} onValueChange={onChange}>
+          <SelectTrigger id={`${id}-plantilla`} size="sm" className="w-full" data-testid={`play-${id}-plantilla`}>
+            <SelectValue placeholder={t("cuentas.flujo.play.elegirPlantilla")} />
+          </SelectTrigger>
+          <SelectContent>
+            {opciones.map((p) => (
+              <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </Campo>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // RESPONDER EMAIL — el PLAY del canal email. Responde en el mismo hilo, desde
 // la casilla de la cuenta (ADR-IDIGITALES-001 §Email): una respuesta
@@ -1038,9 +1082,7 @@ const VARIABLES_EMAIL = [...variablesEmail, ...variablesPlantilla.filter((v) => 
 function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
   const t = useT();
   const contenido = data.emailContenido ?? "escrito";
-  // Solo plantillas activas de email (catálogo de Plantillas de mensajes).
-  const deEmail = plantillas.filter((p) => p.activa && p.canales.includes("email"));
-  const plantilla = deEmail.find((p) => p.id === data.plantillaId);
+  const plantilla = plantillas.find((p) => p.id === data.plantillaId);
 
   return (
     <NodoMacroestado
@@ -1073,22 +1115,7 @@ function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
       </Campo>
 
       {contenido === "plantilla" ? (
-        <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.email.plantilla")}>
-          {deEmail.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.email.sinPlantillas")}</p>
-          ) : (
-            <Select value={data.plantillaId ?? ""} onValueChange={(v) => data.onChange({ plantillaId: v })}>
-              <SelectTrigger id={`${id}-plantilla`} size="sm" className="w-full" data-testid={`email-${id}-plantilla`}>
-                <SelectValue placeholder={t("cuentas.flujo.play.email.elegirPlantilla")} />
-              </SelectTrigger>
-              <SelectContent>
-                {deEmail.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </Campo>
+        <SelectorPlantilla id={id} canal="email" valor={data.plantillaId} onChange={(plantillaId) => data.onChange({ plantillaId })} />
       ) : (
         <>
           <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>

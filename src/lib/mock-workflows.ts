@@ -231,7 +231,9 @@ export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean, email = fals
         } else if (!String(d.texto ?? "").trim()) errores.push("texto");
       } else if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
         const tipo = (d.tipoMensaje as string | undefined) ?? "texto";
-        if (tipo !== "adjunto" && tipo !== "carrusel" && !String(d.texto ?? "").trim()) errores.push("texto");
+        if (tipo === "plantilla") {
+          if (!d.plantillaId) errores.push("plantilla");
+        } else if (tipo !== "adjunto" && tipo !== "carrusel" && !String(d.texto ?? "").trim()) errores.push("texto");
         const tarjetas = (d.tarjetas as { botones?: { titulo?: string }[] }[] | undefined) ?? [];
         if (
           (tipo === "botones" && sinTitulo(d.botones as { titulo?: string }[])) ||
