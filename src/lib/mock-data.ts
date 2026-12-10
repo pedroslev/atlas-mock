@@ -296,9 +296,10 @@ export type Cuenta = {
   email?: {
     dominioId: string; // dominio de envío del tenant (mock-dominios-email.ts)
     remitente: string; // nombre visible del remitente
-    firma?: string; // texto que se agrega al final de cada respuesta
+    firma?: string; // HTML saneado que se agrega al final de cada respuesta
     entrada?: string; // dirección de entrada; se genera al crear la cuenta
     ultimoRecibido?: string; // último mail recibido por la dirección de entrada
+    confirmacionReenvio?: string; // código que mandó Gmail para confirmar el reenvío
   };
   // Capacidad del asesor: cada uno tiene 100. Voz, webcall y videollamada ocupan los 100
   // (una a la vez) y no lo piden. En chat el tenant define el cupo y el máximo
@@ -818,9 +819,26 @@ export const cuentas: Cuenta[] = [
     email: {
       dominioId: "dom-1",
       remitente: "Ventas Banco Sur",
-      firma: "Equipo de Ventas · Banco Sur",
-      entrada: "c-7f3a9k2m@entrada.dominio-mitrol.invalid",
+      firma: '<p><strong>Equipo de Ventas</strong><br>Banco Sur · <a href="https://www.bancosur.com">bancosur.com</a></p>',
+      entrada: "c-7f3a9k2m@ar.entrada.dominio-mitrol.invalid",
       ultimoRecibido: "2026-12-10T09:12:00-03:00",
+    },
+    interactionValue: 20,
+    provisioning: 1,
+    provisioningLock: 20,
+  },
+  {
+    // Recién creada: Gmail mandó el código para confirmar el reenvío.
+    id: "acc-3b",
+    nombre: "Email Soporte",
+    tipo: "Email",
+    identificador: "soporte@bancosur.com",
+    workflowId: "wf-email-ventas",
+    email: {
+      dominioId: "dom-1",
+      remitente: "Soporte Banco Sur",
+      entrada: "c-2h8r4n6w@ar.entrada.dominio-mitrol.invalid",
+      confirmacionReenvio: "482913057",
     },
     interactionValue: 20,
     provisioning: 1,

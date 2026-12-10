@@ -494,7 +494,7 @@ const SEMILLA: WorkflowCatalogo[] = [
 // Store
 
 // La clave lleva versión: al cambiar la semilla, lo guardado con la anterior se descarta.
-const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v2", SEMILLA);
+const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v3", SEMILLA);
 
 /** Catálogo completo, reactivo (también a cambios en otra pestaña). */
 export function useWorkflows() {

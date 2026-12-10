@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -16,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BotonCopiar, useFormatoFecha } from "@/app/(backoffice)/configuracion/claves-api/componentes";
+import { FirmaEmail } from "./firma-email";
 import { useDominiosEmail } from "@/lib/mock-dominios-email";
 import type { Cuenta } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
@@ -106,17 +106,7 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
             />
             <p className="text-xs text-muted-foreground">{t("cuentas.email.remitenteDesc")}</p>
           </div>
-          <div className="flex flex-col gap-1.5 lg:col-span-2">
-            <Label htmlFor="email-firma">{t("cuentas.email.firma")}</Label>
-            <Textarea
-              id="email-firma"
-              rows={3}
-              defaultValue={cuenta?.email?.firma}
-              placeholder={t("cuentas.email.firmaPlaceholder")}
-              data-testid="email-firma"
-            />
-            <p className="text-xs text-muted-foreground">{t("cuentas.email.firmaDesc")}</p>
-          </div>
+          <FirmaEmail inicial={cuenta?.email?.firma} />
         </CardContent>
       </Card>
 
@@ -140,6 +130,18 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
                   {t("cuentas.email.entradaDesc", { casilla: cuenta.identificador })}
                 </p>
               </div>
+              {/* Gmail confirma el reenvío con un código que llega a la
+                  dirección de entrada: se muestra para pegarlo en Gmail. */}
+              {cuenta.email.confirmacionReenvio && (
+                <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="email-confirmacion-reenvio">
+                  <p className="text-sm">{t("cuentas.email.confirmacionReenvio")}</p>
+                  <div className="flex items-center gap-2">
+                    <code className="rounded-md bg-muted px-2 py-1 font-mono text-sm">{cuenta.email.confirmacionReenvio}</code>
+                    <BotonCopiar valor={cuenta.email.confirmacionReenvio} etiqueta={t("cuentas.email.copiarCodigo")} testId="email-confirmacion-copiar" soloIcono />
+                  </div>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">{t("cuentas.email.ayudaMicrosoft")}</p>
               {/* Estado de la recepción: se sabe que el reenvío funciona cuando
                   llega el primer mail a la dirección de entrada. */}
               {cuenta.email.ultimoRecibido ? (
