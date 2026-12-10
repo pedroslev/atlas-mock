@@ -49,6 +49,7 @@ import { useT } from "@/lib/i18n";
 import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
 import { CampoConVariables } from "@/components/workflow/campo-con-variables";
 import { plantillas } from "@/lib/mock-data";
+import { DialogoPlantillas } from "@/components/plantillas/dialogo-plantillas";
 import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 
 // Los macroestados del editor: la derivación a campaña, el primer set de la
@@ -1032,8 +1033,9 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
   );
 }
 
-// Selector de plantilla de mensajes (catálogo de Plantillas de mensajes): solo
-// las activas del canal. Lo usan Enviar mensaje (chat) y Responder email.
+// Selector de plantilla de mensajes (catálogo de Plantillas de mensajes): un
+// botón con la elegida que abre la lista con búsqueda y vista previa (solo las
+// activas del canal). Lo usan Enviar mensaje (chat) y Responder email.
 function SelectorPlantilla({
   id,
   canal,
@@ -1046,22 +1048,36 @@ function SelectorPlantilla({
   onChange: (plantillaId: string) => void;
 }) {
   const t = useT();
-  const opciones = plantillas.filter((p) => p.activa && p.canales.includes(canal));
+  const [abierto, setAbierto] = useState(false);
+  const elegida = plantillas.find((p) => p.id === valor);
+  const hay = plantillas.some((p) => p.activa && p.canales.includes(canal));
   return (
     <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
-      {opciones.length === 0 ? (
+      {!hay ? (
         <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.sinPlantillas")}</p>
       ) : (
-        <Select value={valor ?? ""} onValueChange={onChange}>
-          <SelectTrigger id={`${id}-plantilla`} size="sm" className="w-full" data-testid={`play-${id}-plantilla`}>
-            <SelectValue placeholder={t("cuentas.flujo.play.elegirPlantilla")} />
-          </SelectTrigger>
-          <SelectContent>
-            {opciones.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.nombre}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <>
+          <Button
+            id={`${id}-plantilla`}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 w-full justify-start truncate font-normal"
+            onClick={() => setAbierto(true)}
+            data-testid={`play-${id}-plantilla`}
+          >
+            {elegida ? elegida.nombre : <span className="text-muted-foreground">{t("cuentas.flujo.play.elegirPlantilla")}</span>}
+          </Button>
+          {abierto && (
+            <DialogoPlantillas
+              canal={canal}
+              open={abierto}
+              onOpenChange={setAbierto}
+              seleccionadaId={valor}
+              onElegir={(p) => onChange(p.id)}
+            />
+          )}
+        </>
       )}
     </Campo>
   );

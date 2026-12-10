@@ -7,15 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { plantillas } from "@/lib/mock-data";
-import { quitarArchivos, resolverVariables } from "@/lib/plantillas";
+import { plantillas, type Plantilla } from "@/lib/mock-data";
+import { DialogoPlantillas } from "@/components/plantillas/dialogo-plantillas";
+import { useVariablesHermes } from "@/components/pad-mock/variables-hermes";
+import { quitarArchivos, resolverVariables, variablesPendientes, marcadorFaltante } from "@/lib/plantillas";
 import { componerEmail } from "@/lib/componer-email";
 import { escaparHtml, sanearCss, sanearHtml } from "@/lib/sanear-email";
 import { useT } from "@/lib/i18n";
@@ -124,9 +119,12 @@ export function ConversacionMail({
   mail,
   para,
   datosCliente,
+  campania,
   finalizada = false,
 }: {
   mail: DatosMail;
+  /** Nombre de la campaña, para {{campania.nombre}}. */
+  campania?: string;
   /** Dirección del cliente a la que se responde o escribe. */
   para: string;
   datosCliente?: Record<string, string>;
@@ -148,22 +146,26 @@ export function ConversacionMail({
     finHilo.current?.scrollIntoView({ block: "end" });
   }, [hilo.length]);
 
-  const deEmail = plantillas.filter((p) => p.activa && p.canales.includes("email"));
-  const plantillaHtml = deEmail.find((p) => p.id === plantillaHtmlId);
-  const datos = { ...datosCliente, "asesor.nombre": "Marina" };
+  const [dialogoAbierto, setDialogoAbierto] = useState(false);
+  const plantillaHtml = plantillas.find((p) => p.id === plantillaHtmlId);
+  const datos = { ...datosCliente, "campania.nombre": campania ?? "", "asesor.nombre": "Marina" };
+  // «{{» en el asunto y en el mensaje: inserta el dato del cliente, o su
+  // marcador ([NOMBRE]) si falta, que bloquea Enviar hasta completarlo.
+  const varsAsunto = useVariablesHermes(datos, setAsunto);
+  const varsTexto = useVariablesHermes(datos, setTexto);
+  const sinDato = [...new Set([...variablesPendientes(asunto, datos), ...variablesPendientes(texto, datos)])];
 
   // Elegir plantilla: resuelve las variables con los datos del cliente; el
   // asunto de la plantilla solo se usa en un mail nuevo (la respuesta sigue
   // el hilo). Sus archivos quedan adjuntos.
-  const usarPlantilla = (id: string) => {
-    const p = deEmail.find((x) => x.id === id);
-    if (!p) return;
-    if (nuevo && p.asunto) setAsunto(resolverVariables(p.asunto, datos).texto);
+  const faltante = (clave: string) => marcadorFaltante(clave);
+  const usarPlantilla = (p: Plantilla) => {
+    if (nuevo && p.asunto) setAsunto(resolverVariables(p.asunto, datos, { faltante }).texto);
     if (p.bodyFormat === "html") setPlantillaHtmlId(p.id);
     else {
       setPlantillaHtmlId(null);
       // Las marcas [[archivo:…]] no van en el cuerpo: el archivo va adjunto.
-      setTexto(quitarArchivos(resolverVariables(p.contenido, datos).texto));
+      setTexto(quitarArchivos(resolverVariables(p.contenido, datos, { faltante }).texto));
     }
     setAdjuntos((cur) => [
       ...cur,
@@ -174,7 +176,8 @@ export function ConversacionMail({
   const htmlPlantilla = plantillaHtml
     ? quitarArchivos(resolverVariables(plantillaHtml.contenido, datos, { transformar: escaparHtml }).texto)
     : "";
-  const puedeEnviar = !finalizada && asunto.trim() !== "" && (texto.trim() !== "" || plantillaHtml !== undefined);
+  const puedeEnviar =
+    !finalizada && sinDato.length === 0 && asunto.trim() !== "" && (texto.trim() !== "" || plantillaHtml !== undefined);
 
   const enviar = () => {
     if (!puedeEnviar) return;
@@ -234,14 +237,23 @@ export function ConversacionMail({
             <Label htmlFor="mail-asunto" className="text-xs font-normal text-muted-foreground">
               {t("padMock.mail.asunto")}
             </Label>
-            <Input
-              id="mail-asunto"
-              className="h-8"
-              value={asunto}
-              onChange={(e) => setAsunto(e.target.value)}
-              placeholder={t("padMock.mail.asuntoPlaceholder")}
-              data-testid="mail-asunto"
-            />
+            <div className="relative">
+              <Input
+                id="mail-asunto"
+                className="h-8"
+                value={asunto}
+                onChange={(e) => {
+                  setAsunto(e.target.value);
+                  varsAsunto.evaluar(e.currentTarget);
+                }}
+                onKeyDown={varsAsunto.onKeyDown}
+                onSelect={(e) => varsAsunto.evaluar(e.currentTarget)}
+                onBlur={varsAsunto.cerrar}
+                placeholder={t("padMock.mail.asuntoPlaceholder")}
+                data-testid="mail-asunto"
+              />
+              {varsAsunto.lista}
+            </div>
           </div>
 
           {plantillaHtml ? (
@@ -259,14 +271,29 @@ export function ConversacionMail({
               <VistaHtml html={htmlPlantilla} css={plantillaHtml.cuerpoCss} alto={220} testId="mail-plantilla-vista" />
             </div>
           ) : (
-            <Textarea
-              rows={5}
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              placeholder={t("padMock.mail.cuerpoPlaceholder")}
-              aria-label={t("padMock.mail.cuerpo")}
-              data-testid="mail-cuerpo"
-            />
+            <div className="relative">
+              <Textarea
+                rows={5}
+                value={texto}
+                onChange={(e) => {
+                  setTexto(e.target.value);
+                  varsTexto.evaluar(e.currentTarget);
+                }}
+                onKeyDown={varsTexto.onKeyDown}
+                onSelect={(e) => varsTexto.evaluar(e.currentTarget)}
+                onBlur={varsTexto.cerrar}
+                placeholder={t("padMock.mail.cuerpoPlaceholder")}
+                aria-label={t("padMock.mail.cuerpo")}
+                data-testid="mail-cuerpo"
+              />
+              {varsTexto.lista}
+            </div>
+          )}
+
+          {sinDato.length > 0 && (
+            <p className="text-xs text-warning" data-testid="mail-sin-dato">
+              {t("padMock.mail.sinDato", { campos: sinDato.map((c) => marcadorFaltante(c)).join(", ") })}
+            </p>
           )}
 
           {adjuntos.length > 0 && (
@@ -295,18 +322,13 @@ export function ConversacionMail({
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Select value="" onValueChange={usarPlantilla}>
-                <SelectTrigger size="sm" className="w-56" aria-label={t("padMock.mail.plantilla")} data-testid="mail-plantilla">
-                  <SelectValue placeholder={t("padMock.mail.plantilla")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {deEmail.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Button type="button" variant="outline" size="sm" onClick={() => setDialogoAbierto(true)} data-testid="mail-plantilla">
+                <LayoutTemplate />
+                {t("padMock.mail.plantilla")}
+              </Button>
+              {dialogoAbierto && (
+                <DialogoPlantillas canal="email" datos={datos} open={dialogoAbierto} onOpenChange={setDialogoAbierto} onElegir={usarPlantilla} />
+              )}
               <Button type="button" variant="outline" size="sm" onClick={() => archivo.current?.click()} data-testid="mail-adjuntar">
                 <Paperclip />
                 {t("padMock.mail.adjuntar")}

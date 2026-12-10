@@ -389,6 +389,7 @@ export function CenterColumn({
               mail={datosMail}
               para={paraMail}
               datosCliente={entrante?.datosCliente}
+              campania={entrante?.campania}
               finalizada={finalizada}
             />
           ) : video && entrante && finalizada ? (
