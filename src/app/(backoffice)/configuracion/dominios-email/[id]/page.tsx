@@ -46,7 +46,12 @@ export default function DominioEmailPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={dominio.dominio}
-        description={<EstadoDominioBadge estado={dominio.estado} />}
+        description={
+          <span className="flex items-center gap-2">
+            <EstadoDominioBadge estado={dominio.estado} />
+            <span data-testid="dominio-proveedor-detalle">{t(`cuentas.dominios.proveedor.${dominio.proveedor}`)}</span>
+          </span>
+        }
         backHref="/configuracion/dominios-email"
         actions={
           puedeModulo("Cuentas", "escritura") && (
@@ -64,7 +69,9 @@ export default function DominioEmailPage() {
           <CardDescription>
             {dominio.estado === "verificado"
               ? t("cuentas.dominios.registros.descVerificado")
-              : t("cuentas.dominios.registros.descPendiente")}
+              : t("cuentas.dominios.registros.descPendiente", {
+                  proveedor: t(`cuentas.dominios.proveedor.${dominio.proveedor}`),
+                })}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

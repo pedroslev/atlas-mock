@@ -89,7 +89,7 @@ export const cuentas: NamespaceDict = {
 
     "col.linea": "Línea",
 
-    "nueva.titulo": "Nueva cuenta telefónica",
+    "nueva.titulo": "Nueva cuenta",
     "nueva.crear": "Crear cuenta",
 
     "detalle.subtitulo": "Cuenta telefónica",
@@ -191,6 +191,10 @@ export const cuentas: NamespaceDict = {
     "dominios.noExiste": "El dominio no existe.",
     "dominios.col.dominio": "Dominio",
     "dominios.col.estado": "Estado",
+    "dominios.col.proveedor": "Proveedor",
+    "dominios.proveedor.ses": "Amazon SES",
+    "dominios.proveedor.sendgrid": "SendGrid",
+    "dominios.proveedorDesc": "Las cuentas que envían con este dominio salen por este proveedor. No se cambia después de agregarlo.",
     "dominios.col.cuentas": "Cuentas",
     "dominios.col.verificado": "Verificado el",
     "dominios.estado.pendiente": "Pendiente",
@@ -198,7 +202,7 @@ export const cuentas: NamespaceDict = {
     "dominios.estado.error": "Con error",
     "dominios.verificar": "Verificar ahora",
     "dominios.registros.titulo": "Registros DNS",
-    "dominios.registros.descPendiente": "Publicá estos registros en el DNS de tu dominio. La verificación se reintenta sola; también podés verificar ahora.",
+    "dominios.registros.descPendiente": "Publicá en el DNS de tu dominio estos registros, que pide {proveedor}. La verificación se reintenta sola; también podés verificar ahora.",
     "dominios.registros.descVerificado": "El dominio está verificado. Si quitás alguno de estos registros, las cuentas dejan de enviar.",
     "dominios.registros.uso": "Para",
     "dominios.registros.tipo": "Tipo",
@@ -474,7 +478,7 @@ export const cuentas: NamespaceDict = {
 
     "col.linea": "Line",
 
-    "nueva.titulo": "New phone account",
+    "nueva.titulo": "New account",
     "nueva.crear": "Create account",
 
     "detalle.subtitulo": "Phone account",
@@ -575,6 +579,10 @@ export const cuentas: NamespaceDict = {
     "dominios.noExiste": "The domain doesn't exist.",
     "dominios.col.dominio": "Domain",
     "dominios.col.estado": "Status",
+    "dominios.col.proveedor": "Provider",
+    "dominios.proveedor.ses": "Amazon SES",
+    "dominios.proveedor.sendgrid": "SendGrid",
+    "dominios.proveedorDesc": "Accounts sending with this domain go out through this provider. It can't be changed after adding the domain.",
     "dominios.col.cuentas": "Accounts",
     "dominios.col.verificado": "Verified on",
     "dominios.estado.pendiente": "Pending",
@@ -582,7 +590,7 @@ export const cuentas: NamespaceDict = {
     "dominios.estado.error": "Error",
     "dominios.verificar": "Verify now",
     "dominios.registros.titulo": "DNS records",
-    "dominios.registros.descPendiente": "Publish these records in your domain's DNS. Verification retries on its own; you can also verify now.",
+    "dominios.registros.descPendiente": "Publish these records required by {proveedor} in your domain's DNS. Verification retries on its own; you can also verify now.",
     "dominios.registros.descVerificado": "The domain is verified. If you remove any of these records, accounts stop sending.",
     "dominios.registros.uso": "For",
     "dominios.registros.tipo": "Type",
@@ -892,7 +900,7 @@ export const cuentas: NamespaceDict = {
 
     "col.linea": "Linha",
 
-    "nueva.titulo": "Nova conta telefônica",
+    "nueva.titulo": "Nova conta",
     "nueva.crear": "Criar conta",
 
     "detalle.subtitulo": "Conta telefônica",
@@ -1217,7 +1225,7 @@ export const cuentas: NamespaceDict = {
 
     "col.linea": "Línia",
 
-    "nueva.titulo": "Compte telefònic nou",
+    "nueva.titulo": "Compte nou",
     "nueva.crear": "Crea el compte",
 
     "detalle.subtitulo": "Compte telefònic",
