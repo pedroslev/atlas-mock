@@ -819,7 +819,7 @@ export const cuentas: Cuenta[] = [
       dominioId: "dom-1",
       remitente: "Ventas Banco Sur",
       firma: "Equipo de Ventas · Banco Sur",
-      entrada: "c-7f3a9k2m@entrada.servicio-email.invalid",
+      entrada: "c-7f3a9k2m@entrada.dominio-mitrol.invalid",
       ultimoRecibido: "2026-12-10T09:12:00-03:00",
     },
     interactionValue: 20,

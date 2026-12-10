@@ -8,8 +8,8 @@ import { cuentas } from "@/lib/mock-data";
 // de email envía con un dominio del tenant, nunca con uno de Mitrol
 // (ADR-IDIGITALES-001 §Email): el tenant publica en su DNS los registros que
 // muestra esta pantalla y la cuenta no envía hasta que el dominio se verifica.
-// El modelo no depende del proveedor de email: los registros los entrega el
-// proveedor al dar de alta el dominio y acá solo se muestran y se verifican.
+// El proveedor es Amazon SES: cada dominio es una identidad de SES, que entrega
+// los registros al darlo de alta; acá solo se muestran y se verifican.
 
 export type EstadoDominio = "pendiente" | "verificado" | "error";
 
@@ -18,7 +18,7 @@ export type RegistroDns = {
   // Para qué sirve: firma (DKIM), autorización de envío (SPF), política
   // (DMARC) o dirección de rebotes (return-path).
   uso: "dkim" | "spf" | "dmarc" | "rebotes";
-  tipo: "CNAME" | "TXT";
+  tipo: "CNAME" | "TXT" | "MX";
   nombre: string;
   valor: string;
   // Resultado de la última verificación de este registro.
@@ -35,18 +35,22 @@ export type DominioEmail = {
   ultimaVerificacion?: string;
 };
 
-// Valores de ejemplo: el host real lo define el proveedor de email, todavía
-// pendiente. `.invalid` es el TLD reservado para ejemplos que no resuelven.
-const HOST_PROVEEDOR = "servicio-email.invalid";
-
-/** Registros que el proveedor pide publicar para un dominio nuevo. */
+/** Registros que SES pide publicar para un dominio nuevo (DKIM fácil, MAIL FROM propio y DMARC). */
 export function registrosPara(dominio: string, ok = false): RegistroDns[] {
+  // En SES los selectores DKIM son tokens que genera SES; acá van fijos de ejemplo.
+  const dkim = ["k7q2x", "m3p9z", "t5w1c"].map<RegistroDns>((token) => ({
+    uso: "dkim",
+    tipo: "CNAME",
+    nombre: `${token}._domainkey.${dominio}`,
+    valor: `${token}.dkim.amazonses.com`,
+    ok,
+  }));
   return [
-    { uso: "dkim", tipo: "CNAME", nombre: `atl1._domainkey.${dominio}`, valor: `atl1.dkim.${HOST_PROVEEDOR}`, ok },
-    { uso: "dkim", tipo: "CNAME", nombre: `atl2._domainkey.${dominio}`, valor: `atl2.dkim.${HOST_PROVEEDOR}`, ok },
-    { uso: "spf", tipo: "TXT", nombre: dominio, valor: `v=spf1 include:spf.${HOST_PROVEEDOR} ~all`, ok },
-    { uso: "dmarc", tipo: "TXT", nombre: `_dmarc.${dominio}`, valor: `v=DMARC1; p=none; rua=mailto:dmarc@${HOST_PROVEEDOR}`, ok },
-    { uso: "rebotes", tipo: "CNAME", nombre: `rebotes.${dominio}`, valor: `rebotes.${HOST_PROVEEDOR}`, ok },
+    ...dkim,
+    // MAIL FROM propio: los rebotes vuelven a un subdominio del tenant.
+    { uso: "rebotes", tipo: "MX", nombre: `rebotes.${dominio}`, valor: "10 feedback-smtp.us-east-1.amazonses.com", ok },
+    { uso: "spf", tipo: "TXT", nombre: `rebotes.${dominio}`, valor: "v=spf1 include:amazonses.com ~all", ok },
+    { uso: "dmarc", tipo: "TXT", nombre: `_dmarc.${dominio}`, valor: "v=DMARC1; p=none;", ok },
   ];
 }
 
