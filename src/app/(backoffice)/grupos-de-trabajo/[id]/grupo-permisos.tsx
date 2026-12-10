@@ -18,6 +18,8 @@ import {
 } from "@/lib/mock-data";
 
 const ACCIONES: PermisoAccion[] = ["lectura", "escritura", "eliminacion"];
+// Clave del permiso de Dominios de email (olimpo-api: "Dominios de email.<acción>").
+const MODULO_DOMINIOS = "Dominios de email";
 
 // Los módulos llegan de mock-data en español (ese archivo no se traduce): acá
 // se mapean a claves de traducción. Los nombres coinciden con secciones del
@@ -26,7 +28,6 @@ const MODULO_KEYS: Record<string, string> = {
   "Proyectos": "common.nav.proyectos",
   "Campañas": "common.nav.campanias",
   "Cuentas": "common.nav.cuentas",
-  "Dominios de email": "common.nav.dominiosEmail",
   "Flujos": "common.nav.workflows",
   "Clasificaciones": "common.nav.clasificaciones",
   "Marcas": "common.nav.marcas",
@@ -177,6 +178,40 @@ export function GrupoPermisos({
           permisos={permisosClavesApi}
           onChange={setPermisosClavesApi}
         />
+
+        {/* Dominios de email (Configuración): apartado propio, como las claves.
+            Guarda las mismas acciones que un módulo (Dominios de email.lectura,
+            .escritura, .eliminacion) con la regla de la matriz: sin Ver no hay otro. */}
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{t("common.nav.dominiosEmail")}</h3>
+          <p className="text-sm text-muted-foreground">{t("grupos.permisos.dominiosDescripcion")}</p>
+          <div className="overflow-hidden rounded-xl ring-1 ring-foreground/10">
+            <div className="grid grid-cols-[1fr_repeat(3,110px)] items-center gap-x-2 border-b bg-muted/50 px-3 py-2 text-sm font-medium">
+              <span>{t("grupos.permisos.configuracionEncabezado")}</span>
+              {ACCIONES.map((accion) => (
+                <span key={accion} className="text-center">
+                  {t(`grupos.permisos.dominios.${accion}`)}
+                </span>
+              ))}
+            </div>
+            <div className="grid grid-cols-[1fr_repeat(3,110px)] items-center gap-x-2 px-3 py-2 text-sm">
+              <span className="font-medium">{t("common.nav.dominiosEmail")}</span>
+              {ACCIONES.map((accion) => (
+                <span key={accion} className="flex justify-center">
+                  <Checkbox
+                    checked={tieneAccion(MODULO_DOMINIOS, accion)}
+                    onCheckedChange={() => toggle(MODULO_DOMINIOS, accion)}
+                    aria-label={t("grupos.permisos.aria", {
+                      accion: t(`grupos.permisos.dominios.${accion}`),
+                      modulo: t("common.nav.dominiosEmail"),
+                    })}
+                    data-testid={`permiso-dominios-email-${accion}`}
+                  />
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
 
         <PermisoUnico
           titulo={t("grupos.permisos.seccionIa")}

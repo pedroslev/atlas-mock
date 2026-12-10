@@ -70,6 +70,11 @@ export const grupos: NamespaceDict = {
     "permisos.clavesApi.crear": "Crear",
     "permisos.clavesApi.editar": "Editar",
     "permisos.clavesApi.revocar": "Revocar",
+    "permisos.dominiosDescripcion": "Define qué puede hacer este grupo con los dominios con los que envían las cuentas de email. Sin «Ver» no hay ningún otro, y el grupo no ve la opción en el menú.",
+    "permisos.configuracionEncabezado": "Email",
+    "permisos.dominios.lectura": "Ver",
+    "permisos.dominios.escritura": "Agregar",
+    "permisos.dominios.eliminacion": "Eliminar",
 
     "miembros.titulo": "Usuarios del grupo",
     "miembros.conteo": "{n} usuario(s).",
@@ -271,6 +276,11 @@ export const grupos: NamespaceDict = {
     "permisos.clavesApi.crear": "Create",
     "permisos.clavesApi.editar": "Edit",
     "permisos.clavesApi.revocar": "Revoke",
+    "permisos.dominiosDescripcion": "Defines what this group can do with the domains email accounts send from. Without “View” none of the others apply, and the group doesn't see the option in the menu.",
+    "permisos.configuracionEncabezado": "Email",
+    "permisos.dominios.lectura": "View",
+    "permisos.dominios.escritura": "Add",
+    "permisos.dominios.eliminacion": "Delete",
 
     "miembros.titulo": "Group users",
     "miembros.conteo": "{n} user(s).",
