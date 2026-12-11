@@ -149,7 +149,7 @@ export function ConsultaAvanzada({
             <span className="text-muted-foreground">
               {validar
                 ? t("filtro.cumplenHoy", { n: resultados, total: clientes.length })
-                : t("clientes.consulta.resultados", { n: resultados })}
+                : t(resultados === 1 ? "clientes.consulta.resultados.uno" : "clientes.consulta.resultados", { n: resultados })}
             </span>
           ) : (
             <span className="text-muted-foreground">
