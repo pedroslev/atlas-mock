@@ -90,7 +90,7 @@ export function PadMockShell() {
   // Los chats internos no dejan historial.
   const [historial, setHistorial] = useState<HistorialAgenteEntrada[]>(historialAgenteMock);
 
-  // Estado del agente (Disponible/No disponible/Ausente/Aux) — vive ACÁ
+  // Estado del agente (Disponible/No disponible/Ausente/Aux; Ausente solo lo pone el sistema) — vive ACÁ
   // porque tanto el selector del menú (LeftNav) como la franja de estado de
   // InicioPanel tienen que leerlo y poder cambiarlo, no solo mostrarlo.
   // estadoAgenteDesde ancla el cronómetro que se ve en los dos lugares — se
