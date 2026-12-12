@@ -8,16 +8,18 @@
 // REAL: el estado cambia con los eventos de la interacción. En curso pide el permiso Monitorear;
 // terminada, Revisar historial y grabaciones. La transcripción en vivo de voz hoy no existe en Atlas.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import {
-  ChevronDown, ExternalLink, FastForward, Headphones, Loader2, Mic, Pause, PhoneForwarded, Play, Rewind, Search, SlidersHorizontal, UserPlus, Volume2, VolumeX,
+  ChevronDown, ExternalLink, FastForward, GripHorizontal, Loader2, Maximize2, Mic, Pause, Phone, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
+import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmarAccion } from "@/components/reporteria/acciones-agente";
 import { PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { Conversacion } from "@/components/reporteria/conversacion";
-import { VisorVideo } from "@/components/reporteria/visor-video";
-import { NoEsta } from "@/components/reporteria/tablero-vista";
+import { ControlesVisor, Imagen, useVisor, VisorVideo, type Nombres, type Visor } from "@/components/reporteria/visor-video";
+import { NoEsta } from "@/components/reporteria/no-esta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -53,32 +55,58 @@ export function InteraccionPagina({ id }: { id: string }) {
   const i = getInteraccion(id);
   if (!montado) return null;
   if (!i) return <NoEsta texto={t("reporteria.int.noEsta")} />;
-  return <Contenido key={id} i={i} />;
+  return <Contenido key={id} i={i} modo="pagina" />;
 }
 
-/**
- * En una ventana, sobre el tablero. No se cierra con un clic afuera: cerrarla corta la escucha, el
- * susurro o la intervención.
- */
-export function InteraccionDialog({ abierta, onClose }: { abierta: { id: string; accion?: string } | null; onClose: () => void }) {
+// --- Interacción abierta ------------------------------------------------------
+// Vive en el layout de Olimpo, no en el tablero: así sigue en una ventanita mientras la persona
+// navega (mismo comportamiento que la ventanita del video de Hermes).
+
+type Apertura = { id: string; accion?: string; ventanita?: boolean; seg?: number; pos?: number; andando?: boolean; fijada?: string | null };
+const AbrirContext = createContext<(a: Apertura) => void>(() => {});
+export const useAbrirInteraccion = () => useContext(AbrirContext);
+
+export function InteraccionProvider({ children }: { children: ReactNode }) {
+  const [abierta, setAbierta] = useState<(Apertura & { n: number }) | null>(null);
+  const [ventanita, setVentanita] = useState(false);
+  const abrir = useCallback((a: Apertura) => {
+    // Hay una sola a la vez: abrir otra reemplaza a la que estaba. La misma vuelve, salvo que se pida participar.
+    setAbierta((x) => (x && x.id === a.id && !(a.accion && PARTICIPA.includes(a.accion)) ? x : { ...a, n: (x?.n ?? 0) + 1 }));
+    setVentanita(!!a.ventanita);
+  }, []);
   const i = abierta && getInteraccion(abierta.id);
   return (
-    <Dialog open={!!i} onOpenChange={(v) => !v && onClose()}>
+    <AbrirContext.Provider value={abrir}>
+      {children}
       {i && (
-        <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[min(90rem,calc(100%-2rem))]" onInteractOutside={(e) => e.preventDefault()} data-testid="ventana-interaccion">
-          <Contenido key={i.id} i={i} accion={abierta?.accion} enVentana />
-        </DialogContent>
+        <Contenido
+          key={abierta.n} i={i} modo={ventanita ? "ventanita" : "ventana"} inicial={abierta}
+          onVentanita={() => setVentanita(true)} onVolver={() => setVentanita(false)} onCerrar={() => setAbierta(null)}
+        />
       )}
-    </Dialog>
+    </AbrirContext.Provider>
   );
 }
 
-function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; enVentana?: boolean }) {
+function Contenido({
+  i, modo, inicial, onVentanita, onVolver, onCerrar,
+}: {
+  i: Interaccion;
+  modo: "pagina" | "ventana" | "ventanita";
+  inicial?: Apertura;
+  onVentanita?: () => void;
+  onVolver?: () => void;
+  onCerrar?: () => void;
+}) {
   const t = useT();
+  const router = useRouter();
+  const abrir = useAbrirInteraccion();
+  const enVentana = modo !== "pagina";
+  const accion = inicial?.accion;
   const { avisar, nodo } = useAviso();
   const agente = nombreAgente(i.agenteId);
   const enCursoAlAbrir = i.fase === "curso";
-  const seg = useSegundos(enCursoAlAbrir);
+  const seg = useSegundos(enCursoAlAbrir) + (inicial?.seg ?? 0);
 
   // Guion del mock: en curso hasta la última frase, unos segundos procesando y después terminada.
   const fin = enCursoAlAbrir ? (i.frases.at(-1)?.seg ?? 0) + 4 : i.duracion;
@@ -93,7 +121,27 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
   const fuentes = fuentesDe(i);
   const [propios, setPropios] = useState<Mensaje[]>([]);
   const mensajes = [...(i.chat ?? []).filter((m) => fase !== "curso" || m.seg <= ahora), ...propios].sort((a, b) => a.seg - b.seg);
-  const rep = useReproductor(fase === "terminada" && conAudio, duracion);
+  const rep = useReproductor(fase === "terminada" && conAudio, duracion, inicial);
+  const momento = fase === "curso" ? ahora : rep.pos;
+  const visor = useVisor(fuentes, momento, inicial?.fijada);
+  const nombres = { cliente: i.cliente, agente };
+  const [vol, setVol] = useState<Vol>({ cliente: 100, agente: 100 });
+  const [mudo, setMudo] = useState(false);
+  const [solapa, setSolapa] = useState(conAudio ? "texto" : "datos");
+  const seccion = useRef<HTMLElement>(null);
+  const suena = fase === "curso" ? !mudo : rep.andando;
+  const habla = frases.reduce<Frase | undefined>((a, f) => (f.seg <= momento ? f : a), undefined)?.quien;
+
+  // Desde la página propia, la ventanita sigue en Olimpo, en el mismo punto.
+  function irAVentanita() {
+    if (onVentanita) return onVentanita();
+    abrir({ id: i.id, accion: participacion ?? undefined, ventanita: true, seg, pos: rep.pos, andando: rep.andando, fijada: visor.fijada });
+    router.push("/reporteria");
+  }
+  function pantallaCompleta() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else seccion.current?.requestFullscreen().catch(() => {});
+  }
   const [marcas, setMarcas] = useState(i.marcas);
   const [nota, setNota] = useState("");
   const [participacion, setParticipacion] = useState<string | null>(accion && PARTICIPA.includes(accion) ? accion : null);
@@ -108,7 +156,21 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
   const textoChat = () => mensajes.map((m) => `[${reloj(m.seg)}] ${m.quien === "cliente" ? i.cliente : m.quien === "agente" ? agente : m.quien}: ${m.texto}${m.archivo ? ` [${m.archivo.nombre}]` : ""}`).join("\r\n");
   const texto = () => frases.map((f) => `[${reloj(f.seg)}] ${f.quien === "agente" ? agente : i.cliente}: ${f.texto}`).join("\r\n");
 
-  return (
+  if (modo === "ventanita") {
+    return (
+      <>
+        <Ventanita
+          i={i} fase={fase} visor={visor} nombres={nombres} duracion={duracion} rep={rep} suena={suena}
+          ultimo={mensajes.at(-1)?.texto} participacion={fase === "curso" ? participacion : null}
+          onVolver={() => onVolver?.()} onCerrar={() => onCerrar?.()}
+        />
+        {nodo}
+      </>
+    );
+  }
+
+  const controles = <ControlesVisor visor={visor} onVentanita={irAVentanita} pantallaCompleta={pantallaCompleta} />;
+  const cuerpo = (
     <div className="flex flex-col gap-4">
       <Encabezado
         enVentana={enVentana}
@@ -126,6 +188,7 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
           {enVentana && (
             <Button variant="ghost" asChild><a href={`/reporteria/interacciones/${i.id}`} target="_blank" rel="noreferrer"><ExternalLink />{t("reporteria.int.otraPestania")}</a></Button>
           )}
+          {!conAudio && <Button variant="ghost" size="icon" aria-label={t("reporteria.ventanita.ir")} title={t("reporteria.ventanita.ir")} onClick={irAVentanita}><PictureInPicture2 /></Button>}
           {fase === "curso" ? (
             <>
               <Button variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => setParticipacion(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
@@ -153,7 +216,7 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
 
       <div className={cn("grid gap-4", conAudio ? "lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
         {conAudio ? (
-          <section className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <section ref={seccion} className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10", fuentes.length > 0 && "self-start", "fullscreen:justify-center fullscreen:overflow-y-auto fullscreen:rounded-none")}>
             {fase === "procesando" ? (
               <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-muted p-6 text-center" role="status">
                 <Loader2 className="size-6 text-muted-foreground motion-safe:animate-spin" />
@@ -161,16 +224,20 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
                 <p className="text-sm text-muted-foreground">{t("reporteria.int.procesandoAyuda")}</p>
               </div>
             ) : fuentes.length > 0 ? (
-              <VisorVideo fuentes={fuentes} seg={fase === "curso" ? ahora : rep.pos} nombres={{ cliente: i.cliente, agente }} />
+              <VisorVideo visor={visor} nombres={nombres} />
             ) : (
-              <div className="flex flex-col items-center justify-center gap-1 rounded-lg bg-muted px-4 py-14 text-center">
-                <Headphones className="size-8 text-muted-foreground" />
-                <p className="font-medium">{t("reporteria.visor.soloAudio")}</p>
-                <p className="text-sm text-muted-foreground">{t("reporteria.visor.soloAudioAyuda")}</p>
+              <SoloAudio curso={fase === "curso"} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
+            )}
+            {fase === "curso" && (
+              <div className="flex items-center gap-2">
+                <PuntoEnVivo />
+                <span className="flex-1 text-sm text-muted-foreground">{t(fuentes.length > 0 ? "reporteria.int.enVivoVideo" : "reporteria.int.enVivo")}</span>
+                {controles}
+                <Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>{mudo ? <VolumeX /> : <Volume2 />}</Button>
+                <Volumen vol={vol} onChange={setVol} nombres={nombres} />
               </div>
             )}
-            {fase === "curso" && <EnVivo conVideo={fuentes.length > 0} nombres={{ cliente: i.cliente, agente }} />}
-            {fase === "terminada" && <Reproductor i={i} agente={agente} duracion={duracion} rep={rep} marcas={marcas} />}
+            {fase === "terminada" && <Reproductor i={i} agente={agente} duracion={duracion} rep={rep} marcas={marcas} controles={controles} vol={vol} setVol={setVol} />}
           </section>
         ) : (
           <section aria-label={t("reporteria.int.conversacion")} className="flex h-[min(38rem,68dvh)] min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10">
@@ -182,7 +249,7 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
           </section>
         )}
 
-        <Tabs defaultValue={conAudio ? "texto" : "datos"} className="h-[min(38rem,68dvh)] min-w-0 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <Tabs value={solapa} onValueChange={setSolapa} className="h-[min(38rem,68dvh)] min-w-0 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
           <TabsList className="w-full">
             {conAudio && <TabsTrigger value="texto">{t("reporteria.int.transcripcion")}</TabsTrigger>}
             {conAudio && i.chat && <TabsTrigger value="chat">{t("reporteria.panel.chat")} ({mensajes.length})</TabsTrigger>}
@@ -250,6 +317,93 @@ function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; 
       {nodo}
     </div>
   );
+  if (modo === "pagina") return cuerpo;
+  return (
+    // No se cierra con un clic afuera: cerrarla corta la escucha, el susurro o la intervención.
+    <Dialog open onOpenChange={(v) => !v && onCerrar?.()}>
+      <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[min(90rem,calc(100%-2rem))]" onInteractOutside={(e) => e.preventDefault()} data-testid="ventana-interaccion">
+        {cuerpo}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Sin video: el mismo indicador de llamada en curso que usa Hermes, con quién habla. */
+function SoloAudio({ curso, tiempo, suena, habla, nombres, momento }: { curso: boolean; tiempo: string; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
+  const t = useT();
+  return (
+    <div className="flex min-h-64 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-muted/50 text-center" data-testid="solo-audio">
+      <IconoEnCurso icono={Phone} activo={suena} finalizada={!curso && !suena} />
+      <p className="text-sm">{t(curso ? "reporteria.audio.curso" : "reporteria.audio.finalizada")}</p>
+      <span className="font-mono text-2xl font-bold tabular-nums">{tiempo}</span>
+      <Vumetro activo={suena} />
+      <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm">
+        {(["cliente", "agente"] as const).map((q) => (
+          <span key={q} className="inline-flex items-center gap-2"><IndicadorHabla nivel={habla === q ? 0.5 + 0.4 * Math.abs(Math.sin(momento * 3)) : 0} />{nombres[q]}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * La interacción mientras la persona hace otra cosa en Olimpo. Tocarla vuelve a abrirla.
+ * REAL: fuera de Olimpo la cubre el Picture in Picture del navegador, como en Hermes.
+ */
+function Ventanita({
+  i, fase, visor, nombres, duracion, rep, suena, ultimo, participacion, onVolver, onCerrar,
+}: {
+  i: Interaccion; fase: FaseInteraccion; visor: Visor; nombres: Nombres; duracion: number; rep: Rep; suena: boolean; ultimo?: string; participacion: string | null; onVolver: () => void; onCerrar: () => void;
+}) {
+  const t = useT();
+  const [pos, setPos] = useState({ right: 24, bottom: 24 });
+  const caja = useRef<HTMLDivElement>(null);
+  const arrastre = useRef<{ x: number; y: number; right: number; bottom: number } | null>(null);
+  const conVideo = fase !== "procesando" && visor.principal;
+  return (
+    <div ref={caja} role="dialog" aria-label={t("reporteria.ventanita.titulo")} style={pos} data-testid="ventanita" className="fixed z-40 w-72 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl">
+      <div
+        className="flex cursor-grab touch-none items-center select-none gap-1.5 px-2 py-1 text-xs active:cursor-grabbing"
+        onPointerDown={(e) => {
+          if ((e.target as Element).closest("button")) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          arrastre.current = { x: e.clientX, y: e.clientY, ...pos };
+        }}
+        onPointerMove={(e) => {
+          const a = arrastre.current;
+          const c = caja.current;
+          if (!a || !c) return;
+          // Nunca se sale de la pantalla.
+          setPos({
+            right: Math.min(window.innerWidth - c.offsetWidth, Math.max(0, a.right - (e.clientX - a.x))),
+            bottom: Math.min(window.innerHeight - c.offsetHeight, Math.max(0, a.bottom - (e.clientY - a.y))),
+          });
+        }}
+        onPointerUp={() => (arrastre.current = null)}
+        onPointerCancel={() => (arrastre.current = null)}
+      >
+        <GripHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="flex-1 truncate font-medium">{i.cliente}</span>
+        <Button variant="ghost" size="icon-xs" aria-label={t("reporteria.ventanita.cerrar")} title={t("reporteria.ventanita.cerrar")} onClick={onCerrar}><X /></Button>
+      </div>
+      <button type="button" onClick={onVolver} aria-label={t("reporteria.ventanita.volver")} data-testid="ventanita-volver" className={cn("group relative block w-full overflow-hidden text-left", conVideo ? "aspect-video" : "h-28 bg-muted/50")}>
+        {conVideo && visor.principal ? (
+          <Imagen fuente={visor.principal} nombres={nombres} chica />
+        ) : i.canal === "chat" ? (
+          <span className="line-clamp-3 px-3 pt-3 text-sm">{ultimo}</span>
+        ) : (
+          <span className="flex h-20 items-center justify-center">{fase === "procesando" ? <Loader2 className="size-6 text-muted-foreground motion-safe:animate-spin" /> : <Vumetro activo={suena} />}</span>
+        )}
+        <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1.5 text-xs font-medium text-white group-hover:bg-black/75"><Maximize2 className="size-3.5" />{t("reporteria.ventanita.volver")}</span>
+      </button>
+      {participacion && <p className="bg-warning-tint px-3 py-1 text-xs font-medium">{t(`reporteria.ventanita.${participacion}`)}</p>}
+      <div className="flex items-center gap-2 px-2 py-1 text-xs">
+        {fase === "terminada" && i.canal !== "chat" && <Button variant="ghost" size="icon-xs" aria-label={t(rep.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={rep.alternar}>{rep.andando ? <Pause /> : <Play />}</Button>}
+        <span className="flex-1 text-muted-foreground tabular-nums">{fase === "terminada" && i.canal !== "chat" ? `${reloj(rep.pos)} / ${reloj(duracion)}` : reloj(duracion)}</span>
+        <FaseBadge fase={fase} />
+      </div>
+    </div>
+  );
 }
 
 function Encabezado({ enVentana, title, description, actions }: { enVentana?: boolean; title: string; description: ReactNode; actions: ReactNode }) {
@@ -262,22 +416,6 @@ function Encabezado({ enVentana, title, description, actions }: { enVentana?: bo
       </div>
       <div className="flex flex-wrap gap-2">{actions}</div>
     </DialogHeader>
-  );
-}
-
-function EnVivo({ conVideo, nombres }: { conVideo: boolean; nombres: { cliente: string; agente: string } }) {
-  const t = useT();
-  const [mudo, setMudo] = useState(false);
-  const [vol, setVol] = useState({ cliente: 100, agente: 100 });
-  return (
-    <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2">
-      <PuntoEnVivo />
-      <span className="flex-1 text-sm">{t(conVideo ? "reporteria.int.enVivoVideo" : "reporteria.int.enVivo")}</span>
-      <Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>
-        {mudo ? <VolumeX /> : <Volume2 />}
-      </Button>
-      <Volumen vol={vol} onChange={setVol} nombres={nombres} />
-    </div>
   );
 }
 
@@ -303,9 +441,9 @@ function Volumen({ vol, onChange, nombres }: { vol: Vol; onChange: (v: Vol) => v
 
 // --- Reproductor ------------------------------------------------------------
 
-function useReproductor(activo: boolean, duracion: number) {
-  const [pos, setPos] = useState(0);
-  const [andando, setAndando] = useState(false);
+function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: number; andando?: boolean }) {
+  const [pos, setPos] = useState(inicial?.pos ?? 0);
+  const [andando, setAndando] = useState(inicial?.andando ?? false);
   const [velocidad, setVelocidad] = useState("1");
   useEffect(() => {
     if (!activo || !andando) return;
@@ -327,10 +465,9 @@ function useReproductor(activo: boolean, duracion: number) {
 }
 type Rep = ReturnType<typeof useReproductor>;
 
-function Reproductor({ i, agente, duracion, rep, marcas }: { i: Interaccion; agente: string; duracion: number; rep: Rep; marcas: { seg: number; texto: string }[] }) {
+function Reproductor({ i, agente, duracion, rep, marcas, controles, vol, setVol }: { i: Interaccion; agente: string; duracion: number; rep: Rep; marcas: { seg: number; texto: string }[]; controles: ReactNode; vol: Vol; setVol: (v: Vol) => void }) {
   const t = useT();
   const [sobre, setSobre] = useState<number | null>(null);
-  const [vol, setVol] = useState<Vol>({ cliente: 100, agente: 100 });
   const pct = (s: number) => `${(s / duracion) * 100}%`;
   return (
     <>
@@ -354,6 +491,7 @@ function Reproductor({ i, agente, duracion, rep, marcas }: { i: Interaccion; age
           <Button size="icon" aria-label={t(rep.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={rep.alternar} data-testid="reproducir">{rep.andando ? <Pause /> : <Play />}</Button>
           <Button variant="ghost" size="icon" aria-label={t("reporteria.int.adelante")} onClick={() => rep.ir(rep.pos + 10)}><FastForward /></Button>
           <span className="ml-2 flex-1 text-sm text-muted-foreground tabular-nums">{reloj(rep.pos)} / {reloj(duracion)}</span>
+          {controles}
           <Volumen vol={vol} onChange={setVol} nombres={{ cliente: i.cliente, agente }} />
           <Select value={rep.velocidad} onValueChange={rep.setVelocidad}>
             <SelectTrigger size="sm" aria-label={t("reporteria.int.velocidad")}><SelectValue /></SelectTrigger>

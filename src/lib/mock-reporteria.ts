@@ -275,7 +275,7 @@ export type FilaAgente = {
 /** Agentes en vivo. Cada uno pasa por una secuencia de estados; `seg` son los segundos desde que se abrió. */
 export function agentesEnVivo(seg: number, f: Filtros): FilaAgente[] {
   const ids = ["ag-1", "ag-2", "ag-3", "ag-6", "ag-7", "ag-8", "ag-9", "ag-5", "ag-10"];
-  const enCurso: Record<string, string> = { "ag-2": "int-1001", "ag-3": "int-1002", "ag-6": "int-1003" };
+  const enCurso: Record<string, string> = { "ag-2": "int-1001", "ag-3": "int-1002", "ag-6": "int-1003", "ag-7": "int-1004" };
   return ids
     .map((id, i) => {
       const a = agentes.find((x) => x.id === id)!;

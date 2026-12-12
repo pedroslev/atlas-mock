@@ -5,13 +5,11 @@
 //
 // Sigue lo definido para el reproductor y el Supervisor Web (WMP-127): un video principal y los
 // demás al costado, fijar, acercar y ocultar los secundarios.
-// MOCK: las imágenes son dibujos y la ventana flotante es un recuadro de la página.
-// REAL: cada fuente es un video propio y todas se mueven con un solo reloj. La ventana flotante es
-// la del navegador (Picture in Picture).
+// MOCK: las imágenes son dibujos.
+// REAL: cada fuente es un video propio y todas se mueven con un solo reloj.
 
 import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Columns2, Maximize, Minus, PictureInPicture2, Pin, Plus, Square, X, ZoomIn } from "lucide-react";
+import { Columns2, Maximize, Minus, PictureInPicture2, Pin, Plus, Square, ZoomIn } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
@@ -20,7 +18,7 @@ import { useT, type TranslateFn } from "@/lib/i18n";
 import type { Fuente } from "@/lib/mock-interacciones";
 import { cn } from "@/lib/utils";
 
-type Nombres = { cliente: string; agente: string };
+export type Nombres = { cliente: string; agente: string };
 
 export const nombreFuente = (t: TranslateFn, f: Fuente, n: Nombres) =>
   f.tipo === "monitor" ? t("reporteria.fuente.monitor", { n: f.n ?? 1, nombre: n.agente }) : t(`reporteria.fuente.${f.tipo}.${f.de}`, { nombre: n[f.de] });
@@ -28,7 +26,7 @@ export const nombreFuente = (t: TranslateFn, f: Fuente, n: Nombres) =>
 const activa = (f: Fuente, seg: number) => seg >= (f.desde ?? 0) && seg < (f.hasta ?? Infinity);
 const PRIORIDAD = { compartida: 0, camara: 1, monitor: 2 };
 
-function Imagen({ fuente: f, nombres, chica }: { fuente: Fuente; nombres: Nombres; chica?: boolean }) {
+export function Imagen({ fuente: f, nombres, chica }: { fuente: Fuente; nombres: Nombres; chica?: boolean }) {
   if (f.tipo === "compartida") return <PantallaCliente chica={chica} />;
   if (f.tipo === "monitor") return <div className="absolute inset-0"><PantallaSimulada lleno otra={f.n === 2} /></div>;
   const iniciales = nombres[f.de].split(" ").slice(0, 2).map((p) => p[0]).join("");
@@ -39,31 +37,40 @@ function Imagen({ fuente: f, nombres, chica }: { fuente: Fuente; nombres: Nombre
   );
 }
 
-export function VisorVideo({ fuentes, seg, nombres }: { fuentes: Fuente[]; seg: number; nombres: Nombres }) {
-  const t = useT();
-  const visor = useRef<HTMLDivElement>(null);
-  const lienzo = useRef<HTMLDivElement>(null);
-  const arrastre = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const [fijada, setFijada] = useState<string | null>(null);
+/** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por la ventanita. */
+export function useVisor(fuentes: Fuente[], seg: number, fijadaInicial: string | null = null) {
+  const [fijada, setFijada] = useState<string | null>(fijadaInicial);
   const [ocultos, setOcultos] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
-  const [flotante, setFlotante] = useState<string | null>(null);
-
   const visibles = fuentes.filter((f) => activa(f, seg));
   // Sin nada fijado: la pantalla que se comparte, después la cámara del cliente y después el monitor 1.
-  const principal = visibles.find((f) => f.id === fijada) ?? [...visibles].sort((a, b) => PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo])[0];
-  const demas = visibles.filter((f) => f.id !== principal?.id);
-  const enFlotante = visibles.find((f) => f.id === flotante);
+  const principal: Fuente | undefined = visibles.find((f) => f.id === fijada) ?? [...visibles].sort((a, b) => PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo])[0];
+  return {
+    principal,
+    demas: visibles.filter((f) => f.id !== principal?.id),
+    fijada: visibles.some((f) => f.id === fijada) ? fijada : null,
+    elegir: (id: string | null) => {
+      setFijada(id);
+      setZoom(null);
+    },
+    ocultos,
+    setOcultos,
+    zoom,
+    setZoom,
+  };
+}
+export type Visor = ReturnType<typeof useVisor>;
+
+export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres }) {
+  const t = useT();
+  const lienzo = useRef<HTMLDivElement>(null);
+  const arrastre = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const { principal, demas, fijada, elegir, ocultos, zoom, setZoom } = visor;
   if (!principal) return null;
   const nombre = (f: Fuente) => nombreFuente(t, f, nombres);
 
-  function elegir(id: string | null) {
-    setFijada(id);
-    setZoom(null);
-  }
-
   return (
-    <div ref={visor} role="group" aria-label={t("reporteria.visor.titulo")} className="flex min-h-0 flex-col gap-2 fullscreen:justify-center fullscreen:bg-background fullscreen:p-4">
+    <div role="group" aria-label={t("reporteria.visor.titulo")}>
       <div className={cn("grid gap-2", demas.length > 0 && !ocultos && "grid-cols-[minmax(0,4fr)_minmax(0,1fr)]")}>
         <div className="group relative aspect-video overflow-hidden rounded-lg bg-slate-900" data-testid="video-principal" data-fuente={principal.id}>
           <div
@@ -85,6 +92,11 @@ export function VisorVideo({ fuentes, seg, nombres }: { fuentes: Fuente[]; seg: 
             <div className="relative" style={{ width: `${zoom ?? 100}%`, height: `${zoom ?? 100}%` }}><Imagen fuente={principal} nombres={nombres} /></div>
           </div>
           <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/65 px-2 py-1 text-xs text-white">{nombre(principal)}</span>
+          {fijada && (
+            <button type="button" onClick={() => elegir(null)} title={t("reporteria.visor.autoAyuda")} data-testid="visor-auto" className="absolute top-2 left-2 flex items-center gap-1.5 rounded-md bg-black/65 px-2 py-1 text-xs text-white hover:bg-black/85">
+              <Pin className="size-3.5" />{t("reporteria.visor.auto")}
+            </button>
+          )}
           {zoom !== null && (
             <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/65 px-1 text-xs text-white">
               <BotonVideo etiqueta={t("reporteria.visor.zoomMenos")} disabled={zoom <= 100} onClick={() => setZoom(zoom - 50)}><Minus /></BotonVideo>
@@ -109,27 +121,19 @@ export function VisorVideo({ fuentes, seg, nombres }: { fuentes: Fuente[]; seg: 
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1">
-        {fijada && visibles.some((f) => f.id === fijada) && (
-          <ActionTooltip label={t("reporteria.visor.autoAyuda")}>
-            <Button size="sm" variant="outline" onClick={() => elegir(null)} data-testid="visor-auto"><Pin />{t("reporteria.visor.auto")}</Button>
-          </ActionTooltip>
-        )}
-        <span className="flex-1" />
-        <Control etiqueta={t(zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={zoom !== null} onClick={() => setZoom(zoom === null ? 200 : null)}><ZoomIn /></Control>
-        {demas.length > 0 && <Control etiqueta={t(ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={ocultos} onClick={() => setOcultos(!ocultos)}>{ocultos ? <Columns2 /> : <Square />}</Control>}
-        <Control etiqueta={t(enFlotante ? "reporteria.visor.flotanteCerrar" : "reporteria.visor.flotante")} activo={!!enFlotante} onClick={() => setFlotante(enFlotante ? null : principal.id)}><PictureInPicture2 /></Control>
-        <Control etiqueta={t("reporteria.visor.completa")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : visor.current?.requestFullscreen().catch(() => {}))}><Maximize /></Control>
-      </div>
-      {enFlotante &&
-        createPortal(
-          <div className="pointer-events-auto fixed right-4 bottom-4 z-[60] aspect-video w-72 overflow-hidden rounded-lg bg-slate-900 shadow-lg ring-1 ring-foreground/20" data-testid="ventana-flotante">
-            <Imagen fuente={enFlotante} nombres={nombres} chica />
-            <span className="absolute bottom-0 left-0 rounded-tr-md bg-black/65 px-2 py-0.5 text-xs text-white">{nombre(enFlotante)}</span>
-            <button type="button" onClick={() => setFlotante(null)} aria-label={t("reporteria.visor.flotanteCerrar")} className="absolute top-1 right-1 rounded-md bg-black/65 p-1 text-white hover:bg-black"><X className="size-4" /></button>
-          </div>,
-          document.body
-        )}
+    </div>
+  );
+}
+
+/** Los botones del video. Van en la misma fila que los de reproducción. */
+export function ControlesVisor({ visor: v, onVentanita, pantallaCompleta }: { visor: Visor; onVentanita: () => void; pantallaCompleta: () => void }) {
+  const t = useT();
+  return (
+    <div className="flex items-center">
+      {v.principal && <Control etiqueta={t(v.zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={v.zoom !== null} onClick={() => v.setZoom(v.zoom === null ? 200 : null)}><ZoomIn /></Control>}
+      {v.demas.length > 0 && <Control etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}>{v.ocultos ? <Columns2 /> : <Square />}</Control>}
+      <Control etiqueta={t("reporteria.ventanita.ir")} onClick={onVentanita}><PictureInPicture2 /></Control>
+      {v.principal && <Control etiqueta={t("reporteria.visor.completa")} onClick={pantallaCompleta}><Maximize /></Control>}
     </div>
   );
 }

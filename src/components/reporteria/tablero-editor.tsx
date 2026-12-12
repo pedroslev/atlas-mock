@@ -10,7 +10,7 @@ import { ArrowLeft, ArrowRight, GripVertical, Info, Plus, Settings2, X } from "l
 import { useCambiosDeValor } from "@/components/layout/aviso-cambios";
 import { PageHeader } from "@/components/layout/page-header";
 import { useMontado } from "@/components/reporteria/comunes";
-import { NoEsta } from "@/components/reporteria/tablero-vista";
+import { NoEsta } from "@/components/reporteria/no-esta";
 import { WidgetDialog } from "@/components/reporteria/widget-dialog";
 import { CLASE_ANCHO, WidgetVista } from "@/components/reporteria/widget-vista";
 import { Button } from "@/components/ui/button";

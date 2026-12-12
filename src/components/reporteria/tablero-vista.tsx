@@ -10,7 +10,8 @@ import { BotonFavorito } from "@/components/reporteria/boton-favorito";
 import { CompartirDialog } from "@/components/reporteria/compartir-dialog";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { FiltrosDeDetalle } from "@/components/reporteria/detalle-interacciones";
-import { InteraccionDialog } from "@/components/reporteria/interaccion-vista";
+import { useAbrirInteraccion } from "@/components/reporteria/interaccion-vista";
+import { NoEsta } from "@/components/reporteria/no-esta";
 import { WallboardDialog } from "@/components/reporteria/wallboard-dialog";
 import { aCsv, CLASE_ANCHO, filasDeWidget, TiempoBadge, WidgetVista } from "@/components/reporteria/widget-vista";
 import { Badge } from "@/components/ui/badge";
@@ -34,22 +35,12 @@ export function TableroVista({ id }: { id: string }) {
   return <Contenido key={id} tablero={tablero} favorito={favoritos.includes(id)} />;
 }
 
-export function NoEsta({ texto }: { texto: string }) {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={t("reporteria.titulo")} backHref="/reporteria" />
-      <p className="text-muted-foreground">{texto}</p>
-    </div>
-  );
-}
-
 function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean }) {
   const t = useT();
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
   const [compartir, setCompartir] = useState(false);
   const [wallboard, setWallboard] = useState(false);
-  const [interaccion, setInteraccion] = useState<{ id: string; accion?: string } | null>(null);
+  const abrirInteraccion = useAbrirInteraccion();
   const { avisar, nodo } = useAviso();
   const mio = esMio(tablero);
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
@@ -105,7 +96,7 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tablero.widgets.map((w) => (
           <WidgetVista
-            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={(id, accion) => setInteraccion({ id, accion })} className={CLASE_ANCHO[w.ancho]}
+            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={(id, accion) => abrirInteraccion({ id, accion })} className={CLASE_ANCHO[w.ancho]}
             onGuardar={({ titulo, indicador, forma, corte, ancho }) => {
               guardarWidget({ titulo, indicador, forma, corte, ancho }, "privado");
               avisar(t("reporteria.widget.guardado", { nombre: titulo }));
@@ -119,7 +110,6 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         onClose={() => setCompartir(false)}
         onGuardar={(x) => { guardarTablero(x); setCompartir(false); avisar(t("reporteria.compartir.guardado", { nombre: x.nombre })); }}
       />
-      <InteraccionDialog abierta={interaccion} onClose={() => setInteraccion(null)} />
       <WallboardDialog tableroId={wallboard ? tablero.id : null} onClose={() => setWallboard(false)} />
       {nodo}
     </div>
