@@ -35,6 +35,7 @@ import {
   type Criticidad,
   type TipoDestino,
   type Vigencia,
+  usePuedeNotificar,
 } from "@/lib/notificaciones";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -60,12 +61,15 @@ function opcionesDe(tipo: TipoDestino): Opcion[] {
   return [];
 }
 
-// Botón de la barra superior de Olimpo para escribir una notificación.
-// MOCK: se ve siempre.
-// REAL: solo con el permiso Notificar del grupo de trabajo (ATLAS-1620).
-export function EnviarNotificacion() {
+// Botón de la barra superior para escribir una notificación, en Olimpo y en
+// Hermes. Solo con el permiso Notificar.
+// `sinBloquear`: en Hermes la atención sigue por detrás, así que la ventana no
+// tapa con fondo ni se cierra al tocar afuera.
+export function EnviarNotificacion({ sinBloquear = false }: { sinBloquear?: boolean }) {
   const t = useT();
+  const puede = usePuedeNotificar();
   const [abierto, setAbierto] = useState(false);
+  if (!puede) return null;
   return (
     <>
       <ActionTooltip label={t("notificaciones.enviar.boton")}>
@@ -79,14 +83,14 @@ export function EnviarNotificacion() {
           <Megaphone className="size-4.5" />
         </button>
       </ActionTooltip>
-      <DialogConAviso open={abierto} onOpenChange={setAbierto}>
-        <Formulario onEnviada={() => setAbierto(false)} />
+      <DialogConAviso open={abierto} onOpenChange={setAbierto} modal={!sinBloquear}>
+        <Formulario sinBloquear={sinBloquear} onEnviada={() => setAbierto(false)} />
       </DialogConAviso>
     </>
   );
 }
 
-function Formulario({ onEnviada }: { onEnviada: () => void }) {
+function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviada: () => void }) {
   const t = useT();
   const [tipo, setTipo] = useState<TipoDestino>("personas");
   const [ids, setIds] = useState<string[]>([]);
@@ -159,7 +163,9 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
   }
 
   return (
-    <DialogContent className="flex h-[94dvh] flex-col gap-3 sm:max-w-2xl md:max-h-[46rem] md:max-w-5xl" data-testid="notif-envio">
+    <DialogContent
+      onInteractOutside={(e) => sinBloquear && e.preventDefault()}
+      className="flex h-[94dvh] flex-col gap-3 sm:max-w-2xl md:max-h-[46rem] md:max-w-5xl" data-testid="notif-envio">
       <DialogHeader>
         <DialogTitle>{t("notificaciones.enviar.titulo")}</DialogTitle>
         <DialogDescription className="max-sm:sr-only">{t("notificaciones.enviar.descripcion")}</DialogDescription>

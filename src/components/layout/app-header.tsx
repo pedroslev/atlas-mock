@@ -95,7 +95,7 @@ export function AppHeader() {
       <div className="flex items-center gap-1 max-sm:ml-1 sm:ml-auto">
         <ProductTour />
 
-        <CampanaNotificaciones conEnviadas />
+        <CampanaNotificaciones />
 
         <EnviarNotificacion />
 

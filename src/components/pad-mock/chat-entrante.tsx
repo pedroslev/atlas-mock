@@ -35,7 +35,7 @@ export function ChatEntranteAviso({
     <div
       role="alertdialog"
       aria-label={t("padMock.chatEntrante.titulo")}
-      className="fixed right-6 bottom-6 z-50 flex w-80 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-lg"
+      className="fixed right-6 bottom-6 z-60 flex w-80 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-lg"
     >
       <div className="flex items-center gap-3">
         <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">

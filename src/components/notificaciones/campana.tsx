@@ -42,6 +42,7 @@ import {
   recordarLuego,
   suscribirNotificaciones,
   USUARIO_ACTUAL_ID,
+  usePuedeNotificar,
   type AdjuntoNotificacion,
   type Criticidad,
   type Notificacion,
@@ -93,15 +94,17 @@ function sonar() {
 
 /**
  * La campana de la barra superior, con el panel lateral y los avisos
- * flotantes. Es la misma en Olimpo y en Hermes. `conEnviadas` suma la solapa
- * de las que mandó el usuario.
+ * flotantes. Es la misma en Olimpo y en Hermes. Con el permiso Notificar suma
+ * la solapa de las que mandó el usuario.
  */
-export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: boolean }) {
+export function CampanaNotificaciones() {
   const t = useT();
+  const conEnviadas = usePuedeNotificar();
   const todas = useSyncExternalStore(suscribirNotificaciones, leerNotificaciones, notificacionesDelServidor);
   const [abierto, setAbierto] = useState(false);
   const [detalleId, setDetalleId] = useState<string | null>(null);
-  const [vista, setVista] = useState<Vista>("recibidas");
+  const [vistaElegida, setVista] = useState<Vista>("recibidas");
+  const vista = conEnviadas ? vistaElegida : "recibidas";
   const [flotantes, setFlotantes] = useState<Flotante[]>([]);
   const [permiso, setPermiso] = useState<NotificationPermission | "no-soportado">("granted");
   const abiertoRef = useRef(false);
@@ -404,7 +407,7 @@ function Lista({
   const fecha = useFecha();
   const destino = useDestino();
   const [consulta, setConsulta] = useState("");
-  const [filtro, setFiltro] = useState<"todas" | "sinLeer" | "programadas" | Criticidad>("todas");
+  const [filtro, setFiltro] = useState<"todas" | "sinLeer" | "programadas" | "vencidas" | Criticidad>("todas");
   const [orden, setOrden] = useState<Orden>("recientes");
 
   const esRecibida = vista === "recibidas";
@@ -413,7 +416,9 @@ function Lista({
   const q = consulta.trim().toLowerCase();
   const visibles = notificaciones
     .filter((n) => {
-      if (filtro === "todas") return true;
+      // Las vencidas salen de la lista: se ven solo con su filtro.
+      if (estaVencida(n, ahora) !== (filtro === "vencidas")) return false;
+      if (filtro === "todas" || filtro === "vencidas") return true;
       if (filtro === "sinLeer") return !leida(n);
       if (filtro === "programadas") return estaProgramada(n, ahora);
       return n.criticidad === filtro;
@@ -479,6 +484,7 @@ function Lista({
                   {t(`notificaciones.panel.${c}`)}
                 </SelectItem>
               ))}
+              <SelectItem value="vencidas">{t("notificaciones.panel.vencidas")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
@@ -491,7 +497,7 @@ function Lista({
             </SelectContent>
           </Select>
         </div>
-        {marcables.length > 0 && (
+        {marcables.length > 0 && filtro !== "vencidas" && (
           <Button
             variant="ghost"
             size="sm"
@@ -524,7 +530,13 @@ function Lista({
       <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
         {visibles.length === 0 && (
           <li className="p-8 text-center text-sm text-muted-foreground">
-            {t(notificaciones.length === 0 ? `notificaciones.panel.vacio.${vista}` : "notificaciones.panel.sinResultados")}
+            {t(
+              notificaciones.length === 0
+                ? `notificaciones.panel.vacio.${vista}`
+                : filtro === "todas" && !q
+                  ? "notificaciones.panel.todasVencidas"
+                  : "notificaciones.panel.sinResultados"
+            )}
           </li>
         )}
         {visibles.map((n) => {

@@ -8,6 +8,7 @@
 // REAL: la bandeja es del usuario y vive en el backend; cada aplicativo abierto
 // recibe las nuevas en el momento, y leer o confirmar en uno se ve en el otro.
 
+import { useSyncExternalStore } from "react";
 import { createMockStore } from "@/lib/mock-store";
 import { agentes, campanias, gruposTrabajo } from "@/lib/mock-data";
 
@@ -155,6 +156,7 @@ const SEED: Notificacion[] = [
     pideConfirmacion: true,
     porMail: true,
     enviada: "2026-12-10T09:15:00-03:00",
+    vence: "2026-12-11T18:00:00-03:00",
     destino: { tipo: "grupos", nombres: ["Ventas"] },
     destinatarios: [
       { usuarioId: "ag-2", leida: "2026-12-10T09:16:00-03:00", confirmada: "2026-12-10T09:17:00-03:00" },
@@ -179,17 +181,26 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-3", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-4", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
+
+// Permiso Notificar: con él se ven el envío y Enviadas, en Olimpo y en Hermes.
+// MOCK: un interruptor en el inicio de Hermes, para ver las dos formas.
+// REAL: sale del grupo de trabajo del usuario (ATLAS-1620).
+const permisoNotificar = createMockStore<boolean>("atlas-mock-permiso-notificar", true);
+export const cambiarPermisoNotificar = permisoNotificar.write;
+export function usePuedeNotificar() {
+  return useSyncExternalStore(permisoNotificar.subscribe, permisoNotificar.read, permisoNotificar.serverSnapshot);
+}
 
 /** Todavía no salió: solo la ve quien la envía, en Enviadas. */
 export function estaProgramada(n: Notificacion, ahora = Date.now()) {
   return Date.parse(n.enviada) > ahora;
 }
 
-/** Ya no avisa, pero sigue en el panel. */
+/** Ya no avisa; en el panel se ve solo con el filtro «Vencidas». */
 export function estaVencida(n: Notificacion, ahora = Date.now()) {
   return !!n.vence && Date.parse(n.vence) <= ahora;
 }

@@ -13,6 +13,7 @@ import { agentePad } from "@/lib/mock-pad";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
+import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
 
 // App switcher del tenant: Olimpo (backoffice) + Hermes (pad). Hermes es la app
 // actual acá. La Administración Mitrol es interna y NO aparece (README §3).
@@ -55,6 +56,8 @@ export function PadHeader() {
 
       <div className="flex items-center gap-1 max-sm:ml-auto sm:ml-auto">
         <CampanaNotificaciones />
+
+        <EnviarNotificacion sinBloquear />
 
         <Popover>
           <ActionTooltip label="Atlas">

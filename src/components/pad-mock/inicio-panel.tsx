@@ -14,7 +14,9 @@ import { NuevaInteraccionForm } from "@/components/pad-mock/nueva-interaccion-fo
 import { LlamadaInternaDirectorio } from "@/components/pad-mock/llamada-interna-directorio";
 import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat";
 import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cambiarPermisoNotificar, usePuedeNotificar } from "@/lib/notificaciones";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import {
   CANAL_ICON,
@@ -76,6 +78,7 @@ export function InicioPanel({
   historial: HistorialAgenteEntrada[];
 }) {
   const t = useT();
+  const puedeNotificar = usePuedeNotificar();
   const estado =
     estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId) ?? estadosAgenteDisponibles[0];
   const disponible = estado.id === "disponible";
@@ -275,6 +278,18 @@ export function InicioPanel({
               </div>
             </div>
           )}
+
+          {/* Solo para probar el mock: ver Hermes como agente o como
+              supervisor con permiso para enviar notificaciones. */}
+          <label className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={puedeNotificar}
+              onCheckedChange={cambiarPermisoNotificar}
+              data-testid="mock-permiso-notificar"
+            />
+            {t("notificaciones.simularPermiso")}
+          </label>
 
           {/* 2. Nueva interacción saliente — misma lógica que el modal del
               "+", en una barra ancha en vez de una card angosta. Foco en
