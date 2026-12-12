@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { PermisosReporteria } from "@/components/reporteria/permisos-reporteria";
 import { useT } from "@/lib/i18n";
 import {
   modulosPermisos,
@@ -162,6 +163,8 @@ export function GrupoPermisos({
             })}
           </div>
         </div>
+
+        <PermisosReporteria />
 
         <PermisoUnico
           titulo={t("grupos.permisos.seccionHermes")}

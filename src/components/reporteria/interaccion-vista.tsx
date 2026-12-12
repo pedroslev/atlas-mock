@@ -1,0 +1,361 @@
+"use client";
+
+// Una interacción, en curso o terminada, en la misma pantalla y la misma dirección (ATLAS-1585).
+// Inspirada en el detalle de la grabación de Analytics.
+// MOCK: las que están en curso terminan solas cuando se acaba el guion, para ver el paso a
+// «Procesando» y después al reproductor. No hay audio ni video reales.
+// REAL: el estado cambia con los eventos de la interacción. En curso pide el permiso Monitorear;
+// terminada, Revisar historial y grabaciones. La transcripción en vivo de voz hoy no existe en Atlas.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronDown, FastForward, Headphones, Loader2, Mic, Pause, PhoneForwarded, Play, Rewind, Search, UserPlus, Volume2, VolumeX,
+} from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { ConfirmarAccion } from "@/components/reporteria/acciones-agente";
+import { PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
+import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
+import { NoEsta } from "@/components/reporteria/tablero-vista";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useT } from "@/lib/i18n";
+import { getInteraccion, nombreAgente, nombreCampania, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion } from "@/lib/mock-interacciones";
+import { bajarArchivo, reloj } from "@/lib/mock-reporteria";
+import { cn } from "@/lib/utils";
+
+export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
+  const t = useT();
+  return (
+    <Badge variant="outline" data-testid="fase">
+      {fase === "curso" && <PuntoEnVivo />}
+      {fase === "procesando" && <Loader2 className="motion-safe:animate-spin" />}
+      {t(`reporteria.int.fase.${fase}`)}
+    </Badge>
+  );
+}
+
+export function InteraccionVista({ id, accion }: { id: string; accion?: string }) {
+  const t = useT();
+  const montado = useMontado();
+  const i = getInteraccion(id);
+  if (!montado) return null;
+  if (!i) return <NoEsta texto={t("reporteria.int.noEsta")} volver="/interacciones" />;
+  return <Contenido key={id} i={i} accion={accion} />;
+}
+
+function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
+  const t = useT();
+  const { avisar, nodo } = useAviso();
+  const agente = nombreAgente(i.agenteId);
+  const enCursoAlAbrir = i.fase === "curso";
+  const seg = useSegundos(enCursoAlAbrir);
+
+  // Guion del mock: en curso hasta la última frase, unos segundos procesando y después terminada.
+  const fin = enCursoAlAbrir ? (i.frases.at(-1)?.seg ?? 0) + 4 : i.duracion;
+  const ahora = i.duracion + seg;
+  // Un chat no tiene grabación: al terminar ya está completo.
+  const proceso = i.canal === "chat" ? 0 : SEG_PROCESO;
+  const fase: FaseInteraccion = !enCursoAlAbrir ? i.fase : ahora < fin ? "curso" : ahora < fin + proceso ? "procesando" : "terminada";
+  const duracion = fase === "curso" ? ahora : fin;
+  const frases = fase === "curso" ? i.frases.filter((f) => f.seg <= ahora) : i.frases;
+
+  const conAudio = i.canal !== "chat";
+  const rep = useReproductor(fase === "terminada" && conAudio, duracion);
+  const [marcas, setMarcas] = useState(i.marcas);
+  const [nota, setNota] = useState("");
+  const [participacion, setParticipacion] = useState<string | null>(accion && accion !== "monitorear" ? accion : null);
+  const [confirmar, setConfirmar] = useState<"intervenir" | "tomar" | null>(null);
+
+  function agregarMarca() {
+    if (!nota.trim()) return;
+    const cuando = fase === "curso" ? ahora : conAudio ? Math.floor(rep.pos) : 0;
+    setMarcas((m) => [...m, { seg: cuando, texto: nota.trim() }].sort((a, b) => a.seg - b.seg));
+    setNota("");
+  }
+  const texto = () => frases.map((f) => `[${reloj(f.seg)}] ${f.quien === "agente" ? agente : i.cliente}: ${f.texto}`).join("\r\n");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        backHref="/interacciones"
+        title={t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}
+        description={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <FaseBadge fase={fase} />
+            <span className="tabular-nums">{reloj(duracion)}</span>
+            <span>{agente}</span>
+            <span>{nombreCampania(i.campaniaId)}</span>
+          </span>
+        }
+        actions={
+          fase === "curso" ? (
+            <>
+              <Button variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => setParticipacion(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
+              <Button variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? setParticipacion(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
+              <Button variant="outline" disabled={participacion === "tomar"} onClick={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</Button>
+            </>
+          ) : fase === "terminada" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline">{t("reporteria.int.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-max">
+                {/* MOCK: no hay grabación para bajar. */}
+                {conAudio && <DropdownMenuItem disabled>{t("reporteria.int.bajarGrabacion")}</DropdownMenuItem>}
+                <DropdownMenuItem onSelect={() => bajarArchivo(`${i.id}.txt`, texto(), "text/plain")}>{t(conAudio ? "reporteria.int.bajarTexto" : "reporteria.int.bajarConversacion")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined
+        }
+      />
+
+      {fase === "curso" && participacion && (
+        <p role="status" className="rounded-lg bg-info-tint px-3 py-2 text-sm">{t(`reporteria.sup.hecho.${participacion}`, { nombre: agente })}</p>
+      )}
+
+      <div className={cn("grid gap-4", conAudio && "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]")}>
+        {conAudio && (
+          <section className="flex min-w-0 flex-col gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+            {fase === "curso" && <EnVivo i={i} agente={agente} />}
+            {fase === "procesando" && (
+              <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-muted p-6 text-center" role="status">
+                <Loader2 className="size-6 text-muted-foreground motion-safe:animate-spin" />
+                <p className="font-medium">{t("reporteria.int.procesando")}</p>
+                <p className="text-sm text-muted-foreground">{t("reporteria.int.procesandoAyuda")}</p>
+              </div>
+            )}
+            {fase === "terminada" && <Reproductor i={i} agente={agente} duracion={duracion} rep={rep} marcas={marcas} />}
+          </section>
+        )}
+        <Transcripcion
+          i={i} agente={agente} frases={frases} vivo={fase === "curso"}
+          pos={fase === "terminada" && conAudio ? rep.pos : null}
+          onIr={fase === "terminada" && conAudio ? rep.ir : undefined}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <h2 className="text-sm font-medium">{t("reporteria.int.datos")}</h2>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
+            {[
+              [t("reporteria.int.cliente"), i.cliente],
+              [t("reporteria.int.contacto"), i.contacto],
+              [t("reporteria.int.agente"), agente],
+              [t("reporteria.tabla.campania"), nombreCampania(i.campaniaId)],
+              [t("reporteria.tabla.canal"), `${t(`reporteria.int.canal.${i.canal}`)} · ${t(`reporteria.int.sentido.${i.sentido}`)}`],
+              [t("reporteria.tabla.inicio"), `${i.inicio.slice(8, 10)}/${i.inicio.slice(5, 7)}/${i.inicio.slice(0, 4)} ${i.inicio.slice(11, 16)}`],
+              [t("reporteria.tabla.clasificacion"), i.clasificacion ?? t("reporteria.int.sinClasificar")],
+            ].map(([k, v]) => (
+              <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>
+            ))}
+          </dl>
+        </section>
+        <section className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <h2 className="text-sm font-medium">{t("reporteria.int.marcas")}</h2>
+          {marcas.length === 0 && <p className="text-sm text-muted-foreground">{t("reporteria.int.sinMarcas")}</p>}
+          <ul className="flex flex-col gap-1">
+            {marcas.map((m, n) => (
+              <li key={`${m.seg}-${n}`} className="flex items-baseline gap-3 text-sm">
+                {conAudio && <Hora seg={m.seg} onIr={fase === "terminada" ? rep.ir : undefined} />}
+                <span className="min-w-0 break-words">{m.texto}</span>
+              </li>
+            ))}
+          </ul>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); agregarMarca(); }}>
+            <Input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder={t("reporteria.int.comentario")} aria-label={t("reporteria.int.comentario")} />
+            <Button type="submit" variant="outline" disabled={!nota.trim()}>{t("reporteria.int.agregarMarca")}</Button>
+          </form>
+        </section>
+      </div>
+
+      <ConfirmarAccion
+        accion={confirmar && fase === "curso" ? confirmar : null}
+        nombre={agente}
+        onCancelar={() => setConfirmar(null)}
+        onConfirmar={(a) => {
+          setConfirmar(null);
+          setParticipacion(a);
+          avisar(t(`reporteria.sup.hecho.${a}`, { nombre: agente }));
+        }}
+      />
+      {nodo}
+    </div>
+  );
+}
+
+function EnVivo({ i, agente }: { i: Interaccion; agente: string }) {
+  const t = useT();
+  const [mudo, setMudo] = useState(false);
+  return (
+    <>
+      {i.conPantalla && (
+        <figure className="flex flex-col gap-2">
+          <PantallaSimulada />
+          <figcaption className="text-xs text-muted-foreground">{t("reporteria.int.pantallaDe", { nombre: agente })}</figcaption>
+        </figure>
+      )}
+      <div className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2">
+        <Headphones className="size-4 shrink-0" />
+        <span className="flex-1 text-sm">{t(i.conPantalla ? "reporteria.int.enVivoVideo" : "reporteria.int.enVivo")}</span>
+        <Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>
+          {mudo ? <VolumeX /> : <Volume2 />}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+// --- Reproductor ------------------------------------------------------------
+
+function useReproductor(activo: boolean, duracion: number) {
+  const [pos, setPos] = useState(0);
+  const [andando, setAndando] = useState(false);
+  const [velocidad, setVelocidad] = useState("1");
+  useEffect(() => {
+    if (!activo || !andando) return;
+    const id = setInterval(() => setPos((p) => Math.min(duracion, p + 0.25 * Number(velocidad))), 250);
+    return () => clearInterval(id);
+  }, [activo, andando, velocidad, duracion]);
+  const termino = pos >= duracion;
+  return {
+    pos,
+    andando: andando && !termino,
+    velocidad,
+    setVelocidad,
+    ir: (s: number) => setPos(Math.min(duracion, Math.max(0, s))),
+    alternar: () => {
+      if (termino) setPos(0);
+      setAndando(termino || !andando);
+    },
+  };
+}
+type Rep = ReturnType<typeof useReproductor>;
+
+function Reproductor({ i, agente, duracion, rep, marcas }: { i: Interaccion; agente: string; duracion: number; rep: Rep; marcas: { seg: number; texto: string }[] }) {
+  const t = useT();
+  const pct = (s: number) => `${(s / duracion) * 100}%`;
+  return (
+    <>
+      {i.conPantalla ? (
+        <figure className="flex flex-col gap-2">
+          <PantallaSimulada />
+          <figcaption className="text-xs text-muted-foreground">{t("reporteria.int.pantallaDe", { nombre: agente })}</figcaption>
+        </figure>
+      ) : (
+        <p className="rounded-lg bg-muted px-3 py-6 text-center text-sm text-muted-foreground">{t("reporteria.int.sinPantalla")}</p>
+      )}
+      <div className="flex flex-col gap-2">
+        <input
+          type="range" min={0} max={duracion} step={1} value={Math.floor(rep.pos)} onChange={(e) => rep.ir(Number(e.target.value))}
+          aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(rep.pos)} className="w-full accent-primary" data-testid="posicion"
+        />
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" aria-label={t("reporteria.int.atras")} onClick={() => rep.ir(rep.pos - 10)}><Rewind /></Button>
+          <Button size="icon" aria-label={t(rep.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={rep.alternar} data-testid="reproducir">{rep.andando ? <Pause /> : <Play />}</Button>
+          <Button variant="ghost" size="icon" aria-label={t("reporteria.int.adelante")} onClick={() => rep.ir(rep.pos + 10)}><FastForward /></Button>
+          <span className="ml-2 flex-1 text-sm text-muted-foreground tabular-nums">{reloj(rep.pos)} / {reloj(duracion)}</span>
+          <Select value={rep.velocidad} onValueChange={rep.setVelocidad}>
+            <SelectTrigger size="sm" aria-label={t("reporteria.int.velocidad")}><SelectValue /></SelectTrigger>
+            <SelectContent>{["1", "1.5", "2"].map((v) => <SelectItem key={v} value={v}>{v.replace(".", ",")}x</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      </div>
+      {/* Quién habla: una fila por persona, con las esperas y las marcas. */}
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t("reporteria.int.turnos")}>
+        {(["agente", "cliente"] as const).map((quien) => (
+          <div key={quien} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t(`reporteria.int.${quien}`)}</span>
+            <div className="relative h-4 rounded bg-muted">
+              {i.frases.map((f, n) =>
+                f.quien !== quien ? null : (
+                  <button
+                    key={f.seg} type="button" title={f.texto} aria-label={t("reporteria.int.irA", { hora: reloj(f.seg) })} onClick={() => rep.ir(f.seg)}
+                    className={cn("absolute inset-y-0.5 rounded-sm hover:brightness-110", quien === "agente" ? "bg-chart-1" : "bg-chart-5")}
+                    style={{ left: pct(f.seg), width: `calc(${pct(finDeFrase(i.frases, n, duracion) - f.seg)} - 2px)` }}
+                  />
+                )
+              )}
+              <span aria-hidden className="pointer-events-none absolute -inset-y-0.5 w-0.5 bg-foreground" style={{ left: pct(rep.pos) }} />
+            </div>
+          </div>
+        ))}
+        {i.esperas.length > 0 && <Pista rotulo={t("reporteria.int.espera")}>{i.esperas.map((e) => <button key={e.desde} type="button" onClick={() => rep.ir(e.desde)} aria-label={t("reporteria.int.irA", { hora: reloj(e.desde) })} title={`${reloj(e.desde)} – ${reloj(e.hasta)}`} className="absolute inset-y-0.5 rounded-sm bg-warning" style={{ left: pct(e.desde), width: pct(e.hasta - e.desde) }} />)}</Pista>}
+        {marcas.length > 0 && <Pista rotulo={t("reporteria.int.marcasCorto")}>{marcas.map((m, n) => <button key={n} type="button" onClick={() => rep.ir(m.seg)} aria-label={`${m.texto}, ${reloj(m.seg)}`} title={m.texto} className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: pct(m.seg) }} />)}</Pista>}
+      </div>
+    </>
+  );
+}
+
+const finDeFrase = (frases: Frase[], n: number, duracion: number) => Math.min(duracion, frases[n + 1]?.seg ?? duracion);
+
+function Pista({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
+      <span className="text-xs text-muted-foreground">{rotulo}</span>
+      <div className="relative h-4 rounded bg-muted">{children}</div>
+    </div>
+  );
+}
+
+// --- Transcripción ----------------------------------------------------------
+
+function Hora({ seg, onIr }: { seg: number; onIr?: (s: number) => void }) {
+  const t = useT();
+  if (!onIr) return <span className="text-xs text-muted-foreground tabular-nums">{reloj(seg)}</span>;
+  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{reloj(seg)}</button>;
+}
+
+function Transcripcion({ i, agente, frases, vivo, pos, onIr }: { i: Interaccion; agente: string; frases: Frase[]; vivo: boolean; pos: number | null; onIr?: (s: number) => void }) {
+  const t = useT();
+  const [buscar, setBuscar] = useState("");
+  const [sigue, setSigue] = useState(true);
+  const caja = useRef<HTMLOListElement>(null);
+  const q = buscar.trim().toLowerCase();
+  const coincide = useMemo(() => frases.filter((f) => q && f.texto.toLowerCase().includes(q)), [frases, q]);
+  // La frase que se está escuchando: la última que ya empezó.
+  const actual = pos === null ? -1 : frases.reduce((a, f, n) => (f.seg <= pos ? n : a), -1);
+  const foco = vivo ? frases.length - 1 : actual;
+
+  useEffect(() => {
+    const ol = caja.current;
+    const el = ol?.children[foco] as HTMLElement | undefined;
+    if (!ol || !el || !sigue || q) return;
+    // Se mueve solo la caja, no la pantalla.
+    ol.scrollTo({ top: el.offsetTop - ol.clientHeight / 2 + el.clientHeight / 2 });
+  }, [foco, sigue, q]);
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label={t(i.canal === "chat" ? "reporteria.int.conversacion" : "reporteria.int.transcripcion")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">{t(i.canal === "chat" ? "reporteria.int.conversacion" : "reporteria.int.transcripcion")}</h2>
+        {!sigue && (vivo || pos !== null) && <Button size="xs" variant="outline" onClick={() => setSigue(true)}>{t("reporteria.int.seguir")}</Button>}
+      </div>
+      <div className="flex items-center gap-2">
+        <InputGroup>
+          <InputGroupAddon><Search /></InputGroupAddon>
+          <InputGroupInput type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder={t("reporteria.int.buscar")} aria-label={t("reporteria.int.buscar")} />
+        </InputGroup>
+        {q && <span className="shrink-0 text-xs text-muted-foreground" role="status">{t("reporteria.int.coincidencias", { n: coincide.length })}</span>}
+      </div>
+      <ol ref={caja} className="relative flex h-96 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="transcripcion">
+        {frases.length === 0 && <li className="text-sm text-muted-foreground">{t("reporteria.int.esperandoTexto")}</li>}
+        {frases.map((f, n) => (
+          <li
+            key={f.seg}
+            aria-current={n === actual || undefined}
+            className={cn("max-w-[88%] rounded-lg px-3 py-2 text-sm", f.quien === "agente" ? "self-end bg-accent text-accent-foreground" : "self-start bg-muted dark:bg-background", n === actual && "ring-2 ring-primary", q && !coincide.includes(f) && "opacity-40")}
+          >
+            <span className="flex items-baseline gap-2">
+              <span className="text-xs font-medium">{f.quien === "agente" ? agente : i.cliente}</span>
+              <Hora seg={f.seg} onIr={onIr && ((s) => { setSigue(true); onIr(s); })} />
+            </span>
+            {f.texto}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

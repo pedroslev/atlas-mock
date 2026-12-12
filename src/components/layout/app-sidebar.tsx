@@ -12,6 +12,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -24,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n";
+import { puedeVer, useReporteria } from "@/lib/mock-reporteria";
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -71,6 +75,7 @@ export function AppSidebar() {
                         <span>{label}</span>
                       </Link>
                     </SidebarMenuButton>
+                    {item.href === "/reporteria" && <TablerosFavoritos />}
                   </SidebarMenuItem>
                 );
               })}
@@ -130,5 +135,29 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+// Los tableros favoritos quedan a un clic, debajo de Reportería (ATLAS-1585).
+function TablerosFavoritos() {
+  const pathname = usePathname();
+  const { tableros, favoritos } = useReporteria();
+  const lista = tableros.filter((x) => favoritos.includes(x.id) && puedeVer(x));
+  if (lista.length === 0) return null;
+  return (
+    <SidebarMenuSub data-testid="nav-favoritos">
+      {lista.map((x) => {
+        const href = `/reporteria/tableros/${x.id}`;
+        return (
+          <SidebarMenuSubItem key={x.id}>
+            <SidebarMenuSubButton asChild isActive={pathname.startsWith(href)}>
+              <Link href={href} title={x.nombre}>
+                <span>{x.nombre}</span>
+              </Link>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>
+        );
+      })}
+    </SidebarMenuSub>
   );
 }
