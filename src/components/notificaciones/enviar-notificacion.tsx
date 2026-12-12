@@ -239,7 +239,18 @@ function Formulario({
   const todas = useSyncExternalStore(suscribirNotificaciones, leerNotificaciones, notificacionesDelServidor);
   const yaSalio = !!editando && !todas.some((n) => n.id === editando.id && estaProgramada(n, ahora));
 
-  const hayAlgo = !!editando || ids.length > 0 || !!asunto.trim() || mensaje.largo > 0 || adjuntos.length > 0;
+  const hayAlgo =
+    !!editando ||
+    ids.length > 0 ||
+    !!asunto.trim() ||
+    mensaje.largo > 0 ||
+    adjuntos.length > 0 ||
+    tipo !== "personas" ||
+    criticidad !== "informativa" ||
+    programada ||
+    vigenciaElegida !== null ||
+    porMail ||
+    pideConfirmacion;
   useEffect(() => {
     onContenido(hayAlgo);
     return () => onContenido(false);

@@ -299,8 +299,10 @@ function marcar(ids: string[], campo: "leida" | "confirmada") {
         ? {
             ...n,
             destinatarios: n.destinatarios.map((d) =>
-              // Leerla cancela el recordatorio.
-              d.usuarioId === USUARIO_ACTUAL_ID && !d[campo] ? { ...d, [campo]: ahora, recordar: undefined } : d
+              // Abrirla o confirmarla cancela el recordatorio, aunque ya se hubiera leído.
+              d.usuarioId === USUARIO_ACTUAL_ID && (!d[campo] || d.recordar)
+                ? { ...d, [campo]: d[campo] ?? ahora, recordar: undefined }
+                : d
             ),
           }
         : n

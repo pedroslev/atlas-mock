@@ -70,7 +70,8 @@ export function EditorEnriquecido({
   function avisar() {
     const el = editor.current;
     if (!el) return;
-    onChange(el.innerHTML, (el.textContent ?? "").trim().length);
+    // El navegador tacha con <strike>, que el saneo no admite.
+    onChange(el.innerHTML.replace(/<(\/?)strike\b/gi, "<$1s"), (el.textContent ?? "").trim().length);
     refrescar();
   }
 

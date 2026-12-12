@@ -70,6 +70,8 @@ function vistas(): string[] {
 function anotarVista(id: string) {
   window.localStorage.setItem(CLAVE_VISTAS, JSON.stringify([...vistas(), id].slice(-20)));
 }
+/** Por cuándo salió, no por cuándo se escribió. */
+const masNuevaPrimero = (a: Notificacion, b: Notificacion) => Date.parse(b.enviada) - Date.parse(a.enviada);
 function mirandoAtlas() {
   return document.visibilityState === "visible" && document.hasFocus();
 }
@@ -118,9 +120,9 @@ export function CampanaNotificaciones() {
   // Las críticas salen de la bandeja misma, no de lo que fue llegando: están en
   // pantalla mientras falte confirmarlas y no venzan, también al entrar o al
   // recargar.
-  const criticas = propias.filter(
-    (n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada && !estaVencida(n, ahora)
-  );
+  const criticas = propias
+    .filter((n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada && !estaVencida(n, ahora))
+    .sort(masNuevaPrimero);
   // Los avisos van fuera del árbol de la página: solo en el navegador.
   const enNavegador = useSyncExternalStore(
     () => () => {},
@@ -208,7 +210,7 @@ export function CampanaNotificaciones() {
           avisar(n, `${id}-${cuando}`);
           if (!abiertoRef.current)
             setFlotantes((f) => [
-              { tipo: "recibida", id, notificacion: n, recordatorio: true },
+              { tipo: "recibida", id, notificacion: n, recordatorio: true, pendiente: !!estadoPropio(n)?.leida },
               ...f.filter((x) => x.id !== id),
             ]);
           // Deja un margen para que la otra pestaña también lo tome.
@@ -287,7 +289,7 @@ export function CampanaNotificaciones() {
           (vuelve(n) || (!propio?.leida && !yaMostradas.includes(n.id)))
         );
       });
-      pendientesDeVer.forEach((n) => anotarVista(n.id));
+      pendientesDeVer.sort(masNuevaPrimero).forEach((n) => anotarVista(n.id));
       setFlotantes((f) => [
         ...f,
         ...pendientesDeVer.map((n) => ({

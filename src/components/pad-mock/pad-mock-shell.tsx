@@ -329,6 +329,7 @@ export function PadMockShell() {
   // Entra una llamada de cliente con atención forzada durante la llamada
   // interna activa: la interna queda en espera y la del cliente pasa al frente.
   const simularAtencionForzada = useCallback(() => {
+    avisarInteraccionEntrante();
     const internaId = interaccionActivaId;
     const retenidaDesde = enEspera && holdStartedAt !== null ? holdStartedAt : Date.now();
     setCola((cur) => cur.map((f) => (f.id === internaId ? { ...f, retenidaDesde } : f)));
