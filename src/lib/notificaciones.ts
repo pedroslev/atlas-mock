@@ -175,11 +175,11 @@ const SEED: Notificacion[] = [
     porMail: false,
     enviada: "2026-12-09T17:05:00-03:00",
     destino: { tipo: "todos", nombres: [] },
-    destinatarios: [{ usuarioId: "ag-1", leida: "2026-12-09T17:30:00-03:00" }, { usuarioId: "ag-2" }],
+    destinatarios: [{ usuarioId: "ag-1" }, { usuarioId: "ag-2", leida: "2026-12-09T17:30:00-03:00" }],
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-2", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-3", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;

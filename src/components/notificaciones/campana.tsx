@@ -428,7 +428,9 @@ function Lista({
         (orden === "criticidad" ? CRITICIDADES.indexOf(b.criticidad) - CRITICIDADES.indexOf(a.criticidad) : 0) ||
         new Date(b.enviada).getTime() - new Date(a.enviada).getTime()
     );
-  const sinLeer = notificaciones.filter((n) => !leida(n)).map((n) => n.id);
+  // Las que piden confirmación (todas las críticas) no se marcan en grupo: quien
+  // la envió vería «Leyó» sin que nadie la haya abierto.
+  const marcables = notificaciones.filter((n) => !leida(n) && !n.pideConfirmacion).map((n) => n.id);
 
   return (
     <>
@@ -489,16 +491,16 @@ function Lista({
             </SelectContent>
           </Select>
         </div>
-        {sinLeer.length > 0 && (
+        {marcables.length > 0 && (
           <Button
             variant="ghost"
             size="sm"
             className="w-fit self-end"
-            onClick={() => marcarLeidas(sinLeer)}
+            onClick={() => marcarLeidas(marcables)}
             data-testid="notif-marcar-todas"
           >
             <CheckCheck />
-            {t("notificaciones.panel.marcarTodas")}
+            {t("notificaciones.panel.marcarTodas", { n: marcables.length })}
           </Button>
         )}
       </SheetHeader>

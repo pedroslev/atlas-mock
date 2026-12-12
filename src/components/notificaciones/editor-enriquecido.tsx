@@ -109,7 +109,7 @@ export function EditorEnriquecido({
   }
 
   return (
-    <div className="rounded-lg border border-input focus-within:ring-2 focus-within:ring-ring">
+    <div className="flex flex-col rounded-lg border border-input min-h-0 flex-1 focus-within:ring-2 focus-within:ring-ring">
       <div className="flex flex-wrap items-center gap-0.5 border-b p-1" role="toolbar" aria-label={t("notificaciones.editor.barra")}>
         {BOTONES.map((b) => (
           <ActionTooltip key={b.id} label={t(`notificaciones.editor.${b.id}`)}>
@@ -171,7 +171,7 @@ export function EditorEnriquecido({
           document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
         }}
         onDrop={(e) => e.preventDefault()}
-        className={cn(ESTILO_MENSAJE, "max-h-56 min-h-28 overflow-y-auto p-3 outline-none")}
+        className={cn(ESTILO_MENSAJE, "min-h-12 flex-1 overflow-y-auto p-3 outline-none")}
         data-testid="notif-mensaje"
       />
     </div>

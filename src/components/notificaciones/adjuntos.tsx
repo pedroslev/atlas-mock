@@ -49,9 +49,12 @@ function leerComoUrl(f: File) {
 export function AdjuntosCampo({
   adjuntos,
   onChange,
+  contador,
 }: {
   adjuntos: AdjuntoNotificacion[];
   onChange: (a: AdjuntoNotificacion[]) => void;
+  /** Va en el mismo renglón que el botón, a la derecha. */
+  contador?: React.ReactNode;
 }) {
   const t = useT();
   const selector = useRef<HTMLInputElement>(null);
@@ -94,29 +97,33 @@ export function AdjuntosCampo({
         }}
         data-testid="notif-archivo"
       />
-      {adjuntos.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {adjuntos.map((a, i) => (
-            <li key={`${i}-${a.nombre}`} className="flex max-w-full min-w-0 items-center gap-2 rounded-lg border px-2 py-1 text-sm">
-              <IconoAdjunto adjunto={a} />
-              <span className="truncate">{a.nombre}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{a.tamano}</span>
-              <button
-                type="button"
-                className="shrink-0 rounded text-muted-foreground hover:text-destructive"
-                aria-label={t("notificaciones.adjuntos.quitar", { nombre: a.nombre })}
-                onClick={() => onChange(adjuntos.filter((_, j) => j !== i))}
-              >
-                <X className="size-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => selector.current?.click()}>
-        <Paperclip />
-        {t("notificaciones.adjuntos.adjuntar")}
-      </Button>
+      {/* Un solo renglón: con muchos archivos se desliza a lo ancho y no le quita lugar al mensaje. */}
+      <div className="flex items-center justify-between gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => selector.current?.click()}>
+          <Paperclip />
+          {t("notificaciones.adjuntos.adjuntar")}
+        </Button>
+        {adjuntos.length > 0 && (
+          <ul className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+            {adjuntos.map((a, i) => (
+              <li key={`${i}-${a.nombre}`} className="flex max-w-52 shrink-0 items-center gap-2 rounded-lg border px-2 py-1 text-sm">
+                <IconoAdjunto adjunto={a} />
+                <span className="truncate">{a.nombre}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{a.tamano}</span>
+                <button
+                  type="button"
+                  className="shrink-0 rounded text-muted-foreground hover:text-destructive"
+                  aria-label={t("notificaciones.adjuntos.quitar", { nombre: a.nombre })}
+                  onClick={() => onChange(adjuntos.filter((_, j) => j !== i))}
+                >
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {contador}
+      </div>
 
       <AlertDialog open={rechazados.length > 0} onOpenChange={(o) => !o && setRechazados([])}>
         <AlertDialogContent
