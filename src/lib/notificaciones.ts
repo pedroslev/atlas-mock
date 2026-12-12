@@ -15,12 +15,14 @@ export type Criticidad = "informativa" | "importante" | "critica";
 /** De menor a mayor, en el orden en que se ofrecen al enviar. */
 export const CRITICIDADES: Criticidad[] = ["informativa", "importante", "critica"];
 
-/** Segundos que queda en pantalla el aviso flotante según la criticidad. */
-export const SEGUNDOS_EN_PANTALLA: Record<Criticidad, number> = {
-  informativa: 6,
-  importante: 10,
-  critica: 20,
-};
+/**
+ * Segundos que queda en pantalla el aviso flotante. Las críticas no tienen
+ * tiempo: quedan hasta que se confirma la lectura.
+ */
+export const SEGUNDOS_EN_PANTALLA = { informativa: 6, importante: 10 };
+
+/** Opciones de "Recordar luego", en minutos. Las críticas no lo ofrecen. */
+export const MINUTOS_RECORDAR = [5, 15, 30, 60];
 
 export const MAX_ASUNTO = 100;
 export const MAX_MENSAJE = 4096;
@@ -51,7 +53,8 @@ export type Notificacion = {
   destino: { tipo: TipoDestino; nombres: string[] };
   // La lista de personas se resuelve al enviar: quien entra después al grupo o
   // a la campaña no la recibe.
-  destinatarios: { usuarioId: string; leida?: string; confirmada?: string }[];
+  // `recordar`: cuándo vuelve a aparecer, si la persona pidió que se la recuerden.
+  destinatarios: { usuarioId: string; leida?: string; confirmada?: string; recordar?: string }[];
 };
 
 export const USUARIO_ACTUAL_ID = "ag-1";
@@ -85,7 +88,12 @@ const SEED: Notificacion[] = [
     porMail: true,
     enviada: "2026-12-11T16:48:00-03:00",
     destino: { tipo: "campanias", nombres: ["Cobranzas"] },
-    destinatarios: [{ usuarioId: "ag-1" }, { usuarioId: "ag-2" }, { usuarioId: "ag-6", leida: "2026-12-11T16:50:00-03:00" }],
+    // Ya confirmada, para que el mock no arranque con una crítica fija en pantalla.
+    destinatarios: [
+      { usuarioId: "ag-1", leida: "2026-12-11T16:49:00-03:00", confirmada: "2026-12-11T16:49:00-03:00" },
+      { usuarioId: "ag-2" },
+      { usuarioId: "ag-6", leida: "2026-12-11T16:50:00-03:00" },
+    ],
   },
   {
     id: "nt-4",
@@ -97,7 +105,7 @@ const SEED: Notificacion[] = [
       { nombre: "Speech-diciembre.pdf", tamano: "240 KB", esImagen: false },
       { nombre: "Planilla-objeciones.xlsx", tamano: "58 KB", esImagen: false },
     ],
-    pideConfirmacion: false,
+    pideConfirmacion: true,
     porMail: false,
     enviada: "2026-12-11T17:30:00-03:00",
     destino: { tipo: "grupos", nombres: ["Cobranzas"] },
@@ -158,6 +166,8 @@ export function estadoPropio(n: Notificacion) {
 export function enviarNotificacion(n: Omit<Notificacion, "id" | "remitenteId" | "enviada">) {
   const nueva: Notificacion = {
     ...n,
+    // Una crítica siempre pide confirmación: es lo que la saca de la pantalla.
+    pideConfirmacion: n.pideConfirmacion || n.criticidad === "critica",
     id: `nt-${Date.now()}`,
     remitenteId: USUARIO_ACTUAL_ID,
     enviada: new Date().toISOString(),
@@ -173,7 +183,26 @@ function marcar(ids: string[], campo: "leida" | "confirmada") {
         ? {
             ...n,
             destinatarios: n.destinatarios.map((d) =>
-              d.usuarioId === USUARIO_ACTUAL_ID && !d[campo] ? { ...d, [campo]: ahora } : d
+              // Leerla cancela el recordatorio.
+              d.usuarioId === USUARIO_ACTUAL_ID && !d[campo] ? { ...d, [campo]: ahora, recordar: undefined } : d
+            ),
+          }
+        : n
+    )
+  );
+}
+/** Programa (o, sin fecha, borra) el recordatorio del usuario actual. */
+// MOCK: el recordatorio lo dispara el navegador, así que Atlas tiene que estar
+// abierto en alguna pestaña.
+// REAL: lo dispara el backend, una vez por usuario, en todos sus aplicativos.
+export function recordarLuego(id: string, cuando?: Date) {
+  store.write(
+    store.read().map((n) =>
+      n.id === id
+        ? {
+            ...n,
+            destinatarios: n.destinatarios.map((d) =>
+              d.usuarioId === USUARIO_ACTUAL_ID ? { ...d, recordar: cuando?.toISOString() } : d
             ),
           }
         : n

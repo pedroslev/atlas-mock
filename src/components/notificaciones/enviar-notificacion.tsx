@@ -213,13 +213,18 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
           <label className="flex items-start gap-2 text-sm">
             <Checkbox
               className="mt-0.5"
-              checked={pideConfirmacion}
+              checked={pideConfirmacion || criticidad === "critica"}
+              disabled={criticidad === "critica"}
               onCheckedChange={(v) => setPideConfirmacion(v === true)}
               data-testid="notif-confirmacion"
             />
             <span className="flex flex-col">
               {t("notificaciones.enviar.confirmacion")}
-              <span className="text-xs text-muted-foreground">{t("notificaciones.enviar.confirmacionAyuda")}</span>
+              <span className="text-xs text-muted-foreground">{t(
+                  criticidad === "critica"
+                    ? "notificaciones.enviar.confirmacionCritica"
+                    : "notificaciones.enviar.confirmacionAyuda"
+                )}</span>
             </span>
           </label>
           <label className="flex items-start gap-2 text-sm">

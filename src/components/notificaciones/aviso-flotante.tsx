@@ -2,14 +2,21 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { CircleCheck, Paperclip, X } from "lucide-react";
+import { CircleCheck, Clock, Paperclip, X } from "lucide-react";
 import { BORDE_CRITICIDAD, IconoCriticidad } from "@/components/notificaciones/criticidad";
-import { nombreDe, SEGUNDOS_EN_PANTALLA, type Notificacion } from "@/lib/notificaciones";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MINUTOS_RECORDAR, nombreDe, SEGUNDOS_EN_PANTALLA, type Notificacion } from "@/lib/notificaciones";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type Flotante =
-  | { tipo: "recibida"; id: string; notificacion: Notificacion }
+  | { tipo: "recibida"; id: string; notificacion: Notificacion; recordatorio?: boolean }
   | { tipo: "enviada"; id: string; cantidad: number };
 
 const MAX_A_LA_VEZ = 3;
@@ -34,12 +41,15 @@ export function textoPlano(html: string) {
 
 function Tarjeta({
   segundos,
+  enPausa = false,
   onCerrar,
   className,
   children,
   ...props
 }: {
   segundos: number;
+  /** Frena la cuenta, además del puntero encima. */
+  enPausa?: boolean;
   onCerrar: () => void;
 } & React.ComponentProps<"div">) {
   const t = useT();
@@ -52,17 +62,14 @@ function Tarjeta({
   // La cuenta se frena con el puntero encima, y no corre mientras la pestaña
   // no se ve: así la encuentra quien vuelve.
   useEffect(() => {
-    if (encima || !visible) return;
+    if (encima || enPausa || !visible) return;
     const fin = setTimeout(onCerrar, segundos * 1000);
     return () => clearTimeout(fin);
-  }, [encima, visible, segundos, onCerrar]);
+  }, [encima, enPausa, visible, segundos, onCerrar]);
 
   return (
     <div
-      className={cn(
-        "pointer-events-auto relative w-full rounded-xl border border-l-4 bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-right-8 duration-200",
-        className
-      )}
+      className={cn(TARJETA, className)}
       onMouseEnter={() => setEncima(true)}
       onMouseLeave={() => setEncima(false)}
       onFocus={() => setEncima(true)}
@@ -86,16 +93,21 @@ function Tarjeta({
 // Olimpo y en Hermes. Quedan por debajo de las ventanas y de los avisos de
 // interacción entrante: nunca los tapan.
 export function AvisosFlotantes({
+  criticas,
   flotantes,
   onAbrir,
   onCerrar,
+  onRecordar,
 }: {
+  /** Críticas sin confirmar: se ve una por vez y no se va sola. */
+  criticas: Notificacion[];
   flotantes: Flotante[];
   onAbrir: (n: Notificacion) => void;
   onCerrar: (id: string) => void;
+  onRecordar: (id: string, minutos: number) => void;
 }) {
   const t = useT();
-  if (flotantes.length === 0) return null;
+  if (flotantes.length === 0 && criticas.length === 0) return null;
   const aLaVista = flotantes.slice(0, MAX_A_LA_VEZ);
   return createPortal(
     <div
@@ -103,9 +115,16 @@ export function AvisosFlotantes({
       role="status"
       aria-live="polite"
     >
-      {aLaVista.map((f) => (
-        <TarjetaFlotante key={f.id} flotante={f} onAbrir={onAbrir} onCerrar={onCerrar} />
-      ))}
+      {criticas.length > 0 && (
+        <TarjetaCritica key={criticas[0].id} n={criticas[0]} mas={criticas.length - 1} onAbrir={onAbrir} />
+      )}
+      {aLaVista.map((f) =>
+        f.tipo === "enviada" ? (
+          <TarjetaEnviada key={f.id} id={f.id} cantidad={f.cantidad} onCerrar={onCerrar} />
+        ) : (
+          <TarjetaRecibida key={f.id} flotante={f} onAbrir={onAbrir} onCerrar={onCerrar} onRecordar={onRecordar} />
+        )
+      )}
       {flotantes.length > MAX_A_LA_VEZ && (
         <p className="self-end rounded-full border bg-popover px-2.5 py-0.5 text-xs text-muted-foreground shadow-sm">
           {t("notificaciones.flotante.mas", { n: flotantes.length - MAX_A_LA_VEZ })}
@@ -116,60 +135,120 @@ export function AvisosFlotantes({
   );
 }
 
-function TarjetaFlotante({
-  flotante: f,
-  onAbrir,
-  onCerrar,
-}: {
-  flotante: Flotante;
-  onAbrir: (n: Notificacion) => void;
-  onCerrar: (id: string) => void;
-}) {
+const TARJETA =
+  "pointer-events-auto relative w-full rounded-xl border border-l-4 bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-right-8 duration-200";
+
+/** Lo que muestra toda notificación: criticidad, asunto, comienzo y quién la envía. */
+function Resumen({ n, recordatorio }: { n: Notificacion; recordatorio?: boolean }) {
+  const t = useT();
+  return (
+    <>
+      <IconoCriticidad criticidad={n.criticidad} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="sr-only">{t(`notificaciones.criticidad.${n.criticidad}`)}</span>
+        {recordatorio && (
+          <span className="flex items-center gap-1 text-xs font-medium text-primary">
+            <Clock className="size-3" />
+            {t("notificaciones.recordar.recordatorio")}
+          </span>
+        )}
+        <span className="truncate text-sm font-semibold">{n.asunto}</span>
+        <span className="line-clamp-2 text-sm text-muted-foreground">{textoPlano(n.html)}</span>
+        <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="truncate">{nombreDe(n.remitenteId)}</span>
+          {n.adjuntos.length > 0 && (
+            <span className="flex shrink-0 items-center gap-1">
+              <Paperclip className="size-3" />
+              {n.adjuntos.length}
+            </span>
+          )}
+          {n.pideConfirmacion && n.criticidad !== "critica" && (
+            <span className="shrink-0 font-medium text-foreground">{t("notificaciones.flotante.pide")}</span>
+          )}
+        </span>
+      </span>
+    </>
+  );
+}
+
+// Sin X ni cuenta: sale de la pantalla solo al confirmar la lectura, y eso se
+// hace con el mensaje completo a la vista, en el panel.
+function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onAbrir: (n: Notificacion) => void }) {
+  const t = useT();
+  return (
+    <div className={cn(TARJETA, BORDE_CRITICIDAD.critica)} data-testid="notif-critica">
+      <div className="flex gap-2.5 p-3 pb-2">
+        <Resumen n={n} />
+      </div>
+      <div className="flex items-center justify-between gap-2 px-3 pb-3">
+        <span className="text-xs text-muted-foreground">
+          {mas > 0 && t(mas === 1 ? "notificaciones.flotante.otraCritica" : "notificaciones.flotante.otrasCriticas", { n: mas })}
+        </span>
+        <Button size="sm" onClick={() => onAbrir(n)} data-testid="notif-leer-confirmar">
+          {t("notificaciones.flotante.leerConfirmar")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function TarjetaEnviada({ id, cantidad, onCerrar }: { id: string; cantidad: number; onCerrar: (id: string) => void }) {
   const t = useT();
   // El mismo cierre entre renders, para no reiniciar la cuenta.
-  const [cerrar] = useState(() => () => onCerrar(f.id));
+  const [cerrar] = useState(() => () => onCerrar(id));
+  return (
+    <Tarjeta segundos={5} onCerrar={cerrar} className="border-l-success" data-testid="notif-enviada">
+      <p className="flex items-center gap-2 p-3 pr-9 text-sm font-medium">
+        <CircleCheck className="size-5 shrink-0 text-success" />
+        {cantidad === 1 ? t("notificaciones.flotante.enviadaUna") : t("notificaciones.flotante.enviada", { n: cantidad })}
+      </p>
+    </Tarjeta>
+  );
+}
 
-  if (f.tipo === "enviada") {
-    return (
-      <Tarjeta segundos={5} onCerrar={cerrar} className="border-l-success" data-testid="notif-enviada">
-        <p className="flex items-center gap-2 p-3 pr-9 text-sm font-medium">
-          <CircleCheck className="size-5 shrink-0 text-success" />
-          {f.cantidad === 1
-            ? t("notificaciones.flotante.enviadaUna")
-            : t("notificaciones.flotante.enviada", { n: f.cantidad })}
-        </p>
-      </Tarjeta>
-    );
-  }
-
-  const n = f.notificacion;
+function TarjetaRecibida({
+  flotante,
+  onAbrir,
+  onCerrar,
+  onRecordar,
+}: {
+  flotante: Extract<Flotante, { tipo: "recibida" }>;
+  onAbrir: (n: Notificacion) => void;
+  onCerrar: (id: string) => void;
+  onRecordar: (id: string, minutos: number) => void;
+}) {
+  const t = useT();
+  const n = flotante.notificacion;
+  const [cerrar] = useState(() => () => onCerrar(flotante.id));
+  const [eligiendo, setEligiendo] = useState(false);
   return (
     <Tarjeta
-      segundos={SEGUNDOS_EN_PANTALLA[n.criticidad]}
+      segundos={SEGUNDOS_EN_PANTALLA[n.criticidad === "importante" ? "importante" : "informativa"]}
+      enPausa={eligiendo}
       onCerrar={cerrar}
       className={BORDE_CRITICIDAD[n.criticidad]}
       data-testid="notif-flotante"
     >
-      <button type="button" onClick={() => onAbrir(n)} className="flex w-full gap-2.5 rounded-xl p-3 pr-9 text-left">
-        <IconoCriticidad criticidad={n.criticidad} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="sr-only">{t(`notificaciones.criticidad.${n.criticidad}`)}</span>
-          <span className="truncate text-sm font-semibold">{n.asunto}</span>
-          <span className="line-clamp-2 text-sm text-muted-foreground">{textoPlano(n.html)}</span>
-          <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="truncate">{nombreDe(n.remitenteId)}</span>
-            {n.adjuntos.length > 0 && (
-              <span className="flex shrink-0 items-center gap-1">
-                <Paperclip className="size-3" />
-                {n.adjuntos.length}
-              </span>
-            )}
-            {n.pideConfirmacion && (
-              <span className="shrink-0 font-medium text-foreground">{t("notificaciones.flotante.pide")}</span>
-            )}
-          </span>
-        </span>
+      <button type="button" onClick={() => onAbrir(n)} className="flex w-full gap-2.5 rounded-xl p-3 pr-9 pb-1.5 text-left">
+        <Resumen n={n} recordatorio={flotante.recordatorio} />
       </button>
+      <div className="flex justify-end px-2 pb-2">
+        <DropdownMenu modal={false} open={eligiendo} onOpenChange={setEligiendo}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" data-testid="notif-recordar">
+              <Clock />
+              {t("notificaciones.recordar.boton")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {MINUTOS_RECORDAR.map((m) => (
+              <DropdownMenuItem key={m} onSelect={() => onRecordar(n.id, m)}>
+                {m === 60 ? t("notificaciones.recordar.enUnaHora") : t("notificaciones.recordar.en", { n: m })}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </Tarjeta>
   );
 }

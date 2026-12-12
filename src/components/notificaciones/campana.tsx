@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, BellOff, CheckCheck, CircleCheck, Mail, Paperclip, Search } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Search } from "lucide-react";
 import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
 import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
@@ -24,6 +24,7 @@ import {
   nombreDe,
   notificacionesDelServidor,
   recibidas,
+  recordarLuego,
   suscribirNotificaciones,
   USUARIO_ACTUAL_ID,
   type AdjuntoNotificacion,
@@ -92,6 +93,15 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
 
   const propias = recibidas(todas);
   const sinLeer = propias.filter((n) => !estadoPropio(n)?.leida).length;
+  // Las críticas salen de la bandeja misma, no de lo que fue llegando: están en
+  // pantalla mientras falte confirmarlas, también al entrar o al recargar.
+  const criticas = propias.filter((n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada);
+  // Los avisos van fuera del árbol de la página: solo en el navegador.
+  const enNavegador = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const cambiarAbierto = useCallback((o: boolean) => {
     abiertoRef.current = o;
@@ -120,22 +130,25 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
   useEffect(() => {
     const conocidas = new Set(recibidas(leerNotificaciones()).map((n) => n.id));
 
-    const avisar = (n: Notificacion) => {
+    // `clave` distingue la llegada de cada recordatorio de la misma notificación.
+    const avisar = (n: Notificacion, clave = n.id) => {
       if (mirandoAtlas()) {
-        anotarVista(n.id);
+        anotarVista(clave);
         if (n.criticidad === "critica") sonar();
         return;
       }
       // Espera por si la está mirando en la otra pestaña de Atlas.
       setTimeout(() => {
-        if (vistas().includes(n.id)) return;
-        anotarVista(n.id);
+        if (vistas().includes(clave)) return;
+        anotarVista(clave);
         if (n.criticidad === "critica") sonar();
         if (!("Notification" in window) || Notification.permission !== "granted") return;
         // El mismo tag en las dos pestañas: el sistema muestra uno solo.
         const aviso = new Notification(n.asunto, {
           body: `${nombreDe(n.remitenteId)}: ${textoPlano(n.html).slice(0, 140)}`,
-          tag: n.id,
+          tag: clave,
+          // La crítica tampoco se va sola del escritorio.
+          requireInteraction: n.criticidad === "critica",
           icon: "/brand/logo-mitrol-aguila-roja.png",
         });
         aviso.onclick = () => {
@@ -146,6 +159,39 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
       }, 300 + Math.random() * 300);
     };
 
+    // Recordatorios pedidos con "Recordar luego". Se guardan también acá para
+    // que aparezcan en las dos pestañas aunque la otra ya lo haya borrado.
+    const pendientes = new Map<string, number>();
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const revisarRecordatorios = () => {
+      clearTimeout(reloj);
+      const sinVer = recibidas(leerNotificaciones()).filter((n) => !estadoPropio(n)?.leida);
+      for (const n of sinVer) {
+        const cuando = estadoPropio(n)?.recordar;
+        if (cuando) pendientes.set(n.id, Date.parse(cuando));
+      }
+      for (const [id, cuando] of pendientes) {
+        const n = sinVer.find((x) => x.id === id);
+        if (!n) pendientes.delete(id);
+        else if (cuando <= Date.now()) {
+          pendientes.delete(id);
+          avisar(n, `${id}-${cuando}`);
+          if (!abiertoRef.current)
+            setFlotantes((f) => [
+              { tipo: "recibida", id, notificacion: n, recordatorio: true },
+              ...f.filter((x) => x.id !== id),
+            ]);
+          // Deja un margen para que la otra pestaña también lo tome.
+          setTimeout(() => {
+            const actual = leerNotificaciones().find((x) => x.id === id);
+            if (actual && estadoPropio(actual)?.recordar === new Date(cuando).toISOString()) recordarLuego(id);
+          }, 2000);
+        }
+      }
+      if (pendientes.size > 0)
+        reloj = setTimeout(revisarRecordatorios, Math.max(0, Math.min(...pendientes.values()) - Date.now()));
+    };
+
     const alCambiar = () => {
       const actuales = recibidas(leerNotificaciones());
       const nuevas = actuales.filter((n) => !conocidas.has(n.id));
@@ -153,12 +199,25 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
         conocidas.add(n.id);
         avisar(n);
       });
-      const leidas = new Set(actuales.filter((n) => estadoPropio(n)?.leida).map((n) => n.id));
+      const ahora = Date.now();
+      const fuera = new Set(
+        actuales
+          .filter((n) => {
+            const propio = estadoPropio(n);
+            return propio?.leida || (propio?.recordar && Date.parse(propio.recordar) > ahora);
+          })
+          .map((n) => n.id)
+      );
       setFlotantes((f) => [
-        ...(abiertoRef.current ? [] : nuevas.map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n }))),
-        // Leída en el otro aplicativo: acá también deja de flotar.
-        ...f.filter((x) => !leidas.has(x.id)),
+        ...(abiertoRef.current
+          ? []
+          : nuevas
+              .filter((n) => n.criticidad !== "critica")
+              .map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n }))),
+        // Leída o postergada en el otro aplicativo: acá también deja de flotar.
+        ...f.filter((x) => !fuera.has(x.id)),
       ]);
+      revisarRecordatorios();
     };
     const alEnviar = (e: Event) =>
       setFlotantes((f) => [
@@ -168,8 +227,12 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
 
     const dejar = suscribirNotificaciones(alCambiar);
     window.addEventListener(EVENTO_ENVIADA, alEnviar);
+    // Los que vencieron con Atlas cerrado aparecen al entrar.
+    const inicio = setTimeout(revisarRecordatorios);
     return () => {
       dejar();
+      clearTimeout(inicio);
+      clearTimeout(reloj);
       window.removeEventListener(EVENTO_ENVIADA, alEnviar);
     };
   }, [abrir]);
@@ -236,7 +299,16 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
         </SheetContent>
       </Sheet>
 
-      <AvisosFlotantes flotantes={flotantes} onAbrir={abrir} onCerrar={cerrarFlotante} />
+      {enNavegador && (
+        <AvisosFlotantes
+          // Con el panel abierto se confirma ahí; si se cierra sin confirmar, vuelve.
+          criticas={abierto ? [] : criticas}
+          flotantes={flotantes}
+          onAbrir={abrir}
+          onCerrar={cerrarFlotante}
+          onRecordar={(id, minutos) => recordarLuego(id, new Date(Date.now() + minutos * 60_000))}
+        />
+      )}
     </>
   );
 }
@@ -432,6 +504,12 @@ function Lista({
                     )}
                     {esRecibida && n.pideConfirmacion && !propio?.confirmada && (
                       <Badge variant="outline">{t("notificaciones.panel.faltaConfirmar")}</Badge>
+                    )}
+                    {esRecibida && nueva && propio?.recordar && (
+                      <span className="flex items-center gap-1">
+                        <Clock className="size-3" />
+                        {t("notificaciones.recordar.alas", { hora: fecha(propio.recordar) })}
+                      </span>
                     )}
                     {!esRecibida && <Conteo n={n} />}
                   </span>
