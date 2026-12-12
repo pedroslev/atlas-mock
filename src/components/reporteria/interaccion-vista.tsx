@@ -11,15 +11,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown, ExternalLink, FastForward, GripHorizontal, Loader2, Maximize2, Mic, Pause, Phone, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, UserPlus, Volume2, VolumeX, X,
+  ChevronDown, ExternalLink, FastForward, GripHorizontal, Loader2, Maximize2, Mic, Pause, Phone, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmarAccion } from "@/components/reporteria/acciones-agente";
+import { Rol } from "@/components/reporteria/rol";
 import { PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
+import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
+import { infoCanal } from "@/components/cuentas/tipos";
 import { Conversacion } from "@/components/reporteria/conversacion";
 import { ControlesVisor, Imagen, useVisor, VisorVideo, type Nombres, type Visor } from "@/components/reporteria/visor-video";
 import { NoEsta } from "@/components/reporteria/no-esta";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,9 +36,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
-import { fuentesDe, getInteraccion, nombreAgente, nombreCampania, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion, type Mensaje } from "@/lib/mock-interacciones";
+import { fichaDe, fuentesDe, getInteraccion, nombreAgente, nombreCampania, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion, type Mensaje } from "@/lib/mock-interacciones";
 import { bajarArchivo, reloj } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
+
+/** Los mismos íconos que el tipo de cuenta. */
+const ICONO_CANAL = { llamada: infoCanal("sipcall").icon, chat: infoCanal("chat").icon, videollamada: infoCanal("videocall").icon };
 
 /** Acciones con las que la persona participa, y no solo mira. */
 const PARTICIPA = ["susurrar", "intervenir", "tomar"];
@@ -59,20 +68,57 @@ export function InteraccionPagina({ id }: { id: string }) {
 }
 
 // --- Interacción abierta ------------------------------------------------------
-// Vive en el layout de Olimpo, no en el tablero: así sigue en una ventanita mientras la persona
-// navega (mismo comportamiento que la ventanita del video de Hermes).
+// Vive en el layout de Olimpo, no en el tablero: así sigue en Picture-in-Picture mientras la
+// persona navega (mismo comportamiento que el del video en Hermes).
 
-type Apertura = { id: string; accion?: string; ventanita?: boolean; seg?: number; pos?: number; andando?: boolean; fijada?: string | null };
+type Apertura = { id: string; accion?: string; pip?: boolean; seg?: number; pos?: number; andando?: boolean; atras?: boolean; fijada?: string | null };
 const AbrirContext = createContext<(a: Apertura) => void>(() => {});
 export const useAbrirInteraccion = () => useContext(AbrirContext);
 
+/** Antes de cortar un susurro o una intervención, se avisa. */
+function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir }: { accion: string | null; nombre: string; seguir: string; onQuedarme: () => void; onSeguir: () => void }) {
+  const t = useT();
+  return (
+    <AlertDialog open={accion !== null} onOpenChange={(v) => !v && onQuedarme()}>
+      {accion && (
+        <AlertDialogContent data-testid="aviso-corte">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t(`reporteria.corte.${accion}.titulo`, { nombre })}</AlertDialogTitle>
+            <AlertDialogDescription>{t(`reporteria.corte.${accion}.desc`)}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction variant="outline" onClick={onSeguir}>{seguir}</AlertDialogAction>
+            <AlertDialogCancel variant="default">{t("reporteria.corte.quedarme")}</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      )}
+    </AlertDialog>
+  );
+}
+
 export function InteraccionProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [abierta, setAbierta] = useState<(Apertura & { n: number }) | null>(null);
-  const [ventanita, setVentanita] = useState(false);
-  const abrir = useCallback((a: Apertura) => {
+  const [pip, setPip] = useState(false);
+  // Con qué participa en la que está abierta, y la que quiso abrir mientras tanto.
+  const participando = useRef<string | null>(null);
+  const actual = useRef<string | null>(null);
+  const [pendiente, setPendiente] = useState<{ a: Apertura; accion: string } | null>(null);
+  const abrirYa = useCallback((a: Apertura) => {
+    actual.current = a.id;
     // Hay una sola a la vez: abrir otra reemplaza a la que estaba. La misma vuelve, salvo que se pida participar.
     setAbierta((x) => (x && x.id === a.id && !(a.accion && PARTICIPA.includes(a.accion)) ? x : { ...a, n: (x?.n ?? 0) + 1 }));
-    setVentanita(!!a.ventanita);
+    setPip(!!a.pip);
+  }, []);
+  const abrir = useCallback(
+    (a: Apertura) => {
+      if (participando.current && actual.current !== a.id) setPendiente({ a, accion: participando.current });
+      else abrirYa(a);
+    },
+    [abrirYa]
+  );
+  const alParticipar = useCallback((x: string | null) => {
+    participando.current = x;
   }, []);
   const i = abierta && getInteraccion(abierta.id);
   return (
@@ -80,23 +126,33 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
       {children}
       {i && (
         <Contenido
-          key={abierta.n} i={i} modo={ventanita ? "ventanita" : "ventana"} inicial={abierta}
-          onVentanita={() => setVentanita(true)} onVolver={() => setVentanita(false)} onCerrar={() => setAbierta(null)}
+          key={abierta.n} i={i} modo={pip ? "pip" : "ventana"} inicial={abierta}
+          onPip={() => setPip(true)} onVolver={() => setPip(false)} onCerrar={() => setAbierta(null)} onParticipar={alParticipar}
         />
       )}
+      <AvisoDeCorte
+        accion={pendiente?.accion ?? null} nombre={i ? nombreAgente(i.agenteId) : ""} seguir={t("reporteria.corte.abrir")}
+        onQuedarme={() => setPendiente(null)}
+        onSeguir={() => {
+          const a = pendiente?.a;
+          setPendiente(null);
+          if (a) abrirYa(a);
+        }}
+      />
     </AbrirContext.Provider>
   );
 }
 
 function Contenido({
-  i, modo, inicial, onVentanita, onVolver, onCerrar,
+  i, modo, inicial, onPip, onVolver, onCerrar, onParticipar,
 }: {
   i: Interaccion;
-  modo: "pagina" | "ventana" | "ventanita";
+  modo: "pagina" | "ventana" | "pip";
   inicial?: Apertura;
-  onVentanita?: () => void;
+  onPip?: () => void;
   onVolver?: () => void;
   onCerrar?: () => void;
+  onParticipar?: (accion: string | null) => void;
 }) {
   const t = useT();
   const router = useRouter();
@@ -117,70 +173,124 @@ function Contenido({
   const duracion = fase === "curso" ? ahora : fin;
   const frases = fase === "curso" ? i.frases.filter((f) => f.seg <= ahora) : i.frases;
 
+  const [participacion, setParticipacion] = useState<string | null>(accion && PARTICIPA.includes(accion) ? accion : null);
   const conAudio = i.canal !== "chat";
   const fuentes = fuentesDe(i);
   const [propios, setPropios] = useState<Mensaje[]>([]);
   const mensajes = [...(i.chat ?? []).filter((m) => fase !== "curso" || m.seg <= ahora), ...propios].sort((a, b) => a.seg - b.seg);
-  const rep = useReproductor(fase === "terminada" && conAudio, duracion, inicial);
-  const momento = fase === "curso" ? ahora : rep.pos;
+  const rep = useReproductor(conAudio, duracion, inicial);
+  // En curso se puede retroceder: `vivo` dice si va con el vivo o atrás.
+  const [vivo, setVivo] = useState(enCursoAlAbrir && !inicial?.atras);
+  const curso = fase === "curso";
+  if (curso && !vivo && rep.pos >= ahora - 0.5 && rep.quiere) {
+    // Alcanzó el vivo.
+    setVivo(true);
+    rep.parar(0);
+  }
+  const sigueVivo = curso && vivo;
+  const momento = sigueVivo ? ahora : rep.pos;
   const visor = useVisor(fuentes, momento, inicial?.fijada);
   const nombres = { cliente: i.cliente, agente };
   const [vol, setVol] = useState<Vol>({ cliente: 100, agente: 100 });
   const [mudo, setMudo] = useState(false);
   const [solapa, setSolapa] = useState(conAudio ? "texto" : "datos");
   const seccion = useRef<HTMLElement>(null);
-  const suena = fase === "curso" ? !mudo : rep.andando;
+  const suena = !mudo && (sigueVivo || rep.andando);
   const habla = frases.reduce<Frase | undefined>((a, f) => (f.seg <= momento ? f : a), undefined)?.quien;
 
-  // Desde la página propia, la ventanita sigue en Olimpo, en el mismo punto.
-  function irAVentanita() {
-    if (onVentanita) return onVentanita();
-    abrir({ id: i.id, accion: participacion ?? undefined, ventanita: true, seg, pos: rep.pos, andando: rep.andando, fijada: visor.fijada });
+  // Desde la página propia, el Picture-in-Picture sigue en Olimpo, en el mismo punto.
+  function irAPip() {
+    if (onPip) return onPip();
+    abrir({ id: i.id, accion: participacion ?? undefined, pip: true, seg, atras: curso && !vivo, pos: rep.pos, andando: rep.andando, fijada: visor.fijada });
     router.push("/reporteria");
   }
+  const participando = curso ? participacion : null;
+  useEffect(() => {
+    onParticipar?.(participando);
+    return () => onParticipar?.(null);
+  }, [participando, onParticipar]);
+  const [cerrando, setCerrando] = useState(false);
+  const cerrar = () => (participando ? setCerrando(true) : onCerrar?.());
+
+  function volverAlVivo() {
+    setVivo(true);
+    rep.parar(0);
+  }
+  /** Participar es siempre en vivo. */
+  function participar(a: string | null) {
+    if (a) volverAlVivo();
+    setParticipacion(a);
+  }
+  // Mover la reproducción. En curso, moverse hacia atrás se despega del vivo.
+  const puedeMover = !participando;
+  function ir(s: number) {
+    if (!puedeMover) return;
+    if (!curso) return rep.ir(s);
+    if (s >= ahora - 0.5) return volverAlVivo();
+    rep.ir(s);
+    if (vivo) {
+      setVivo(false);
+      rep.andar();
+    }
+  }
+  function alternar() {
+    if (!sigueVivo) return rep.alternar();
+    // Pausar el vivo lo deja quieto en este momento.
+    rep.parar(ahora - 0.6);
+    setVivo(false);
+  }
+  const mando = { ir, alternar, andando: sigueVivo || rep.andando, velocidad: rep.velocidad, setVelocidad: rep.setVelocidad };
+  // Quien venía mirando atrás no pierde lo que le falta ver mientras se prepara la grabación.
+  const esperando = fase === "procesando" && vivo;
+
   function pantallaCompleta() {
     if (document.fullscreenElement) document.exitFullscreen();
     else seccion.current?.requestFullscreen().catch(() => {});
   }
   const [marcas, setMarcas] = useState(i.marcas);
   const [nota, setNota] = useState("");
-  const [participacion, setParticipacion] = useState<string | null>(accion && PARTICIPA.includes(accion) ? accion : null);
   const [confirmar, setConfirmar] = useState<"intervenir" | "tomar" | null>(null);
 
   function agregarMarca() {
     if (!nota.trim()) return;
-    const cuando = fase === "curso" ? ahora : conAudio ? Math.floor(rep.pos) : 0;
+    const cuando = conAudio || curso ? Math.floor(momento) : 0;
     setMarcas((m) => [...m, { seg: cuando, texto: nota.trim() }].sort((a, b) => a.seg - b.seg));
     setNota("");
   }
   const textoChat = () => mensajes.map((m) => `[${reloj(m.seg)}] ${m.quien === "cliente" ? i.cliente : m.quien === "agente" ? agente : m.quien}: ${m.texto}${m.archivo ? ` [${m.archivo.nombre}]` : ""}`).join("\r\n");
   const texto = () => frases.map((f) => `[${reloj(f.seg)}] ${f.quien === "agente" ? agente : i.cliente}: ${f.texto}`).join("\r\n");
 
-  if (modo === "ventanita") {
+  const avisoCierre = (
+    <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onSeguir={() => { setCerrando(false); onCerrar?.(); }} />
+  );
+  if (modo === "pip") {
     return (
       <>
-        <Ventanita
-          i={i} fase={fase} visor={visor} nombres={nombres} duracion={duracion} rep={rep} suena={suena}
-          ultimo={mensajes.at(-1)?.texto} participacion={fase === "curso" ? participacion : null}
-          onVolver={() => onVolver?.()} onCerrar={() => onCerrar?.()}
+        <PipInteraccion
+          i={i} fase={fase} visor={visor} nombres={nombres} duracion={duracion} momento={momento} sigueVivo={sigueVivo} mando={mando} suena={suena}
+          ultimo={mensajes.at(-1)?.texto} participacion={participando}
+          onVolver={() => onVolver?.()} onCerrar={cerrar}
         />
+        {avisoCierre}
         {nodo}
       </>
     );
   }
 
-  const controles = <ControlesVisor visor={visor} onVentanita={irAVentanita} pantallaCompleta={pantallaCompleta} />;
+  const IconoCanal = ICONO_CANAL[i.canal];
+  const controles = <ControlesVisor visor={visor} onPip={irAPip} pantallaCompleta={pantallaCompleta} />;
   const cuerpo = (
     <div className="flex flex-col gap-4">
       <Encabezado
         enVentana={enVentana}
-        title={t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}
+        title={<span className="inline-flex items-center gap-2"><IconoCanal aria-hidden className="size-5 shrink-0 text-secondary dark:text-muted-foreground" />{t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}</span>}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <FaseBadge fase={fase} />
             <span className="tabular-nums">{reloj(duracion)}</span>
-            <span>{agente}</span>
+            <Rol quien="agente">{agente}</Rol>
             <span>{nombreCampania(i.campaniaId)}</span>
+            {(i.clasificacion || fase === "terminada") && <Badge variant="outline" title={t("reporteria.tabla.clasificacion")} data-testid="clasificacion"><Tags />{i.clasificacion ?? t("reporteria.int.sinClasificar")}</Badge>}
           </span>
         }
         actions={
@@ -188,11 +298,11 @@ function Contenido({
           {enVentana && (
             <Button variant="ghost" asChild><a href={`/reporteria/interacciones/${i.id}`} target="_blank" rel="noreferrer"><ExternalLink />{t("reporteria.int.otraPestania")}</a></Button>
           )}
-          {!conAudio && <Button variant="ghost" size="icon" aria-label={t("reporteria.ventanita.ir")} title={t("reporteria.ventanita.ir")} onClick={irAVentanita}><PictureInPicture2 /></Button>}
+          {!conAudio && <Button variant="ghost" size="icon" aria-label={t("reporteria.pip.ir")} title={t("reporteria.pip.ir")} onClick={irAPip}><PictureInPicture2 /></Button>}
           {fase === "curso" ? (
             <>
-              <Button variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => setParticipacion(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
-              <Button variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? setParticipacion(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
+              <Button variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => participar(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
+              <Button variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? participar(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
               <Button variant="outline" disabled={participacion === "tomar"} onClick={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</Button>
             </>
           ) : fase === "terminada" ? (
@@ -217,7 +327,7 @@ function Contenido({
       <div className={cn("grid gap-4", conAudio ? "lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
         {conAudio ? (
           <section ref={seccion} className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10", fuentes.length > 0 && "self-start", "fullscreen:justify-center fullscreen:overflow-y-auto fullscreen:rounded-none")}>
-            {fase === "procesando" ? (
+            {esperando ? (
               <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-muted p-6 text-center" role="status">
                 <Loader2 className="size-6 text-muted-foreground motion-safe:animate-spin" />
                 <p className="font-medium">{t("reporteria.int.procesando")}</p>
@@ -226,18 +336,15 @@ function Contenido({
             ) : fuentes.length > 0 ? (
               <VisorVideo visor={visor} nombres={nombres} />
             ) : (
-              <SoloAudio curso={fase === "curso"} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
+              <SoloAudio curso={curso} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
             )}
-            {fase === "curso" && (
-              <div className="flex items-center gap-2">
-                <PuntoEnVivo />
-                <span className="flex-1 text-sm text-muted-foreground">{t(fuentes.length > 0 ? "reporteria.int.enVivoVideo" : "reporteria.int.enVivo")}</span>
-                {controles}
-                <Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>{mudo ? <VolumeX /> : <Volume2 />}</Button>
-                <Volumen vol={vol} onChange={setVol} nombres={nombres} />
-              </div>
+            {!esperando && (
+              <Reproductor
+                i={i} nombres={nombres} frases={frases} duracion={duracion} momento={momento} mando={mando} marcas={marcas} controles={controles}
+                vol={vol} setVol={setVol} mudo={mudo} setMudo={setMudo} bloqueado={!puedeMover}
+                vivo={curso ? { sigue: sigueVivo, volver: volverAlVivo } : undefined}
+              />
             )}
-            {fase === "terminada" && <Reproductor i={i} agente={agente} duracion={duracion} rep={rep} marcas={marcas} controles={controles} vol={vol} setVol={setVol} />}
           </section>
         ) : (
           <section aria-label={t("reporteria.int.conversacion")} className="flex h-[min(38rem,68dvh)] min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10">
@@ -258,14 +365,14 @@ function Contenido({
           </TabsList>
           {conAudio && (
             <TabsContent value="texto" className="flex min-h-0 flex-col">
-              <Transcripcion i={i} agente={agente} frases={frases} vivo={fase === "curso"} pos={fase === "terminada" ? rep.pos : null} onIr={fase === "terminada" ? rep.ir : undefined} />
+              <Transcripcion i={i} agente={agente} frases={frases} vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir} />
             </TabsContent>
           )}
           {conAudio && i.chat && (
             <TabsContent value="chat" className="flex min-h-0 flex-col">
               <Conversacion
-                className="flex-1" mensajes={mensajes} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={fase === "curso"}
-                hasta={fase === "terminada" ? rep.pos : undefined} onIr={fase === "terminada" ? rep.ir : undefined}
+                className="flex-1" mensajes={mensajes} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={sigueVivo}
+                hasta={sigueVivo || esperando ? undefined : rep.pos} onIr={esperando || !puedeMover ? undefined : ir}
               />
             </TabsContent>
           )}
@@ -278,28 +385,30 @@ function Contenido({
             <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
               {marcas.map((m, n) => (
                 <li key={`${m.seg}-${n}`} className="flex items-baseline gap-3 text-sm">
-                  {conAudio && <Hora seg={m.seg} onIr={fase === "terminada" ? rep.ir : undefined} />}
+                  {conAudio && <Hora seg={m.seg} onIr={esperando || !puedeMover ? undefined : ir} />}
                   <span className="min-w-0 break-words">{m.texto}</span>
                 </li>
               ))}
             </ul>
           </TabsContent>
           <TabsContent value="datos" className="min-h-0 overflow-y-auto">
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
-              {[
-                ["ID", i.id],
-                [t("reporteria.int.cliente"), i.cliente],
-                [t("reporteria.int.contacto"), i.contacto],
-                [t("reporteria.int.agente"), agente],
-                [t("reporteria.tabla.campania"), nombreCampania(i.campaniaId)],
-                [t("reporteria.tabla.canal"), `${t(`reporteria.int.canal.${i.canal}`)} · ${t(`reporteria.int.sentido.${i.sentido}`)}`],
-                [t("reporteria.tabla.inicio"), `${i.inicio.slice(8, 10)}/${i.inicio.slice(5, 7)}/${i.inicio.slice(0, 4)} ${i.inicio.slice(11, 16)}`],
-                [t("reporteria.tabla.duracion"), reloj(duracion)],
-                [t("reporteria.tabla.clasificacion"), i.clasificacion ?? t("reporteria.int.sinClasificar")],
-              ].map(([k, v]) => (
-                <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{v}</dd></div>
-              ))}
-            </dl>
+            <div className="flex flex-col gap-4">
+              <DatosCliente cliente={fichaDe(i)} />
+              <Seccion titulo={t("reporteria.datos.interaccion")}>
+                <Filas
+                  filas={[
+                    ["ID", i.id],
+                    ...(veCampo(i.contacto.startsWith("+") ? "telefono" : "email") ? [[t("reporteria.int.contacto"), i.contacto] as [string, ReactNode]] : []),
+                    [t("reporteria.int.agente"), <Rol key="a" quien="agente">{agente}</Rol>],
+                    [t("reporteria.tabla.campania"), nombreCampania(i.campaniaId)],
+                    [t("reporteria.tabla.canal"), `${t(`reporteria.int.canal.${i.canal}`)} · ${t(`reporteria.int.sentido.${i.sentido}`)}`],
+                    [t("reporteria.tabla.inicio"), `${i.inicio.slice(8, 10)}/${i.inicio.slice(5, 7)}/${i.inicio.slice(0, 4)} ${i.inicio.slice(11, 16)}`],
+                    [t("reporteria.tabla.duracion"), reloj(duracion)],
+                    [t("reporteria.tabla.clasificacion"), i.clasificacion ?? t("reporteria.int.sinClasificar")],
+                  ]}
+                />
+              </Seccion>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
@@ -310,7 +419,7 @@ function Contenido({
         onCancelar={() => setConfirmar(null)}
         onConfirmar={(a) => {
           setConfirmar(null);
-          setParticipacion(a);
+          participar(a);
           avisar(t(`reporteria.sup.hecho.${a}`, { nombre: agente }));
         }}
       />
@@ -320,9 +429,10 @@ function Contenido({
   if (modo === "pagina") return cuerpo;
   return (
     // No se cierra con un clic afuera: cerrarla corta la escucha, el susurro o la intervención.
-    <Dialog open onOpenChange={(v) => !v && onCerrar?.()}>
+    <Dialog open onOpenChange={(v) => !v && cerrar()}>
       <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[min(90rem,calc(100%-2rem))]" onInteractOutside={(e) => e.preventDefault()} data-testid="ventana-interaccion">
         {cuerpo}
+        {avisoCierre}
       </DialogContent>
     </Dialog>
   );
@@ -339,7 +449,7 @@ function SoloAudio({ curso, tiempo, suena, habla, nombres, momento }: { curso: b
       <Vumetro activo={suena} />
       <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm">
         {(["cliente", "agente"] as const).map((q) => (
-          <span key={q} className="inline-flex items-center gap-2"><IndicadorHabla nivel={habla === q ? 0.5 + 0.4 * Math.abs(Math.sin(momento * 3)) : 0} />{nombres[q]}</span>
+          <span key={q} className="inline-flex items-center gap-2"><IndicadorHabla nivel={habla === q ? 0.5 + 0.4 * Math.abs(Math.sin(momento * 3)) : 0} /><Rol quien={q}>{nombres[q]}</Rol></span>
         ))}
       </div>
     </div>
@@ -350,10 +460,10 @@ function SoloAudio({ curso, tiempo, suena, habla, nombres, momento }: { curso: b
  * La interacción mientras la persona hace otra cosa en Olimpo. Tocarla vuelve a abrirla.
  * REAL: fuera de Olimpo la cubre el Picture in Picture del navegador, como en Hermes.
  */
-function Ventanita({
-  i, fase, visor, nombres, duracion, rep, suena, ultimo, participacion, onVolver, onCerrar,
+function PipInteraccion({
+  i, fase, visor, nombres, duracion, momento, sigueVivo, mando, suena, ultimo, participacion, onVolver, onCerrar,
 }: {
-  i: Interaccion; fase: FaseInteraccion; visor: Visor; nombres: Nombres; duracion: number; rep: Rep; suena: boolean; ultimo?: string; participacion: string | null; onVolver: () => void; onCerrar: () => void;
+  i: Interaccion; fase: FaseInteraccion; visor: Visor; nombres: Nombres; duracion: number; momento: number; sigueVivo: boolean; mando: Mando; suena: boolean; ultimo?: string; participacion: string | null; onVolver: () => void; onCerrar: () => void;
 }) {
   const t = useT();
   const [pos, setPos] = useState({ right: 24, bottom: 24 });
@@ -361,7 +471,7 @@ function Ventanita({
   const arrastre = useRef<{ x: number; y: number; right: number; bottom: number } | null>(null);
   const conVideo = fase !== "procesando" && visor.principal;
   return (
-    <div ref={caja} role="dialog" aria-label={t("reporteria.ventanita.titulo")} style={pos} data-testid="ventanita" className="fixed z-40 w-72 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl">
+    <div ref={caja} role="dialog" aria-label={t("reporteria.pip.titulo", { nombre: i.cliente })} style={pos} data-testid="pip" className="fixed z-40 w-72 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl">
       <div
         className="flex cursor-grab touch-none items-center select-none gap-1.5 px-2 py-1 text-xs active:cursor-grabbing"
         onPointerDown={(e) => {
@@ -383,10 +493,10 @@ function Ventanita({
         onPointerCancel={() => (arrastre.current = null)}
       >
         <GripHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="flex-1 truncate font-medium">{i.cliente}</span>
-        <Button variant="ghost" size="icon-xs" aria-label={t("reporteria.ventanita.cerrar")} title={t("reporteria.ventanita.cerrar")} onClick={onCerrar}><X /></Button>
+        <Rol quien="cliente" className="flex-1 font-medium">{i.cliente}</Rol>
+        <Button variant="ghost" size="icon-xs" aria-label={t("reporteria.pip.cerrar")} title={t("reporteria.pip.cerrar")} onClick={onCerrar}><X /></Button>
       </div>
-      <button type="button" onClick={onVolver} aria-label={t("reporteria.ventanita.volver")} data-testid="ventanita-volver" className={cn("group relative block w-full overflow-hidden text-left", conVideo ? "aspect-video" : "h-28 bg-muted/50")}>
+      <button type="button" onClick={onVolver} aria-label={t("reporteria.pip.volver")} data-testid="pip-volver" className={cn("group relative block w-full overflow-hidden text-left", conVideo ? "aspect-video" : "h-28 bg-muted/50")}>
         {conVideo && visor.principal ? (
           <Imagen fuente={visor.principal} nombres={nombres} chica />
         ) : i.canal === "chat" ? (
@@ -394,19 +504,19 @@ function Ventanita({
         ) : (
           <span className="flex h-20 items-center justify-center">{fase === "procesando" ? <Loader2 className="size-6 text-muted-foreground motion-safe:animate-spin" /> : <Vumetro activo={suena} />}</span>
         )}
-        <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1.5 text-xs font-medium text-white group-hover:bg-black/75"><Maximize2 className="size-3.5" />{t("reporteria.ventanita.volver")}</span>
+        <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1.5 text-xs font-medium text-white group-hover:bg-black/75"><Maximize2 className="size-3.5" />{t("reporteria.pip.volver")}</span>
       </button>
-      {participacion && <p className="bg-warning-tint px-3 py-1 text-xs font-medium">{t(`reporteria.ventanita.${participacion}`)}</p>}
+      {participacion && <p className="bg-warning-tint px-3 py-1 text-xs font-medium">{t(`reporteria.pip.${participacion}`)}</p>}
       <div className="flex items-center gap-2 px-2 py-1 text-xs">
-        {fase === "terminada" && i.canal !== "chat" && <Button variant="ghost" size="icon-xs" aria-label={t(rep.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={rep.alternar}>{rep.andando ? <Pause /> : <Play />}</Button>}
-        <span className="flex-1 text-muted-foreground tabular-nums">{fase === "terminada" && i.canal !== "chat" ? `${reloj(rep.pos)} / ${reloj(duracion)}` : reloj(duracion)}</span>
+        {i.canal !== "chat" && fase !== "procesando" && <Button variant="ghost" size="icon-xs" disabled={!!participacion} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar}>{mando.andando ? <Pause /> : <Play />}</Button>}
+        <span className="flex-1 text-muted-foreground tabular-nums">{i.canal === "chat" || sigueVivo ? reloj(duracion) : `${reloj(momento)} / ${reloj(duracion)}`}</span>
         <FaseBadge fase={fase} />
       </div>
     </div>
   );
 }
 
-function Encabezado({ enVentana, title, description, actions }: { enVentana?: boolean; title: string; description: ReactNode; actions: ReactNode }) {
+function Encabezado({ enVentana, title, description, actions }: { enVentana?: boolean; title: ReactNode; description: ReactNode; actions: ReactNode }) {
   if (!enVentana) return <PageHeader backHref="/reporteria" title={title} description={description} actions={actions} />;
   return (
     <DialogHeader className="gap-3 pr-8 sm:flex-row sm:items-start sm:justify-between">
@@ -430,7 +540,7 @@ function Volumen({ vol, onChange, nombres }: { vol: Vol; onChange: (v: Vol) => v
       <PopoverContent align="end" className="flex w-72 flex-col gap-4">
         {(["cliente", "agente"] as const).map((q) => (
           <label key={q} className="flex flex-col gap-1.5 text-sm">
-            <span className="flex justify-between"><span>{t("reporteria.rep.volumenDe", { nombre: nombres[q] })}</span><span className="text-muted-foreground tabular-nums">{vol[q]} %</span></span>
+            <span className="flex justify-between"><Rol quien={q}>{nombres[q]}</Rol><span className="text-muted-foreground tabular-nums">{vol[q]} %</span></span>
             <input type="range" min={0} max={200} step={5} value={vol[q]} onChange={(e) => onChange({ ...vol, [q]: Number(e.target.value) })} className="w-full accent-primary" />
           </label>
         ))}
@@ -454,21 +564,43 @@ function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: num
   return {
     pos,
     andando: andando && !termino,
+    /** Está en marcha, aunque haya llegado al final. */
+    quiere: andando,
     velocidad,
     setVelocidad,
     ir: (s: number) => setPos(Math.min(duracion, Math.max(0, s))),
+    andar: () => setAndando(true),
+    parar: (s: number) => {
+      setAndando(false);
+      setPos(Math.max(0, s));
+      setVelocidad("1");
+    },
     alternar: () => {
       if (termino) setPos(0);
       setAndando(termino || !andando);
     },
   };
 }
-type Rep = ReturnType<typeof useReproductor>;
+type Mando = { ir: (s: number) => void; alternar: () => void; andando: boolean; velocidad: string; setVelocidad: (v: string) => void };
 
-function Reproductor({ i, agente, duracion, rep, marcas, controles, vol, setVol }: { i: Interaccion; agente: string; duracion: number; rep: Rep; marcas: { seg: number; texto: string }[]; controles: ReactNode; vol: Vol; setVol: (v: Vol) => void }) {
+/**
+ * El mismo para una interacción en curso y una terminada. En curso la barra llega hasta ahora, y se
+ * puede retroceder y volver al vivo.
+ * REAL: hoy la grabación se sube cuando la interacción termina. Retroceder en vivo necesita tener
+ * disponible lo ya grabado, y las líneas de tiempo, quién habla y las esperas mientras pasan: a
+ * validar con el Chief Innovation Architect.
+ */
+function Reproductor({
+  i, nombres, frases, duracion, momento, mando, marcas, controles, vol, setVol, mudo, setMudo, bloqueado, vivo,
+}: {
+  i: Interaccion; nombres: Nombres; frases: Frase[]; duracion: number; momento: number; mando: Mando; marcas: { seg: number; texto: string }[]; controles: ReactNode;
+  vol: Vol; setVol: (v: Vol) => void; mudo: boolean; setMudo: (v: boolean) => void; bloqueado: boolean; vivo?: { sigue: boolean; volver: () => void };
+}) {
   const t = useT();
   const [sobre, setSobre] = useState<number | null>(null);
-  const pct = (s: number) => `${(s / duracion) * 100}%`;
+  const pct = (s: number) => `${(Math.min(s, duracion) / duracion) * 100}%`;
+  const compartidas = (i.compartidas ?? []).filter((c) => (c.desde ?? 0) < duracion);
+  const ir = bloqueado ? undefined : mando.ir;
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -480,51 +612,66 @@ function Reproductor({ i, agente, duracion, rep, marcas, controles, vol, setVol 
           }}
           onPointerLeave={() => setSobre(null)}
         >
-          {sobre !== null && <span className="pointer-events-none absolute bottom-full -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 text-xs text-background tabular-nums" style={{ left: pct(sobre) }}>{reloj(sobre)}</span>}
+          {sobre !== null && <span className="pointer-events-none absolute bottom-full z-10 -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 text-xs text-background tabular-nums" style={{ left: pct(sobre) }}>{reloj(sobre)}</span>}
           <input
-            type="range" min={0} max={duracion} step={1} value={Math.floor(rep.pos)} onChange={(e) => rep.ir(Number(e.target.value))}
-            aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(rep.pos)} className="block w-full accent-primary" data-testid="posicion"
+            type="range" min={0} max={Math.floor(duracion)} step={1} value={Math.floor(momento)} disabled={bloqueado} onChange={(e) => mando.ir(Number(e.target.value))}
+            aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(momento)} className="block w-full accent-primary" data-testid="posicion"
           />
         </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label={t("reporteria.int.atras")} onClick={() => rep.ir(rep.pos - 10)}><Rewind /></Button>
-          <Button size="icon" aria-label={t(rep.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={rep.alternar} data-testid="reproducir">{rep.andando ? <Pause /> : <Play />}</Button>
-          <Button variant="ghost" size="icon" aria-label={t("reporteria.int.adelante")} onClick={() => rep.ir(rep.pos + 10)}><FastForward /></Button>
-          <span className="ml-2 flex-1 text-sm text-muted-foreground tabular-nums">{reloj(rep.pos)} / {reloj(duracion)}</span>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} title={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button>
+          <Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button>
+          <Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} title={t("reporteria.int.adelante")} onClick={() => mando.ir(momento + 10)}><FastForward /></Button>
+          {vivo?.sigue ? (
+            <span className="ml-2 inline-flex items-center gap-2 text-sm" data-testid="en-vivo"><PuntoEnVivo />{t("reporteria.vivo.enVivo")}<span className="text-muted-foreground tabular-nums">{reloj(duracion)}</span></span>
+          ) : (
+            <span className="ml-2 text-sm text-muted-foreground tabular-nums">{reloj(momento)} / {reloj(duracion)}</span>
+          )}
+          {vivo && !vivo.sigue && (
+            <>
+              <Button size="sm" variant="outline" onClick={vivo.volver} data-testid="volver-vivo"><PuntoEnVivo />{t("reporteria.vivo.volver")}</Button>
+              <span className="text-xs text-muted-foreground tabular-nums" data-testid="atraso">{t("reporteria.vivo.atraso", { tiempo: reloj(duracion - momento) })}</span>
+            </>
+          )}
+          <span className="flex-1" />
           {controles}
-          <Volumen vol={vol} onChange={setVol} nombres={{ cliente: i.cliente, agente }} />
-          <Select value={rep.velocidad} onValueChange={rep.setVelocidad}>
-            <SelectTrigger size="sm" aria-label={t("reporteria.int.velocidad")}><SelectValue /></SelectTrigger>
-            <SelectContent>{["0.25", "0.5", "1", "1.25", "1.5", "2", "3"].map((v) => <SelectItem key={v} value={v}>{v.replace(".", ",")}x</SelectItem>)}</SelectContent>
-          </Select>
+          <Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} title={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>{mudo ? <VolumeX /> : <Volume2 />}</Button>
+          <Volumen vol={vol} onChange={setVol} nombres={nombres} />
+          {!vivo?.sigue && (
+            <Select value={mando.velocidad} onValueChange={mando.setVelocidad}>
+              <SelectTrigger size="sm" aria-label={t("reporteria.int.velocidad")}><SelectValue /></SelectTrigger>
+              <SelectContent>{["0.25", "0.5", "1", "1.25", "1.5", "2", "3"].map((v) => <SelectItem key={v} value={v}>{v.replace(".", ",")}x</SelectItem>)}</SelectContent>
+            </Select>
+          )}
         </div>
+        {bloqueado && <p className="text-xs text-muted-foreground">{t("reporteria.vivo.bloqueado")}</p>}
       </div>
-      {/* Quién habla: una fila por persona, con las esperas y las marcas. */}
-      <div className="flex flex-col gap-1.5" role="group" aria-label={t("reporteria.int.turnos")}>
+      {/* Quién habla: una línea por persona, con lo compartido, las esperas y las marcas. */}
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t("reporteria.int.turnos")} data-testid="lineas">
         {(["agente", "cliente"] as const).map((quien) => (
-          <div key={quien} className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
-            <span className="text-xs text-muted-foreground">{t(`reporteria.int.${quien}`)}</span>
-            <div className="relative h-4 rounded bg-muted">
-              {i.frases.map((f, n) =>
-                f.quien !== quien ? null : (
-                  <button
-                    key={f.seg} type="button" title={f.texto} aria-label={t("reporteria.int.irA", { hora: reloj(f.seg) })} onClick={() => rep.ir(f.seg)}
-                    className={cn("absolute inset-y-0.5 rounded-sm hover:brightness-110", quien === "agente" ? "bg-chart-1" : "bg-chart-5")}
-                    style={{ left: pct(f.seg), width: `calc(${pct(finDeFrase(i.frases, n, duracion) - f.seg)} - 2px)` }}
-                  />
-                )
-              )}
-              <span aria-hidden className="pointer-events-none absolute -inset-y-0.5 w-0.5 bg-foreground" style={{ left: pct(rep.pos) }} />
-            </div>
-          </div>
-        ))}
-        {(i.compartidas ?? []).map((c) => (
-          <Pista key={c.id} rotulo={t(`reporteria.pista.compartida.${c.de}`)}>
-            <button type="button" onClick={() => rep.ir(c.desde ?? 0)} aria-label={t("reporteria.int.irA", { hora: reloj(c.desde ?? 0) })} title={`${reloj(c.desde ?? 0)} – ${reloj(c.hasta ?? duracion)}`} className="absolute inset-y-0.5 rounded-sm bg-chart-3" style={{ left: pct(c.desde ?? 0), width: pct((c.hasta ?? duracion) - (c.desde ?? 0)) }} />
+          <Pista key={quien} rotulo={<Rol quien={quien}>{t(`reporteria.int.${quien}`)}</Rol>} momento={pct(momento)}>
+            {frases.map((f, n) =>
+              f.quien !== quien || f.seg >= duracion ? null : (
+                <Tramo key={f.seg} desde={f.seg} hasta={finDeFrase(frases, n, duracion)} pct={pct} titulo={f.texto} onIr={ir} color={quien === "agente" ? "bg-chart-1" : "bg-chart-5"} />
+              )
+            )}
           </Pista>
         ))}
-        {i.esperas.length > 0 && <Pista rotulo={t("reporteria.int.espera")}>{i.esperas.map((e) => <button key={e.desde} type="button" onClick={() => rep.ir(e.desde)} aria-label={t("reporteria.int.irA", { hora: reloj(e.desde) })} title={`${reloj(e.desde)} – ${reloj(e.hasta)}`} className="absolute inset-y-0.5 rounded-sm bg-warning" style={{ left: pct(e.desde), width: pct(e.hasta - e.desde) }} />)}</Pista>}
-        {marcas.length > 0 && <Pista rotulo={t("reporteria.int.marcasCorto")}>{marcas.map((m, n) => <button key={n} type="button" onClick={() => rep.ir(m.seg)} aria-label={`${m.texto}, ${reloj(m.seg)}`} title={m.texto} className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: pct(m.seg) }} />)}</Pista>}
+        {compartidas.map((c) => (
+          <Pista key={c.id} rotulo={t(`reporteria.pista.compartida.${c.de}`)} momento={pct(momento)}>
+            <Tramo desde={c.desde ?? 0} hasta={Math.min(c.hasta ?? duracion, duracion)} pct={pct} titulo={t(`reporteria.pista.compartida.${c.de}`)} onIr={ir} color="bg-chart-3" />
+          </Pista>
+        ))}
+        {i.esperas.some((e) => e.desde < duracion) && (
+          <Pista rotulo={t("reporteria.int.espera")} momento={pct(momento)}>
+            {i.esperas.filter((e) => e.desde < duracion).map((e) => <Tramo key={e.desde} desde={e.desde} hasta={Math.min(e.hasta, duracion)} pct={pct} titulo={t("reporteria.int.espera")} onIr={ir} color="bg-warning" />)}
+          </Pista>
+        )}
+        {marcas.length > 0 && (
+          <Pista rotulo={t("reporteria.int.marcasCorto")} momento={pct(momento)}>
+            {marcas.map((m, n) => <button key={n} type="button" disabled={!ir} onClick={() => ir?.(m.seg)} aria-label={`${m.texto}, ${reloj(m.seg)}`} title={m.texto} className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: pct(m.seg) }} />)}
+          </Pista>
+        )}
       </div>
     </>
   );
@@ -532,11 +679,24 @@ function Reproductor({ i, agente, duracion, rep, marcas, controles, vol, setVol 
 
 const finDeFrase = (frases: Frase[], n: number, duracion: number) => Math.min(duracion, frases[n + 1]?.seg ?? duracion);
 
-function Pista({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+function Tramo({ desde, hasta, pct, titulo, onIr, color }: { desde: number; hasta: number; pct: (s: number) => string; titulo: string; onIr?: (s: number) => void; color: string }) {
+  const t = useT();
+  return (
+    <button
+      type="button" disabled={!onIr} title={`${reloj(desde)} – ${reloj(hasta)} · ${titulo}`} aria-label={t("reporteria.int.irA", { hora: reloj(desde) })} onClick={() => onIr?.(desde)}
+      className={cn("absolute inset-y-0.5 rounded-sm enabled:hover:brightness-110", color)} style={{ left: pct(desde), width: `max(2px, calc(${pct(hasta - desde)} - 2px))` }}
+    />
+  );
+}
+
+function Pista({ rotulo, momento, children }: { rotulo: ReactNode; momento: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
       <span className="text-xs text-muted-foreground">{rotulo}</span>
-      <div className="relative h-4 rounded bg-muted">{children}</div>
+      <div className="relative h-4 rounded bg-muted">
+        {children}
+        <span aria-hidden className="pointer-events-none absolute -inset-y-0.5 w-0.5 bg-foreground" style={{ left: momento }} />
+      </div>
     </div>
   );
 }
@@ -587,7 +747,7 @@ function Transcripcion({ i, agente, frases, vivo, pos, onIr }: { i: Interaccion;
             className={cn("max-w-[88%] rounded-lg px-3 py-2 text-sm", f.quien === "agente" ? "self-end bg-accent text-accent-foreground" : "self-start bg-muted dark:bg-background", n === actual && "ring-2 ring-primary", q && !coincide.includes(f) && "opacity-40")}
           >
             <span className="flex items-baseline gap-2">
-              <span className="text-xs font-medium">{f.quien === "agente" ? agente : i.cliente}</span>
+              <Rol quien={f.quien} className="text-xs font-medium">{f.quien === "agente" ? agente : i.cliente}</Rol>
               <Hora seg={f.seg} onIr={onIr && ((s) => { setSigue(true); onIr(s); })} />
             </span>
             {f.texto}

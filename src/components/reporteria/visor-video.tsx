@@ -12,6 +12,7 @@ import { useRef, useState } from "react";
 import { Columns2, Maximize, Minus, PictureInPicture2, Pin, Plus, Square, ZoomIn } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
+import { Rol } from "@/components/reporteria/rol";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { Button } from "@/components/ui/button";
 import { useT, type TranslateFn } from "@/lib/i18n";
@@ -37,7 +38,7 @@ export function Imagen({ fuente: f, nombres, chica }: { fuente: Fuente; nombres:
   );
 }
 
-/** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por la ventanita. */
+/** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por el Picture-in-Picture. */
 export function useVisor(fuentes: Fuente[], seg: number, fijadaInicial: string | null = null) {
   const [fijada, setFijada] = useState<string | null>(fijadaInicial);
   const [ocultos, setOcultos] = useState(false);
@@ -91,7 +92,7 @@ export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres 
           >
             <div className="relative" style={{ width: `${zoom ?? 100}%`, height: `${zoom ?? 100}%` }}><Imagen fuente={principal} nombres={nombres} /></div>
           </div>
-          <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/65 px-2 py-1 text-xs text-white">{nombre(principal)}</span>
+          <span className="pointer-events-none absolute bottom-2 left-2 max-w-[70%] rounded-md bg-black/65 px-2 py-1 text-xs text-white"><Rol quien={principal.de} claro>{nombre(principal)}</Rol></span>
           {fijada && (
             <button type="button" onClick={() => elegir(null)} title={t("reporteria.visor.autoAyuda")} data-testid="visor-auto" className="absolute top-2 left-2 flex items-center gap-1.5 rounded-md bg-black/65 px-2 py-1 text-xs text-white hover:bg-black/85">
               <Pin className="size-3.5" />{t("reporteria.visor.auto")}
@@ -114,7 +115,7 @@ export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres 
               <li key={f.id} className="relative max-h-[32%] min-h-[23%] flex-1 shrink-0 overflow-hidden rounded-lg bg-slate-900">
                 <Imagen fuente={f} nombres={nombres} chica />
                 <button type="button" onClick={() => elegir(f.id)} title={t("reporteria.visor.poner", { nombre: nombre(f) })} aria-label={t("reporteria.visor.poner", { nombre: nombre(f) })} data-testid={`fuente-${f.id}`} className="absolute inset-0 outline-none hover:ring-2 hover:ring-primary hover:ring-inset focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" />
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-black/65 px-1.5 py-0.5 text-[0.65rem] text-white">{nombre(f)}</span>
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/65 px-1.5 py-0.5 text-[0.65rem] text-white"><Rol quien={f.de} claro className="w-full">{nombre(f)}</Rol></span>
               </li>
             ))}
           </ul>
@@ -126,13 +127,13 @@ export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres 
 }
 
 /** Los botones del video. Van en la misma fila que los de reproducción. */
-export function ControlesVisor({ visor: v, onVentanita, pantallaCompleta }: { visor: Visor; onVentanita: () => void; pantallaCompleta: () => void }) {
+export function ControlesVisor({ visor: v, onPip, pantallaCompleta }: { visor: Visor; onPip: () => void; pantallaCompleta: () => void }) {
   const t = useT();
   return (
     <div className="flex items-center">
       {v.principal && <Control etiqueta={t(v.zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={v.zoom !== null} onClick={() => v.setZoom(v.zoom === null ? 200 : null)}><ZoomIn /></Control>}
       {v.demas.length > 0 && <Control etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}>{v.ocultos ? <Columns2 /> : <Square />}</Control>}
-      <Control etiqueta={t("reporteria.ventanita.ir")} onClick={onVentanita}><PictureInPicture2 /></Control>
+      <Control etiqueta={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Control>
       {v.principal && <Control etiqueta={t("reporteria.visor.completa")} onClick={pantallaCompleta}><Maximize /></Control>}
     </div>
   );

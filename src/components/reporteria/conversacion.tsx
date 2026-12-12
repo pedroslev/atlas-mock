@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, EyeOff, FileText, ImageIcon, Search, SendHorizontal } from "lucide-react";
+import { Rol } from "@/components/reporteria/rol";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -73,7 +74,7 @@ export function Conversacion({
               )}
             >
               <span className="flex items-baseline gap-2 text-xs">
-                <span className="font-medium">{quien[m.quien]}</span>
+                {m.quien === "cliente" || m.quien === "agente" ? <Rol quien={m.quien} className="font-medium">{quien[m.quien]}</Rol> : <span className="font-medium">{quien[m.quien]}</span>}
                 {onIr ? <button type="button" onClick={() => onIr(m.seg)} className="text-chart-1 tabular-nums hover:underline">{hora(m.seg)}</button> : <span className="text-muted-foreground tabular-nums">{hora(m.seg)}</span>}
                 {m.privado && <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" />{t("reporteria.chat.privado", { nombre: agente })}</span>}
               </span>

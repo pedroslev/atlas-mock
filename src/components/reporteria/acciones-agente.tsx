@@ -7,10 +7,10 @@
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
 import { useState } from "react";
-import { Ear, LogOut, MessageSquare, Mic, MonitorPlay, PhoneForwarded, UserPlus, Zap } from "lucide-react";
+import { LogOut, MessageSquare, MonitorPlay, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -25,6 +25,10 @@ import type { FilaAgente } from "@/lib/mock-reporteria";
 export type AbrirInteraccion = (id: string, accion?: string) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
 
+/**
+ * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
+ * interviene o se toma: antes de participar hay que escuchar.
+ */
 export function AccionesAgente({ agente, avisar, abrir }: { agente: FilaAgente; avisar: (texto: string) => void; abrir: AbrirInteraccion }) {
   const t = useT();
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
@@ -34,9 +38,6 @@ export function AccionesAgente({ agente, avisar, abrir }: { agente: FilaAgente; 
   const [interaccionId, setInteraccionId] = useState(agente.interaccionId);
   const nombre = agente.nombre;
 
-  const ir = (accion: string) => interaccionId && abrir(interaccionId, accion);
-  const porque = agente.yo ? t("reporteria.sup.vosMismo") : !agente.interaccionId ? t("reporteria.sup.sinInteraccion") : null;
-
   return (
     <>
       <DropdownMenu onOpenChange={(v) => v && setInteraccionId(agente.interaccionId)}>
@@ -45,17 +46,11 @@ export function AccionesAgente({ agente, avisar, abrir }: { agente: FilaAgente; 
             <Zap />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          <DropdownMenuLabel>{t("reporteria.sup.interaccion")}</DropdownMenuLabel>
-          {porque && <p className="px-1.5 pb-1 text-xs text-muted-foreground">{porque}</p>}
-          <DropdownMenuItem disabled={!!porque} onSelect={() => ir("monitorear")}><Ear />{t("reporteria.sup.monitorear")}</DropdownMenuItem>
-          <DropdownMenuItem disabled={!!porque} onSelect={() => ir("susurrar")}><Mic />{t("reporteria.sup.susurrar")}</DropdownMenuItem>
-          <DropdownMenuItem disabled={!!porque} onSelect={() => setConfirmar("intervenir")}><UserPlus />{t("reporteria.sup.intervenir")}</DropdownMenuItem>
-          <DropdownMenuItem disabled={!!porque} onSelect={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>{t("reporteria.sup.agente")}</DropdownMenuLabel>
-          <DropdownMenuItem disabled={agente.yo} onSelect={() => (interaccionId ? ir("verPantalla") : setDialogo("verPantalla"))}><MonitorPlay />{t("reporteria.sup.verPantalla")}</DropdownMenuItem>
+        <DropdownMenuContent align="end" className="w-52">
+          {agente.yo && <p className="px-1.5 py-1 text-xs text-muted-foreground">{t("reporteria.sup.vosMismo")}</p>}
+          <DropdownMenuItem disabled={agente.yo} onSelect={() => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla"))}><MonitorPlay />{t("reporteria.sup.monitorear")}</DropdownMenuItem>
           <DropdownMenuItem disabled={agente.yo} onSelect={() => setDialogo("notificar")}><MessageSquare />{t("reporteria.sup.notificar")}</DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" disabled={agente.yo} onSelect={() => setConfirmar("desloguear")}><LogOut />{t("reporteria.sup.desloguear")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -64,10 +59,9 @@ export function AccionesAgente({ agente, avisar, abrir }: { agente: FilaAgente; 
         accion={confirmar}
         nombre={nombre}
         onCancelar={() => setConfirmar(null)}
-        onConfirmar={(a) => {
+        onConfirmar={() => {
           setConfirmar(null);
-          if (a === "desloguear") avisar(t("reporteria.sup.hecho.desloguear", { nombre }));
-          else ir(a);
+          avisar(t("reporteria.sup.hecho.desloguear", { nombre }));
         }}
       />
 

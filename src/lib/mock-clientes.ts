@@ -391,6 +391,8 @@ export const fichaPorGrupo: Record<string, Record<string, PermisoCampo>> = {
     nroDoc: { ver: true, modificar: false },
     idExterno: { ver: true, modificar: false },
     "campo-deuda": { ver: true, modificar: false },
+    // No lo ve: sirve para mostrar que la interacción respeta esta configuración (ATLAS-1585).
+    "campo-cuenta": { ver: false, modificar: false },
   },
   "wg-atencion": {
     idExterno: { ver: false, modificar: false },

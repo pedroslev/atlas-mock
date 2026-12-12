@@ -5,6 +5,7 @@
 // del almacenamiento del tenant. La transcripción en vivo de voz hoy no existe en Atlas.
 
 import { agentes, campanias } from "@/lib/mock-data";
+import type { Cliente } from "@/lib/mock-clientes";
 
 export type CanalInteraccion = "llamada" | "chat" | "videollamada";
 export type FaseInteraccion = "curso" | "procesando" | "terminada";
@@ -128,7 +129,7 @@ const haceDias = (dias: number, hora: number, min: number) => {
 const haceSegundos = (s: number) => texto(new Date(Date.now() - s * 1000));
 
 const base: Interaccion[] = [
-  { id: "int-1001", canal: "llamada", sentido: "saliente", fase: "curso", cliente: "Esteban Roldán", contacto: "+54 11 5555-0134", agenteId: "ag-2", campaniaId: "camp-2", inicio: haceSegundos(107), duracion: 107, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(COBRANZA, 107, 5), monitores: 2 },
+  { id: "int-1001", canal: "llamada", sentido: "saliente", fase: "curso", cliente: "Esteban Roldán", contacto: "+54 11 5555-0134", agenteId: "ag-2", campaniaId: "camp-2", inicio: haceSegundos(107), duracion: 107, conPantalla: true, marcas: [{ seg: 54, texto: "Ofrece cuotas" }], esperas: [{ desde: 70, hasta: 78 }], frases: guionVivo(COBRANZA, 107, 5), monitores: 2 },
   { id: "int-1002", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Mariana Lobos", contacto: "mariana.lobos@example.com", agenteId: "ag-3", campaniaId: "camp-3", inicio: haceSegundos(154), duracion: 154, conPantalla: false, marcas: [], esperas: [], frases: guionVivo(SOPORTE, 154, 7), chat: conversacion(guionVivo(SOPORTE, 154, 7), "Rocío Benítez") },
   { id: "int-1003", canal: "videollamada", sentido: "entrante", fase: "curso", cliente: "Hernán Duarte", contacto: "hernan.duarte@example.com", agenteId: "ag-6", campaniaId: "camp-4", inicio: haceSegundos(201), duracion: 201, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(VIDEO, 201, 10), monitores: 1,
     compartidas: [{ id: "comp-cliente", tipo: "compartida", de: "cliente", desde: 207, hasta: 228 }],
@@ -180,3 +181,24 @@ export const nombreAgente = (id: string) => agentes.find((a) => a.id === id)?.no
 export const nombreCampania = (id: string) => campanias.find((c) => c.id === id)?.nombre ?? id;
 /** Cuánto tarda la grabación en estar lista, en el mock. */
 export const SEG_PROCESO = 6;
+
+/**
+ * La ficha del cliente de una interacción, o nada si no está cargado como cliente.
+ * MOCK: datos inventados a partir del nombre. REAL: el cliente identificado en la interacción.
+ */
+export function fichaDe(i: Interaccion): Cliente | undefined {
+  if (i.id === "int-0987") return undefined;
+  const n = [...i.cliente].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const [nombre, ...resto] = i.cliente.split(" ");
+  const usuario = i.cliente.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(" ", ".");
+  return {
+    id: `ficha-${i.id}`, nombre, apellido: resto.join(" "), tipoDoc: "DNI", nroDoc: `${20 + (n % 20)}.${100 + (n % 900)}.${100 + ((n * 7) % 900)}`, idExterno: `CRM-${100000 + n}`,
+    etiquetas: n % 2 ? ["et-tarjeta", "et-vip"] : ["et-prestamos"],
+    formasContacto: [
+      { tipo: "telefono", valor: i.contacto.startsWith("+") ? i.contacto : `+54 11 5555-0${100 + (n % 90)}`, etiqueta: "Celular", principal: true, estado: "valido" },
+      { tipo: "email", valor: `${usuario}@example.com`, etiqueta: "Personal", estado: "valido" },
+    ],
+    infoAdicional: { Producto: "Tarjeta Visa", "Nro. de cuenta": `4509-****-${1000 + (n % 9000)}`, Deuda: `$ ${100 + (n % 300)}.${100 + (n % 800)}`, "Días de mora": String(n % 60), Vencimiento: "2026-12-20", Sucursal: "Palermo" },
+    creado: "2026-06-02T09:14:00", creadoPor: "Carla Ruiz", creadoVia: "importacion", actualizado: "2026-12-05T07:02:00", actualizadoPor: "Carla Ruiz", actualizadoVia: "importacion",
+  };
+}
