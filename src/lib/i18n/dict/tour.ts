@@ -26,7 +26,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "Tu cuenta",
     "orientacion.usuario.descripcion":
-      "Aquí están tu perfil, el idioma, el modo claro u oscuro y la opción para cerrar sesión, en cualquier aplicación de Atlas.",
+      "Aquí están tu perfil, el idioma, el tema y la opción para cerrar sesión, en cualquier aplicación de Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contrae el menú cuando quieras",
     "orientacion.sidebarToggle.descripcion":
@@ -97,7 +97,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "Your account",
     "orientacion.usuario.descripcion":
-      "Your profile, language, light or dark mode and the sign-out option live here, in any Atlas app.",
+      "Your profile, language, theme and the sign-out option live here, in any Atlas app.",
 
     "orientacion.sidebarToggle.titulo": "Collapse the menu anytime",
     "orientacion.sidebarToggle.descripcion":
@@ -168,7 +168,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "Sua conta",
     "orientacion.usuario.descripcion":
-      "Aqui estão seu perfil, o idioma, o modo claro ou escuro e a opção de sair, em qualquer aplicativo do Atlas.",
+      "Aqui estão seu perfil, o idioma, o tema e a opção de sair, em qualquer aplicativo do Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Recolha o menu quando quiser",
     "orientacion.sidebarToggle.descripcion":
@@ -239,7 +239,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "El teu compte",
     "orientacion.usuario.descripcion":
-      "Aquí tens el teu perfil, l'idioma, el mode clar o fosc i l'opció per tancar la sessió, a qualsevol aplicació d'Atlas.",
+      "Aquí tens el teu perfil, l'idioma, el tema i l'opció per tancar la sessió, a qualsevol aplicació d'Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contreu el menú quan vulguis",
     "orientacion.sidebarToggle.descripcion":

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Globe, LogOut, Moon, Sun, User } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { OpcionesDeIdioma } from "@/components/layout/language-menu";
-import { useTema } from "@/components/layout/theme-toggle";
+import { OpcionesDeTema, TEMAS, useTema } from "@/components/layout/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -21,8 +21,8 @@ import {
 import { LOCALE_META, useLocale, useT } from "@/lib/i18n";
 
 // Menú del usuario (sus iniciales), el mismo en Olimpo y en Hermes. Reúne lo
-// que es de la persona y se cambia cada tanto: perfil, idioma y modo
-// claro u oscuro. Así la barra queda para lo del día a día.
+// que es de la persona y se cambia cada tanto: perfil, idioma y
+// tema. Así la barra queda para lo del día a día.
 export function MenuUsuario({
   nombre,
   iniciales,
@@ -32,7 +32,7 @@ export function MenuUsuario({
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const { oscuro, alternar } = useTema();
+  const { tema, oscuro } = useTema();
 
   return (
     <DropdownMenu>
@@ -74,17 +74,18 @@ export function MenuUsuario({
             </DropdownMenuSubContent>
           </DropdownMenuPortal>
         </DropdownMenuSub>
-        <DropdownMenuItem
-          // No cierra el menú: se ve el cambio y se puede volver atrás.
-          onSelect={(e) => {
-            e.preventDefault();
-            alternar();
-          }}
-          data-testid="menu-usuario-tema"
-        >
-          {oscuro ? <Sun /> : <Moon />}
-          {oscuro ? t("common.header.temaClaro") : t("common.header.temaOscuro")}
-        </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger data-testid="menu-usuario-tema">
+            {oscuro ? <Moon /> : <Sun />}
+            <span className="flex-1">{t("perfil.preferencias.tema")}</span>
+            <span className="text-xs text-muted-foreground">{t(TEMAS.find((x) => x.id === tema)!.clave)}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent className="min-w-44">
+              <OpcionesDeTema />
+            </DropdownMenuSubContent>
+          </DropdownMenuPortal>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/login">
