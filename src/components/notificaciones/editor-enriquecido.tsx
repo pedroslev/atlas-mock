@@ -43,14 +43,19 @@ const ESTADOS = ["bold", "italic", "underline", "strikeThrough", "insertUnordere
 // origen: así no se cuelan estilos ni imágenes de otro lado.
 export function EditorEnriquecido({
   id,
+  inicial = "",
   onChange,
 }: {
   id: string;
+  /** El mensaje con el que abre, al editar. */
+  inicial?: string;
   /** El HTML y el largo del texto visible. */
   onChange: (html: string, largo: number) => void;
 }) {
   const t = useT();
   const editor = useRef<HTMLDivElement>(null);
+  // Se fija al abrir: después lo que vale es lo que la persona escribe.
+  const [contenidoInicial] = useState(() => ({ __html: sanearHtml(inicial) }));
   const seleccion = useRef<Range | null>(null);
   const [activos, setActivos] = useState<string[]>([]);
   // Enlace en edición: null = cerrado.
@@ -163,6 +168,7 @@ export function EditorEnriquecido({
         aria-label={t("notificaciones.enviar.mensaje")}
         contentEditable
         suppressContentEditableWarning
+        dangerouslySetInnerHTML={contenidoInicial}
         onInput={avisar}
         onKeyUp={refrescar}
         onMouseUp={refrescar}

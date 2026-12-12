@@ -57,7 +57,7 @@ export function PadHeader() {
       <div className="flex items-center gap-1 max-sm:ml-auto sm:ml-auto">
         <CampanaNotificaciones />
 
-        <EnviarNotificacion sinBloquear />
+        <EnviarNotificacion enHermes />
 
         <Popover>
           <ActionTooltip label="Atlas">

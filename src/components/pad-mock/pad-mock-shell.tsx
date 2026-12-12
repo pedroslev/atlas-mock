@@ -6,6 +6,7 @@ import { CenterColumn } from "@/components/pad-mock/center-column";
 import { ContextColumn } from "@/components/pad-mock/context-column";
 import { QuickAccessOverlay } from "@/components/pad-mock/quick-access-overlay";
 import { InicioPanel } from "@/components/pad-mock/inicio-panel";
+import { avisarInteraccionEntrante } from "@/components/notificaciones/enviar-notificacion";
 import { LlamadaInternaEntrante } from "@/components/pad-mock/llamada-interna-entrante";
 import { ChatEntranteAviso, ChatEntrantePanel } from "@/components/pad-mock/chat-entrante";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
@@ -241,6 +242,7 @@ export function PadMockShell() {
   // queda la fila y el aviso flotante.
   const derivarEntrante = useCallback(
     (entrante: InteraccionEntrante, libre: boolean) => {
+      avisarInteraccionEntrante();
       const id = `q-${entrante.canal}-${nuevaFilaRef.current++}`;
       const porAceptar = !entrante.atencionForzada;
       setCola((cur) => [
@@ -560,7 +562,10 @@ export function PadMockShell() {
           onContactar={iniciarInteraccion}
           onLlamarInterno={iniciarLlamadaInterna}
           onChatearInterno={abrirChatInterno}
-          onSimularEntrante={() => setEntrante(agenteLlamadaEntrante)}
+          onSimularEntrante={() => {
+            avisarInteraccionEntrante();
+            setEntrante(agenteLlamadaEntrante);
+          }}
           onSimularChatEntrante={() => abrirChatInterno(agenteLlamadaEntrante, true)}
           entrantesSimulables={entrantesMock.map((e) => ({ entrante: e, disponible: puedeLlegar(e, cola) }))}
           onSimularEntranteCliente={simularEntrante}

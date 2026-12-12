@@ -64,7 +64,9 @@ export type Notificacion = {
   enviada: string;
   /** Desde cuándo deja de avisar. Sin fecha, no vence. */
   vence?: string;
-  destino: { tipo: TipoDestino; nombres: string[] };
+  /** Lo elegido en la vigencia, para volver a mostrarlo al editar una programada. */
+  vigencia?: Vigencia;
+  destino: { tipo: TipoDestino; nombres: string[]; ids?: string[] };
   // La lista de personas se resuelve al enviar: quien entra después al grupo o
   // a la campaña no la recibe.
   // `recordar`: cuándo vuelve a aparecer, si la persona pidió que se la recuerden.
@@ -102,7 +104,8 @@ const SEED: Notificacion[] = [
     porMail: false,
     enviada: "2027-01-04T08:00:00-03:00",
     vence: "2027-01-11T08:00:00-03:00",
-    destino: { tipo: "grupos", nombres: ["Ventas"] },
+    vigencia: "7d",
+    destino: { tipo: "grupos", nombres: ["Ventas"], ids: ["wg-ventas"] },
     destinatarios: [
       { usuarioId: "ag-2" },
       { usuarioId: "ag-15" },
@@ -181,7 +184,7 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-4", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-5", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
@@ -251,6 +254,23 @@ export function enviarNotificacion(n: Omit<Notificacion, "id" | "remitenteId">) 
     remitenteId: USUARIO_ACTUAL_ID,
   };
   store.write([nueva, ...store.read()]);
+}
+
+/**
+ * Guarda los cambios de una programada, o la manda ya si se cambió a «Ahora».
+ * Devuelve false si mientras tanto salió o se canceló: ahí ya no se edita.
+ */
+// REAL: lo controla el backend al guardar, en el mismo paso que la despacha.
+export function editarProgramada(id: string, cambios: Omit<Notificacion, "id" | "remitenteId">) {
+  if (!store.read().some((n) => n.id === id && estaProgramada(n))) return false;
+  store.write(
+    store.read().map((n) =>
+      n.id === id
+        ? { ...n, ...cambios, pideConfirmacion: cambios.pideConfirmacion || cambios.criticidad === "critica" }
+        : n
+    )
+  );
+  return true;
 }
 
 /** Cancela una programada antes de que salga: no le llega a nadie. */

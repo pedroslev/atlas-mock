@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Search } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Pencil, Search } from "lucide-react";
 import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
 import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { MensajeEnriquecido } from "@/components/notificaciones/editor-enriquecido";
-import { EVENTO_ENVIADA, type EnvioHecho } from "@/components/notificaciones/enviar-notificacion";
+import { editarNotificacion, EVENTO_ENVIADA, useEnvioEnCurso, type EnvioHecho } from "@/components/notificaciones/enviar-notificacion";
 import { VisorAdjunto } from "@/components/pad-mock/visor-adjunto";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import {
@@ -327,7 +327,13 @@ export function CampanaNotificaciones() {
           data-testid="notif-panel"
         >
           {detalle && (
-            <Detalle n={detalle} ahora={ahora} enviada={vista === "enviadas"} onVolver={() => setDetalleId(null)} />
+            <Detalle n={detalle} ahora={ahora} enviada={vista === "enviadas"}
+              onVolver={() => setDetalleId(null)}
+              onEditar={() => {
+                cambiarAbierto(false);
+                editarNotificacion(detalle);
+              }}
+            />
           )}
           {/* Queda montada detrás del detalle: al volver, la búsqueda, el filtro,
               el orden y la posición siguen como estaban. */}
@@ -631,11 +637,13 @@ function Detalle({
   ahora,
   enviada,
   onVolver,
+  onEditar,
 }: {
   n: Notificacion;
   ahora: number;
   enviada: boolean;
   onVolver: () => void;
+  onEditar: () => void;
 }) {
   const t = useT();
   const fecha = useFecha();
@@ -643,6 +651,7 @@ function Detalle({
   const [viendo, setViendo] = useState<AdjuntoNotificacion | null>(null);
   const propio = estadoPropio(n);
   const programada = estaProgramada(n, ahora);
+  const envioEnCurso = useEnvioEnCurso();
 
   return (
     <>
@@ -756,10 +765,19 @@ function Detalle({
       )}
 
       {programada && (
-        <div className="border-t p-4">
+        <div className="grid grid-cols-2 gap-2 border-t p-4">
+          {envioEnCurso && (
+            <p className="col-span-2 text-xs text-muted-foreground" data-testid="notif-editar-ocupado">
+              {t("notificaciones.detalle.editarOcupado")}
+            </p>
+          )}
+          <Button disabled={envioEnCurso} onClick={onEditar} data-testid="notif-editar-programada">
+            <Pencil />
+            {t("notificaciones.detalle.editar")}
+          </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" className="w-full" data-testid="notif-cancelar-programada">
+              <Button variant="outline" data-testid="notif-cancelar-programada">
                 {t("notificaciones.cancelar.boton")}
               </Button>
             </AlertDialogTrigger>

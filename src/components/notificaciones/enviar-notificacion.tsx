@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Megaphone } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Megaphone, Minus } from "lucide-react";
 import { AdjuntosCampo } from "@/components/notificaciones/adjuntos";
+import { textoPlano } from "@/components/notificaciones/aviso-flotante";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { EditorEnriquecido } from "@/components/notificaciones/editor-enriquecido";
 import { ListaSeleccionable, opcionesDeCampanias, type Opcion } from "@/components/asignacion/lista-seleccionable";
@@ -25,14 +26,20 @@ import { agentes, gruposTrabajo } from "@/lib/mock-data";
 import {
   calcularVencimiento,
   CRITICIDADES,
+  editarProgramada,
   enviarNotificacion,
+  estaProgramada,
+  leerNotificaciones,
   MAX_ASUNTO,
   MAX_MENSAJE,
+  notificacionesDelServidor,
   resolverDestinatarios,
+  suscribirNotificaciones,
   VIGENCIA_SUGERIDA,
   VIGENCIAS,
   type AdjuntoNotificacion,
   type Criticidad,
+  type Notificacion,
   type TipoDestino,
   type Vigencia,
   usePuedeNotificar,
@@ -61,50 +68,154 @@ function opcionesDe(tipo: TipoDestino): Opcion[] {
   return [];
 }
 
+/** La usa el detalle de una programada, en Enviadas. */
+const EVENTO_EDITAR = "atlas-notificacion-editar";
+export function editarNotificacion(n: Notificacion) {
+  window.dispatchEvent(new CustomEvent(EVENTO_EDITAR, { detail: n }));
+}
+
+/** La avisa Hermes cuando entra una interacción: la ventana deja lugar. */
+const EVENTO_INTERACCION = "atlas-interaccion-entrante";
+export function avisarInteraccionEntrante() {
+  window.dispatchEvent(new Event(EVENTO_INTERACCION));
+}
+
+// Si hay una notificación a medio escribir, minimizada o a la vista: mientras
+// tanto no se edita otra, para no perderla.
+let enCurso = false;
+const oyentes = new Set<() => void>();
+function anotarEnCurso(v: boolean) {
+  enCurso = v;
+  oyentes.forEach((f) => f());
+}
+export function useEnvioEnCurso() {
+  return useSyncExternalStore(
+    (f) => {
+      oyentes.add(f);
+      return () => oyentes.delete(f);
+    },
+    () => enCurso,
+    () => false
+  );
+}
+
 // Botón de la barra superior para escribir una notificación, en Olimpo y en
 // Hermes. Solo con el permiso Notificar.
-// `sinBloquear`: en Hermes la atención sigue por detrás, así que la ventana no
-// tapa con fondo ni se cierra al tocar afuera.
-export function EnviarNotificacion({ sinBloquear = false }: { sinBloquear?: boolean }) {
+// `enHermes`: la atención sigue por detrás, así que la ventana no tapa con fondo
+// ni se cierra al tocar afuera, y se minimiza sola cuando entra una interacción.
+// MOCK: lo minimizado se pierde al recargar o salir de Hermes.
+export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean }) {
   const t = useT();
   const puede = usePuedeNotificar();
   const [abierto, setAbierto] = useState(false);
+  const [minimizada, setMinimizada] = useState(false);
+  const [editando, setEditando] = useState<Notificacion | null>(null);
+  const hayAlgo = useRef(false);
+  const alCambiarContenido = useCallback((v: boolean) => {
+    hayAlgo.current = v;
+  }, []);
+
+  useEffect(() => {
+    const editar = (e: Event) => {
+      setEditando((e as CustomEvent<Notificacion>).detail);
+      setMinimizada(false);
+      setAbierto(true);
+    };
+    // Sin nada escrito no hay qué guardar: se cierra.
+    const interaccion = () => (hayAlgo.current ? setMinimizada(true) : setAbierto(false));
+    window.addEventListener(EVENTO_EDITAR, editar);
+    if (enHermes) window.addEventListener(EVENTO_INTERACCION, interaccion);
+    return () => {
+      window.removeEventListener(EVENTO_EDITAR, editar);
+      window.removeEventListener(EVENTO_INTERACCION, interaccion);
+    };
+  }, [enHermes]);
+
+  useEffect(() => {
+    anotarEnCurso(abierto && puede);
+    return () => anotarEnCurso(false);
+  }, [abierto, puede]);
+
   if (!puede) return null;
+  const pendiente = abierto && minimizada;
+  const etiqueta = t(pendiente ? "notificaciones.enviar.retomar" : "notificaciones.enviar.boton");
   return (
     <>
-      <ActionTooltip label={t("notificaciones.enviar.boton")}>
+      <ActionTooltip label={etiqueta}>
         <button
           type="button"
-          onClick={() => setAbierto(true)}
-          className="flex size-8 items-center justify-center rounded-lg hover:bg-white/10"
-          aria-label={t("notificaciones.enviar.boton")}
+          onClick={() => {
+            if (!abierto) setEditando(null);
+            setMinimizada(false);
+            setAbierto(true);
+          }}
+          className="relative flex size-8 items-center justify-center rounded-lg hover:bg-white/10"
+          aria-label={etiqueta}
           data-testid="notif-abrir-envio"
         >
           <Megaphone className="size-4.5" />
+          {pendiente && (
+            <span
+              className="absolute top-0.5 right-0.5 size-2.5 rounded-full bg-warning ring-2 ring-header"
+              data-testid="notif-pendiente"
+            />
+          )}
         </button>
       </ActionTooltip>
-      <DialogConAviso open={abierto} onOpenChange={setAbierto} modal={!sinBloquear}>
-        <Formulario sinBloquear={sinBloquear} onEnviada={() => setAbierto(false)} />
+      <DialogConAviso open={abierto} onOpenChange={setAbierto} modal={!enHermes}>
+        {/* Se monta al abrir: cada vez arranca vacía, o con la que se edita. */}
+        {abierto && (
+          <Formulario
+            editando={editando}
+            enHermes={enHermes}
+            minimizada={minimizada}
+            onMinimizar={() => setMinimizada(true)}
+            onContenido={alCambiarContenido}
+            onEnviada={() => setAbierto(false)}
+          />
+        )}
       </DialogConAviso>
     </>
   );
 }
 
-function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviada: () => void }) {
+function Formulario({
+  editando,
+  enHermes,
+  minimizada,
+  onMinimizar,
+  onContenido,
+  onEnviada,
+}: {
+  /** La programada que se está editando. */
+  editando: Notificacion | null;
+  enHermes: boolean;
+  minimizada: boolean;
+  onMinimizar: () => void;
+  onContenido: (hay: boolean) => void;
+  onEnviada: () => void;
+}) {
   const t = useT();
-  const [tipo, setTipo] = useState<TipoDestino>("personas");
-  const [ids, setIds] = useState<string[]>([]);
-  const [asunto, setAsunto] = useState("");
-  const [criticidad, setCriticidad] = useState<Criticidad>("informativa");
-  const [mensaje, setMensaje] = useState({ html: "", largo: 0 });
-  const [adjuntos, setAdjuntos] = useState<AdjuntoNotificacion[]>([]);
-  const [porMail, setPorMail] = useState(false);
-  const [pideConfirmacion, setPideConfirmacion] = useState(false);
-  const [cuando, setCuando] = useState<"ahora" | "programar">("ahora");
-  const [fechaEnvio, setFechaEnvio] = useState("");
+  const [tipo, setTipo] = useState<TipoDestino>(editando?.destino.tipo ?? "personas");
+  const [ids, setIds] = useState<string[]>(editando?.destino.ids ?? []);
+  const [asunto, setAsunto] = useState(editando?.asunto ?? "");
+  const [criticidad, setCriticidad] = useState<Criticidad>(editando?.criticidad ?? "informativa");
+  const [mensaje, setMensaje] = useState({
+    html: editando?.html ?? "",
+    largo: textoPlano(editando?.html ?? "").trim().length,
+  });
+  const [adjuntos, setAdjuntos] = useState<AdjuntoNotificacion[]>(editando?.adjuntos ?? []);
+  const [porMail, setPorMail] = useState(editando?.porMail ?? false);
+  const [pideConfirmacion, setPideConfirmacion] = useState(editando?.pideConfirmacion ?? false);
+  const [cuando, setCuando] = useState<"ahora" | "programar">(editando ? "programar" : "ahora");
+  const [fechaEnvio, setFechaEnvio] = useState(editando ? paraCampo(Date.parse(editando.enviada)) : "");
   // Sin elegir, sigue a la criticidad.
-  const [vigenciaElegida, setVigenciaElegida] = useState<Vigencia | null>(null);
-  const [fechaVence, setFechaVence] = useState("");
+  const [vigenciaElegida, setVigenciaElegida] = useState<Vigencia | null>(
+    editando ? (editando.vigencia ?? (editando.vence ? "fecha" : "nunca")) : null
+  );
+  const [fechaVence, setFechaVence] = useState(
+    editando?.vence && (editando.vigencia ?? "fecha") === "fecha" ? paraCampo(Date.parse(editando.vence)) : ""
+  );
   // La hora corre mientras se escribe: una fecha válida puede dejar de serlo.
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
@@ -125,11 +236,22 @@ function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviad
   };
   const errorFechas = errorDeFechas(ahora);
 
+  // Si sale o se cancela mientras se la edita, ya no hay qué guardar.
+  const todas = useSyncExternalStore(suscribirNotificaciones, leerNotificaciones, notificacionesDelServidor);
+  const yaSalio = !!editando && !todas.some((n) => n.id === editando.id && estaProgramada(n, ahora));
+
+  const hayAlgo = !!editando || ids.length > 0 || !!asunto.trim() || mensaje.largo > 0 || adjuntos.length > 0;
+  useEffect(() => {
+    onContenido(hayAlgo);
+    return () => onContenido(false);
+  }, [hayAlgo, onContenido]);
+
   const opciones = opcionesDe(tipo);
   const personas = resolverDestinatarios(tipo, ids);
   const excedido = mensaje.largo > MAX_MENSAJE;
-  const falta =
-    personas.length === 0
+  const falta = yaSalio
+    ? "yaSalio"
+    : personas.length === 0
       ? ids.length > 0
         ? "sinHabilitados"
         : "faltaDestino"
@@ -145,18 +267,21 @@ function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviad
     const momento = horaActual();
     if (errorDeFechas(momento)) return setAhora(momento);
     const sale = new Date(programada ? fechaEnvio : momento);
-    enviarNotificacion({
+    const datos = {
       enviada: sale.toISOString(),
       vence: calcularVencimiento(vigencia, sale, fechaVence),
+      vigencia,
       asunto: asunto.trim(),
       html: mensaje.html,
       criticidad,
       adjuntos,
       pideConfirmacion,
       porMail,
-      destino: { tipo, nombres: opciones.filter((o) => ids.includes(o.id)).map((o) => o.nombre) },
+      destino: { tipo, ids, nombres: opciones.filter((o) => ids.includes(o.id)).map((o) => o.nombre) },
       destinatarios: personas.map((usuarioId) => ({ usuarioId })),
-    });
+    };
+    if (!editando) enviarNotificacion(datos);
+    else if (!editarProgramada(editando.id, datos)) return setAhora(momento);
     const detail: EnvioHecho = { cantidad: personas.length, programada: programada ? sale.toISOString() : undefined };
     window.dispatchEvent(new CustomEvent(EVENTO_ENVIADA, { detail }));
     onEnviada();
@@ -164,10 +289,30 @@ function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviad
 
   return (
     <DialogContent
-      onInteractOutside={(e) => sinBloquear && e.preventDefault()}
-      className="flex h-[94dvh] flex-col gap-3 sm:max-w-2xl md:max-h-[46rem] md:max-w-5xl" data-testid="notif-envio">
+      onInteractOutside={(e) => enHermes && e.preventDefault()}
+      // Minimizada sigue montada, con lo escrito: Esc no la descarta.
+      onEscapeKeyDown={(e) => minimizada && e.preventDefault()}
+      className={cn(
+        "flex h-[94dvh] flex-col gap-3 sm:max-w-2xl md:max-h-[46rem] md:max-w-5xl",
+        minimizada && "hidden"
+      )}
+      data-testid="notif-envio"
+    >
+      {enHermes && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="absolute top-2 right-10"
+          onClick={onMinimizar}
+          aria-label={t("notificaciones.enviar.minimizar")}
+          title={t("notificaciones.enviar.minimizar")}
+          data-testid="notif-minimizar"
+        >
+          <Minus />
+        </Button>
+      )}
       <DialogHeader>
-        <DialogTitle>{t("notificaciones.enviar.titulo")}</DialogTitle>
+        <DialogTitle>{t(editando ? "notificaciones.enviar.tituloEditar" : "notificaciones.enviar.titulo")}</DialogTitle>
         <DialogDescription className="max-sm:sr-only">{t("notificaciones.enviar.descripcion")}</DialogDescription>
       </DialogHeader>
 
@@ -260,7 +405,10 @@ function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviad
 
             <div className="flex min-h-0 flex-1 flex-col gap-1.5">
               <span className="text-sm font-medium">{t("notificaciones.enviar.mensaje")}</span>
-              <EditorEnriquecido id="notif-mensaje" onChange={(html, largo) => setMensaje({ html, largo })} />
+              <EditorEnriquecido
+                id="notif-mensaje"
+                inicial={editando?.html}
+                onChange={(html, largo) => setMensaje({ html, largo })} />
             </div>
 
             <AdjuntosCampo
@@ -376,7 +524,13 @@ function Formulario({ sinBloquear, onEnviada }: { sinBloquear: boolean; onEnviad
           <Button variant="outline">{t("common.acciones.cancelar")}</Button>
         </DialogClose>
         <Button disabled={falta !== null} onClick={enviar} data-testid="notif-enviar">
-          {t(programada ? "notificaciones.enviar.programarEnvio" : "notificaciones.enviar.enviar")}
+          {t(
+            !programada
+              ? "notificaciones.enviar.enviar"
+              : editando
+                ? "notificaciones.enviar.guardar"
+                : "notificaciones.enviar.programarEnvio"
+          )}
         </Button>
       </DialogFooter>
     </DialogContent>
