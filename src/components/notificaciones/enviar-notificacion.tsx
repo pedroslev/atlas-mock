@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { BellPlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Megaphone } from "lucide-react";
 import { AdjuntosCampo } from "@/components/notificaciones/adjuntos";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { EditorEnriquecido } from "@/components/notificaciones/editor-enriquecido";
@@ -23,14 +23,18 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { agentes, gruposTrabajo } from "@/lib/mock-data";
 import {
+  calcularVencimiento,
   CRITICIDADES,
   enviarNotificacion,
   MAX_ASUNTO,
   MAX_MENSAJE,
   resolverDestinatarios,
+  VIGENCIA_SUGERIDA,
+  VIGENCIAS,
   type AdjuntoNotificacion,
   type Criticidad,
   type TipoDestino,
+  type Vigencia,
 } from "@/lib/notificaciones";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -38,6 +42,15 @@ import { cn } from "@/lib/utils";
 const TIPOS: TipoDestino[] = ["personas", "grupos", "campanias", "todos"];
 /** Avisa a la campana que salió una, para mostrar la confirmación flotante. */
 export const EVENTO_ENVIADA = "atlas-notificacion-enviada";
+export type EnvioHecho = { cantidad: number; programada?: string };
+
+const horaActual = () => Date.now();
+
+/** Fecha y hora local, como la pide el campo de fecha. */
+function paraCampo(ms: number) {
+  const d = new Date(ms);
+  return new Date(ms - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
 
 function opcionesDe(tipo: TipoDestino): Opcion[] {
   if (tipo === "personas")
@@ -63,7 +76,7 @@ export function EnviarNotificacion() {
           aria-label={t("notificaciones.enviar.boton")}
           data-testid="notif-abrir-envio"
         >
-          <BellPlus className="size-4.5" />
+          <Megaphone className="size-4.5" />
         </button>
       </ActionTooltip>
       <DialogConAviso open={abierto} onOpenChange={setAbierto}>
@@ -83,6 +96,30 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
   const [adjuntos, setAdjuntos] = useState<AdjuntoNotificacion[]>([]);
   const [porMail, setPorMail] = useState(false);
   const [pideConfirmacion, setPideConfirmacion] = useState(false);
+  const [cuando, setCuando] = useState<"ahora" | "programar">("ahora");
+  const [fechaEnvio, setFechaEnvio] = useState("");
+  // Sin elegir, sigue a la criticidad.
+  const [vigenciaElegida, setVigenciaElegida] = useState<Vigencia | null>(null);
+  const [fechaVence, setFechaVence] = useState("");
+  // La hora corre mientras se escribe: una fecha válida puede dejar de serlo.
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const reloj = setInterval(() => setAhora(Date.now()), 5000);
+    return () => clearInterval(reloj);
+  }, []);
+
+  const vigencia = vigenciaElegida ?? VIGENCIA_SUGERIDA[criticidad];
+  const programada = cuando === "programar";
+  const salida = programada ? Date.parse(fechaEnvio) : ahora;
+  const errorDeFechas = (momento: number) => {
+    if (programada && !fechaEnvio) return "faltaFecha";
+    if (programada && Date.parse(fechaEnvio) <= momento) return "fechaPasada";
+    if (vigencia === "fecha" && !fechaVence) return "faltaVence";
+    if (vigencia === "fecha" && Date.parse(fechaVence) <= (programada ? Date.parse(fechaEnvio) : momento))
+      return "venceAntes";
+    return null;
+  };
+  const errorFechas = errorDeFechas(ahora);
 
   const opciones = opcionesDe(tipo);
   const personas = resolverDestinatarios(tipo, ids);
@@ -98,10 +135,15 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
           ? "faltaMensaje"
           : excedido
             ? "muyLargo"
-            : null;
+            : errorFechas;
 
   function enviar() {
+    const momento = horaActual();
+    if (errorDeFechas(momento)) return setAhora(momento);
+    const sale = new Date(programada ? fechaEnvio : momento);
     enviarNotificacion({
+      enviada: sale.toISOString(),
+      vence: calcularVencimiento(vigencia, sale, fechaVence),
       asunto: asunto.trim(),
       html: mensaje.html,
       criticidad,
@@ -111,7 +153,8 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
       destino: { tipo, nombres: opciones.filter((o) => ids.includes(o.id)).map((o) => o.nombre) },
       destinatarios: personas.map((usuarioId) => ({ usuarioId })),
     });
-    window.dispatchEvent(new CustomEvent(EVENTO_ENVIADA, { detail: personas.length }));
+    const detail: EnvioHecho = { cantidad: personas.length, programada: programada ? sale.toISOString() : undefined };
+    window.dispatchEvent(new CustomEvent(EVENTO_ENVIADA, { detail }));
     onEnviada();
   }
 
@@ -163,6 +206,61 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
                   : t("notificaciones.enviar.alcance", { n: personas.length })}
               </p>
             )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t pt-4">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor="notif-cuando">{t("notificaciones.enviar.cuando")}</Label>
+              <Select value={cuando} onValueChange={(v) => setCuando(v as typeof cuando)}>
+                <SelectTrigger id="notif-cuando" className="w-full" data-testid="notif-cuando">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ahora">{t("notificaciones.enviar.ahora")}</SelectItem>
+                  <SelectItem value="programar">{t("notificaciones.enviar.programar")}</SelectItem>
+                </SelectContent>
+              </Select>
+              {programada && (
+                <Input
+                  type="datetime-local"
+                  value={fechaEnvio}
+                  min={paraCampo(ahora)}
+                  onChange={(e) => setFechaEnvio(e.target.value)}
+                  aria-label={t("notificaciones.enviar.fechaEnvio")}
+                  aria-invalid={errorFechas === "fechaPasada" || undefined}
+                  data-testid="notif-fecha-envio"
+                />
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor="notif-vigencia">{t("notificaciones.enviar.vigencia")}</Label>
+              <Select value={vigencia} onValueChange={(v) => setVigenciaElegida(v as Vigencia)}>
+                <SelectTrigger id="notif-vigencia" className="w-full" data-testid="notif-vigencia">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VIGENCIAS.map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {t(`notificaciones.vigencia.${v}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {vigencia === "fecha" && (
+                <Input
+                  type="datetime-local"
+                  value={fechaVence}
+                  min={paraCampo(Number.isNaN(salida) ? ahora : salida)}
+                  onChange={(e) => setFechaVence(e.target.value)}
+                  aria-label={t("notificaciones.enviar.fechaVence")}
+                  aria-invalid={errorFechas === "venceAntes" || undefined}
+                  data-testid="notif-fecha-vence"
+                />
+              )}
+            </div>
+            <p className="col-span-2 text-xs text-muted-foreground">
+              {t(vigencia === "nunca" ? "notificaciones.enviar.vigenciaNunca" : "notificaciones.enviar.vigenciaAyuda")}
+            </p>
           </div>
 
           <div className="flex flex-col gap-3 border-t pt-4">
@@ -258,7 +356,7 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
           <Button variant="outline">{t("common.acciones.cancelar")}</Button>
         </DialogClose>
         <Button disabled={falta !== null} onClick={enviar} data-testid="notif-enviar">
-          {t("notificaciones.enviar.enviar")}
+          {t(programada ? "notificaciones.enviar.programarEnvio" : "notificaciones.enviar.enviar")}
         </Button>
       </DialogFooter>
     </DialogContent>

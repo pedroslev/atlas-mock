@@ -12,12 +12,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MINUTOS_RECORDAR, nombreDe, SEGUNDOS_EN_PANTALLA, type Notificacion } from "@/lib/notificaciones";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type Flotante =
   | { tipo: "recibida"; id: string; notificacion: Notificacion; recordatorio?: boolean }
-  | { tipo: "enviada"; id: string; cantidad: number };
+  | { tipo: "enviada"; id: string; cantidad: number; programada?: string };
 
 const MAX_A_LA_VEZ = 3;
 
@@ -120,7 +120,7 @@ export function AvisosFlotantes({
       )}
       {aLaVista.map((f) =>
         f.tipo === "enviada" ? (
-          <TarjetaEnviada key={f.id} id={f.id} cantidad={f.cantidad} onCerrar={onCerrar} />
+          <TarjetaEnviada key={f.id} id={f.id} cantidad={f.cantidad} programada={f.programada} onCerrar={onCerrar} />
         ) : (
           <TarjetaRecibida key={f.id} flotante={f} onAbrir={onAbrir} onCerrar={onCerrar} onRecordar={onRecordar} />
         )
@@ -192,15 +192,35 @@ function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onA
   );
 }
 
-function TarjetaEnviada({ id, cantidad, onCerrar }: { id: string; cantidad: number; onCerrar: (id: string) => void }) {
+function TarjetaEnviada({
+  id,
+  cantidad,
+  programada,
+  onCerrar,
+}: {
+  id: string;
+  cantidad: number;
+  /** Cuándo sale, si quedó programada. */
+  programada?: string;
+  onCerrar: (id: string) => void;
+}) {
   const t = useT();
+  const { locale } = useLocale();
   // El mismo cierre entre renders, para no reiniciar la cuenta.
   const [cerrar] = useState(() => () => onCerrar(id));
   return (
     <Tarjeta segundos={5} onCerrar={cerrar} className="border-l-success" data-testid="notif-enviada">
       <p className="flex items-center gap-2 p-3 pr-9 text-sm font-medium">
         <CircleCheck className="size-5 shrink-0 text-success" />
-        {cantidad === 1 ? t("notificaciones.flotante.enviadaUna") : t("notificaciones.flotante.enviada", { n: cantidad })}
+        {programada
+          ? t("notificaciones.flotante.programada", {
+              fecha: new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(
+                new Date(programada)
+              ),
+            })
+          : cantidad === 1
+            ? t("notificaciones.flotante.enviadaUna")
+            : t("notificaciones.flotante.enviada", { n: cantidad })}
       </p>
     </Tarjeta>
   );
@@ -221,6 +241,10 @@ function TarjetaRecibida({
   const n = flotante.notificacion;
   const [cerrar] = useState(() => () => onCerrar(flotante.id));
   const [eligiendo, setEligiendo] = useState(false);
+  // No se ofrece recordarla para después de que venza.
+  const [minutos] = useState(() =>
+    MINUTOS_RECORDAR.filter((m) => !n.vence || Date.now() + m * 60_000 < Date.parse(n.vence))
+  );
   return (
     <Tarjeta
       segundos={SEGUNDOS_EN_PANTALLA[n.criticidad === "importante" ? "importante" : "informativa"]}
@@ -235,13 +259,18 @@ function TarjetaRecibida({
       <div className="flex justify-end px-2 pb-2">
         <DropdownMenu modal={false} open={eligiendo} onOpenChange={setEligiendo}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" data-testid="notif-recordar">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(minutos.length === 0 && "hidden")}
+              data-testid="notif-recordar"
+            >
               <Clock />
               {t("notificaciones.recordar.boton")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {MINUTOS_RECORDAR.map((m) => (
+            {minutos.map((m) => (
               <DropdownMenuItem key={m} onSelect={() => onRecordar(n.id, m)}>
                 {m === 60 ? t("notificaciones.recordar.enUnaHora") : t("notificaciones.recordar.en", { n: m })}
               </DropdownMenuItem>

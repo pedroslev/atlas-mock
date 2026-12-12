@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Compass, Globe, LogOut, Moon, Sun, User } from "lucide-react";
+import { Globe, LogOut, Moon, Sun, User } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { OpcionesDeIdioma } from "@/components/layout/language-menu";
 import { useTema } from "@/components/layout/theme-toggle";
@@ -21,17 +21,14 @@ import {
 import { LOCALE_META, useLocale, useT } from "@/lib/i18n";
 
 // Menú del usuario (sus iniciales), el mismo en Olimpo y en Hermes. Reúne lo
-// que es de la persona y se cambia cada tanto: perfil, idioma, modo claro u
-// oscuro y, en Olimpo, el tour. Así la barra queda para lo del día a día.
+// que es de la persona y se cambia cada tanto: perfil, idioma y modo
+// claro u oscuro. Así la barra queda para lo del día a día.
 export function MenuUsuario({
   nombre,
   iniciales,
-  onTour,
 }: {
   nombre: string;
   iniciales: string;
-  /** Inicia el tour guiado. Sin esto, la opción no aparece. */
-  onTour?: () => void;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -88,13 +85,6 @@ export function MenuUsuario({
           {oscuro ? <Sun /> : <Moon />}
           {oscuro ? t("common.header.temaClaro") : t("common.header.temaOscuro")}
         </DropdownMenuItem>
-        {onTour && (
-          // Espera a que el menú se cierre, para no taparle el primer paso.
-          <DropdownMenuItem onSelect={() => setTimeout(onTour, 200)} data-testid="menu-usuario-tour">
-            <Compass />
-            {t("tour.orientacion.boton.tooltip")}
-          </DropdownMenuItem>
-        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/login">

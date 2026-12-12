@@ -24,6 +24,16 @@ export const SEGUNDOS_EN_PANTALLA = { informativa: 6, importante: 10 };
 /** Opciones de "Recordar luego", en minutos. Las críticas no lo ofrecen. */
 export const MINUTOS_RECORDAR = [5, 15, 30, 60];
 
+/** Hasta cuándo avisa. Cuenta desde que sale, no desde que se escribe. */
+export type Vigencia = "hoy" | "24h" | "7d" | "fecha" | "nunca";
+export const VIGENCIAS: Vigencia[] = ["hoy", "24h", "7d", "fecha", "nunca"];
+/** La que viene elegida según la criticidad; se puede cambiar en cada envío. */
+export const VIGENCIA_SUGERIDA: Record<Criticidad, Vigencia> = {
+  informativa: "7d",
+  importante: "7d",
+  critica: "24h",
+};
+
 export const MAX_ASUNTO = 100;
 export const MAX_MENSAJE = 4096;
 
@@ -49,7 +59,10 @@ export type Notificacion = {
   adjuntos: AdjuntoNotificacion[];
   pideConfirmacion: boolean;
   porMail: boolean;
+  /** Cuándo sale. Si todavía no llegó, está programada y solo la ve quien la envía. */
   enviada: string;
+  /** Desde cuándo deja de avisar. Sin fecha, no vence. */
+  vence?: string;
   destino: { tipo: TipoDestino; nombres: string[] };
   // La lista de personas se resuelve al enviar: quien entra después al grupo o
   // a la campaña no la recibe.
@@ -78,6 +91,26 @@ export function resolverDestinatarios(tipo: TipoDestino, ids: string[]): string[
 
 const SEED: Notificacion[] = [
   {
+    id: "nt-6",
+    remitenteId: "ag-1",
+    asunto: "Horario de enero",
+    html: "<p>Desde hoy la campaña atiende de <b>8 a 20</b>. Revisen su turno.</p>",
+    criticidad: "importante",
+    adjuntos: [],
+    pideConfirmacion: true,
+    porMail: false,
+    enviada: "2027-01-04T08:00:00-03:00",
+    vence: "2027-01-11T08:00:00-03:00",
+    destino: { tipo: "grupos", nombres: ["Ventas"] },
+    destinatarios: [
+      { usuarioId: "ag-2" },
+      { usuarioId: "ag-15" },
+      { usuarioId: "ag-16" },
+      { usuarioId: "ag-17" },
+      { usuarioId: "ag-18" },
+    ],
+  },
+  {
     id: "nt-5",
     remitenteId: "ag-3",
     asunto: "Caída del sistema de pagos",
@@ -87,6 +120,7 @@ const SEED: Notificacion[] = [
     pideConfirmacion: true,
     porMail: true,
     enviada: "2026-12-11T16:48:00-03:00",
+    vence: "2026-12-11T23:59:00-03:00",
     destino: { tipo: "campanias", nombres: ["Cobranzas"] },
     // Ya confirmada, para que el mock no arranque con una crítica fija en pantalla.
     destinatarios: [
@@ -145,14 +179,43 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-2", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
 
-/** Las que recibió el usuario actual, de la más nueva a la más vieja. */
-export function recibidas(todas: Notificacion[]) {
-  return todas.filter((n) => n.destinatarios.some((d) => d.usuarioId === USUARIO_ACTUAL_ID));
+/** Todavía no salió: solo la ve quien la envía, en Enviadas. */
+export function estaProgramada(n: Notificacion, ahora = Date.now()) {
+  return Date.parse(n.enviada) > ahora;
+}
+
+/** Ya no avisa, pero sigue en el panel. */
+export function estaVencida(n: Notificacion, ahora = Date.now()) {
+  return !!n.vence && Date.parse(n.vence) <= ahora;
+}
+
+/** Si entre los dos momentos salió o venció alguna. */
+export function huboCambioDeHora(todas: Notificacion[], desde: number, hasta: number) {
+  return todas.some((n) =>
+    [n.enviada, n.vence].some((f) => f && Date.parse(f) > desde && Date.parse(f) <= hasta)
+  );
+}
+
+/** Cuándo vence una notificación que sale en `salida`. */
+export function calcularVencimiento(vigencia: Vigencia, salida: Date, fecha: string): string | undefined {
+  if (vigencia === "nunca") return undefined;
+  if (vigencia === "fecha") return new Date(fecha).toISOString();
+  const vence = new Date(salida);
+  if (vigencia === "hoy") vence.setHours(23, 59, 59, 0);
+  else vence.setDate(vence.getDate() + (vigencia === "24h" ? 1 : 7));
+  return vence.toISOString();
+}
+
+/** Las que le llegaron al usuario actual. Las programadas todavía no. */
+export function recibidas(todas: Notificacion[], ahora = Date.now()) {
+  return todas.filter(
+    (n) => !estaProgramada(n, ahora) && n.destinatarios.some((d) => d.usuarioId === USUARIO_ACTUAL_ID)
+  );
 }
 
 export function estadoPropio(n: Notificacion) {
@@ -163,16 +226,25 @@ export function estadoPropio(n: Notificacion) {
 // REAL: el backend valida y sanea, la entrega a cada aplicativo abierto y, con
 // `porMail`, manda el asunto y el mensaje al email de cada usuario, sin los
 // adjuntos. Los adjuntos se suben al almacenamiento del tenant.
-export function enviarNotificacion(n: Omit<Notificacion, "id" | "remitenteId" | "enviada">) {
+//
+// MOCK: una programada guarda las personas al escribirla y aparece cuando el
+// navegador llega a la hora.
+// REAL: la despacha el backend a su hora, aunque quien la escribió no esté
+// conectado, y recién ahí resuelve a qué personas les llega y manda el mail.
+export function enviarNotificacion(n: Omit<Notificacion, "id" | "remitenteId">) {
   const nueva: Notificacion = {
     ...n,
     // Una crítica siempre pide confirmación: es lo que la saca de la pantalla.
     pideConfirmacion: n.pideConfirmacion || n.criticidad === "critica",
     id: `nt-${Date.now()}`,
     remitenteId: USUARIO_ACTUAL_ID,
-    enviada: new Date().toISOString(),
   };
   store.write([nueva, ...store.read()]);
+}
+
+/** Cancela una programada antes de que salga: no le llega a nadie. */
+export function cancelarProgramada(id: string) {
+  store.write(store.read().filter((n) => n.id !== id || !estaProgramada(n)));
 }
 
 function marcar(ids: string[], campo: "leida" | "confirmada") {

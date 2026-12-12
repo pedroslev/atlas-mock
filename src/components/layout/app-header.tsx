@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Grid3x3, Search, Phone, SlidersHorizontal } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CommandMenu } from "@/components/layout/command-menu";
-import { useTour } from "@/lib/tour/product-tour";
+import { ProductTour } from "@/lib/tour/product-tour";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { MenuUsuario } from "@/components/layout/menu-usuario";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,6 @@ const apps = [
 
 export function AppHeader() {
   const t = useT();
-  const iniciarTour = useTour();
 
   return (
     <header className="flex h-14 w-full shrink-0 items-center gap-2 bg-header px-3 text-header-foreground sm:gap-3 sm:px-4">
@@ -94,6 +93,8 @@ export function AppHeader() {
       </CommandMenu>
 
       <div className="flex items-center gap-1 max-sm:ml-1 sm:ml-auto">
+        <ProductTour />
+
         <CampanaNotificaciones conEnviadas />
 
         <EnviarNotificacion />
@@ -162,7 +163,7 @@ export function AppHeader() {
           </PopoverContent>
         </Popover>
 
-        <MenuUsuario nombre="Marina Acosta" iniciales="MA" onTour={iniciarTour} />
+        <MenuUsuario nombre="Marina Acosta" iniciales="MA" />
       </div>
     </header>
   );

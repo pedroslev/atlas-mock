@@ -26,7 +26,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "Tu cuenta",
     "orientacion.usuario.descripcion":
-      "Aquí están tu perfil, el idioma, el modo claro u oscuro y la opción para cerrar sesión, en cualquier aplicación de Atlas. Desde aquí también puedes volver a ver este tour.",
+      "Aquí están tu perfil, el idioma, el modo claro u oscuro y la opción para cerrar sesión, en cualquier aplicación de Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contrae el menú cuando quieras",
     "orientacion.sidebarToggle.descripcion":
@@ -80,6 +80,7 @@ export const tour: NamespaceDict = {
     "orientacion.controles.progreso": "{{current}} de {{total}}",
 
     "orientacion.boton.tooltip": "Tour de orientación",
+    "orientacion.boton.ariaLabel": "Iniciar tour de orientación",
   },
   en: {
     "orientacion.brand.titulo": "Welcome to Olimpo",
@@ -96,7 +97,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "Your account",
     "orientacion.usuario.descripcion":
-      "Your profile, language, light or dark mode and the sign-out option live here, in any Atlas app. You can also replay this tour from here.",
+      "Your profile, language, light or dark mode and the sign-out option live here, in any Atlas app.",
 
     "orientacion.sidebarToggle.titulo": "Collapse the menu anytime",
     "orientacion.sidebarToggle.descripcion":
@@ -150,6 +151,7 @@ export const tour: NamespaceDict = {
     "orientacion.controles.progreso": "{{current}} of {{total}}",
 
     "orientacion.boton.tooltip": "Orientation tour",
+    "orientacion.boton.ariaLabel": "Start orientation tour",
   },
   pt: {
     "orientacion.brand.titulo": "Bem-vindo ao Olimpo",
@@ -166,7 +168,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "Sua conta",
     "orientacion.usuario.descripcion":
-      "Aqui estão seu perfil, o idioma, o modo claro ou escuro e a opção de sair, em qualquer aplicativo do Atlas. Daqui você também pode rever este tour.",
+      "Aqui estão seu perfil, o idioma, o modo claro ou escuro e a opção de sair, em qualquer aplicativo do Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Recolha o menu quando quiser",
     "orientacion.sidebarToggle.descripcion":
@@ -220,6 +222,7 @@ export const tour: NamespaceDict = {
     "orientacion.controles.progreso": "{{current}} de {{total}}",
 
     "orientacion.boton.tooltip": "Tour de orientação",
+    "orientacion.boton.ariaLabel": "Iniciar tour de orientação",
   },
   ca: {
     "orientacion.brand.titulo": "Benvingut a l'Olimpo",
@@ -236,7 +239,7 @@ export const tour: NamespaceDict = {
 
     "orientacion.usuario.titulo": "El teu compte",
     "orientacion.usuario.descripcion":
-      "Aquí tens el teu perfil, l'idioma, el mode clar o fosc i l'opció per tancar la sessió, a qualsevol aplicació d'Atlas. Des d'aquí també pots tornar a veure aquest tour.",
+      "Aquí tens el teu perfil, l'idioma, el mode clar o fosc i l'opció per tancar la sessió, a qualsevol aplicació d'Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contreu el menú quan vulguis",
     "orientacion.sidebarToggle.descripcion":
@@ -290,5 +293,6 @@ export const tour: NamespaceDict = {
     "orientacion.controles.progreso": "{{current}} de {{total}}",
 
     "orientacion.boton.tooltip": "Tour d'orientació",
+    "orientacion.boton.ariaLabel": "Inicia el tour d'orientació",
   },
 };

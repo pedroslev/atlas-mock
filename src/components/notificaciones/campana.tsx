@@ -1,14 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, BellOff, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Search } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Search } from "lucide-react";
 import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
 import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { MensajeEnriquecido } from "@/components/notificaciones/editor-enriquecido";
-import { EVENTO_ENVIADA } from "@/components/notificaciones/enviar-notificacion";
+import { EVENTO_ENVIADA, type EnvioHecho } from "@/components/notificaciones/enviar-notificacion";
 import { VisorAdjunto } from "@/components/pad-mock/visor-adjunto";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,9 +27,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  cancelarProgramada,
   confirmarLectura,
   CRITICIDADES,
   estadoPropio,
+  estaProgramada,
+  estaVencida,
+  huboCambioDeHora,
   leerNotificaciones,
   marcarLeidas,
   nombreDe,
@@ -91,11 +106,17 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
   const [permiso, setPermiso] = useState<NotificationPermission | "no-soportado">("granted");
   const abiertoRef = useRef(false);
 
-  const propias = recibidas(todas);
-  const sinLeer = propias.filter((n) => !estadoPropio(n)?.leida).length;
+  // Se actualiza cuando cambia la bandeja y cuando sale o vence alguna.
+  const [ahora, setAhora] = useState(() => Date.now());
+
+  const propias = recibidas(todas, ahora);
+  const sinLeer = propias.filter((n) => !estadoPropio(n)?.leida && !estaVencida(n, ahora)).length;
   // Las críticas salen de la bandeja misma, no de lo que fue llegando: están en
-  // pantalla mientras falte confirmarlas, también al entrar o al recargar.
-  const criticas = propias.filter((n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada);
+  // pantalla mientras falte confirmarlas y no venzan, también al entrar o al
+  // recargar.
+  const criticas = propias.filter(
+    (n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada && !estaVencida(n, ahora)
+  );
   // Los avisos van fuera del árbol de la página: solo en el navegador.
   const enNavegador = useSyncExternalStore(
     () => () => {},
@@ -165,7 +186,7 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const revisarRecordatorios = () => {
       clearTimeout(reloj);
-      const sinVer = recibidas(leerNotificaciones()).filter((n) => !estadoPropio(n)?.leida);
+      const sinVer = recibidas(leerNotificaciones()).filter((n) => !estadoPropio(n)?.leida && !estaVencida(n));
       for (const n of sinVer) {
         const cuando = estadoPropio(n)?.recordar;
         if (cuando) pendientes.set(n.id, Date.parse(cuando));
@@ -193,6 +214,7 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
     };
 
     const alCambiar = () => {
+      setAhora(Date.now());
       const actuales = recibidas(leerNotificaciones());
       const nuevas = actuales.filter((n) => !conocidas.has(n.id));
       nuevas.forEach((n) => {
@@ -204,7 +226,7 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
         actuales
           .filter((n) => {
             const propio = estadoPropio(n);
-            return propio?.leida || (propio?.recordar && Date.parse(propio.recordar) > ahora);
+            return estaVencida(n) || propio?.leida || (propio?.recordar && Date.parse(propio.recordar) > ahora);
           })
           .map((n) => n.id)
       );
@@ -214,16 +236,25 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
           : nuevas
               .filter((n) => n.criticidad !== "critica")
               .map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n }))),
-        // Leída o postergada en el otro aplicativo: acá también deja de flotar.
+        // Vencida, o leída o postergada en el otro aplicativo: acá también deja de flotar.
         ...f.filter((x) => !fuera.has(x.id)),
       ]);
       revisarRecordatorios();
     };
     const alEnviar = (e: Event) =>
       setFlotantes((f) => [
-        { tipo: "enviada", id: `envio-${Date.now()}`, cantidad: (e as CustomEvent<number>).detail },
+        { tipo: "enviada", id: `envio-${Date.now()}`, ...(e as CustomEvent<EnvioHecho>).detail },
         ...f,
       ]);
+
+    // Las programadas que salen y las que vencen no cambian la bandeja: hay que
+    // mirar la hora.
+    let ultima = Date.now();
+    const cadaSegundo = setInterval(() => {
+      const desde = ultima;
+      ultima = Date.now();
+      if (huboCambioDeHora(leerNotificaciones(), desde, ultima)) alCambiar();
+    }, 1000);
 
     const dejar = suscribirNotificaciones(alCambiar);
     window.addEventListener(EVENTO_ENVIADA, alEnviar);
@@ -234,7 +265,7 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
       const yaMostradas = vistas();
       const pendientesDeVer = recibidas(leerNotificaciones()).filter((n) => {
         const propio = estadoPropio(n);
-        return n.criticidad !== "critica" && !propio?.leida && !propio?.recordar && !yaMostradas.includes(n.id);
+        return n.criticidad !== "critica" && !estaVencida(n) && !propio?.leida && !propio?.recordar && !yaMostradas.includes(n.id);
       });
       pendientesDeVer.forEach((n) => anotarVista(n.id));
       setFlotantes((f) => [
@@ -245,6 +276,7 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
     });
     return () => {
       dejar();
+      clearInterval(cadaSegundo);
       clearTimeout(inicio);
       clearTimeout(reloj);
       window.removeEventListener(EVENTO_ENVIADA, alEnviar);
@@ -292,13 +324,14 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
           data-testid="notif-panel"
         >
           {detalle && (
-            <Detalle n={detalle} enviada={vista === "enviadas"} onVolver={() => setDetalleId(null)} />
+            <Detalle n={detalle} ahora={ahora} enviada={vista === "enviadas"} onVolver={() => setDetalleId(null)} />
           )}
           {/* Queda montada detrás del detalle: al volver, la búsqueda, el filtro,
               el orden y la posición siguen como estaban. */}
           <div className={cn("flex min-h-0 flex-1 flex-col", detalle && "hidden")}>
             <Lista
               notificaciones={vista === "recibidas" ? propias : todas.filter((n) => n.remitenteId === USUARIO_ACTUAL_ID)}
+              ahora={ahora}
               vista={vista}
               conEnviadas={conEnviadas}
               onVista={setVista}
@@ -332,8 +365,10 @@ function useFecha() {
   return (iso: string) => {
     const d = new Date(iso);
     const hoy = d.toDateString() === new Date().toDateString();
+    const esteAnio = d.getFullYear() === new Date().getFullYear();
     return new Intl.DateTimeFormat(locale, {
       ...(hoy ? {} : { day: "2-digit", month: "2-digit" }),
+      ...(esteAnio ? {} : { year: "numeric" }),
       hour: "2-digit",
       minute: "2-digit",
     }).format(d);
@@ -348,6 +383,7 @@ function useDestino() {
 
 function Lista({
   notificaciones,
+  ahora,
   vista,
   conEnviadas,
   onVista,
@@ -356,6 +392,7 @@ function Lista({
   onAbrir,
 }: {
   notificaciones: Notificacion[];
+  ahora: number;
   vista: Vista;
   conEnviadas: boolean;
   onVista: (v: Vista) => void;
@@ -367,14 +404,20 @@ function Lista({
   const fecha = useFecha();
   const destino = useDestino();
   const [consulta, setConsulta] = useState("");
-  const [filtro, setFiltro] = useState<"todas" | "sinLeer" | Criticidad>("todas");
+  const [filtro, setFiltro] = useState<"todas" | "sinLeer" | "programadas" | Criticidad>("todas");
   const [orden, setOrden] = useState<Orden>("recientes");
 
   const esRecibida = vista === "recibidas";
-  const leida = (n: Notificacion) => !esRecibida || !!estadoPropio(n)?.leida;
+  // Una vencida ya no reclama atención: no se marca como nueva.
+  const leida = (n: Notificacion) => !esRecibida || !!estadoPropio(n)?.leida || estaVencida(n, ahora);
   const q = consulta.trim().toLowerCase();
   const visibles = notificaciones
-    .filter((n) => filtro === "todas" || (filtro === "sinLeer" ? !leida(n) : n.criticidad === filtro))
+    .filter((n) => {
+      if (filtro === "todas") return true;
+      if (filtro === "sinLeer") return !leida(n);
+      if (filtro === "programadas") return estaProgramada(n, ahora);
+      return n.criticidad === filtro;
+    })
     .filter((n) =>
       [n.asunto, textoPlano(n.html), esRecibida ? nombreDe(n.remitenteId) : destino(n)].some((x) =>
         x.toLowerCase().includes(q)
@@ -428,6 +471,7 @@ function Lista({
             <SelectContent>
               <SelectItem value="todas">{t("notificaciones.panel.todas")}</SelectItem>
               {esRecibida && <SelectItem value="sinLeer">{t("notificaciones.panel.sinLeer")}</SelectItem>}
+              {!esRecibida && <SelectItem value="programadas">{t("notificaciones.panel.programadas")}</SelectItem>}
               {[...CRITICIDADES].reverse().map((c) => (
                 <SelectItem key={c} value={c}>
                   {t(`notificaciones.panel.${c}`)}
@@ -484,6 +528,8 @@ function Lista({
         {visibles.map((n) => {
           const propio = estadoPropio(n);
           const nueva = !leida(n);
+          const vencida = estaVencida(n, ahora);
+          const programada = estaProgramada(n, ahora);
           return (
             <li key={n.id}>
               <button
@@ -501,7 +547,9 @@ function Lista({
                     <span className={cn("min-w-0 flex-1 truncate text-sm", nueva ? "font-semibold" : "font-medium")}>
                       {n.asunto}
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fecha(n.enviada)}</span>
+                    {!programada && (
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fecha(n.enviada)}</span>
+                    )}
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     <span className="sr-only">{t(`notificaciones.criticidad.${n.criticidad}`)}. </span>
@@ -516,7 +564,8 @@ function Lista({
                         {n.adjuntos.length}
                       </span>
                     )}
-                    {esRecibida && n.pideConfirmacion && !propio?.confirmada && (
+                    {vencida && <Badge variant="outline" className="text-muted-foreground">{t("notificaciones.panel.vencida")}</Badge>}
+                    {esRecibida && n.pideConfirmacion && !propio?.confirmada && !vencida && (
                       <Badge variant="outline">{t("notificaciones.panel.faltaConfirmar")}</Badge>
                     )}
                     {esRecibida && nueva && propio?.recordar && (
@@ -525,7 +574,13 @@ function Lista({
                         {t("notificaciones.recordar.alas", { hora: fecha(propio.recordar) })}
                       </span>
                     )}
-                    {!esRecibida && <Conteo n={n} />}
+                    {programada && (
+                      <span className="flex items-center gap-1 font-medium text-foreground">
+                        <CalendarClock className="size-3" />
+                        {t("notificaciones.panel.programada", { fecha: fecha(n.enviada) })}
+                      </span>
+                    )}
+                    {!esRecibida && !programada && <Conteo n={n} />}
                   </span>
                 </span>
                 {nueva && (
@@ -557,12 +612,23 @@ function Conteo({ n }: { n: Notificacion }) {
   );
 }
 
-function Detalle({ n, enviada, onVolver }: { n: Notificacion; enviada: boolean; onVolver: () => void }) {
+function Detalle({
+  n,
+  ahora,
+  enviada,
+  onVolver,
+}: {
+  n: Notificacion;
+  ahora: number;
+  enviada: boolean;
+  onVolver: () => void;
+}) {
   const t = useT();
   const fecha = useFecha();
   const destino = useDestino();
   const [viendo, setViendo] = useState<AdjuntoNotificacion | null>(null);
   const propio = estadoPropio(n);
+  const programada = estaProgramada(n, ahora);
 
   return (
     <>
@@ -580,7 +646,15 @@ function Detalle({ n, enviada, onVolver }: { n: Notificacion; enviada: boolean; 
           {" · "}
           {enviada ? t("notificaciones.panel.para", { destino: destino(n) }) : nombreDe(n.remitenteId)}
           {" · "}
-          {fecha(n.enviada)}
+          {programada ? t("notificaciones.panel.programada", { fecha: fecha(n.enviada) }) : fecha(n.enviada)}
+          {n.vence && (
+            <>
+              {" · "}
+              {t(estaVencida(n, ahora) ? "notificaciones.detalle.vencio" : "notificaciones.detalle.vence", {
+                fecha: fecha(n.vence),
+              })}
+            </>
+          )}
         </SheetDescription>
       </SheetHeader>
 
@@ -618,29 +692,35 @@ function Detalle({ n, enviada, onVolver }: { n: Notificacion; enviada: boolean; 
             {n.porMail && (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Mail className="size-3.5" />
-                {t("notificaciones.detalle.porMail")}
+                {t(programada ? "notificaciones.detalle.saldraPorMail" : "notificaciones.detalle.porMail")}
               </p>
             )}
-            <h3 className="flex flex-wrap gap-x-3 text-sm font-medium">
-              <Conteo n={n} />
-            </h3>
-            <ul className="divide-y rounded-lg border">
-              {[...n.destinatarios]
-                // Primero quien falta: es lo que el supervisor viene a buscar.
-                .sort((a, b) => Number(!!a.leida) + Number(!!a.confirmada) - Number(!!b.leida) - Number(!!b.confirmada))
-                .map((d) => (
-                  <li key={d.usuarioId} className="flex items-center gap-2 px-3 py-2 text-sm" data-testid="notif-destinatario">
-                    <span className="min-w-0 flex-1 truncate">{nombreDe(d.usuarioId)}</span>
-                    <span className={cn("shrink-0 text-xs", d.leida ? "text-muted-foreground" : "font-medium")}>
-                      {d.confirmada
-                        ? t("notificaciones.detalle.confirmo", { fecha: fecha(d.confirmada) })
-                        : d.leida
-                          ? t("notificaciones.detalle.leyo", { fecha: fecha(d.leida) })
-                          : t("notificaciones.detalle.sinLeer")}
-                    </span>
-                  </li>
-                ))}
-            </ul>
+            {programada ? (
+              <p className="text-sm text-muted-foreground">{t("notificaciones.detalle.programadaAyuda")}</p>
+            ) : (
+              <>
+                <h3 className="flex flex-wrap gap-x-3 text-sm font-medium">
+                  <Conteo n={n} />
+                </h3>
+                <ul className="divide-y rounded-lg border">
+                  {[...n.destinatarios]
+                    // Primero quien falta: es lo que el supervisor viene a buscar.
+                    .sort((a, b) => Number(!!a.leida) + Number(!!a.confirmada) - Number(!!b.leida) - Number(!!b.confirmada))
+                    .map((d) => (
+                      <li key={d.usuarioId} className="flex items-center gap-2 px-3 py-2 text-sm" data-testid="notif-destinatario">
+                        <span className="min-w-0 flex-1 truncate">{nombreDe(d.usuarioId)}</span>
+                        <span className={cn("shrink-0 text-xs", d.leida ? "text-muted-foreground" : "font-medium")}>
+                          {d.confirmada
+                            ? t("notificaciones.detalle.confirmo", { fecha: fecha(d.confirmada) })
+                            : d.leida
+                              ? t("notificaciones.detalle.leyo", { fecha: fecha(d.leida) })
+                              : t("notificaciones.detalle.sinLeer")}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </>
+            )}
           </section>
         )}
       </div>
@@ -658,6 +738,37 @@ function Detalle({ n, enviada, onVolver }: { n: Notificacion; enviada: boolean; 
               {t("notificaciones.detalle.confirmar")}
             </Button>
           )}
+        </div>
+      )}
+
+      {programada && (
+        <div className="border-t p-4">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" className="w-full" data-testid="notif-cancelar-programada">
+                {t("notificaciones.cancelar.boton")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("notificaciones.cancelar.titulo")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("notificaciones.cancelar.descripcion")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("notificaciones.cancelar.volver")}</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => {
+                    cancelarProgramada(n.id);
+                    onVolver();
+                  }}
+                  data-testid="notif-cancelar-confirmar"
+                >
+                  {t("notificaciones.cancelar.boton")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       )}
 
