@@ -36,7 +36,6 @@ export const VIGENCIA_SUGERIDA: Record<Criticidad, Vigencia> = {
 };
 
 export const MAX_ASUNTO = 100;
-export const MAX_MENSAJE = 4096;
 
 export type TipoDestino = "personas" | "grupos" | "campanias" | "todos";
 
@@ -234,6 +233,20 @@ export function recibidas(todas: Notificacion[], ahora = Date.now()) {
 
 export function estadoPropio(n: Notificacion) {
   return n.destinatarios.find((d) => d.usuarioId === USUARIO_ACTUAL_ID);
+}
+
+// Ingresar a Atlas es iniciar sesión o volver a abrirlo. Recargar o pasar de
+// Olimpo a Hermes no lo es.
+// MOCK: cuenta como ingreso cada pestaña nueva y entrar después de cerrar sesión.
+// REAL: lo sabe la sesión del usuario, una sola vez aunque abra varias pestañas.
+const CLAVE_INGRESO = "atlas-mock-notificaciones-ingreso";
+export function esIngreso() {
+  const nuevo = !window.sessionStorage.getItem(CLAVE_INGRESO);
+  window.sessionStorage.setItem(CLAVE_INGRESO, "1");
+  return nuevo;
+}
+export function olvidarIngreso() {
+  window.sessionStorage.removeItem(CLAVE_INGRESO);
 }
 
 // MOCK: solo la guarda en la bandeja; `porMail` queda anotado y no sale ningún mail.

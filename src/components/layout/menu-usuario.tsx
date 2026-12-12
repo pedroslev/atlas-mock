@@ -18,6 +18,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { olvidarIngreso } from "@/lib/notificaciones";
 import { LOCALE_META, useLocale, useT } from "@/lib/i18n";
 
 // Menú del usuario (sus iniciales), el mismo en Olimpo y en Hermes. Reúne lo
@@ -88,7 +89,7 @@ export function MenuUsuario({
         </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/login">
+          <Link href="/login" onClick={olvidarIngreso}>
             <LogOut />
             {t("common.header.cerrarSesion")}
           </Link>

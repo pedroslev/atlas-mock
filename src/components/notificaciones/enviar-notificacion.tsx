@@ -31,7 +31,6 @@ import {
   estaProgramada,
   leerNotificaciones,
   MAX_ASUNTO,
-  MAX_MENSAJE,
   notificacionesDelServidor,
   resolverDestinatarios,
   suscribirNotificaciones,
@@ -248,7 +247,6 @@ function Formulario({
 
   const opciones = opcionesDe(tipo);
   const personas = resolverDestinatarios(tipo, ids);
-  const excedido = mensaje.largo > MAX_MENSAJE;
   const falta = yaSalio
     ? "yaSalio"
     : personas.length === 0
@@ -259,9 +257,7 @@ function Formulario({
         ? "faltaAsunto"
         : mensaje.largo === 0
           ? "faltaMensaje"
-          : excedido
-            ? "muyLargo"
-            : errorFechas;
+          : errorFechas;
 
   function enviar() {
     const momento = horaActual();
@@ -414,11 +410,6 @@ function Formulario({
             <AdjuntosCampo
               adjuntos={adjuntos}
               onChange={setAdjuntos}
-              contador={
-                <span className={cn("text-xs text-muted-foreground tabular-nums", excedido && "text-destructive")}>
-                  {mensaje.largo} / {MAX_MENSAJE}
-                </span>
-              }
             />
           </section>
         </div>
@@ -517,7 +508,7 @@ function Formulario({
       <DialogFooter className="flex-row items-center justify-end">
         {falta && (
           <span className="mr-auto text-xs text-muted-foreground" data-no-vigilar>
-            {t(`notificaciones.enviar.${falta}`, { n: MAX_MENSAJE })}
+            {t(`notificaciones.enviar.${falta}`)}
           </span>
         )}
         <DialogClose asChild>

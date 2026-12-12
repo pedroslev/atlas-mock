@@ -33,6 +33,7 @@ import {
   estadoPropio,
   estaProgramada,
   estaVencida,
+  esIngreso,
   huboCambioDeHora,
   leerNotificaciones,
   marcarLeidas,
@@ -189,7 +190,12 @@ export function CampanaNotificaciones() {
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const revisarRecordatorios = () => {
       clearTimeout(reloj);
-      const sinVer = recibidas(leerNotificaciones()).filter((n) => !estadoPropio(n)?.leida && !estaVencida(n));
+      // Leerla cancela el recordatorio. Una leída lo tiene solo si se la volvió a
+      // postergar, porque le falta la confirmación.
+      const sinVer = recibidas(leerNotificaciones()).filter((n) => {
+        const propio = estadoPropio(n);
+        return (!propio?.leida || propio.recordar) && !estaVencida(n);
+      });
       for (const n of sinVer) {
         const cuando = estadoPropio(n)?.recordar;
         if (cuando) pendientes.set(n.id, Date.parse(cuando));
@@ -225,14 +231,17 @@ export function CampanaNotificaciones() {
         avisar(n);
       });
       const ahora = Date.now();
-      const fuera = new Set(
-        actuales
-          .filter((n) => {
-            const propio = estadoPropio(n);
-            return estaVencida(n) || propio?.leida || (propio?.recordar && Date.parse(propio.recordar) > ahora);
-          })
-          .map((n) => n.id)
-      );
+      const fuera = (x: Flotante) => {
+        const n = x.tipo === "recibida" && actuales.find((a) => a.id === x.id);
+        if (!n) return false;
+        const propio = estadoPropio(n);
+        return (
+          estaVencida(n) ||
+          // La que volvió al ingresar ya podía estar leída: sale al confirmarla.
+          !!(x.tipo === "recibida" && x.pendiente ? propio?.confirmada : propio?.leida) ||
+          (!!propio?.recordar && Date.parse(propio.recordar) > ahora)
+        );
+      };
       setFlotantes((f) => [
         ...(abiertoRef.current
           ? []
@@ -240,7 +249,7 @@ export function CampanaNotificaciones() {
               .filter((n) => n.criticidad !== "critica")
               .map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n }))),
         // Vencida, o leída o postergada en el otro aplicativo: acá también deja de flotar.
-        ...f.filter((x) => !fuera.has(x.id)),
+        ...f.filter((x) => !fuera(x)),
       ]);
       revisarRecordatorios();
     };
@@ -263,17 +272,30 @@ export function CampanaNotificaciones() {
     window.addEventListener(EVENTO_ENVIADA, alEnviar);
     // Al entrar: lo que llegó y los recordatorios que vencieron con Atlas
     // cerrado. Cada una se muestra una sola vez; si ya se mostró y quedó sin
-    // leer, la cuenta la campana.
+    // leer, la cuenta la campana. Las que piden confirmación vuelven en cada
+    // ingreso hasta confirmarlas. Una postergada espera a su hora.
     const inicio = setTimeout(() => {
       const yaMostradas = vistas();
+      const ingreso = esIngreso();
+      const vuelve = (n: Notificacion) => ingreso && n.pideConfirmacion && !estadoPropio(n)?.confirmada;
       const pendientesDeVer = recibidas(leerNotificaciones()).filter((n) => {
         const propio = estadoPropio(n);
-        return n.criticidad !== "critica" && !estaVencida(n) && !propio?.leida && !propio?.recordar && !yaMostradas.includes(n.id);
+        return (
+          n.criticidad !== "critica" &&
+          !estaVencida(n) &&
+          !propio?.recordar &&
+          (vuelve(n) || (!propio?.leida && !yaMostradas.includes(n.id)))
+        );
       });
       pendientesDeVer.forEach((n) => anotarVista(n.id));
       setFlotantes((f) => [
         ...f,
-        ...pendientesDeVer.map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n })),
+        ...pendientesDeVer.map((n) => ({
+          tipo: "recibida" as const,
+          id: n.id,
+          notificacion: n,
+          pendiente: !!estadoPropio(n)?.leida,
+        })),
       ]);
       revisarRecordatorios();
     });
@@ -588,7 +610,7 @@ function Lista({
                     {esRecibida && n.pideConfirmacion && !propio?.confirmada && !vencida && (
                       <Badge variant="outline">{t("notificaciones.panel.faltaConfirmar")}</Badge>
                     )}
-                    {esRecibida && nueva && propio?.recordar && (
+                    {esRecibida && propio?.recordar && !vencida && (
                       <span className="flex items-center gap-1">
                         <Clock className="size-3" />
                         {t("notificaciones.recordar.alas", { hora: fecha(propio.recordar) })}

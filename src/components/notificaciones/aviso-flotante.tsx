@@ -15,8 +15,9 @@ import { MINUTOS_RECORDAR, nombreDe, SEGUNDOS_EN_PANTALLA, type Notificacion } f
 import { useLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+/** `pendiente`: ya se vio, pero falta confirmarla y vuelve al ingresar. */
 export type Flotante =
-  | { tipo: "recibida"; id: string; notificacion: Notificacion; recordatorio?: boolean }
+  | { tipo: "recibida"; id: string; notificacion: Notificacion; recordatorio?: boolean; pendiente?: boolean }
   | { tipo: "enviada"; id: string; cantidad: number; programada?: string };
 
 const MAX_A_LA_VEZ = 3;

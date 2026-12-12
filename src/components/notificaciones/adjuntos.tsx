@@ -49,12 +49,9 @@ function leerComoUrl(f: File) {
 export function AdjuntosCampo({
   adjuntos,
   onChange,
-  contador,
 }: {
   adjuntos: AdjuntoNotificacion[];
   onChange: (a: AdjuntoNotificacion[]) => void;
-  /** Va en el mismo renglón que el botón, a la derecha. */
-  contador?: React.ReactNode;
 }) {
   const t = useT();
   const selector = useRef<HTMLInputElement>(null);
@@ -98,7 +95,7 @@ export function AdjuntosCampo({
         data-testid="notif-archivo"
       />
       {/* Un solo renglón: con muchos archivos se desliza a lo ancho y no le quita lugar al mensaje. */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => selector.current?.click()}>
           <Paperclip />
           {t("notificaciones.adjuntos.adjuntar")}
@@ -122,7 +119,6 @@ export function AdjuntosCampo({
             ))}
           </ul>
         )}
-        {contador}
       </div>
 
       <AlertDialog open={rechazados.length > 0} onOpenChange={(o) => !o && setRechazados([])}>
