@@ -7,9 +7,9 @@ import { useT } from "@/lib/i18n";
 
 const STORAGE_KEY = "atlas-theme";
 
-export function ThemeToggle() {
+/** Modo claro u oscuro de la persona: lo usan el botón y el menú del usuario. */
+export function useTema() {
   const [dark, setDark] = useState(false);
-  const t = useT();
 
   useEffect(() => {
     // Sync from the DOM (set synchronously by the anti-flash script in
@@ -26,6 +26,15 @@ export function ThemeToggle() {
     localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
   }
 
+  return { oscuro: dark, alternar: toggle };
+}
+
+// Botón suelto: solo en la consola de Mitrol. Olimpo y Hermes lo tienen en el
+// menú del usuario.
+export function ThemeToggle() {
+  const { oscuro: dark, alternar: toggle } = useTema();
+  const t = useT();
+
   const label = dark
     ? t("common.header.temaClaro")
     : t("common.header.temaOscuro");
@@ -35,7 +44,6 @@ export function ThemeToggle() {
       <button
         type="button"
         onClick={toggle}
-        data-tour="theme-toggle"
         className="flex size-8 items-center justify-center rounded-lg hover:bg-white/10"
         aria-label={label}
       >
