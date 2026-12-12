@@ -10,6 +10,29 @@ export type CanalInteraccion = "llamada" | "chat" | "videollamada";
 export type FaseInteraccion = "curso" | "procesando" | "terminada";
 export type Frase = { seg: number; quien: "agente" | "cliente"; texto: string };
 
+/**
+ * Una imagen de la interacción. REAL: cada una es un archivo aparte, con su desfase en el archivo
+ * de tiempos de la grabación (cuentas-de-videollamada, etapa 2) o, en los monitores, del asesor.
+ */
+export type Fuente = {
+  id: string;
+  tipo: "camara" | "compartida" | "monitor";
+  de: "cliente" | "agente";
+  /** Número de monitor. */
+  n?: number;
+  /** Tramo en el que existe. Sin tramo, toda la interacción. */
+  desde?: number;
+  hasta?: number;
+};
+export type Mensaje = {
+  seg: number;
+  quien: "cliente" | "agente" | "bot" | "sistema" | "supervisor";
+  texto: string;
+  archivo?: { nombre: string; peso: string; imagen?: boolean };
+  /** Lo ve solo el agente: es un susurro. */
+  privado?: boolean;
+};
+
 export type Interaccion = {
   id: string;
   canal: CanalInteraccion;
@@ -27,6 +50,11 @@ export type Interaccion = {
   marcas: { seg: number; texto: string }[];
   esperas: { desde: number; hasta: number }[];
   frases: Frase[];
+  /** Cuántos monitores del agente se graban. */
+  monitores?: number;
+  compartidas?: Fuente[];
+  /** El chat de una videollamada. En un chat, la conversación. */
+  chat?: Mensaje[];
 };
 
 const guion = (textos: string[], paso: number, desde = 3): Frase[] =>
@@ -66,6 +94,17 @@ const SOPORTE = [
   "Genial. Tocá el link y elegí una clave nueva.",
   "Listo, ya entré. Muchas gracias.",
 ];
+/** La conversación de un chat: empieza con el asistente y sigue con la persona. */
+const conversacion = (frases: Frase[], agente: string): Mensaje[] => [
+  { seg: 0, quien: "bot", texto: "¡Hola! Soy el asistente de Banco Sur. Contame en qué te ayudo." },
+  { seg: 1, quien: "cliente", texto: "Tengo un problema para entrar a la aplicación." },
+  { seg: 2, quien: "sistema", texto: `${agente} se sumó a la conversación` },
+  ...frases.map((f, i): Mensaje => ({
+    ...f,
+    archivo: i === 1 ? { nombre: "captura-error.png", peso: "184 KB", imagen: true } : i === 6 ? { nombre: "instructivo-clave.pdf", peso: "92 KB" } : undefined,
+  })),
+];
+
 const VIDEO = [
   "Hola, ¿me ve y me escucha bien?",
   "Sí, perfecto.",
@@ -89,12 +128,16 @@ const haceDias = (dias: number, hora: number, min: number) => {
 const haceSegundos = (s: number) => texto(new Date(Date.now() - s * 1000));
 
 const base: Interaccion[] = [
-  { id: "int-1001", canal: "llamada", sentido: "saliente", fase: "curso", cliente: "Esteban Roldán", contacto: "+54 11 5555-0134", agenteId: "ag-2", campaniaId: "camp-2", inicio: haceSegundos(107), duracion: 107, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(COBRANZA, 107, 5) },
-  { id: "int-1002", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Mariana Lobos", contacto: "mariana.lobos@example.com", agenteId: "ag-3", campaniaId: "camp-3", inicio: haceSegundos(154), duracion: 154, conPantalla: false, marcas: [], esperas: [], frases: guionVivo(SOPORTE, 154, 7) },
-  { id: "int-1003", canal: "videollamada", sentido: "entrante", fase: "curso", cliente: "Hernán Duarte", contacto: "hernan.duarte@example.com", agenteId: "ag-6", campaniaId: "camp-4", inicio: haceSegundos(201), duracion: 201, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(VIDEO, 201, 7) },
-  { id: "int-0990", canal: "llamada", sentido: "saliente", fase: "terminada", cliente: "Silvina Paredes", contacto: "+54 11 5555-0178", agenteId: "ag-7", campaniaId: "camp-1", inicio: haceDias(1, 11, 20), duracion: 168, clasificacion: "Promesa de pago", conPantalla: true, marcas: [{ seg: 56, texto: "Ofrece cuotas" }, { seg: 121, texto: "Compromiso de pago" }], esperas: [{ desde: 76, hasta: 92 }], frases: guion(COBRANZA.map((x) => x.replace("Julián", "Valentina").replace("Esteban Roldán", "Silvina Paredes").replace("él habla", "ella habla")), 13) },
-  { id: "int-0987", canal: "chat", sentido: "entrante", fase: "terminada", cliente: "Óscar Villalba", contacto: "oscar.villalba@example.com", agenteId: "ag-3", campaniaId: "camp-4", inicio: haceDias(1, 10, 5), duracion: 340, clasificacion: "Resuelto", conPantalla: false, marcas: [{ seg: 130, texto: "Mail en no deseado" }], esperas: [], frases: guion(SOPORTE, 40) },
-  { id: "int-0981", canal: "videollamada", sentido: "entrante", fase: "terminada", cliente: "Noelia Franco", contacto: "noelia.franco@example.com", agenteId: "ag-5", campaniaId: "camp-4", inicio: haceDias(2, 17, 42), duracion: 132, clasificacion: "Identidad validada", conPantalla: true, marcas: [], esperas: [], frases: guion(VIDEO, 15) },
+  { id: "int-1001", canal: "llamada", sentido: "saliente", fase: "curso", cliente: "Esteban Roldán", contacto: "+54 11 5555-0134", agenteId: "ag-2", campaniaId: "camp-2", inicio: haceSegundos(107), duracion: 107, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(COBRANZA, 107, 5), monitores: 2 },
+  { id: "int-1002", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Mariana Lobos", contacto: "mariana.lobos@example.com", agenteId: "ag-3", campaniaId: "camp-3", inicio: haceSegundos(154), duracion: 154, conPantalla: false, marcas: [], esperas: [], frases: guionVivo(SOPORTE, 154, 7), chat: conversacion(guionVivo(SOPORTE, 154, 7), "Rocío Benítez") },
+  { id: "int-1003", canal: "videollamada", sentido: "entrante", fase: "curso", cliente: "Hernán Duarte", contacto: "hernan.duarte@example.com", agenteId: "ag-6", campaniaId: "camp-4", inicio: haceSegundos(201), duracion: 201, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(VIDEO, 201, 10), monitores: 1,
+    compartidas: [{ id: "comp-cliente", tipo: "compartida", de: "cliente", desde: 207, hasta: 228 }],
+    chat: [{ seg: 40, quien: "cliente", texto: "Les dejo el comprobante de domicilio.", archivo: { nombre: "comprobante.pdf", peso: "210 KB" } }, { seg: 52, quien: "agente", texto: "Recibido, gracias." }, { seg: 209, quien: "cliente", texto: "Ahí comparto la pantalla para que vean el error." }] },
+  { id: "int-0990", monitores: 2, canal: "llamada", sentido: "saliente", fase: "terminada", cliente: "Silvina Paredes", contacto: "+54 11 5555-0178", agenteId: "ag-7", campaniaId: "camp-1", inicio: haceDias(1, 11, 20), duracion: 168, clasificacion: "Promesa de pago", conPantalla: true, marcas: [{ seg: 56, texto: "Ofrece cuotas" }, { seg: 121, texto: "Compromiso de pago" }], esperas: [{ desde: 76, hasta: 92 }], frases: guion(COBRANZA.map((x) => x.replace("Julián", "Valentina").replace("Esteban Roldán", "Silvina Paredes").replace("él habla", "ella habla")), 13) },
+  { id: "int-0987", canal: "chat", sentido: "entrante", fase: "terminada", cliente: "Óscar Villalba", contacto: "oscar.villalba@example.com", agenteId: "ag-3", campaniaId: "camp-4", inicio: haceDias(1, 10, 5), duracion: 340, clasificacion: "Resuelto", conPantalla: false, marcas: [{ seg: 130, texto: "Mail en no deseado" }], esperas: [], frases: guion(SOPORTE, 40), chat: conversacion(guion(SOPORTE, 40), "Rocío Benítez") },
+  { id: "int-0981", canal: "videollamada", sentido: "entrante", fase: "terminada", cliente: "Noelia Franco", contacto: "noelia.franco@example.com", agenteId: "ag-5", campaniaId: "camp-4", inicio: haceDias(2, 17, 42), duracion: 132, clasificacion: "Identidad validada", conPantalla: true, marcas: [], esperas: [], frases: guion(VIDEO, 15), monitores: 2,
+    compartidas: [{ id: "comp-cliente", tipo: "compartida", de: "cliente", desde: 22, hasta: 68 }, { id: "comp-agente", tipo: "compartida", de: "agente", desde: 84, hasta: 118 }],
+    chat: [{ seg: 14, quien: "agente", texto: "Le paso el link de los requisitos: https://www.example.com/requisitos" }, { seg: 24, quien: "cliente", texto: "¿Ve mi pantalla?" }, { seg: 72, quien: "cliente", texto: "Le mando también la foto.", archivo: { nombre: "dni-frente.jpg", peso: "320 KB", imagen: true } }, { seg: 120, quien: "agente", texto: "Queda todo validado." }] },
   { id: "int-0975", canal: "llamada", sentido: "entrante", fase: "terminada", cliente: "Raúl Giménez", contacto: "+54 351 555-0112", agenteId: "ag-8", campaniaId: "camp-2", inicio: haceDias(2, 12, 15), duracion: 120, clasificacion: "Pide refinanciación", conPantalla: false, marcas: [], esperas: [], frases: guion(COBRANZA.slice(2).map((x) => x), 11) },
 ];
 
@@ -116,10 +159,20 @@ const extra: Interaccion[] = Array.from({ length: 38 }, (_, n) => {
     contacto: canal === "llamada" ? `+54 11 5555-0${100 + n}` : `${cliente.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(" ", ".")}@example.com`,
     agenteId, campaniaId: `camp-${(n % 4) + 1}`, inicio: haceDias(1 + Math.floor(n * 0.75), 9 + (n % 9), (n * 13) % 60), duracion: 3 + textos.length * paso,
     clasificacion: CIERRES[n % CIERRES.length], conPantalla: canal !== "chat" && n % 4 !== 1, marcas: [], esperas: [], frases: guion(textos, paso),
+    monitores: canal !== "chat" && n % 4 !== 1 ? 1 : 0,
+    compartidas: canal === "videollamada" ? [{ id: "comp-cliente", tipo: "compartida", de: "cliente", desde: 20, hasta: 20 + paso * 2 }] : undefined,
+    chat: canal === "chat" ? conversacion(guion(textos, paso), agentes.find((a) => a.id === agenteId)?.nombre ?? "") : undefined,
   };
 });
 export const interacciones: Interaccion[] = [...base, ...extra];
 export const CLASIFICACIONES_USADAS = [...new Set(interacciones.flatMap((i) => i.clasificacion ?? []))].sort();
+
+/** Todas las fuentes de video de una interacción, en el orden en que se ofrecen. */
+export function fuentesDe(i: Interaccion): Fuente[] {
+  const monitores = i.conPantalla ? Array.from({ length: i.monitores ?? 1 }, (_, n): Fuente => ({ id: `monitor-${n + 1}`, tipo: "monitor", de: "agente", n: n + 1 })) : [];
+  if (i.canal !== "videollamada") return monitores;
+  return [{ id: "cam-cliente", tipo: "camara", de: "cliente" }, { id: "cam-agente", tipo: "camara", de: "agente" }, ...(i.compartidas ?? []), ...monitores];
+}
 
 export const getInteraccion = (id: string) => interacciones.find((i) => i.id === id);
 export const nombreAgente = (id: string) => agentes.find((a) => a.id === id)?.nombre ?? id;
