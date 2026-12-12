@@ -1,0 +1,580 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowLeft, Bell, BellOff, CheckCheck, CircleCheck, Mail, Paperclip, Search } from "lucide-react";
+import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
+import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
+import { IconoCriticidad } from "@/components/notificaciones/criticidad";
+import { MensajeEnriquecido } from "@/components/notificaciones/editor-enriquecido";
+import { EVENTO_ENVIADA } from "@/components/notificaciones/enviar-notificacion";
+import { VisorAdjunto } from "@/components/pad-mock/visor-adjunto";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  confirmarLectura,
+  CRITICIDADES,
+  estadoPropio,
+  leerNotificaciones,
+  marcarLeidas,
+  nombreDe,
+  notificacionesDelServidor,
+  recibidas,
+  suscribirNotificaciones,
+  USUARIO_ACTUAL_ID,
+  type AdjuntoNotificacion,
+  type Criticidad,
+  type Notificacion,
+} from "@/lib/notificaciones";
+import { useLocale, useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+type Vista = "recibidas" | "enviadas";
+type Orden = "recientes" | "criticidad";
+
+// --- Aviso del navegador y sonido -------------------------------------------
+// MOCK: la pestaña que se está mirando lo anota en localStorage, para que otra
+// pestaña de Atlas en segundo plano no avise de lo mismo.
+// REAL: con una sesión de Atlas a la vista (Olimpo o Hermes) no sale el aviso
+// del navegador.
+const CLAVE_VISTAS = "atlas-mock-notificaciones-vistas";
+function vistas(): string[] {
+  try {
+    return JSON.parse(window.localStorage.getItem(CLAVE_VISTAS) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+function anotarVista(id: string) {
+  window.localStorage.setItem(CLAVE_VISTAS, JSON.stringify([...vistas(), id].slice(-20)));
+}
+function mirandoAtlas() {
+  return document.visibilityState === "visible" && document.hasFocus();
+}
+
+function sonar() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.22].forEach((inicio, i) => {
+      const tono = ctx.createOscillator();
+      const volumen = ctx.createGain();
+      tono.frequency.value = i === 0 ? 740 : 988;
+      volumen.gain.setValueAtTime(0.15, ctx.currentTime + inicio);
+      volumen.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + inicio + 0.2);
+      tono.connect(volumen).connect(ctx.destination);
+      tono.start(ctx.currentTime + inicio);
+      tono.stop(ctx.currentTime + inicio + 0.2);
+    });
+    setTimeout(() => void ctx.close(), 800);
+  } catch {
+    // Sin audio disponible, el aviso se ve igual.
+  }
+}
+
+/**
+ * La campana de la barra superior, con el panel lateral y los avisos
+ * flotantes. Es la misma en Olimpo y en Hermes. `conEnviadas` suma la solapa
+ * de las que mandó el usuario.
+ */
+export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: boolean }) {
+  const t = useT();
+  const todas = useSyncExternalStore(suscribirNotificaciones, leerNotificaciones, notificacionesDelServidor);
+  const [abierto, setAbierto] = useState(false);
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>("recibidas");
+  const [flotantes, setFlotantes] = useState<Flotante[]>([]);
+  const [permiso, setPermiso] = useState<NotificationPermission | "no-soportado">("granted");
+  const abiertoRef = useRef(false);
+
+  const propias = recibidas(todas);
+  const sinLeer = propias.filter((n) => !estadoPropio(n)?.leida).length;
+
+  const cambiarAbierto = useCallback((o: boolean) => {
+    abiertoRef.current = o;
+    setAbierto(o);
+    if (o) {
+      // Con el panel abierto las nuevas se ven en la lista.
+      setFlotantes([]);
+      setPermiso("Notification" in window ? Notification.permission : "no-soportado");
+    } else setDetalleId(null);
+  }, []);
+
+  const abrir = useCallback(
+    (n: Notificacion) => {
+      cambiarAbierto(true);
+      setVista("recibidas");
+      setDetalleId(n.id);
+      marcarLeidas([n.id]);
+    },
+    [cambiarAbierto]
+  );
+
+  const cerrarFlotante = useCallback((id: string) => setFlotantes((f) => f.filter((x) => x.id !== id)), []);
+
+  // Las que llegan con el aplicativo abierto. Las que ya estaban al entrar no
+  // flotan: las cuenta la campana.
+  useEffect(() => {
+    const conocidas = new Set(recibidas(leerNotificaciones()).map((n) => n.id));
+
+    const avisar = (n: Notificacion) => {
+      if (mirandoAtlas()) {
+        anotarVista(n.id);
+        if (n.criticidad === "critica") sonar();
+        return;
+      }
+      // Espera por si la está mirando en la otra pestaña de Atlas.
+      setTimeout(() => {
+        if (vistas().includes(n.id)) return;
+        anotarVista(n.id);
+        if (n.criticidad === "critica") sonar();
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        // El mismo tag en las dos pestañas: el sistema muestra uno solo.
+        const aviso = new Notification(n.asunto, {
+          body: `${nombreDe(n.remitenteId)}: ${textoPlano(n.html).slice(0, 140)}`,
+          tag: n.id,
+          icon: "/brand/logo-mitrol-aguila-roja.png",
+        });
+        aviso.onclick = () => {
+          window.focus();
+          abrir(n);
+          aviso.close();
+        };
+      }, 300 + Math.random() * 300);
+    };
+
+    const alCambiar = () => {
+      const actuales = recibidas(leerNotificaciones());
+      const nuevas = actuales.filter((n) => !conocidas.has(n.id));
+      nuevas.forEach((n) => {
+        conocidas.add(n.id);
+        avisar(n);
+      });
+      const leidas = new Set(actuales.filter((n) => estadoPropio(n)?.leida).map((n) => n.id));
+      setFlotantes((f) => [
+        ...(abiertoRef.current ? [] : nuevas.map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n }))),
+        // Leída en el otro aplicativo: acá también deja de flotar.
+        ...f.filter((x) => !leidas.has(x.id)),
+      ]);
+    };
+    const alEnviar = (e: Event) =>
+      setFlotantes((f) => [
+        { tipo: "enviada", id: `envio-${Date.now()}`, cantidad: (e as CustomEvent<number>).detail },
+        ...f,
+      ]);
+
+    const dejar = suscribirNotificaciones(alCambiar);
+    window.addEventListener(EVENTO_ENVIADA, alEnviar);
+    return () => {
+      dejar();
+      window.removeEventListener(EVENTO_ENVIADA, alEnviar);
+    };
+  }, [abrir]);
+
+  const etiqueta =
+    sinLeer > 0 ? t("notificaciones.campana.conNuevas", { n: sinLeer }) : t("notificaciones.campana.titulo");
+  const detalle = todas.find((n) => n.id === detalleId);
+
+  return (
+    <>
+      <ActionTooltip label={etiqueta}>
+        <button
+          type="button"
+          onClick={() => cambiarAbierto(!abierto)}
+          // El clic en la campana con el panel abierto lo cierra; sin esto, el
+          // panel se cerraría por "clic afuera" y volvería a abrirse.
+          onPointerDown={(e) => abierto && e.stopPropagation()}
+          aria-label={etiqueta}
+          aria-expanded={abierto}
+          className="relative flex size-8 items-center justify-center rounded-lg hover:bg-white/10"
+          data-campana
+          data-testid="notif-campana"
+        >
+          <Bell className="size-4.5" />
+          {sinLeer > 0 && (
+            <span
+              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-semibold text-white"
+              data-testid="notif-contador"
+            >
+              {sinLeer > 99 ? "99+" : sinLeer}
+            </span>
+          )}
+        </button>
+      </ActionTooltip>
+
+      {/* Sin fondo oscuro ni bloqueo: en Hermes la atención sigue por detrás. */}
+      <Sheet open={abierto} onOpenChange={cambiarAbierto} modal={false}>
+        <SheetContent
+          className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+          onInteractOutside={(e) => {
+            if ((e.target as Element).closest?.("[data-campana]")) e.preventDefault();
+          }}
+          data-testid="notif-panel"
+        >
+          {detalle && (
+            <Detalle n={detalle} enviada={vista === "enviadas"} onVolver={() => setDetalleId(null)} />
+          )}
+          {/* Queda montada detrás del detalle: al volver, la búsqueda, el filtro,
+              el orden y la posición siguen como estaban. */}
+          <div className={cn("flex min-h-0 flex-1 flex-col", detalle && "hidden")}>
+            <Lista
+              notificaciones={vista === "recibidas" ? propias : todas.filter((n) => n.remitenteId === USUARIO_ACTUAL_ID)}
+              vista={vista}
+              conEnviadas={conEnviadas}
+              onVista={setVista}
+              permiso={permiso}
+              onActivar={() => void Notification.requestPermission().then(setPermiso)}
+              onAbrir={(n) => {
+                setDetalleId(n.id);
+                if (vista === "recibidas") marcarLeidas([n.id]);
+              }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <AvisosFlotantes flotantes={flotantes} onAbrir={abrir} onCerrar={cerrarFlotante} />
+    </>
+  );
+}
+
+function useFecha() {
+  const { locale } = useLocale();
+  return (iso: string) => {
+    const d = new Date(iso);
+    const hoy = d.toDateString() === new Date().toDateString();
+    return new Intl.DateTimeFormat(locale, {
+      ...(hoy ? {} : { day: "2-digit", month: "2-digit" }),
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(d);
+  };
+}
+
+function useDestino() {
+  const t = useT();
+  return (n: Notificacion) =>
+    n.destino.tipo === "todos" ? t("notificaciones.destino.todos") : n.destino.nombres.join(", ");
+}
+
+function Lista({
+  notificaciones,
+  vista,
+  conEnviadas,
+  onVista,
+  permiso,
+  onActivar,
+  onAbrir,
+}: {
+  notificaciones: Notificacion[];
+  vista: Vista;
+  conEnviadas: boolean;
+  onVista: (v: Vista) => void;
+  permiso: NotificationPermission | "no-soportado";
+  onActivar: () => void;
+  onAbrir: (n: Notificacion) => void;
+}) {
+  const t = useT();
+  const fecha = useFecha();
+  const destino = useDestino();
+  const [consulta, setConsulta] = useState("");
+  const [filtro, setFiltro] = useState<"todas" | "sinLeer" | Criticidad>("todas");
+  const [orden, setOrden] = useState<Orden>("recientes");
+
+  const esRecibida = vista === "recibidas";
+  const leida = (n: Notificacion) => !esRecibida || !!estadoPropio(n)?.leida;
+  const q = consulta.trim().toLowerCase();
+  const visibles = notificaciones
+    .filter((n) => filtro === "todas" || (filtro === "sinLeer" ? !leida(n) : n.criticidad === filtro))
+    .filter((n) =>
+      [n.asunto, textoPlano(n.html), esRecibida ? nombreDe(n.remitenteId) : destino(n)].some((x) =>
+        x.toLowerCase().includes(q)
+      )
+    )
+    .sort(
+      (a, b) =>
+        (orden === "criticidad" ? CRITICIDADES.indexOf(b.criticidad) - CRITICIDADES.indexOf(a.criticidad) : 0) ||
+        new Date(b.enviada).getTime() - new Date(a.enviada).getTime()
+    );
+  const sinLeer = notificaciones.filter((n) => !leida(n)).map((n) => n.id);
+
+  return (
+    <>
+      <SheetHeader className="gap-3 border-b">
+        <SheetTitle>{t("notificaciones.campana.titulo")}</SheetTitle>
+        <SheetDescription className="sr-only">{t("notificaciones.panel.descripcion")}</SheetDescription>
+        {conEnviadas && (
+          <Tabs
+            value={vista}
+            onValueChange={(v) => {
+              onVista(v as Vista);
+              setFiltro("todas");
+            }}
+          >
+            <TabsList className="w-full">
+              <TabsTrigger value="recibidas">{t("notificaciones.panel.recibidas")}</TabsTrigger>
+              <TabsTrigger value="enviadas" data-testid="notif-enviadas">
+                {t("notificaciones.panel.enviadas")}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={consulta}
+            onChange={(e) => setConsulta(e.target.value)}
+            placeholder={t("notificaciones.panel.buscar")}
+            aria-label={t("notificaciones.panel.buscar")}
+            className="pl-8"
+            data-testid="notif-buscar"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Select value={filtro} onValueChange={(v) => setFiltro(v as typeof filtro)}>
+            <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.filtrar")} data-testid="notif-filtro">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">{t("notificaciones.panel.todas")}</SelectItem>
+              {esRecibida && <SelectItem value="sinLeer">{t("notificaciones.panel.sinLeer")}</SelectItem>}
+              {[...CRITICIDADES].reverse().map((c) => (
+                <SelectItem key={c} value={c}>
+                  {t(`notificaciones.panel.${c}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
+            <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.ordenar")} data-testid="notif-orden">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recientes">{t("notificaciones.panel.porFecha")}</SelectItem>
+              <SelectItem value="criticidad">{t("notificaciones.panel.porCriticidad")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {sinLeer.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-fit self-end"
+            onClick={() => marcarLeidas(sinLeer)}
+            data-testid="notif-marcar-todas"
+          >
+            <CheckCheck />
+            {t("notificaciones.panel.marcarTodas")}
+          </Button>
+        )}
+      </SheetHeader>
+
+      {permiso === "default" && (
+        <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-3 text-sm">
+          <Bell className="size-4 shrink-0 text-muted-foreground" />
+          <span className="flex-1">{t("notificaciones.permiso.ofrecer")}</span>
+          <Button size="sm" variant="outline" onClick={onActivar}>
+            {t("notificaciones.permiso.activar")}
+          </Button>
+        </div>
+      )}
+      {permiso === "denied" && (
+        <p className="flex items-center gap-3 border-b bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
+          <BellOff className="size-4 shrink-0" />
+          {t("notificaciones.permiso.bloqueado")}
+        </p>
+      )}
+
+      <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+        {visibles.length === 0 && (
+          <li className="p-8 text-center text-sm text-muted-foreground">
+            {t(notificaciones.length === 0 ? `notificaciones.panel.vacio.${vista}` : "notificaciones.panel.sinResultados")}
+          </li>
+        )}
+        {visibles.map((n) => {
+          const propio = estadoPropio(n);
+          const nueva = !leida(n);
+          return (
+            <li key={n.id}>
+              <button
+                type="button"
+                onClick={() => onAbrir(n)}
+                className={cn(
+                  "flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-muted",
+                  nueva && "bg-accent/50"
+                )}
+                data-testid="notif-fila"
+              >
+                <IconoCriticidad criticidad={n.criticidad} className="mt-0.5" />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex items-baseline gap-2">
+                    <span className={cn("min-w-0 flex-1 truncate text-sm", nueva ? "font-semibold" : "font-medium")}>
+                      {n.asunto}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fecha(n.enviada)}</span>
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    <span className="sr-only">{t(`notificaciones.criticidad.${n.criticidad}`)}. </span>
+                    {esRecibida ? nombreDe(n.remitenteId) : t("notificaciones.panel.para", { destino: destino(n) })}
+                    {" · "}
+                    {textoPlano(n.html)}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground empty:hidden">
+                    {n.adjuntos.length > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Paperclip className="size-3" />
+                        {n.adjuntos.length}
+                      </span>
+                    )}
+                    {esRecibida && n.pideConfirmacion && !propio?.confirmada && (
+                      <Badge variant="outline">{t("notificaciones.panel.faltaConfirmar")}</Badge>
+                    )}
+                    {!esRecibida && <Conteo n={n} />}
+                  </span>
+                </span>
+                {nueva && (
+                  <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
+                    <span className="sr-only">{t("notificaciones.panel.nueva")}</span>
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+function Conteo({ n }: { n: Notificacion }) {
+  const t = useT();
+  const total = n.destinatarios.length;
+  return (
+    <>
+      <span>{t("notificaciones.panel.leyeron", { n: n.destinatarios.filter((d) => d.leida).length, total })}</span>
+      {n.pideConfirmacion && (
+        <span>
+          {t("notificaciones.panel.confirmaron", { n: n.destinatarios.filter((d) => d.confirmada).length, total })}
+        </span>
+      )}
+    </>
+  );
+}
+
+function Detalle({ n, enviada, onVolver }: { n: Notificacion; enviada: boolean; onVolver: () => void }) {
+  const t = useT();
+  const fecha = useFecha();
+  const destino = useDestino();
+  const [viendo, setViendo] = useState<AdjuntoNotificacion | null>(null);
+  const propio = estadoPropio(n);
+
+  return (
+    <>
+      <SheetHeader className="gap-2 border-b">
+        <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onVolver} data-testid="notif-volver">
+          <ArrowLeft />
+          {t("notificaciones.detalle.volver")}
+        </Button>
+        <SheetTitle className="flex items-start gap-2 break-words">
+          <IconoCriticidad criticidad={n.criticidad} className="mt-0.5" />
+          <span className="min-w-0 flex-1">{n.asunto}</span>
+        </SheetTitle>
+        <SheetDescription className="text-xs">
+          {t(`notificaciones.criticidad.${n.criticidad}`)}
+          {" · "}
+          {enviada ? t("notificaciones.panel.para", { destino: destino(n) }) : nombreDe(n.remitenteId)}
+          {" · "}
+          {fecha(n.enviada)}
+        </SheetDescription>
+      </SheetHeader>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <MensajeEnriquecido html={n.html} />
+
+        {n.adjuntos.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {n.adjuntos.map((a, i) => (
+              <li key={i}>
+                {a.esAudio && a.url ? (
+                  <span className="flex flex-col gap-1 rounded-lg border p-2 text-sm">
+                    <span className="truncate">{a.nombre}</span>
+                    <audio controls src={a.url} className="h-9 w-full" />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setViendo(a)}
+                    className="flex w-full items-center gap-2 rounded-lg border p-2 text-left text-sm hover:bg-muted"
+                    data-testid="notif-adjunto"
+                  >
+                    <IconoAdjunto adjunto={a} />
+                    <span className="min-w-0 flex-1 truncate">{a.nombre}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{a.tamano}</span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {enviada && (
+          <section className="flex flex-col gap-2 border-t pt-4">
+            {n.porMail && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Mail className="size-3.5" />
+                {t("notificaciones.detalle.porMail")}
+              </p>
+            )}
+            <h3 className="flex flex-wrap gap-x-3 text-sm font-medium">
+              <Conteo n={n} />
+            </h3>
+            <ul className="divide-y rounded-lg border">
+              {[...n.destinatarios]
+                // Primero quien falta: es lo que el supervisor viene a buscar.
+                .sort((a, b) => Number(!!a.leida) + Number(!!a.confirmada) - Number(!!b.leida) - Number(!!b.confirmada))
+                .map((d) => (
+                  <li key={d.usuarioId} className="flex items-center gap-2 px-3 py-2 text-sm" data-testid="notif-destinatario">
+                    <span className="min-w-0 flex-1 truncate">{nombreDe(d.usuarioId)}</span>
+                    <span className={cn("shrink-0 text-xs", d.leida ? "text-muted-foreground" : "font-medium")}>
+                      {d.confirmada
+                        ? t("notificaciones.detalle.confirmo", { fecha: fecha(d.confirmada) })
+                        : d.leida
+                          ? t("notificaciones.detalle.leyo", { fecha: fecha(d.leida) })
+                          : t("notificaciones.detalle.sinLeer")}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      {!enviada && n.pideConfirmacion && (
+        <div className="border-t p-4">
+          {propio?.confirmada ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="notif-confirmada">
+              <CircleCheck className="size-4 text-success" />
+              {t("notificaciones.detalle.confirmaste", { fecha: fecha(propio.confirmada) })}
+            </p>
+          ) : (
+            <Button className="w-full" onClick={() => confirmarLectura(n.id)} data-testid="notif-confirmar">
+              <CircleCheck />
+              {t("notificaciones.detalle.confirmar")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <VisorAdjunto
+        adjunto={viendo}
+        deCliente={false}
+        origen={enviada ? undefined : t("notificaciones.detalle.enviadoPor", { nombre: nombreDe(n.remitenteId) })}
+        onClose={() => setViendo(null)}
+      />
+    </>
+  );
+}

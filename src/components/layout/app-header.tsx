@@ -12,6 +12,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { LanguageMenu } from "@/components/layout/language-menu";
 import { useT } from "@/lib/i18n";
+import { CampanaNotificaciones } from "@/components/notificaciones/campana";
+import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -102,6 +104,10 @@ export function AppHeader() {
       </CommandMenu>
 
       <div className="flex items-center gap-1 max-sm:ml-1 sm:ml-auto">
+        <CampanaNotificaciones conEnviadas />
+
+        <EnviarNotificacion />
+
         <ProductTour />
 
         <ThemeToggle />
