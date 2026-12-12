@@ -116,130 +116,136 @@ function Formulario({ onEnviada }: { onEnviada: () => void }) {
   }
 
   return (
-    <DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-2xl" data-testid="notif-envio">
+    <DialogContent className="flex max-h-[92dvh] flex-col sm:max-w-2xl md:max-w-5xl" data-testid="notif-envio">
       <DialogHeader>
         <DialogTitle>{t("notificaciones.enviar.titulo")}</DialogTitle>
         <DialogDescription>{t("notificaciones.enviar.descripcion")}</DialogDescription>
       </DialogHeader>
 
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 pb-1">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="notif-destino">{t("notificaciones.enviar.para")}</Label>
-          <Select
-            value={tipo}
-            onValueChange={(v) => {
-              setTipo(v as TipoDestino);
-              setIds([]);
-            }}
-          >
-            <SelectTrigger id="notif-destino" className="w-full" data-testid="notif-destino">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {TIPOS.map((x) => (
-                <SelectItem key={x} value={x}>
-                  {t(`notificaciones.destino.${x}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {tipo !== "todos" && (
-            <ListaSeleccionable
-              key={tipo}
-              opciones={opciones}
-              elegidos={ids}
-              onChange={setIds}
-              placeholder={t(`notificaciones.enviar.buscar.${tipo}`)}
-              vacio={t("notificaciones.enviar.sinResultados")}
-            />
-          )}
-          {personas.length > 0 && (
-            <p className="text-xs text-muted-foreground" data-testid="notif-alcance">
-              {personas.length === 1
-                ? t("notificaciones.enviar.alcanceUna")
-                : t("notificaciones.enviar.alcance", { n: personas.length })}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="notif-asunto">{t("notificaciones.enviar.asunto")}</Label>
-          <Input
-            id="notif-asunto"
-            value={asunto}
-            maxLength={MAX_ASUNTO}
-            onChange={(e) => setAsunto(e.target.value)}
-            data-testid="notif-asunto"
-          />
-        </div>
-
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">{t("notificaciones.enviar.criticidad")}</legend>
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup">
-            {CRITICIDADES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={criticidad === c}
-                onClick={() => setCriticidad(c)}
-                className={cn(
-                  "flex items-start gap-2 rounded-lg border p-2.5 text-left transition-colors hover:bg-muted",
-                  criticidad === c && "border-primary bg-accent hover:bg-accent"
-                )}
-                data-testid={`notif-criticidad-${c}`}
-              >
-                <IconoCriticidad criticidad={c} />
-                <span className="flex flex-col">
-                  <span className="text-sm font-medium">{t(`notificaciones.criticidad.${c}`)}</span>
-                  <span className="text-xs text-muted-foreground">{t(`notificaciones.criticidad.${c}.ayuda`)}</span>
-                </span>
-              </button>
-            ))}
+      {/* Dos partes a la vista a la vez: a quién y cómo le llega, y qué dice. En
+          pantallas angostas van una debajo de la otra. */}
+      <div className="-mx-1 grid min-h-0 flex-1 gap-x-6 gap-y-5 overflow-y-auto px-1 pb-1 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <section className="flex min-w-0 flex-col gap-4" data-testid="notif-a-quien">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="notif-destino">{t("notificaciones.enviar.para")}</Label>
+            <Select
+              value={tipo}
+              onValueChange={(v) => {
+                setTipo(v as TipoDestino);
+                setIds([]);
+              }}
+            >
+              <SelectTrigger id="notif-destino" className="w-full" data-testid="notif-destino">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TIPOS.map((x) => (
+                  <SelectItem key={x} value={x}>
+                    {t(`notificaciones.destino.${x}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {tipo !== "todos" && (
+              <ListaSeleccionable
+                key={tipo}
+                opciones={opciones}
+                elegidos={ids}
+                onChange={setIds}
+                placeholder={t(`notificaciones.enviar.buscar.${tipo}`)}
+                vacio={t("notificaciones.enviar.sinResultados")}
+              />
+            )}
+            {personas.length > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="notif-alcance">
+                {personas.length === 1
+                  ? t("notificaciones.enviar.alcanceUna")
+                  : t("notificaciones.enviar.alcance", { n: personas.length })}
+              </p>
+            )}
           </div>
-        </fieldset>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{t("notificaciones.enviar.mensaje")}</span>
-          <EditorEnriquecido id="notif-mensaje" onChange={(html, largo) => setMensaje({ html, largo })} />
-          <p className={cn("self-end text-xs text-muted-foreground tabular-nums", excedido && "text-destructive")}>
-            {mensaje.largo} / {MAX_MENSAJE}
-          </p>
-        </div>
+          <div className="flex flex-col gap-3 border-t pt-4">
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={pideConfirmacion || criticidad === "critica"}
+                disabled={criticidad === "critica"}
+                onCheckedChange={(v) => setPideConfirmacion(v === true)}
+                data-testid="notif-confirmacion"
+              />
+              <span className="flex flex-col">
+                {t("notificaciones.enviar.confirmacion")}
+                <span className="text-xs text-muted-foreground">{t(
+                    criticidad === "critica"
+                      ? "notificaciones.enviar.confirmacionCritica"
+                      : "notificaciones.enviar.confirmacionAyuda"
+                  )}</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={porMail}
+                onCheckedChange={(v) => setPorMail(v === true)}
+                data-testid="notif-mail"
+              />
+              <span className="flex flex-col">
+                {t("notificaciones.enviar.mail")}
+                <span className="text-xs text-muted-foreground">{t("notificaciones.enviar.mailAyuda")}</span>
+              </span>
+            </label>
+          </div>
+        </section>
 
-        <AdjuntosCampo adjuntos={adjuntos} onChange={setAdjuntos} />
-
-        <div className="flex flex-col gap-3 border-t pt-4">
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              className="mt-0.5"
-              checked={pideConfirmacion || criticidad === "critica"}
-              disabled={criticidad === "critica"}
-              onCheckedChange={(v) => setPideConfirmacion(v === true)}
-              data-testid="notif-confirmacion"
+        <section className="flex min-w-0 flex-col gap-4 md:border-l md:pl-6" data-testid="notif-que">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="notif-asunto">{t("notificaciones.enviar.asunto")}</Label>
+            <Input
+              id="notif-asunto"
+              value={asunto}
+              maxLength={MAX_ASUNTO}
+              onChange={(e) => setAsunto(e.target.value)}
+              data-testid="notif-asunto"
             />
-            <span className="flex flex-col">
-              {t("notificaciones.enviar.confirmacion")}
-              <span className="text-xs text-muted-foreground">{t(
-                  criticidad === "critica"
-                    ? "notificaciones.enviar.confirmacionCritica"
-                    : "notificaciones.enviar.confirmacionAyuda"
-                )}</span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              className="mt-0.5"
-              checked={porMail}
-              onCheckedChange={(v) => setPorMail(v === true)}
-              data-testid="notif-mail"
-            />
-            <span className="flex flex-col">
-              {t("notificaciones.enviar.mail")}
-              <span className="text-xs text-muted-foreground">{t("notificaciones.enviar.mailAyuda")}</span>
-            </span>
-          </label>
-        </div>
+          </div>
+
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1.5 text-sm font-medium">{t("notificaciones.enviar.criticidad")}</legend>
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup">
+              {CRITICIDADES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={criticidad === c}
+                  onClick={() => setCriticidad(c)}
+                  className={cn(
+                    "flex items-start gap-2 rounded-lg border p-2.5 text-left transition-colors hover:bg-muted",
+                    criticidad === c && "border-primary bg-accent hover:bg-accent"
+                  )}
+                  data-testid={`notif-criticidad-${c}`}
+                >
+                  <IconoCriticidad criticidad={c} />
+                  <span className="flex flex-col">
+                    <span className="text-sm font-medium">{t(`notificaciones.criticidad.${c}`)}</span>
+                    <span className="text-xs text-muted-foreground">{t(`notificaciones.criticidad.${c}.ayuda`)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{t("notificaciones.enviar.mensaje")}</span>
+            <EditorEnriquecido id="notif-mensaje" onChange={(html, largo) => setMensaje({ html, largo })} />
+            <p className={cn("self-end text-xs text-muted-foreground tabular-nums", excedido && "text-destructive")}>
+              {mensaje.largo} / {MAX_MENSAJE}
+            </p>
+          </div>
+
+          <AdjuntosCampo adjuntos={adjuntos} onChange={setAdjuntos} />
+        </section>
       </div>
 
       <DialogFooter className="items-center">
