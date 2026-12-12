@@ -125,8 +125,8 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
 
   const cerrarFlotante = useCallback((id: string) => setFlotantes((f) => f.filter((x) => x.id !== id)), []);
 
-  // Las que llegan con el aplicativo abierto. Las que ya estaban al entrar no
-  // flotan: las cuenta la campana.
+  // Las que llegan con el aplicativo abierto y, al entrar, las que llegaron
+  // mientras la persona estaba desconectada.
   useEffect(() => {
     const conocidas = new Set(recibidas(leerNotificaciones()).map((n) => n.id));
 
@@ -227,8 +227,22 @@ export function CampanaNotificaciones({ conEnviadas = false }: { conEnviadas?: b
 
     const dejar = suscribirNotificaciones(alCambiar);
     window.addEventListener(EVENTO_ENVIADA, alEnviar);
-    // Los que vencieron con Atlas cerrado aparecen al entrar.
-    const inicio = setTimeout(revisarRecordatorios);
+    // Al entrar: lo que llegó y los recordatorios que vencieron con Atlas
+    // cerrado. Cada una se muestra una sola vez; si ya se mostró y quedó sin
+    // leer, la cuenta la campana.
+    const inicio = setTimeout(() => {
+      const yaMostradas = vistas();
+      const pendientesDeVer = recibidas(leerNotificaciones()).filter((n) => {
+        const propio = estadoPropio(n);
+        return n.criticidad !== "critica" && !propio?.leida && !propio?.recordar && !yaMostradas.includes(n.id);
+      });
+      pendientesDeVer.forEach((n) => anotarVista(n.id));
+      setFlotantes((f) => [
+        ...f,
+        ...pendientesDeVer.map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n })),
+      ]);
+      revisarRecordatorios();
+    });
     return () => {
       dejar();
       clearTimeout(inicio);
