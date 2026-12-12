@@ -1,15 +1,16 @@
 "use client";
 
-// Una interacción, en curso o terminada, en la misma pantalla y la misma dirección (ATLAS-1585).
+// Una interacción, en curso o terminada, en la misma pantalla (ATLAS-1585). Se abre en una
+// ventana sobre el tablero, y también tiene dirección propia.
 // Inspirada en el detalle de la grabación de Analytics.
 // MOCK: las que están en curso terminan solas cuando se acaba el guion, para ver el paso a
 // «Procesando» y después al reproductor. No hay audio ni video reales.
 // REAL: el estado cambia con los eventos de la interacción. En curso pide el permiso Monitorear;
 // terminada, Revisar historial y grabaciones. La transcripción en vivo de voz hoy no existe en Atlas.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ChevronDown, FastForward, Headphones, Loader2, Mic, Pause, PhoneForwarded, Play, Rewind, Search, UserPlus, Volume2, VolumeX,
+  ChevronDown, ExternalLink, FastForward, Headphones, Loader2, Mic, Pause, PhoneForwarded, Play, Rewind, Search, UserPlus, Volume2, VolumeX,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmarAccion } from "@/components/reporteria/acciones-agente";
@@ -18,6 +19,7 @@ import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { NoEsta } from "@/components/reporteria/tablero-vista";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -26,6 +28,9 @@ import { useT } from "@/lib/i18n";
 import { getInteraccion, nombreAgente, nombreCampania, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion } from "@/lib/mock-interacciones";
 import { bajarArchivo, reloj } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
+
+/** Acciones con las que la persona participa, y no solo mira. */
+const PARTICIPA = ["susurrar", "intervenir", "tomar"];
 
 export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
   const t = useT();
@@ -38,16 +43,34 @@ export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
   );
 }
 
-export function InteraccionVista({ id, accion }: { id: string; accion?: string }) {
+/** Con dirección propia: para abrirla en otra pestaña o pasar el link. */
+export function InteraccionPagina({ id }: { id: string }) {
   const t = useT();
   const montado = useMontado();
   const i = getInteraccion(id);
   if (!montado) return null;
-  if (!i) return <NoEsta texto={t("reporteria.int.noEsta")} volver="/interacciones" />;
-  return <Contenido key={id} i={i} accion={accion} />;
+  if (!i) return <NoEsta texto={t("reporteria.int.noEsta")} />;
+  return <Contenido key={id} i={i} />;
 }
 
-function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
+/**
+ * En una ventana, sobre el tablero. No se cierra con un clic afuera: cerrarla corta la escucha, el
+ * susurro o la intervención.
+ */
+export function InteraccionDialog({ abierta, onClose }: { abierta: { id: string; accion?: string } | null; onClose: () => void }) {
+  const i = abierta && getInteraccion(abierta.id);
+  return (
+    <Dialog open={!!i} onOpenChange={(v) => !v && onClose()}>
+      {i && (
+        <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-6xl" onInteractOutside={(e) => e.preventDefault()} data-testid="ventana-interaccion">
+          <Contenido key={i.id} i={i} accion={abierta?.accion} enVentana />
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
+
+function Contenido({ i, accion, enVentana }: { i: Interaccion; accion?: string; enVentana?: boolean }) {
   const t = useT();
   const { avisar, nodo } = useAviso();
   const agente = nombreAgente(i.agenteId);
@@ -67,7 +90,7 @@ function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
   const rep = useReproductor(fase === "terminada" && conAudio, duracion);
   const [marcas, setMarcas] = useState(i.marcas);
   const [nota, setNota] = useState("");
-  const [participacion, setParticipacion] = useState<string | null>(accion && accion !== "monitorear" ? accion : null);
+  const [participacion, setParticipacion] = useState<string | null>(accion && PARTICIPA.includes(accion) ? accion : null);
   const [confirmar, setConfirmar] = useState<"intervenir" | "tomar" | null>(null);
 
   function agregarMarca() {
@@ -80,8 +103,8 @@ function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        backHref="/interacciones"
+      <Encabezado
+        enVentana={enVentana}
         title={t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -92,7 +115,11 @@ function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
           </span>
         }
         actions={
-          fase === "curso" ? (
+          <>
+          {enVentana && (
+            <Button variant="ghost" asChild><a href={`/reporteria/interacciones/${i.id}`} target="_blank" rel="noreferrer"><ExternalLink />{t("reporteria.int.otraPestania")}</a></Button>
+          )}
+          {fase === "curso" ? (
             <>
               <Button variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => setParticipacion(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
               <Button variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? setParticipacion(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
@@ -107,7 +134,8 @@ function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
                 <DropdownMenuItem onSelect={() => bajarArchivo(`${i.id}.txt`, texto(), "text/plain")}>{t(conAudio ? "reporteria.int.bajarTexto" : "reporteria.int.bajarConversacion")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : undefined
+          ) : null}
+          </>
         }
       />
 
@@ -183,6 +211,19 @@ function Contenido({ i, accion }: { i: Interaccion; accion?: string }) {
       />
       {nodo}
     </div>
+  );
+}
+
+function Encabezado({ enVentana, title, description, actions }: { enVentana?: boolean; title: string; description: ReactNode; actions: ReactNode }) {
+  if (!enVentana) return <PageHeader backHref="/reporteria" title={title} description={description} actions={actions} />;
+  return (
+    <DialogHeader className="gap-3 pr-8 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
+        <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
+        <div className="text-sm text-muted-foreground">{description}</div>
+      </div>
+      <div className="flex flex-wrap gap-2">{actions}</div>
+    </DialogHeader>
   );
 }
 

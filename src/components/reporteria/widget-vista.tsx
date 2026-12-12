@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { MoreVertical } from "lucide-react";
-import { AccionesAgente } from "@/components/reporteria/acciones-agente";
+import { AccionesAgente, type AbrirInteraccion } from "@/components/reporteria/acciones-agente";
+import { COLUMNAS_DETALLE, interaccionesFiltradas, TablaDetalle } from "@/components/reporteria/detalle-interacciones";
 import { Barras, Linea } from "@/components/reporteria/graficos";
 import { PuntoEnVivo } from "@/components/reporteria/comunes";
 import { Badge } from "@/components/ui/badge";
@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT, type TranslateFn } from "@/lib/i18n";
-import { getInteraccion, interacciones, nombreAgente, nombreCampania } from "@/lib/mock-interacciones";
+import { getInteraccion, nombreAgente, nombreCampania } from "@/lib/mock-interacciones";
 import { getGrupoTrabajo } from "@/lib/mock-data";
 import {
-  agentesEnVivo, bajarArchivo, celda, formatear, indicadorDe, MIS_CAMPANIAS, reloj, serieDe,
+  agentesEnVivo, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
   type EstadoAgente, type Filtros, type Widget,
 } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
@@ -32,15 +32,6 @@ const COLOR_ESTADO: Record<EstadoAgente, string> = {
   pausa: "bg-muted-foreground",
 };
 
-const interaccionesVisibles = (f: Filtros) =>
-  interacciones.filter(
-    (i) =>
-      i.fase === "terminada" &&
-      MIS_CAMPANIAS.some((c) => c.id === i.campaniaId) &&
-      (!f.campania || i.campaniaId === f.campania) &&
-      (!f.grupo || getGrupoTrabajo(f.grupo)?.usuarioIds.includes(i.agenteId))
-  );
-
 const rotuloDe = (t: TranslateFn, w: Widget) => (clave: string) =>
   clave === "" ? t("reporteria.widget.total") : w.corte === "estado" ? t(`reporteria.estado.${clave}`) : clave;
 
@@ -48,8 +39,8 @@ const rotuloDe = (t: TranslateFn, w: Widget) => (clave: string) =>
 export function filasDeWidget(w: Widget, f: Filtros, seg: number, t: TranslateFn): (string | number)[][] {
   if (w.indicador === "detalle") {
     return [
-      ["inicio", "canal", "cliente", "campania", "agente", "clasificacion", "duracion"].map((c) => t(`reporteria.tabla.${c}`)),
-      ...interaccionesVisibles(f).map((i) => [i.inicio.replace("T", " "), t(`reporteria.int.canal.${i.canal}`), i.cliente, nombreCampania(i.campaniaId), nombreAgente(i.agenteId), i.clasificacion ?? "", reloj(i.duracion)]),
+      ["ID", ...COLUMNAS_DETALLE.map((c) => t(`reporteria.tabla.${c}`))],
+      ...interaccionesFiltradas(f).map((i) => [i.id, i.inicio.replace("T", " "), i.cliente, i.contacto, t(`reporteria.int.canal.${i.canal}`), nombreCampania(i.campaniaId), nombreAgente(i.agenteId), i.clasificacion ?? "", reloj(i.duracion)]),
     ];
   }
   if (w.forma === "tabla") {
@@ -73,12 +64,14 @@ export const aCsv = (filas: (string | number)[][]) => filas.map((x) => x.map(cel
  * en el modo wallboard.
  */
 export function WidgetVista({
-  widget: w, filtros: f, seg, avisar, onGuardar, controles, className,
+  widget: w, filtros: f, seg, avisar, abrir, onGuardar, controles, className,
 }: {
   widget: Widget;
   filtros: Filtros;
   seg: number;
   avisar?: (texto: string) => void;
+  /** Abre una interacción en la ventana del tablero. */
+  abrir?: AbrirInteraccion;
   onGuardar?: (w: Widget) => void;
   controles?: ReactNode;
   className?: string;
@@ -127,42 +120,18 @@ export function WidgetVista({
           </DropdownMenu>
         )}
       </div>
-      <Cuerpo w={w} f={f} seg={seg} t={t} avisar={avisar} comoTabla={comoTabla} />
+      <Cuerpo w={w} f={f} seg={seg} t={t} avisar={avisar} abrir={abrir} comoTabla={comoTabla} />
     </section>
   );
 }
 
-function Cuerpo({ w, f, seg, t, avisar, comoTabla }: { w: Widget; f: Filtros; seg: number; t: TranslateFn; avisar?: (texto: string) => void; comoTabla: boolean }) {
+function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filtros; seg: number; t: TranslateFn; avisar?: (texto: string) => void; abrir?: AbrirInteraccion; comoTabla: boolean }) {
   const { unidad } = indicadorDe(w.indicador);
   const rotulo = rotuloDe(t, w);
   const vacio = <p className="py-6 text-center text-sm text-muted-foreground">{t("reporteria.widget.sinDatos")}</p>;
 
-  if (w.indicador === "detalle") {
-    const filas = interaccionesVisibles(f);
-    if (filas.length === 0) return vacio;
-    return (
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {["inicio", "canal", "cliente", "campania", "agente", "clasificacion", "duracion"].map((c) => <TableHead key={c}>{t(`reporteria.tabla.${c}`)}</TableHead>)}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filas.map((i) => (
-            <TableRow key={i.id}>
-              <TableCell className="tabular-nums">{i.inicio.slice(8, 10)}/{i.inicio.slice(5, 7)} {i.inicio.slice(11, 16)}</TableCell>
-              <TableCell>{t(`reporteria.int.canal.${i.canal}`)}</TableCell>
-              <TableCell>{avisar ? <Link href={`/interacciones/${i.id}`} className="font-medium text-chart-1 hover:underline">{i.cliente}</Link> : i.cliente}</TableCell>
-              <TableCell>{nombreCampania(i.campaniaId)}</TableCell>
-              <TableCell>{nombreAgente(i.agenteId)}</TableCell>
-              <TableCell>{i.clasificacion ?? "—"}</TableCell>
-              <TableCell className="tabular-nums">{reloj(i.duracion)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    );
-  }
+  // key: al cambiar un filtro se vuelve a la primera página.
+  if (w.indicador === "detalle") return <TablaDetalle key={JSON.stringify(f)} filtros={f} onAbrir={abrir} />;
 
   if (w.forma === "tabla") {
     const soloEnCurso = w.indicador === "enCurso";
@@ -184,7 +153,7 @@ function Cuerpo({ w, f, seg, t, avisar, comoTabla }: { w: Widget; f: Filtros; se
             <TableHead>{t("reporteria.tabla.tiempo")}</TableHead>
             <TableHead>{t("reporteria.tabla.campania")}</TableHead>
             <TableHead>{t("reporteria.tabla.grupo")}</TableHead>
-            {avisar && <TableHead className="w-20 text-right">{t("reporteria.tabla.acciones")}</TableHead>}
+            {avisar && abrir && <TableHead className="w-20 text-right">{t("reporteria.tabla.acciones")}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -196,7 +165,7 @@ function Cuerpo({ w, f, seg, t, avisar, comoTabla }: { w: Widget; f: Filtros; se
                 {soloEnCurso && int ? (
                   <>
                     <TableCell>{t(`reporteria.int.canal.${int.canal}`)}</TableCell>
-                    <TableCell>{avisar ? <Link href={`/interacciones/${int.id}`} className="font-medium text-chart-1 hover:underline">{int.cliente}</Link> : int.cliente}</TableCell>
+                    <TableCell>{abrir ? <button type="button" onClick={() => abrir(int.id)} className="font-medium text-chart-1 hover:underline">{int.cliente}</button> : int.cliente}</TableCell>
                   </>
                 ) : (
                   <TableCell>
@@ -209,7 +178,7 @@ function Cuerpo({ w, f, seg, t, avisar, comoTabla }: { w: Widget; f: Filtros; se
                 <TableCell className="tabular-nums">{reloj(a.segundos)}</TableCell>
                 <TableCell>{nombreCampania(a.campaniaId)}</TableCell>
                 <TableCell>{getGrupoTrabajo(a.grupoId)?.nombre}</TableCell>
-                {avisar && <TableCell className="text-right"><AccionesAgente agente={a} avisar={avisar} /></TableCell>}
+                {avisar && abrir && <TableCell className="text-right"><AccionesAgente agente={a} avisar={avisar} abrir={abrir} /></TableCell>}
               </TableRow>
             );
           })}

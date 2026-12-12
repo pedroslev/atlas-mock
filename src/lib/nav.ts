@@ -18,7 +18,6 @@ import {
   Sparkles,
   Workflow,
   ChartColumn,
-  Headphones,
 } from "lucide-react";
 import { puedeClaves, puedeConectarIa, puedeModulo } from "@/lib/mock-claves-api";
 
@@ -53,10 +52,9 @@ export const navItems: NavItem[] = [
   // propio»). Cada cuenta elige uno publicado de su canal.
   // Solo con Flujos.lectura (menú y buscador).
   { href: "/flujos", labelKey: "common.nav.workflows", icon: Workflow, visible: () => puedeModulo("Flujos", "lectura") },
-  // Reportería e Interacciones (ATLAS-1585): tableros en vivo e históricos, y el detalle de cada
-  // interacción. Interacciones tiene entrada propia: buscar y escuchar es lo que más se usa.
+  // Reportería (ATLAS-1585): tableros en vivo e históricos. Buscar interacciones es un tablero de
+  // Mitrol más, no un ítem del menú.
   { href: "/reporteria", labelKey: "common.nav.reporteria", icon: ChartColumn },
-  { href: "/interacciones", labelKey: "common.nav.interacciones", icon: Headphones },
   { href: "/clasificaciones", labelKey: "common.nav.clasificaciones", icon: Tags },
   { href: "/marcadores", labelKey: "common.nav.marcas", icon: Bookmark },
   // Plantillas de mensajes (ATLAS-1191): catálogo + grupos, como Marcas.

@@ -1,7 +1,9 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -10,6 +12,7 @@ import {
   SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -138,26 +141,56 @@ export function AppSidebar() {
   );
 }
 
-// Los tableros favoritos quedan a un clic, debajo de Reportería (ATLAS-1585).
+// Los tableros favoritos quedan a un clic, debajo de Reportería (ATLAS-1585). Arranca contraído; lo
+// que cada persona elige se recuerda en el navegador.
+const CLAVE_ABIERTO = "atlas-nav-reporteria";
+const EVENTO_ABIERTO = "atlas-nav-reporteria-change";
+const abiertoStore = {
+  subscribe: (cb: () => void) => {
+    window.addEventListener(EVENTO_ABIERTO, cb);
+    return () => window.removeEventListener(EVENTO_ABIERTO, cb);
+  },
+  read: () => window.localStorage.getItem(CLAVE_ABIERTO) === "1",
+  alternar: () => {
+    window.localStorage.setItem(CLAVE_ABIERTO, abiertoStore.read() ? "0" : "1");
+    window.dispatchEvent(new Event(EVENTO_ABIERTO));
+  },
+};
+
 function TablerosFavoritos() {
+  const t = useT();
   const pathname = usePathname();
   const { tableros, favoritos } = useReporteria();
+  const abierto = useSyncExternalStore(abiertoStore.subscribe, abiertoStore.read, () => false);
   const lista = tableros.filter((x) => favoritos.includes(x.id) && puedeVer(x));
   if (lista.length === 0) return null;
   return (
-    <SidebarMenuSub data-testid="nav-favoritos">
-      {lista.map((x) => {
-        const href = `/reporteria/tableros/${x.id}`;
-        return (
-          <SidebarMenuSubItem key={x.id}>
-            <SidebarMenuSubButton asChild isActive={pathname.startsWith(href)}>
-              <Link href={href} title={x.nombre}>
-                <span>{x.nombre}</span>
-              </Link>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
-        );
-      })}
-    </SidebarMenuSub>
+    <>
+      <SidebarMenuAction
+        onClick={abiertoStore.alternar}
+        aria-expanded={abierto}
+        aria-label={t(abierto ? "reporteria.menu.contraer" : "reporteria.menu.expandir")}
+        title={t(abierto ? "reporteria.menu.contraer" : "reporteria.menu.expandir")}
+        data-testid="nav-reporteria-expandir"
+      >
+        <ChevronRight className={abierto ? "rotate-90 transition-transform" : "transition-transform"} />
+      </SidebarMenuAction>
+      {abierto && (
+        <SidebarMenuSub data-testid="nav-favoritos">
+          {lista.map((x) => {
+            const href = `/reporteria/tableros/${x.id}`;
+            return (
+              <SidebarMenuSubItem key={x.id}>
+                <SidebarMenuSubButton asChild isActive={pathname.startsWith(href)}>
+                  <Link href={href} title={x.nombre}>
+                    <span>{x.nombre}</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            );
+          })}
+        </SidebarMenuSub>
+      )}
+    </>
   );
 }

@@ -7,7 +7,6 @@
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Ear, LogOut, MessageSquare, Mic, MonitorPlay, PhoneForwarded, UserPlus, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,11 +22,11 @@ import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { useT } from "@/lib/i18n";
 import type { FilaAgente } from "@/lib/mock-reporteria";
 
+export type AbrirInteraccion = (id: string, accion?: string) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
 
-export function AccionesAgente({ agente, avisar }: { agente: FilaAgente; avisar: (texto: string) => void }) {
+export function AccionesAgente({ agente, avisar, abrir }: { agente: FilaAgente; avisar: (texto: string) => void; abrir: AbrirInteraccion }) {
   const t = useT();
-  const router = useRouter();
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
   const [dialogo, setDialogo] = useState<"notificar" | "verPantalla" | null>(null);
   const [mensaje, setMensaje] = useState("");
@@ -35,7 +34,7 @@ export function AccionesAgente({ agente, avisar }: { agente: FilaAgente; avisar:
   const [interaccionId, setInteraccionId] = useState(agente.interaccionId);
   const nombre = agente.nombre;
 
-  const ir = (accion: string) => router.push(`/interacciones/${interaccionId}?accion=${accion}`);
+  const ir = (accion: string) => interaccionId && abrir(interaccionId, accion);
   const porque = agente.yo ? t("reporteria.sup.vosMismo") : !agente.interaccionId ? t("reporteria.sup.sinInteraccion") : null;
 
   return (
@@ -55,7 +54,7 @@ export function AccionesAgente({ agente, avisar }: { agente: FilaAgente; avisar:
           <DropdownMenuItem disabled={!!porque} onSelect={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuLabel>{t("reporteria.sup.agente")}</DropdownMenuLabel>
-          <DropdownMenuItem disabled={agente.yo} onSelect={() => setDialogo("verPantalla")}><MonitorPlay />{t("reporteria.sup.verPantalla")}</DropdownMenuItem>
+          <DropdownMenuItem disabled={agente.yo} onSelect={() => (interaccionId ? ir("verPantalla") : setDialogo("verPantalla"))}><MonitorPlay />{t("reporteria.sup.verPantalla")}</DropdownMenuItem>
           <DropdownMenuItem disabled={agente.yo} onSelect={() => setDialogo("notificar")}><MessageSquare />{t("reporteria.sup.notificar")}</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" disabled={agente.yo} onSelect={() => setConfirmar("desloguear")}><LogOut />{t("reporteria.sup.desloguear")}</DropdownMenuItem>
         </DropdownMenuContent>
@@ -72,6 +71,7 @@ export function AccionesAgente({ agente, avisar }: { agente: FilaAgente; avisar:
         }}
       />
 
+      {/* Sin una interacción en curso solo hay pantalla para ver. */}
       <Dialog open={dialogo === "verPantalla"} onOpenChange={(v) => !v && setDialogo(null)}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>

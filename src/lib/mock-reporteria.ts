@@ -89,6 +89,11 @@ const w = (id: string, titulo: string, indicador: string, forma: Forma, corte: C
 
 const TABLEROS: Tablero[] = [
   {
+    id: "interacciones", nombre: "Interacciones", descripcion: "Buscar una interacción terminada y escucharla, verla o leerla.",
+    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-12",
+    widgets: [w("a", "Interacciones", "detalle", "tabla", "ninguno", 4)],
+  },
+  {
     id: "supervision-en-vivo", nombre: "Supervisión en vivo", descripcion: "Agentes, colas e interacciones en este momento.",
     duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-01",
     widgets: [
@@ -164,10 +169,10 @@ const GUARDADOS: WidgetGuardado[] = [
 ];
 
 type Estado = { tableros: Tablero[]; guardados: WidgetGuardado[]; favoritos: string[] };
-const store = createMockStore<Estado>("atlas-mock-reporteria", {
+const store = createMockStore<Estado>("atlas-mock-reporteria-2", {
   tableros: TABLEROS,
   guardados: GUARDADOS,
-  favoritos: ["supervision-en-vivo", "cobranzas-turno-tarde"],
+  favoritos: ["supervision-en-vivo", "interacciones"],
 });
 
 export const useReporteria = () => useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
@@ -239,8 +244,13 @@ export const widgetConId = (x: Omit<Widget, "id">): Widget => ({ ...x, id: idNue
 
 // --- Datos de ejemplo -----------------------------------------------------
 
-export type Filtros = { dias: number; campania: string; grupo: string };
-export const SIN_FILTROS: Filtros = { dias: 7, campania: "", grupo: "" };
+export type Filtros = { dias: number; campania: string; grupo: string; detalle: FiltrosDetalle };
+/** Filtros que suma un tablero con el detalle de interacciones. Vacío = sin filtrar. */
+export type FiltrosDetalle = {
+  buscar: string; agente: string; canal: string; clasificacion: string; sentido: string; pantalla: string; id: string; desde: string; hasta: string;
+};
+export const SIN_DETALLE: FiltrosDetalle = { buscar: "", agente: "", canal: "", clasificacion: "", sentido: "", pantalla: "", id: "", desde: "", hasta: "" };
+export const SIN_FILTROS: Filtros = { dias: 7, campania: "", grupo: "", detalle: SIN_DETALLE };
 
 /** Número estable entre 0 y 1 a partir de un texto: mismos datos en cada visita. */
 function azar(semilla: string) {
