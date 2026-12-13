@@ -34,7 +34,7 @@ import {
 } from "@/lib/alertas";
 import { useCampanias } from "@/lib/campanias-store";
 import { marcadores } from "@/lib/mock-data";
-import { useActivas } from "@/lib/notificaciones";
+import { casosActivos, useActivas } from "@/lib/notificaciones";
 import { useT } from "@/lib/i18n";
 
 // Alertas (ATLAS-1712): las reglas que generan notificaciones solas.
@@ -63,7 +63,7 @@ export default function AlertasPage({
   const [pausando, setPausando] = useState<Fila | null>(null);
   const [viendo, setViendo] = useState<Alerta | null>(null);
   const activas = useActivas();
-  const filas = alertas.map<Fila>((a) => ({ ...a, activas: activas.filter((n) => n.situacion?.alertaId === a.id).length }));
+  const filas = alertas.map<Fila>((a) => ({ ...a, activas: activas.filter((n) => n.situacion?.alertaId === a.id).flatMap(casosActivos).length }));
 
   const columns = useMemo<MRT_ColumnDef<Fila>[]>(
     () => [

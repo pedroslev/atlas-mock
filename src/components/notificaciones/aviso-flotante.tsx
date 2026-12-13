@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   atender,
+  casosActivos,
   comentar,
   MINUTOS_RECORDAR,
   minutosDesde,
@@ -174,6 +175,9 @@ function Resumen({ n, recordatorio }: { n: Notificacion; recordatorio?: boolean 
           </span>
         )}
         <span className="truncate text-sm font-semibold">{n.asunto}</span>
+        {casosActivos(n).length > 1 && (
+          <span className="text-xs font-medium">{t("alertas.situacion.casos", { n: casosActivos(n).length })}</span>
+        )}
         <span className="line-clamp-2 text-sm text-muted-foreground">{textoPlano(n.html)}</span>
         <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
           <span className="truncate">{nombreDe(n.remitenteId)}</span>

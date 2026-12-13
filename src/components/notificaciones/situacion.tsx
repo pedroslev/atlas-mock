@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { CircleCheck, Clock } from "lucide-react";
-import { textoPlano } from "@/components/notificaciones/aviso-flotante";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
+import { MensajeEnriquecido } from "@/components/notificaciones/editor-enriquecido";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import {
   adelantarReloj,
   atender,
+  casosActivos,
   comentar,
   minutosDesde,
   nombreDe,
@@ -19,7 +20,9 @@ import {
   USUARIO_ACTUAL_ID,
   useActivas,
   type Notificacion,
+  type Vuelta,
 } from "@/lib/notificaciones";
+import { simularDisparo, useAlertas } from "@/lib/alertas";
 import { useLocale, useT } from "@/lib/i18n";
 
 // Las automáticas (ATLAS-1712): en qué están y quién se ocupó. Lo usan el
@@ -49,14 +52,22 @@ export function EstadoSituacion({ n, ahora }: { n: Notificacion; ahora: number }
   const quien = useQuien();
   const s = n.situacion;
   if (!s) return null;
+  const cantidad = s.fin ? s.casos.length : casosActivos(n).length;
+  const casos = cantidad > 1 && <span className="font-medium text-foreground">{t("alertas.situacion.casos", { n: cantidad })}</span>;
   if (sinAtender(n))
     return (
-      <Badge variant={s.insistio ? "destructive" : "outline"}>
-        {t("alertas.situacion.sinAtender", { n: minutosDesde(s.inicio, ahora) })}
-      </Badge>
+      <>
+        {casos}
+        <Badge variant={s.insistio ? "destructive" : "outline"}>
+          {minutosDesde(s.inicio, ahora) === 0
+            ? t("notificaciones.panel.sinAtender")
+            : t("alertas.situacion.sinAtender", { n: minutosDesde(s.inicio, ahora) })}
+        </Badge>
+      </>
     );
   return (
     <>
+      {casos}
       {s.atendida && (
         <span className="flex items-center gap-1 text-foreground">
           <CircleCheck className="size-3 text-success" />
@@ -76,23 +87,31 @@ export function Recorrido({ n }: { n: Notificacion }) {
   const quien = useQuien();
   const s = n.situacion;
   if (!s) return null;
-  const pasos: { cuando: string; texto: string; detalle?: string }[] = [
-    { cuando: s.inicio, texto: t("alertas.recorrido.aviso", { nombres: n.destinatarios.map((d) => quien(d.usuarioId)).join(", ") }) },
-  ];
-  if (s.insistio) pasos.push({ cuando: s.insistio, texto: t(`alertas.recorrido.insistio.${s.insistencia}`) });
-  if (s.mailEnviado) pasos.push({ cuando: s.mailEnviado, texto: t("alertas.recorrido.mail") });
-  if (s.mailSinAtender) pasos.push({ cuando: s.mailSinAtender, texto: t("alertas.recorrido.mailSinAtender") });
-  if (s.atendida)
-    pasos.push({
-      cuando: s.atendida.cuando,
-      texto: t("alertas.recorrido.atendio", { nombre: quien(s.atendida.usuarioId) }),
-      detalle: s.atendida.comentario,
-    });
+  const pasos: { cuando: string; texto: string; detalle?: string }[] = [];
+  const comienzo = (s.anteriores[0] ?? s).inicio;
+  // Los del primer aviso ya están en el mensaje.
+  for (const c of s.casos) {
+    if (c.inicio > comienzo) pasos.push({ cuando: c.inicio, texto: t("alertas.recorrido.caso", { nombre: c.sobre }) });
+    if (c.fin && c.fin !== s.fin?.cuando) pasos.push({ cuando: c.fin, texto: t("alertas.recorrido.casoFin", { nombre: c.sobre }) });
+  }
+  const deVuelta = (v: Vuelta, i: number) => {
+    pasos.push({ cuando: v.inicio, texto: t(i === 0 ? "alertas.recorrido.aviso" : "alertas.recorrido.volvio", { nombres: n.destinatarios.map((d) => quien(d.usuarioId)).join(", ") }) });
+    if (v.insistio) pasos.push({ cuando: v.insistio, texto: t(`alertas.recorrido.insistio.${s.insistencia}`) });
+    if (v.mailEnviado) pasos.push({ cuando: v.mailEnviado, texto: t("alertas.recorrido.mail") });
+    if (v.mailSinAtender) pasos.push({ cuando: v.mailSinAtender, texto: t("alertas.recorrido.mailSinAtender") });
+    if (v.atendida)
+      pasos.push({
+        cuando: v.atendida.cuando,
+        texto: t("alertas.recorrido.atendio", { nombre: quien(v.atendida.usuarioId) }),
+        detalle: v.atendida.comentario,
+      });
+  };
+  [...s.anteriores, s].forEach(deVuelta);
   // La que termina al atenderla ya lo dice en el paso anterior.
   if (s.fin && s.fin.motivo !== "atendida")
     pasos.push({
       cuando: s.fin.cuando,
-      texto: t(`alertas.recorrido.fin.${s.fin.motivo}`, { n: minutosDesde(s.inicio, Date.parse(s.fin.cuando)) }),
+      texto: t(`alertas.recorrido.fin.${s.fin.motivo}`, { n: minutosDesde(comienzo, Date.parse(s.fin.cuando)) }),
       detalle: s.atendida ? undefined : t("alertas.situacion.nadie"),
     });
   return (
@@ -148,6 +167,7 @@ export function Atender({ n }: { n: Notificacion }) {
 /** Solo para probar el mock: lo que en la vida real hacen el tiempo y los demás. */
 export function SimularSituacion({ n, onCerrar }: { n: Notificacion; onCerrar: () => void }) {
   const t = useT();
+  const alerta = useAlertas().find((a) => a.id === n.situacion?.alertaId);
   const s = n.situacion;
   if (!s || s.fin) return null;
   // Con el panel cerrado, para ver cómo cambia el aviso en pantalla.
@@ -168,6 +188,16 @@ export function SimularSituacion({ n, onCerrar }: { n: Notificacion; onCerrar: (
         {!s.atendida && (
           <Button size="sm" variant="outline" onClick={() => luego(() => atender(n.id, "", "ag-5"))} data-testid="simular-otro">
             {t("alertas.simular.otro", { nombre: nombreDe("ag-5") })}
+          </Button>
+        )}
+        {alerta && (
+          <Button size="sm" variant="outline" onClick={() => luego(() => simularDisparo(alerta, t))} data-testid="simular-otro-caso">
+            {t("alertas.simular.otroCaso")}
+          </Button>
+        )}
+        {!s.instantanea && casosActivos(n).length > 1 && (
+          <Button size="sm" variant="outline" onClick={() => luego(() => resolver(n.id, true))} data-testid="simular-termina-uno">
+            {t("alertas.simular.terminaUno")}
           </Button>
         )}
         {!s.instantanea && (
@@ -206,8 +236,10 @@ function Activas({ alerta }: { alerta: { id: string; nombre: string } }) {
           <li key={n.id} className="flex flex-col gap-3 rounded-lg border p-3">
             <div className="flex items-start gap-2">
               <IconoCriticidad criticidad={n.criticidad} />
-              <span className="min-w-0 flex-1 text-sm font-medium">{textoPlano(n.html)}</span>
-              <span className="flex shrink-0 items-center text-xs">
+              <span className="min-w-0 flex-1">
+                <MensajeEnriquecido html={n.html} />
+              </span>
+              <span className="flex shrink-0 items-center gap-2 text-xs">
                 {sinAtender(n) && <EstadoSituacion n={n} ahora={ahora} />}
               </span>
             </div>

@@ -117,15 +117,6 @@ export default function MarcadoresPage() {
           </span>
         ),
       },
-      {
-        id: "automatica",
-        header: t("marcas.col.automatica"),
-        accessorFn: (m) => m.palabras ?? "",
-        size: 200,
-        Cell: ({ cell }) => (
-          <span className="whitespace-normal text-muted-foreground">{cell.getValue<string>() || "—"}</span>
-        ),
-      },
       columnaGrupos<Marcador>(t, gruposDeCatalogo),
     ],
     [t, gruposDeCatalogo]

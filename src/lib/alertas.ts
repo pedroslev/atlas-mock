@@ -36,7 +36,7 @@ import {
 } from "@/lib/consulta-clientes";
 import { campoFiltro, condicionVacia, cumpleFiltro, type Condicion as CondicionCliente } from "@/lib/filtro-clientes";
 import { clientes, etiquetasCatalogo } from "@/lib/mock-clientes";
-import { dispararAutomatica, terminarDeAlerta, type Criticidad } from "@/lib/notificaciones";
+import { activaDe, dispararAutomatica, terminarDeAlerta, type Criticidad } from "@/lib/notificaciones";
 
 export type Vigila = "agente" | "grupo" | "campania" | "interaccion" | "cliente" | "cuenta";
 export const VIGILA: Vigila[] = ["agente", "grupo", "campania", "interaccion", "cliente", "cuenta"];
@@ -236,7 +236,6 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
   { id: "pocosConectados", vigila: "grupo", sostiene: 5, condiciones: [c("conectados", "menor", 3)] },
   { id: "noAtiende", vigila: "agente", condiciones: [c("noAtendidasSeguidas", "mayor", 2)] },
   { id: "dejoCompartir", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("dejoCompartir", "igual", 1)] },
-  { id: "posibleEstafa", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("marca", "igual", 1, { opcion: "mk-4" })] },
   { id: "bloqueoPc", vigila: "interaccion", condiciones: [c("bloqueoPc", "igual", 1)] },
   { id: "salioDeHermes", vigila: "interaccion", condiciones: [c("salioDeHermes", "igual", 1)] },
   { id: "cortoAgente", vigila: "interaccion", criticidad: "informativa", insistencia: "no", condiciones: [c("cortoAgente", "igual", 1)] },
@@ -247,7 +246,7 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
   { id: "mismoNumero", vigila: "agente", condiciones: [c("mismoNumero", "mayor", 5)] },
   { id: "numerosSinCliente", vigila: "agente", condiciones: [c("numerosSinCliente", "mayor", 5)] },
   { id: "abandonos", vigila: "campania", criticidad: "critica", insistencia: "repetir", condiciones: [c("abandonosSeguidos", "mayor", 4)] },
-  { id: "marcaGrave", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("marca", "igual", 1, { opcion: "mk-3" })] },
+  { id: "marcaGrave", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("marca", "igual", 1, { opcion: "mk-4" })] },
   {
     id: "vipEsperando", vigila: "interaccion",
     condiciones: [c("etiquetaCliente", "igual", 1, { opcion: "et-vip" }), c("esperaEnCola", "mayor", 1, { unidad: "minutos" })],
@@ -272,10 +271,8 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
   },
 ];
 
-/** Los casos sobre lo que hace el agente se ofrecen juntos, se vigilen en la interacción o en el día.
- * La posible estafa también: la marca se pone sola por lo que dice. */
-export const esDeConducta = (p: { id: string; condiciones: Condicion[] }) =>
-  p.id === "posibleEstafa" || p.condiciones.some((x) => indicadorDe(x.indicador).conducta);
+/** Los casos sobre lo que hace el agente se ofrecen juntos, se vigilen en la interacción o en el día. */
+export const esDeConducta = (p: { condiciones: Condicion[] }) => p.condiciones.some((x) => indicadorDe(x.indicador).conducta);
 
 const plantilla = (id: string) => PLANTILLAS.find((p) => p.id === id)!;
 const SEED: Alerta[] = [
@@ -501,18 +498,21 @@ export function errorConsulta(consulta: string, vigila: Vigila, t: T): string | 
   }
 }
 
-/** Cuántos clientes de ejemplo la cumplen hoy, para ver si la regla tiene sentido. */
-export function clientesQueCumplen(a: Alerta, t: T): number | null {
+function losQueCumplen(a: Alerta, t: T) {
   if (a.modo === "avanzado") {
-    if (errorConsulta(a.consulta, "cliente", t)) return null;
     const { filtro } = interpretar(a.consulta, ambitoDe("cliente", t));
-    return clientes.filter((c) => cumple(c, filtro)).length;
+    return clientes.filter((c) => cumple(c, filtro));
   }
   return clientes.filter((c) =>
     a.union === "todas"
       ? cumpleFiltro(c, a.condicionesCliente)
       : a.condicionesCliente.some((x) => cumpleFiltro(c, [x]))
-  ).length;
+  );
+}
+/** Cuántos clientes de ejemplo la cumplen hoy, para ver si la regla tiene sentido. */
+export function clientesQueCumplen(a: Alerta, t: T): number | null {
+  if (a.modo === "avanzado" && errorConsulta(a.consulta, "cliente", t)) return null;
+  return losQueCumplen(a, t).length;
 }
 
 export function fraseCuando(
@@ -562,49 +562,55 @@ const INSTANTANEOS = [
   "noAtendidasSeguidas", "mismoNumero", "numerosSinCliente", "abandonosSeguidos",
 ];
 
-// MOCK: dispara la alerta con un caso de ejemplo. El texto queda en el idioma de
-// quien la dispara.
+// MOCK: dispara la alerta con un caso de ejemplo; repetirla suma otro. El texto
+// queda en el idioma de quien la dispara.
 // REAL: lo arma el backend con lo que pasó, en el idioma de cada persona.
 export function simularDisparo(a: Alerta, t: T) {
-  const primero = <X extends { id: string; nombre: string }>(lista: X[], tipo: Alcance["tipo"]) =>
-    lista.find((x) => a.alcance.tipo === tipo && a.alcance.ids.includes(x.id)) ?? lista[0];
-  const grupo = primero(gruposTrabajo, "grupos");
-  const campania = primero(campanias, "campanias");
+  const elegidos = <X extends { id: string }>(lista: X[], tipo: Alcance["tipo"]) =>
+    a.alcance.tipo === tipo ? lista.filter((x) => a.alcance.ids.includes(x.id)) : lista;
+  const grupos = elegidos(gruposTrabajo, "grupos");
+  const enCampanias = elegidos(campanias, "campanias");
   // El supervisor que prueba no se avisa de sí mismo.
-  const agente = agentes.find((x) => x.habilitado && x.id !== "ag-1" && grupo.usuarioIds.includes(x.id)) ?? agentes[1];
+  const gente = grupos.flatMap((g) =>
+    agentes.filter((x) => x.habilitado && x.id !== "ag-1" && g.usuarioIds.includes(x.id)).map((x) => ({ sobre: x.nombre, donde: g.nombre }))
+  );
   const conducta = a.condiciones.some((x) => indicadorDe(x.indicador).conducta);
-  const n = a.modo === "avanzado" || a.vigila !== "cliente" ? 0 : clientesQueCumplen(a, t) ?? 0;
-  const [sobre, donde] = {
-    agente: [agente.nombre, grupo.nombre],
-    grupo: [grupo.nombre, ""],
-    campania: [campania.nombre, ""],
-    interaccion: [t("alertas.hecho.interaccion"), conducta ? agente.nombre : campania.nombre],
-    cliente: [t("alertas.hecho.clientes", { n: Math.max(1, n, a.masDeClientes + 1) }), ""],
-    cuenta: [primero(cuentas, "cuentas").nombre, ""],
-  }[a.vigila];
-  const partes =
+  const deClientes = a.vigila === "cliente" ? losQueCumplen(a, t) : [];
+  const posibles: { sobre: string; donde?: string }[] = {
+    agente: () => gente,
+    grupo: () => grupos.map((g) => ({ sobre: g.nombre })),
+    campania: () => enCampanias.map((c) => ({ sobre: c.nombre })),
+    interaccion: () =>
+      clientes.map((c, i) => ({
+        sobre: t("alertas.hecho.interaccion", { nombre: `${c.nombre} ${c.apellido}` }),
+        donde: conducta && gente.length > 0 ? gente[i % gente.length].sobre : enCampanias[i % enCampanias.length]?.nombre,
+      })),
+    cliente: () => [...deClientes, ...clientes.filter((c) => !deClientes.includes(c))].map((c) => ({ sobre: `${c.nombre} ${c.apellido}` })),
+    cuenta: () => elegidos(cuentas, "cuentas").map((c) => ({ sobre: c.nombre })),
+  }[a.vigila]();
+  const ya = activaDe(a.id)?.situacion?.casos.filter((c) => !c.fin).map((c) => c.sobre) ?? [];
+  const libres = posibles.filter((p, i) => !ya.includes(p.sobre) && posibles.findIndex((q) => q.sobre === p.sobre) === i);
+  // Una de clientes llega con todos los que cumplen; el resto, de a uno.
+  const cuantos = a.vigila === "cliente" && ya.length === 0 ? Math.max(a.masDeClientes + 1, deClientes.length) : 1;
+  if (libres.length === 0) return;
+  const hechos =
     a.modo === "avanzado"
       ? [t("alertas.hecho.consulta", { consulta: a.consulta.trim() })]
       : a.vigila === "cliente"
         ? [t("alertas.hecho.cliente", { condiciones: unir(a.condicionesCliente.map((x) => fraseCondicionCliente(x, t)), t("alertas.frase.y")) })]
         : // Con «alguna», alcanza con que pase una.
           (a.union === "todas" ? a.condiciones : a.condiciones.slice(0, 1)).map((x) => hecho(x, t));
-  const seguro = (texto: string) => texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   dispararAutomatica(
-    {
-      asunto: a.nombre,
-      html: `<p><b>${seguro(sobre)}</b>${donde ? ` · ${seguro(donde)}` : ""}.</p>${partes.map((p) => `<p>${seguro(p)}</p>`).join("")}`,
-      criticidad: a.criticidad,
-      porMail: a.porMail,
-      otrasPersonas: a.otrasPersonas,
-    },
+    { asunto: a.nombre, porMail: a.porMail, otrasPersonas: a.otrasPersonas },
     {
       alertaId: a.id,
       instantanea: a.modo === "basico" && a.condiciones.some((x) => INSTANTANEOS.includes(x.indicador)),
+      criticidad: a.criticidad,
       insistencia: a.insistencia,
       minutosInsistir: a.minutosInsistir,
       minutosMail: a.mailSinAtender ? a.minutosMail : undefined,
-    }
+    },
+    libres.slice(0, cuantos).map((c) => ({ ...c, hechos }))
   );
 }
 

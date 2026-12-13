@@ -186,8 +186,10 @@ export function CampanaNotificaciones() {
   // Las que llegan con el aplicativo abierto y, al entrar, las que llegaron
   // mientras la persona estaba desconectada.
   useEffect(() => {
-    // Cuando insiste, una automática vuelve a llegar.
-    const llegada = (n: Notificacion) => (n.situacion?.insistio ? `${n.id}-insistio` : n.id);
+    // Una automática vuelve a llegar cuando insiste, o si ya se había atendido y
+    // aparece un caso nuevo.
+    const llegada = ({ id, situacion: s }: Notificacion) =>
+      s ? `${id}-${s.anteriores.length}${s.insistio ? "-insistio" : ""}` : id;
     const conocidas = new Set(recibidas(leerNotificaciones()).map(llegada));
     // Las automáticas sin atender, con la criticidad con la que estaban en pantalla.
     let pendientesDeAtender = new Map(
@@ -300,7 +302,10 @@ export function CampanaNotificaciones() {
           : cerradas
               .filter((n) => eranCriticas.includes(n.id) || f.some((x) => x.id === n.id))
               .map((n) => ({ tipo: "cierre" as const, id: `cierre-${n.id}`, notificacion: n }))),
-        ...f.filter((x) => !fuera(x)),
+        // Con el texto al día: se le pueden haber sumado casos.
+        ...f
+          .filter((x) => !fuera(x))
+          .map((x) => (x.tipo === "recibida" ? { ...x, notificacion: actuales.find((a) => a.id === x.id) ?? x.notificacion } : x)),
       ]);
       revisarRecordatorios();
     };
@@ -338,10 +343,10 @@ export function CampanaNotificaciones() {
           n.criticidad !== "critica" &&
           !dejoDeAvisar(n) &&
           !propio?.recordar &&
-          (vuelve(n) || (!propio?.leida && !yaMostradas.includes(n.id)))
+          (vuelve(n) || (!propio?.leida && !yaMostradas.includes(llegada(n))))
         );
       });
-      pendientesDeVer.sort(masNuevaPrimero).forEach((n) => anotarVista(n.id));
+      pendientesDeVer.sort(masNuevaPrimero).forEach((n) => anotarVista(llegada(n)));
       setFlotantes((f) => [
         ...f,
         ...pendientesDeVer.map((n) => ({
