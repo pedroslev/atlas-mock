@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Headset, Link2, Mail, MessageSquareText, MonitorUp, Phone, Video } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { ConversationPanel, formatoTamano, type AdjuntoExterno } from "@/components/pad-mock/conversation-panel";
 import { ExternalPagePanel } from "@/components/pad-mock/external-page-panel";
@@ -223,6 +224,9 @@ export function CenterColumn({
   // CRM), compactos en la franja de abajo.
   const conRecuadros = medioConferencia === "voz" && !finalizada && (!!conf.consulta || conf.terceros.length > 0);
   const recuadrosEnElCentro = conRecuadros && tab === "conversacion" && !conChat && !video && !pantallaEnPrimera;
+  // Las páginas externas necesitan el lugar: ahí solo queda lo que dice la
+  // solapa de la interacción.
+  const enPaginaExterna = paginasExternas.some((x) => x.id === tab);
   const recuadros = { conf, nombreCliente: nombreOtro, interno, silenciado, holdStartedAt };
   // Si el cliente deja de compartir con su solapa a la vista, vuelve a la
   // primera.
@@ -348,6 +352,8 @@ export function CenterColumn({
             ) : (
               <Phone className="size-5" />
             )}
+            <span className="flex flex-col items-start gap-0.5">
+            <span className="flex items-center gap-2">
             {mail
               ? t("padMock.centerColumn.mail")
               : chat
@@ -368,6 +374,13 @@ export function CenterColumn({
               )}
             >
               {sonando ? "—" : formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
+            </span>
+            </span>
+            {conf.resumen && !finalizada && (
+              <Badge role="status" variant={conf.resumen.tono} className="h-4.5 max-w-44 px-1.5 text-[0.65rem]">
+                <span className="truncate">{conf.resumen.texto}</span>
+              </Badge>
+            )}
             </span>
             <Kbd className="ml-1">{shortcutMod} 1</Kbd>
           </TabsTrigger>
@@ -550,8 +563,14 @@ export function CenterColumn({
 
       {(conferenciaPermitida || transferenciaPermitida) && (
         <>
-          <ConferenciaPanel conf={conf} nombreCliente={nombreOtro} finalizada={finalizada}>
-            {conRecuadros && !recuadrosEnElCentro && <ConferenciaRecuadros {...recuadros} compacto />}
+          <ConferenciaPanel
+            conf={conf}
+            nombreCliente={nombreOtro}
+            finalizada={finalizada}
+            detalle={!recuadrosEnElCentro && !enPaginaExterna}
+            simulador={!enPaginaExterna}
+          >
+            {conRecuadros && <ConferenciaRecuadros {...recuadros} compacto />}
           </ConferenciaPanel>
           <SumarAlguienDialog conf={conf} />
         </>
@@ -562,6 +581,14 @@ export function CenterColumn({
         tipificacionObligatoria={tipificacionObligatoria}
         enEspera={enEspera}
         enConsulta={!!conf.consulta && medioConferencia === "voz"}
+        etiquetaEspera={
+          conf.consulta?.estado === "hablando"
+            ? t("conferencia.hermes.hablarCon", {
+                nombre: (enEspera ? nombreOtro : conf.consulta.destino.nombre).split(" · ")[0],
+              })
+            : undefined
+        }
+        alSalir={finalizada ? undefined : conf.alSalir}
         onToggleEspera={onToggleEspera}
         onCerrarInteraccion={onCerrarInteraccion}
         chat={chat || mail}

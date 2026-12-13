@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Mic,
@@ -22,6 +22,7 @@ import {
   PictureInPicture2,
   UserPlus,
   Forward,
+  ArrowRightLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +38,13 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { OpcionSalir } from "@/components/pad-mock/conferencia";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
@@ -121,6 +129,47 @@ function ControlButton({
         <Icon className="size-[1.15rem]" />
       </button>
     </ActionTooltip>
+  );
+}
+
+// Botón rojo con más de dos personas: retirarse (o terminar la consulta) y
+// cortar para todos, una al lado de la otra y con lo que pasa en cada caso. Sin
+// opciones, el botón hace lo de siempre.
+function MenuSalir({
+  opciones,
+  abierto,
+  onAbierto,
+  children,
+}: {
+  opciones?: OpcionSalir[];
+  abierto: boolean;
+  onAbierto: (v: boolean) => void;
+  children: ReactNode;
+}) {
+  if (!opciones) return children;
+  return (
+    <DropdownMenu open={abierto} onOpenChange={onAbierto}>
+      {/* El clic lo toma el menú: el botón de adentro no llega a cortar. */}
+      <DropdownMenuTrigger asChild>
+        <div className="rounded-full" onClickCapture={(e) => e.stopPropagation()}>
+          {children}
+        </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-72">
+        {opciones.map((o) => (
+          <DropdownMenuItem
+            key={o.id}
+            disabled={o.disabled}
+            variant={o.destructiva ? "destructive" : "default"}
+            onSelect={o.onClick}
+            className="flex-col items-start gap-0.5 py-2"
+          >
+            <span className="font-medium">{o.label}</span>
+            <span className="text-xs text-muted-foreground">{o.desc}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -219,6 +268,8 @@ export function InteractionControls({
   tipificacionObligatoria = true,
   enEspera,
   enConsulta = false,
+  etiquetaEspera,
+  alSalir,
   onToggleEspera,
   onCerrarInteraccion,
   chat = false,
@@ -241,6 +292,12 @@ export function InteractionControls({
   enEspera: boolean;
   /** ATLAS-1639: la espera es por una consulta; se muestra y se cuenta aparte. */
   enConsulta?: boolean;
+  /** Consulta en curso: la espera cambia con quién se habla, y el botón lo
+   *  dice ("Hablar con …") en lugar de Espera o Retomar. */
+  etiquetaEspera?: string;
+  /** Consulta o conferencia: el botón rojo abre estas opciones en lugar de
+   *  cortar, para no terminar la llamada del cliente queriendo retirarse. */
+  alSalir?: OpcionSalir[];
   onToggleEspera: () => void;
   onCerrarInteraccion: () => void;
   chat?: boolean;
@@ -283,6 +340,7 @@ export function InteractionControls({
   const silenciado = silenciadoProp ?? silenciadoLocal;
   const alternarSilencioLocal = useCallback(() => setSilenciadoLocal((v) => !v), []);
   const alternarSilencio = onToggleSilenciado ?? alternarSilencioLocal;
+  const [salirAbierto, setSalirAbierto] = useState(false);
   const [marcas, setMarcas] = useState<MarcaAgregada[]>([]);
   // Inicio de la interacción, para el segundo de cada marca (montaje ≈ inicio).
   const [inicioMs] = useState(() => Date.now());
@@ -359,6 +417,12 @@ export function InteractionControls({
         }
         return;
       }
+      // Con más gente en la llamada, el atajo de cortar abre las opciones.
+      if (alSalir && !cortada && key === SHORTCUTS.cerrar.toLowerCase()) {
+        e.preventDefault();
+        setSalirAbierto(true);
+        return;
+      }
       if (interno) {
         if (key === SHORTCUTS.cerrar.toLowerCase()) {
           e.preventDefault();
@@ -424,7 +488,7 @@ export function InteractionControls({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cortada, setCortada, puedeCerrar, onToggleEspera, onCerrarInteraccion, chat, llamadaWeb, video, interno, sonando, alternarSilencio, sumar, transferir]);
+  }, [cortada, setCortada, puedeCerrar, onToggleEspera, onCerrarInteraccion, chat, llamadaWeb, video, interno, sonando, alternarSilencio, sumar, transferir, alSalir]);
 
   if (interno) {
     return (
@@ -437,8 +501,8 @@ export function InteractionControls({
         )}
         <div className="ml-auto flex min-w-0 items-center gap-2">
           <ControlButton
-            icon={enEspera ? Play : Pause}
-            label={enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera")}
+            icon={etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
+            label={etiquetaEspera ?? (enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera"))}
             shortcutKey={SHORTCUTS.espera}
             isMac={isMac}
             tone={enEspera ? "active" : "neutral"}
@@ -468,6 +532,7 @@ export function InteractionControls({
               onClick={sumar.onClick}
             />
           )}
+          <MenuSalir opciones={alSalir} abierto={salirAbierto} onAbierto={setSalirAbierto}>
           <ControlButton
             icon={PhoneOff}
             label={t("padMock.callControls.cortar")}
@@ -476,6 +541,7 @@ export function InteractionControls({
             tone="destructive"
             onClick={onCerrarInteraccion}
           />
+          </MenuSalir>
         </div>
       </div>
     );
@@ -519,8 +585,8 @@ export function InteractionControls({
         {!chat && (
           <>
             <ControlButton
-              icon={enEspera ? Play : Pause}
-              label={enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera")}
+              icon={etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
+              label={etiquetaEspera ?? (enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera"))}
               shortcutKey={SHORTCUTS.espera}
               isMac={isMac}
               tone={enEspera ? "active" : "neutral"}
@@ -711,6 +777,7 @@ export function InteractionControls({
         {/* Flujo de dos pasos a pedido: primero cortar y recién ahí el mismo
             botón cierra la interacción de verdad, enviando la tipificación
             (deshabilitado hasta que haya una elegida, antes o después de cortar). */}
+        <MenuSalir opciones={alSalir} abierto={salirAbierto} onAbierto={setSalirAbierto}>
         <ControlButton
           icon={cortada ? X : chat ? CircleX : PhoneOff}
           label={
@@ -734,6 +801,7 @@ export function InteractionControls({
             if (puedeCerrar) onCerrarInteraccion();
           }}
         />
+        </MenuSalir>
       </div>
     </div>
   );

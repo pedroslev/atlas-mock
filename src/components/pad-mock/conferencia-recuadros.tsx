@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRightLeft, Hash, MicOff, Pause, PhoneCall, PhoneMissed, Users, X } from "lucide-react";
+import { ArrowRightLeft, Hash, Headset, MicOff, Pause, PhoneCall, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
-import type { ConferenciaState } from "@/components/pad-mock/conferencia";
+import { AccionesConsulta, type ConferenciaState } from "@/components/pad-mock/conferencia";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
@@ -19,10 +19,12 @@ import type { DestinoConferencia, TipoDestino } from "@/lib/pad-mock/conferencia
 //   amarillo. Desde ahí se cambia con quién se habla.
 // Sin una consulta en curso hay un solo grupo.
 //
-// En la solapa de la llamada van grandes, en el centro. En las demás (CRM,
-// chat, video) van compactos, arriba de la barra de controles.
+// En una llamada van grandes, en el centro, con las acciones de la consulta
+// debajo. Si el centro lo ocupa el video o un chat, van compactos arriba de la
+// barra de controles. En las páginas externas (CRM) no se muestran: la solapa
+// de la interacción dice qué está pasando.
 
-type EstadoRecuadro = "activo" | "espera" | "llamando" | "cola" | "noAtendio";
+type EstadoRecuadro = "activo" | "espera" | "llamando" | "cola";
 
 type Participante = {
   id: string;
@@ -105,18 +107,18 @@ function Avatar({ p, hablando }: { p: Participante; hablando: boolean }) {
         "relative flex size-12 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-shadow",
         p.estado === "espera"
           ? "bg-warning/15 text-[color-mix(in_oklab,var(--warning),black_45%)] dark:text-warning"
-          : p.estado === "noAtendio"
-            ? "bg-destructive/10 text-destructive"
-            : p.tipo === "usted"
-              ? "bg-primary text-primary-foreground"
-              : "bg-accent text-accent-foreground",
+          : p.tipo === "usted"
+            ? "bg-primary text-primary-foreground"
+            : "bg-accent text-accent-foreground",
         hablando && "ring-3 ring-success/40"
       )}
     >
       {(p.estado === "llamando" || p.estado === "cola") && (
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-info/20 [animation-duration:2s] motion-reduce:hidden" />
       )}
-      {p.tipo === "numero" ? (
+      {p.tipo === "usted" ? (
+        <Headset className="size-5" />
+      ) : p.tipo === "numero" ? (
         <Hash className="size-5" />
       ) : p.tipo === "cola" && p.estado !== "activo" ? (
         <Users className="size-5" />
@@ -147,13 +149,6 @@ function TextoEstado({ p, now }: { p: Participante; now: number }) {
         {tiempo && <span className="font-mono tabular-nums">{tiempo}</span>}
       </span>
     );
-  if (p.estado === "noAtendio")
-    return (
-      <span className={cn(base, "text-destructive")}>
-        <PhoneMissed className="size-3.5" />
-        {t("conferencia.hermes.noAtendio")}
-      </span>
-    );
   if (p.estado === "llamando" || p.estado === "cola")
     return (
       <span className={cn(base, "text-muted-foreground")}>
@@ -171,13 +166,11 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
     "relative border bg-background",
     p.estado === "espera"
       ? "border-warning/50 bg-warning/5"
-      : p.estado === "noAtendio"
-        ? "border-destructive/40"
-        : p.estado === "llamando" || p.estado === "cola"
-          ? "border-dashed border-border"
-          : hablando
-            ? "border-success"
-            : "border-border"
+      : p.estado === "llamando" || p.estado === "cola"
+        ? "border-dashed border-border"
+        : hablando
+          ? "border-success"
+          : "border-border"
   );
   const sacar = p.onSacar && (
     <ActionTooltip label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}>
@@ -279,15 +272,13 @@ export function ConferenciaRecuadros({
           rol: rol(consulta.destino),
           tipo: consulta.destino.tipo,
           estado:
-            consulta.estado === "noAtendio"
-              ? "noAtendio"
-              : consulta.estado === "llamando"
-                ? consulta.destino.tipo === "cola"
-                  ? "cola"
-                  : "llamando"
-                : aparte
-                  ? "activo"
-                  : "espera",
+            consulta.estado === "llamando"
+              ? consulta.destino.tipo === "cola"
+                ? "cola"
+                : "llamando"
+              : aparte
+                ? "activo"
+                : "espera",
           desde: aparte && consulta.estado === "hablando" ? consulta.desde : undefined,
         },
       ]
@@ -321,15 +312,35 @@ export function ConferenciaRecuadros({
       </Button>
     ) : undefined;
 
-  return (
-    <div
-      className={cn(
-        "flex flex-wrap",
-        compacto ? "gap-x-6 gap-y-2" : "h-full content-center items-start justify-center gap-x-10 gap-y-6 overflow-y-auto p-6"
-      )}
-    >
+  const grupos = (
+    <>
       {grupo(t("conferencia.hermes.enConversacion"), conversando)}
-      {enPausa.length > 0 && grupo(t("conferencia.hermes.enEsperaGrupo"), enPausa, cambiar)}
+      {enPausa.length > 0 &&
+        grupo(
+          consulta?.estado === "llamando" && !aparte
+            ? t("conferencia.hermes.llamandoGrupo")
+            : t("conferencia.hermes.enEsperaGrupo"),
+          enPausa,
+          cambiar
+        )}
+    </>
+  );
+
+  if (compacto) return <div className="flex flex-wrap gap-x-6 gap-y-2">{grupos}</div>;
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-6 overflow-y-auto p-6">
+      <div className="flex flex-wrap items-start justify-center gap-x-10 gap-y-6">{grupos}</div>
+      {consulta && (
+        <div className="flex flex-col items-center gap-2">
+          {consulta.estado === "llamando" && !enEspera && (
+            <p className="text-center text-sm text-muted-foreground">
+              {t("conferencia.hermes.alAtender", { nombre: nombreCliente })}
+            </p>
+          )}
+          <AccionesConsulta conf={conf} nombreCliente={nombreCliente} />
+        </div>
+      )}
     </div>
   );
 }
