@@ -11,7 +11,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
+  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
@@ -27,7 +27,6 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -386,7 +385,10 @@ function SesionVista({
           {!solas && terminadas.length > 0 && (
             <ConAtajo atajo="cerrarTerminadas" texto={t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}><Button variant="outline" size="sm" onClick={cerrarTerminadas} data-testid="cerrar-terminadas">{t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}</Button></ConAtajo>
           )}
-          <label className="flex items-center gap-2 text-sm"><ConAtajo atajo="cerrarSolas" texto={t("reporteria.varias.cerrarSolas")}><Checkbox checked={solas} onCheckedChange={(v) => cambiarSolas(v === true)} data-testid="cerrar-solas" /></ConAtajo>{t("reporteria.varias.cerrarSolas")}</label>
+          {/* Se elige una vez y se recuerda: alcanza con un ícono, marcado cuando está activo. */}
+          <ConAtajo atajo="cerrarSolas" texto={t(solas ? "reporteria.varias.cerrarSolasSi" : "reporteria.varias.cerrarSolas")}>
+            <Button variant="ghost" size="icon-sm" aria-pressed={solas} aria-label={t("reporteria.varias.cerrarSolas")} onClick={() => cambiarSolas(!solas)} data-testid="cerrar-solas" className={cn(solas && "bg-accent text-primary ring-1 ring-primary hover:bg-accent hover:text-primary")}><ListX /></Button>
+          </ConAtajo>
         </div>
   );
   const avisoCierre = (

@@ -291,6 +291,7 @@ export const reporteria: NamespaceDict = {
     "varias.enOtra": "El agente está en: {cliente}",
     "varias.irAhi": "Ver la interacción en la que está el agente",
     "varias.cerrarSolas": "Cerrar automáticamente las terminadas",
+    "varias.cerrarSolasSi": "Las terminadas se cierran automáticamente. Tocá para desactivarlo.",
     "varias.cerrarTerminadas": "Cerrar terminadas ({n})",
     "varias.titulo.cero": "Lo que atendió {nombre}",
     "varias.titulo.uno": "{nombre} está atendiendo 1 interacción",
