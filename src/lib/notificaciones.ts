@@ -49,10 +49,20 @@ export type AdjuntoNotificacion = {
   url?: string;
 };
 
-export type MotivoFin = "resuelta" | "atendida" | "pausada" | "eliminada";
+export type MotivoFin = "resuelta" | "atendida" | "cerrada" | "pausada" | "eliminada";
 
 /** A quién o a qué le pasó. */
-export type Caso = { sobre: string; donde?: string; hechos: string[]; inicio: string; fin?: string };
+export type Caso = {
+  sobre: string;
+  donde?: string;
+  hechos: string[];
+  inicio: string;
+  /** Quién se ocupó de este caso, solo o junto con los demás. */
+  atendido?: { usuarioId: string; cuando: string };
+  fin?: string;
+  /** Si no dejó de pasar solo: quién lo dio por terminado desde «Ver activas». */
+  cerradoPor?: string;
+};
 
 /** Desde que avisa hasta que la atienden. Si después aparece un caso nuevo, empieza otra. */
 export type Vuelta = {
@@ -146,7 +156,8 @@ const automatica = (
   destino: { tipo: "personas", nombres: [] },
   destinatarios: SUPERVISORES.map((usuarioId) => ({ usuarioId })),
   situacion: {
-    instantanea: false, criticidad, insistencia: "no", minutosInsistir: 5, inicio: hace(minutos), casos, anteriores: [], ...situacion,
+    instantanea: false, criticidad, insistencia: "no", minutosInsistir: 5, inicio: hace(minutos), anteriores: [], ...situacion,
+    casos: situacion.atendida ? casos.map((c) => ({ ...c, atendido: situacion.atendida })) : casos,
   },
 });
 
@@ -272,7 +283,7 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-8", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-9", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
@@ -499,16 +510,68 @@ export function dispararAutomatica(
   ]);
 }
 
-/** La atiende uno por todos. Si otro llegó antes, vale el primero. */
-export function atender(id: string, comentario = "", usuarioId = USUARIO_ACTUAL_ID) {
+/**
+ * Cambia los casos que siguen activos y deja la situación al día: si todos
+ * tienen quién se ocupe queda atendida, y si no queda ninguno, termina.
+ */
+function cambiarCasos(id: string, cambios: (c: Caso, n: Notificacion) => Partial<Caso>, motivo: MotivoFin) {
   const cuando = new Date().toISOString();
-  cambiarSituacion(id, (s) =>
-    s.atendida || s.fin
-      ? {}
-      : {
-          atendida: { usuarioId, cuando, comentario: comentario.trim() || undefined },
-          fin: s.instantanea ? { cuando, motivo: "atendida" } : undefined,
-        }
+  store.write(
+    store.read().map((n) => {
+      const s = n.situacion;
+      if (n.id !== id || !s || s.fin) return n;
+      const casos = s.casos.map((c) => (c.fin ? c : { ...c, ...cambios(c, n) }));
+      const ultimo = casos.flatMap((c) => c.atendido ?? []).sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando))[0];
+      const faltan = casos.some((c) => !c.fin && !c.atendido);
+      return {
+        ...n,
+        html: textoDeCasos(casos),
+        situacion: {
+          ...s,
+          casos,
+          atendida: s.atendida ?? (faltan ? undefined : ultimo),
+          fin: casos.every((c) => c.fin) ? { cuando, motivo } : undefined,
+        },
+      };
+    })
+  );
+}
+
+/** La atiende uno por todos, con todos sus casos. Si otro llegó antes, vale el primero. */
+export function atender(id: string, comentario = "", usuarioId = USUARIO_ACTUAL_ID) {
+  // Si otro llegó antes, su comentario no se pisa.
+  const pendiente = store.read().some((n) => n.id === id && sinAtender(n));
+  atenderCasos(id, () => true, usuarioId);
+  if (pendiente && comentario.trim()) comentar(id, comentario);
+}
+/** Uno solo, desde «Ver activas»: el aviso sigue mientras quede otro sin atender. */
+export const atenderCaso = (id: string, inicio: string, sobre: string) =>
+  atenderCasos(id, (c) => c.inicio === inicio && c.sobre === sobre, USUARIO_ACTUAL_ID);
+
+function atenderCasos(id: string, cuales: (c: Caso) => boolean, usuarioId: string) {
+  const cuando = new Date().toISOString();
+  cambiarCasos(
+    id,
+    (c, n) => {
+      if (c.atendido || !cuales(c)) return {};
+      // Lo que pasó en un momento termina al atenderlo.
+      return { atendido: { usuarioId, cuando }, fin: n.situacion?.instantanea ? cuando : undefined };
+    },
+    "atendida"
+  );
+}
+
+/**
+ * Da por terminado un caso, o todos, que quedó abierto aunque ya no pase.
+ */
+// REAL: si todavía está pasando, ese caso no vuelve a avisar hasta que deje de
+// pasar y pase otra vez.
+export function cerrarCasos(id: string, cual?: { inicio: string; sobre: string }) {
+  const cuando = new Date().toISOString();
+  cambiarCasos(
+    id,
+    (c) => (!cual || (c.inicio === cual.inicio && c.sobre === cual.sobre) ? { fin: cuando, cerradoPor: USUARIO_ACTUAL_ID } : {}),
+    "cerrada"
   );
 }
 /** Quien la atendió puede sumar el comentario después. */
@@ -522,15 +585,7 @@ export function comentar(id: string, comentario: string) {
 /** Deja de pasar en uno de los casos o en todos. Sin casos, termina. */
 export function resolver(id: string, soloElPrimero = false) {
   const cuando = new Date().toISOString();
-  store.write(
-    store.read().map((n) => {
-      if (n.id !== id || !n.situacion || n.situacion.fin) return n;
-      const primero = n.situacion.casos.findIndex((c) => !c.fin);
-      const casos = n.situacion.casos.map((c, i) => (c.fin || (soloElPrimero && i !== primero) ? c : { ...c, fin: cuando }));
-      const fin = casos.every((c) => c.fin) ? { cuando, motivo: "resuelta" as const } : undefined;
-      return { ...n, html: textoDeCasos(casos), situacion: { ...n.situacion, casos, fin } };
-    })
-  );
+  cambiarCasos(id, (c, n) => (!soloElPrimero || casosActivos(n)[0] === c ? { fin: cuando } : {}), "resuelta");
 }
 /** Al pausar o eliminar una alerta, lo que tenga activo termina. */
 export function terminarDeAlerta(alertaId: string, motivo: MotivoFin) {

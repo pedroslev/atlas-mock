@@ -311,9 +311,13 @@ const SEED: Alerta[] = [
     ...ALERTA_VACIA, id: "al-8", nombre: "Dejó de compartir en Cobranzas", vigila: "interaccion", criticidad: "critica",
     insistencia: "repetir", alcance: { tipo: "grupos", ids: ["wg-cobranzas"] }, condiciones: plantilla("dejoCompartir").condiciones,
   },
+  {
+    ...ALERTA_VACIA, id: "al-9", nombre: "Revisar cuanto antes", vigila: "interaccion", criticidad: "critica",
+    insistencia: "repetir", condiciones: plantilla("marcaGrave").condiciones,
+  },
 ];
 
-const store = createMockStore<Alerta[]>("atlas-mock-alertas-6", SEED);
+const store = createMockStore<Alerta[]>("atlas-mock-alertas-7", SEED);
 export function useAlertas() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
@@ -333,10 +337,20 @@ export function alcanzaCampania(a: Alerta, campania: { id: string; proyectoId: s
   if (a.alcance.tipo === "proyectos") return a.alcance.ids.includes(campania.proyectoId);
   return a.alcance.tipo === "todos";
 }
-export function usaMarca(a: Alerta, marcaId: string) {
-  if (a.modo === "basico") return a.condiciones.some((x) => x.indicador === "marca" && x.opcion === marcaId);
-  const nombre = marcadores.find((m) => m.id === marcaId)?.nombre;
-  return a.vigila === "interaccion" && !!nombre && a.consulta.toLowerCase().includes(nombre.toLowerCase());
+/** Los elementos por los que se puede filtrar «Se aplica a», con su tipo para no confundir dos que se llaman igual. */
+export function elementosDeAlcance(campanias: { id: string; nombre: string; proyectoId: string }[], t: T) {
+  const de = (tipo: Alcance["tipo"], lista: { id: string; nombre: string }[]) =>
+    lista.map((x) => ({ tipo, id: x.id, texto: t(`alertas.filtro.${tipo}`, { nombre: x.nombre }) }));
+  return [...de("proyectos", proyectos), ...de("campanias", campanias), ...de("grupos", gruposTrabajo), ...de("cuentas", cuentas)];
+}
+/** Si la alerta vale para ese elemento: porque lo nombra o porque vale para todos los de su tipo. */
+export function alcanza(a: Alerta, e: { tipo: Alcance["tipo"]; id: string }, campanias: { id: string; proyectoId: string }[]) {
+  if (e.tipo === "campanias") {
+    const campania = campanias.find((c) => c.id === e.id);
+    return !!campania && alcanzaCampania(a, campania);
+  }
+  if (a.alcance.tipo === "todos") return ALCANCES[a.vigila].includes(e.tipo);
+  return a.alcance.tipo === e.tipo && a.alcance.ids.includes(e.id);
 }
 export function eliminarAlerta(id: string) {
   store.write(store.read().filter((a) => a.id !== id));

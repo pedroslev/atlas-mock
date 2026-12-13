@@ -121,9 +121,15 @@ export function MitrolTable<T extends MRT_RowData>({
   columns,
   data,
   options,
+  filtrosDeEntrada,
 }: {
   columns: MRT_ColumnDef<T>[];
   data: T[];
+  /**
+   * Filtros de columna con los que se llega desde otra pantalla. Reemplazan a
+   * los recordados solo en esta visita: no pisan la vista guardada.
+   */
+  filtrosDeEntrada?: MRT_ColumnFiltersState;
   /** Overrides de MRT por pantalla (agrupado, row actions, etc.). */
   options?: Partial<MRT_TableOptions<T>>;
 }) {
@@ -242,13 +248,19 @@ export function MitrolTable<T extends MRT_RowData>({
     columnVisibility: optionsInitialState?.columnVisibility ?? {},
     columnFilters: optionsInitialState?.columnFilters ?? [],
   };
-  const [vista, setVista] = useState<Vista>(() => leerVista(clave) ?? porDefecto);
+  const [vista, setVista] = useState<Vista>(() => {
+    const recordada = leerVista(clave) ?? porDefecto;
+    if (!filtrosDeEntrada) return recordada;
+    // Una columna filtrada siempre se ve, aunque la persona la tuviera oculta.
+    const visibles = Object.fromEntries(filtrosDeEntrada.map((f) => [f.id, true]));
+    return { columnVisibility: { ...recordada.columnVisibility, ...visibles }, columnFilters: filtrosDeEntrada };
+  });
 
   function cambiarVista(cambio: (v: Vista) => Vista) {
     setVista((previa) => {
       const nueva = cambio(previa);
       nueva.columnFilters = limpiarFiltros(nueva.columnFilters, nueva.columnVisibility, idsColumnas);
-      guardarVista(clave, nueva);
+      if (!filtrosDeEntrada) guardarVista(clave, nueva);
       return nueva;
     });
   }

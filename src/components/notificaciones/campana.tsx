@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, ChevronDown, CircleCheck, Clock, Mail, Paperclip, Pencil, Search } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Pencil, Search, SlidersHorizontal, X } from "lucide-react";
 import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
 import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
 import { Atender, EstadoSituacion, Recorrido, SimularSituacion } from "@/components/notificaciones/situacion";
@@ -24,13 +24,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -64,7 +67,6 @@ import { cn } from "@/lib/utils";
 type Vista = "recibidas" | "enviadas";
 type Orden = "recientes" | "criticidad";
 type Estado = "vigentes" | "sinLeer" | "sinAtender" | "programadas" | "finalizadas";
-type Origen = "todos" | "personas" | "automaticas";
 
 // --- Aviso del navegador y sonido -------------------------------------------
 // MOCK: la pestaña que se está mirando lo anota en localStorage, para que otra
@@ -472,6 +474,9 @@ function useDestino() {
     n.destino.tipo === "todos" ? t("notificaciones.destino.todos") : n.destino.nombres.join(", ");
 }
 
+/** Para elegir varias cosas sin que el menú se cierre. */
+const noCerrar = (e: Event) => e.preventDefault();
+
 function Lista({
   notificaciones,
   ahora,
@@ -498,7 +503,6 @@ function Lista({
   // Siempre abre en vigentes: nadie deja de ver algo por un filtro olvidado.
   const [estado, setEstado] = useState<Estado>("vigentes");
   const [elegidas, setElegidas] = useState<Criticidad[]>([]);
-  const [origen, setOrigen] = useState<Origen>("todos");
   const [orden, setOrden] = useState<Orden>("recientes");
 
   const esRecibida = vista === "recibidas";
@@ -510,7 +514,6 @@ function Lista({
       // Las finalizadas salen de la lista: se ven solo con su filtro.
       if (estaFinalizada(n, ahora) !== (estado === "finalizadas")) return false;
       if (elegidas.length > 0 && !elegidas.includes(n.criticidad)) return false;
-      if (origen !== "todos" && !!n.situacion !== (origen === "automaticas")) return false;
       if (estado === "sinLeer") return !leida(n);
       if (estado === "sinAtender") return sinAtender(n);
       if (estado === "programadas") return estaProgramada(n, ahora);
@@ -526,6 +529,14 @@ function Lista({
         (orden === "criticidad" ? CRITICIDADES.indexOf(b.criticidad) - CRITICIDADES.indexOf(a.criticidad) : 0) ||
         new Date(b.enviada).getTime() - new Date(a.enviada).getTime()
     );
+  const puestos = [
+    ...(estado === "vigentes" ? [] : [{ texto: t(`notificaciones.panel.${estado}`), quitar: () => setEstado("vigentes") }]),
+    ...elegidas.map((c) => ({
+      texto: t(`notificaciones.criticidad.${c}`),
+      quitar: () => setElegidas((x) => x.filter((y) => y !== c)),
+    })),
+    ...(orden === "recientes" ? [] : [{ texto: t("notificaciones.panel.porCriticidad"), quitar: () => setOrden("recientes") }]),
+  ];
   // Las que piden confirmación (todas las críticas) no se marcan en grupo: quien
   // la envió vería «Leyó» sin que nadie la haya abierto.
   const marcables = notificaciones.filter((n) => !leida(n) && !n.pideConfirmacion && n.criticidad !== "critica").map((n) => n.id);
@@ -541,7 +552,6 @@ function Lista({
             onValueChange={(v) => {
               onVista(v as Vista);
               setEstado("vigentes");
-              setOrigen("todos");
             }}
           >
             <TabsList className="w-full">
@@ -552,83 +562,82 @@ function Lista({
             </TabsList>
           </Tabs>
         )}
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={consulta}
-            onChange={(e) => setConsulta(e.target.value)}
-            placeholder={t("notificaciones.panel.buscar")}
-            aria-label={t("notificaciones.panel.buscar")}
-            className="pl-8"
-            data-testid="notif-buscar"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Select value={estado} onValueChange={(v) => setEstado(v as Estado)}>
-            <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.estado")} data-testid="notif-filtro">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(esRecibida
-                ? (["vigentes", "sinLeer", "sinAtender", "finalizadas"] as const)
-                : (["vigentes", "programadas", "finalizadas"] as const)
-              ).map((e) => (
-                <SelectItem key={e} value={e}>
-                  {t(`notificaciones.panel.${e}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={consulta}
+              onChange={(e) => setConsulta(e.target.value)}
+              placeholder={t("notificaciones.panel.buscar")}
+              aria-label={t("notificaciones.panel.buscar")}
+              className="pl-8"
+              data-testid="notif-buscar"
+            />
+          </div>
+          {/* Un solo botón: lo que se elige queda escrito debajo mientras esté puesto. */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="justify-between font-normal" data-testid="notif-criticidad">
-                <span className="truncate">
-                  {elegidas.length === 0
-                    ? t("notificaciones.panel.todaCriticidad")
-                    : elegidas.map((c) => t(`notificaciones.criticidad.${c}`)).join(", ")}
-                </span>
-                <ChevronDown className="text-muted-foreground" />
+              <Button variant="outline" data-testid="notif-filtrar">
+                <SlidersHorizontal />
+                {t("notificaciones.panel.filtrar")}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuLabel>{t("notificaciones.panel.mostrar")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={estado} onValueChange={(v) => setEstado(v as Estado)}>
+                {(esRecibida
+                  ? (["vigentes", "sinLeer", "sinAtender", "finalizadas"] as const)
+                  : (["vigentes", "programadas", "finalizadas"] as const)
+                ).map((e) => (
+                  <DropdownMenuRadioItem key={e} value={e} onSelect={noCerrar} data-testid={`notif-filtro-${e}`}>
+                    {t(`notificaciones.panel.${e}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("notificaciones.panel.criticidad")}</DropdownMenuLabel>
               {[...CRITICIDADES].reverse().map((c) => (
                 <DropdownMenuCheckboxItem
                   key={c}
                   checked={elegidas.includes(c)}
                   onCheckedChange={(v) => setElegidas((x) => (v ? [...x, c] : x.filter((y) => y !== c)))}
-                  // Se eligen varias sin que se cierre.
-                  onSelect={(e) => e.preventDefault()}
+                  onSelect={noCerrar}
+                  data-testid={`notif-filtro-${c}`}
                 >
                   {t(`notificaciones.criticidad.${c}`)}
                 </DropdownMenuCheckboxItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("notificaciones.panel.ordenar")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={orden} onValueChange={(v) => setOrden(v as Orden)}>
+                <DropdownMenuRadioItem value="recientes" onSelect={noCerrar}>
+                  {t("notificaciones.panel.porFecha")}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="criticidad" onSelect={noCerrar} data-testid="notif-orden-criticidad">
+                  {t("notificaciones.panel.porCriticidad")}
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          {esRecibida && (
-            <Select value={origen} onValueChange={(v) => setOrigen(v as Origen)}>
-              <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.origen")} data-testid="notif-origen">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["todos", "personas", "automaticas"] as const).map((o) => (
-                  <SelectItem key={o} value={o}>
-                    {t(`notificaciones.panel.origen.${o}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
-            <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.ordenar")} data-testid="notif-orden">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recientes">{t("notificaciones.panel.porFecha")}</SelectItem>
-              <SelectItem value="criticidad">{t("notificaciones.panel.porCriticidad")}</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
+        {puestos.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" data-testid="notif-filtros-puestos">
+            {puestos.map(({ texto, quitar }) => (
+              <Button
+                key={texto}
+                variant="secondary"
+                size="sm"
+                className="h-6 rounded-full px-2.5 text-xs font-normal"
+                onClick={quitar}
+                aria-label={t("notificaciones.panel.quitarFiltro", { nombre: texto })}
+              >
+                {texto}
+                <X className="size-3" />
+              </Button>
+            ))}
+          </div>
+        )}
         {marcables.length > 0 && estado !== "finalizadas" && (
           <Button
             variant="ghost"
@@ -665,7 +674,7 @@ function Lista({
             {t(
               notificaciones.length === 0
                 ? `notificaciones.panel.vacio.${vista}`
-                : estado === "vigentes" && elegidas.length === 0 && origen === "todos" && !q
+                : estado === "vigentes" && elegidas.length === 0 && !q
                   ? "notificaciones.panel.todasVencidas"
                   : "notificaciones.panel.sinResultados"
             )}

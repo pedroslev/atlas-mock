@@ -10,7 +10,7 @@ import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { MensajeRepetido } from "@/components/layout/campos-unicos";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -238,7 +238,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
   const vista = { ...a, otrasPersonas: conOtras ? a.otrasPersonas : [] };
 
   return (
-    <div className="flex flex-col gap-6 pb-10">
+    <div className="flex flex-col gap-4 pb-6">
       <PageHeader
         title={existente ? inicial.nombre : t("alertas.nueva")}
         backHref="/alertas"
@@ -259,36 +259,56 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
         }
       />
 
-      {/* La regla dicha en palabras: se rearma con cada cambio. */}
-      <p
-        className="rounded-xl border border-primary/30 bg-accent/60 px-4 py-3 text-sm leading-relaxed"
-        aria-live="polite"
-        data-testid="alerta-frase"
-      >
-        {fraseCuando(vista, t)} {fraseAviso(vista, t)}
-      </p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="nombre">{t("alertas.nombre")}</Label>
+          <Input
+            id="nombre"
+            value={a.nombre}
+            maxLength={100}
+            placeholder={t("alertas.nombre.placeholder")}
+            aria-invalid={repetido}
+            onChange={(e) => cambiar({ nombre: e.target.value })}
+          />
+          {repetido ? <MensajeRepetido /> : <span className="text-xs text-muted-foreground">{t("alertas.nombre.ayuda")}</span>}
+        </div>
 
-      <div className="flex max-w-md flex-col gap-1.5">
-        <Label htmlFor="nombre">{t("alertas.nombre")}</Label>
-        <Input
-          id="nombre"
-          value={a.nombre}
-          maxLength={100}
-          placeholder={t("alertas.nombre.placeholder")}
-          aria-invalid={repetido}
-          onChange={(e) => cambiar({ nombre: e.target.value })}
-        />
-        {repetido ? <MensajeRepetido /> : <span className="text-xs text-muted-foreground">{t("alertas.nombre.ayuda")}</span>}
+        {/* La regla dicha en palabras: se rearma con cada cambio. */}
+        <p
+          className="flex flex-col justify-center rounded-xl border border-primary/30 bg-accent/60 px-4 py-2 text-sm leading-relaxed"
+          aria-live="polite"
+          data-testid="alerta-frase"
+        >
+          <span>
+            {fraseCuando(vista, t)} {fraseAviso(vista, t)}
+          </span>
+        </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
           {/* Sin recorte: la lista de sugerencias del avanzado sobresale. */}
           <Card className="relative z-1 overflow-visible">
             <CardHeader>
               <CardTitle>{t("alertas.parte.que")}</CardTitle>
+              <CardAction className="-my-1">
+                {/* Igual que en Clientes: básico o la misma consulta escrita. */}
+                <div className="flex items-center gap-1 rounded-md bg-muted p-0.5">
+                  {(["basico", "avanzado"] as const).map((m) => (
+                    <Button
+                      key={m}
+                      size="sm"
+                      variant={a.modo === m ? "default" : "ghost"}
+                      onClick={() => a.modo !== m && (m === "avanzado" ? pasarAAvanzado() : pasarABasico())}
+                      data-testid={`modo-${m}`}
+                    >
+                      {t(`alertas.modo.${m}`)}
+                    </Button>
+                  ))}
+                </div>
+              </CardAction>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("alertas.parte.que")}>
                   {VIGILA.map((v) => (
@@ -316,22 +336,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                 <span className="text-xs text-muted-foreground">{t(`alertas.vigila.${a.vigila}.ayuda`)}</span>
               </div>
 
-              <div className="flex flex-col gap-3 border-t pt-4">
-                {/* Igual que en Clientes: básico o la misma consulta escrita. */}
-                <div className="flex items-center gap-1 self-start rounded-md bg-muted p-0.5">
-                  {(["basico", "avanzado"] as const).map((m) => (
-                    <Button
-                      key={m}
-                      size="sm"
-                      variant={a.modo === m ? "default" : "ghost"}
-                      onClick={() => a.modo !== m && (m === "avanzado" ? pasarAAvanzado() : pasarABasico())}
-                      data-testid={`modo-${m}`}
-                    >
-                      {t(`alertas.modo.${m}`)}
-                    </Button>
-                  ))}
-                </div>
-
+              <div className="flex flex-col gap-3 border-t pt-3">
                 {descartando && (
                   <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-2 text-sm">
                     <span className="min-w-60 flex-1">{t("alertas.modo.volver")}</span>
@@ -428,7 +433,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
               </div>
 
               {deCliente ? (
-                <div className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
                   {t("alertas.clientes.cuando")} {t("alertas.clientes.masDe")}
                   <Numero
                     valor={a.masDeClientes}
@@ -445,7 +450,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                   )}
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
                   <span>{t("alertas.sostiene.titulo")}</span>
                   <Elegir
                     valor={a.sostiene === 0 ? "momento" : "tiempo"}
@@ -471,82 +476,84 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("alertas.parte.alcance")}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Elegir
-                valor={a.alcance.tipo}
-                onChange={(tipo) => cambiar({ alcance: { tipo, ids: [] } })}
-                opciones={ALCANCES[a.vigila].map((id) => ({ id, texto: t(`alertas.alcance.${a.vigila}.${id}`) }))}
-                etiqueta={t("alertas.parte.alcance")}
-                className="w-full max-w-md"
-                testid="alerta-alcance"
-              />
-              {a.alcance.tipo !== "todos" && (
-                <ListaSeleccionable
-                  key={a.alcance.tipo}
-                  opciones={opcionesAlcance(a.alcance.tipo)}
-                  elegidos={a.alcance.ids}
-                  onChange={(ids) => cambiar({ alcance: { ...a.alcance, ids } })}
-                  placeholder={t("alertas.alcance.buscar")}
-                  vacio={t("alertas.alcance.sinResultados")}
-                />
-              )}
-              {/* Una lista de campañas o de grupos a vigilar es fija. */}
-              {(a.alcance.tipo === "todos" || a.vigila === "agente" || a.alcance.tipo === "proyectos") && (
-                <span className="text-xs text-muted-foreground">{t("alertas.alcance.futuros")}</span>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("alertas.parte.cuando")}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">{t("alertas.horario")}</span>
+          {/* Lado a lado, salvo con horario propio: los días necesitan el ancho. */}
+          <div className={cn("grid items-start gap-4", a.horario !== "propio" && "md:grid-cols-2")}>
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("alertas.parte.alcance")}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
                 <Elegir
-                  valor={a.horario}
-                  onChange={(horario) => cambiar({ horario })}
-                  opciones={(["siempre", "campania", "propio"] as const)
-                    .filter((h) => h !== "campania" || CON_CAMPANIA.includes(a.vigila))
-                    .map((id) => ({ id, texto: t(`alertas.horario.${id}`) }))}
-                  etiqueta={t("alertas.horario")}
-                  className="w-full max-w-md"
-                  testid="alerta-horario"
+                  valor={a.alcance.tipo}
+                  onChange={(tipo) => cambiar({ alcance: { tipo, ids: [] } })}
+                  opciones={ALCANCES[a.vigila].map((id) => ({ id, texto: t(`alertas.alcance.${a.vigila}.${id}`) }))}
+                  etiqueta={t("alertas.parte.alcance")}
+                  className="w-full"
+                  testid="alerta-alcance"
                 />
-                <span className="text-xs text-muted-foreground">{t(`alertas.horario.${a.horario}.ayuda`)}</span>
-              </div>
-              {/* Los feriados se eligen solo con horario propio: en «siempre» no
-                  cortan y en el de la campaña son los de cada campaña. */}
-              {a.horario === "propio" && (
-                <>
-                  <BusinessHoursEditor initialValue={a.horas} onChange={(horas) => cambiar({ horas })} />
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium">{t("alertas.feriados")}</span>
-                    <Elegir
-                      valor={a.feriadosId ?? "ninguno"}
-                      onChange={(v) => cambiar({ feriadosId: v === "ninguno" ? undefined : v })}
-                      opciones={[
-                        { id: "ninguno", texto: t("alertas.feriados.ninguno") },
-                        ...gruposFeriados.map((f) => ({ id: f.id, texto: t("alertas.feriados.grupo", { nombre: f.nombre }) })),
-                      ]}
-                      etiqueta={t("alertas.feriados")}
-                      className="w-full max-w-md"
-                      testid="alerta-feriados"
-                    />
-                    <span className="text-xs text-muted-foreground">{t("alertas.feriados.ayuda")}</span>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
+                {a.alcance.tipo !== "todos" && (
+                  <ListaSeleccionable
+                    key={a.alcance.tipo}
+                    opciones={opcionesAlcance(a.alcance.tipo)}
+                    elegidos={a.alcance.ids}
+                    onChange={(ids) => cambiar({ alcance: { ...a.alcance, ids } })}
+                    placeholder={t("alertas.alcance.buscar")}
+                    vacio={t("alertas.alcance.sinResultados")}
+                  />
+                )}
+                {/* Una lista de campañas o de grupos a vigilar es fija. */}
+                {(a.alcance.tipo === "todos" || a.vigila === "agente" || a.alcance.tipo === "proyectos") && (
+                  <span className="text-xs text-muted-foreground">{t("alertas.alcance.futuros")}</span>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("alertas.parte.cuando")}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Elegir
+                    valor={a.horario}
+                    onChange={(horario) => cambiar({ horario })}
+                    opciones={(["siempre", "campania", "propio"] as const)
+                      .filter((h) => h !== "campania" || CON_CAMPANIA.includes(a.vigila))
+                      .map((id) => ({ id, texto: t(`alertas.horario.${id}`) }))}
+                    etiqueta={t("alertas.horario")}
+                    className="w-full"
+                    testid="alerta-horario"
+                  />
+                  <span className="text-xs text-muted-foreground">{t(`alertas.horario.${a.horario}.ayuda`)}</span>
+                </div>
+                {/* Los feriados se eligen solo con horario propio: en «siempre» no
+                    cortan y en el de la campaña son los de cada campaña. */}
+                {a.horario === "propio" && (
+                  <>
+                    <BusinessHoursEditor initialValue={a.horas} onChange={(horas) => cambiar({ horas })} />
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-sm font-medium">{t("alertas.feriados")}</span>
+                      <Elegir
+                        valor={a.feriadosId ?? "ninguno"}
+                        onChange={(v) => cambiar({ feriadosId: v === "ninguno" ? undefined : v })}
+                        opciones={[
+                          { id: "ninguno", texto: t("alertas.feriados.ninguno") },
+                          ...gruposFeriados.map((f) => ({ id: f.id, texto: t("alertas.feriados.grupo", { nombre: f.nombre }) })),
+                        ]}
+                        etiqueta={t("alertas.feriados")}
+                        className="w-full"
+                        testid="alerta-feriados"
+                      />
+                      <span className="text-xs text-muted-foreground">{t("alertas.feriados.ayuda")}</span>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>{t("alertas.parte.quien")}</CardTitle>
