@@ -43,11 +43,19 @@ const supervisoresMock: DestinoConferencia[] = [
   { id: "sup-2", nombre: "Hernán Bustos", tipo: "supervisor", estadoId: "no-disponible" },
 ];
 
+// La cola es la de la campaña: la atiende el primer asesor libre. Como en el
+// sistema anterior, se le puede transferir, consultar o agregarla a la llamada
+// (decisión del PO, 2026-12-13).
 const colasMock: DestinoConferencia[] = [
-  { id: "cola-1", nombre: "Cobranzas — especialistas", tipo: "cola", enEspera: 2 },
-  { id: "cola-2", nombre: "Retención", tipo: "cola", enEspera: 0 },
-  { id: "cola-3", nombre: "Soporte técnico", tipo: "cola", enEspera: 5 },
+  { id: "cola-camp-9", nombre: "Recupero Mora Temprana", tipo: "cola", enEspera: 2 },
+  { id: "cola-camp-7", nombre: "Renovación de Seguros", tipo: "cola", enEspera: 0 },
+  { id: "cola-camp-4", nombre: "Soporte técnico Nivel 1", tipo: "cola", enEspera: 5 },
 ];
+
+/** Cuando alguien de la campaña atiende, se muestra quién es. */
+export function alAtender(d: DestinoConferencia): DestinoConferencia {
+  return d.tipo === "cola" ? { ...d, nombre: `Rocío Vera · ${d.nombre}` } : d;
+}
 
 // Orden de la definición de Omnipad ("Estado del agente destino al
 // transferir", Manuel Klurfan, 2026-11): primero Disponible, después los que

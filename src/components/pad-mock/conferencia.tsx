@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRightLeft,
   Forward,
@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import {
   destinosConferencia,
+  alAtender,
   motivoNoElegible,
   respuestasConsultaMock,
   type MotivoDestino,
@@ -162,14 +163,14 @@ export function useConferencia({
 
   function simularAtiende() {
     if (consulta?.estado === "llamando") {
-      setConsulta({ ...consulta, estado: "hablando", desde: Date.now() });
+      setConsulta({ ...consulta, destino: alAtender(consulta.destino), estado: "hablando", desde: Date.now() });
       return;
     }
     setTerceros((cur) => {
       const i = cur.findIndex((x) => x.estado === "llamando");
       if (i === -1) return cur;
       const next = [...cur];
-      next[i] = { ...next[i], estado: "conectado", desde: Date.now() };
+      next[i] = { ...next[i], destino: alAtender(next[i].destino), estado: "conectado", desde: Date.now() };
       return next;
     });
   }
@@ -336,6 +337,16 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
   // A un número externo siempre se lo consulta primero.
   const directoPermitido = elegido?.tipo !== "numero";
 
+  // Deja a la vista al elegido solo cuando cambia (flechas o búsqueda). Esta
+  // columna se vuelve a dibujar cada segundo por el reloj de la llamada: si se
+  // hiciera en cada dibujo, la lista volvería sola al elegido al desplazarla.
+  const elegidoId = elegido?.id;
+  useEffect(() => {
+    if (conf.dialogAbierto && elegidoId) {
+      document.getElementById(`ap-${elegidoId}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [conf.dialogAbierto, elegidoId]);
+
   // Regla del destino: la misma para los dos botones y para las dos formas.
   const textoMotivo = (m: MotivoDestino) =>
     t(`conferencia.hermes.motivo.${m.clave}`, "estado" in m ? { estado: m.estado } : undefined);
@@ -437,9 +448,6 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
                   onDoubleClick={() => {
                     setIndice(i);
                     if (!noElegible) conf.sumar(d, "consulta");
-                  }}
-                  ref={(el) => {
-                    if (sel) el?.scrollIntoView({ block: "nearest" });
                   }}
                   className={cn(
                     "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
@@ -610,7 +618,9 @@ export function ConferenciaPanel({
             nombre={consulta.destino.nombre}
             estado={
               consulta.estado === "llamando"
-                ? medio === "voz"
+                ? consulta.destino.tipo === "cola"
+                  ? t("conferencia.hermes.enCola")
+                  : medio === "voz"
                   ? t("conferencia.hermes.llamando")
                   : t("conferencia.hermes.esperando")
                 : consulta.estado === "noAtendio"
@@ -711,7 +721,13 @@ export function ConferenciaPanel({
               key={x.destino.id}
               icono={ICONO_TIPO[x.destino.tipo]}
               nombre={x.destino.nombre}
-              estado={x.estado === "llamando" ? t("conferencia.hermes.llamando") : t("conferencia.hermes.enLinea")}
+              estado={
+                x.estado === "conectado"
+                  ? t("conferencia.hermes.enLinea")
+                  : x.destino.tipo === "cola"
+                    ? t("conferencia.hermes.enCola")
+                    : t("conferencia.hermes.llamando")
+              }
               tono={x.estado === "llamando" ? "info" : "success"}
               desde={x.estado === "conectado" ? x.desde : undefined}
               now={now}
