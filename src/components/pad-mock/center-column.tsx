@@ -193,7 +193,10 @@ export function CenterColumn({
   const conferenciaPermitida = controlesCampaniaMock.allowConference && !mail;
   // Transferencia: no aplica a la llamada interna, que no tiene cliente.
   const transferenciaPermitida = controlesCampaniaMock.allowTransfer && !interno;
+  const nombreOtro = (interno ? nombreInterno : entrante?.nombre ?? (mail ? paraMail : nombreCliente)) ?? "";
   const conf = useConferencia({
+    nombreOtro,
+    interno,
     medio: medioConferencia,
     permiteConferencia: conferenciaPermitida,
     permiteTransferencia: transferenciaPermitida,
@@ -204,7 +207,6 @@ export function CenterColumn({
     guardada: conferencia,
     onCambio: onConferencia,
   });
-  const nombreOtro = (interno ? nombreInterno : entrante?.nombre ?? (mail ? paraMail : nombreCliente)) ?? "";
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
   const fijas = solapaChat || solapaPantalla ? 2 : 1;
   // Captura de imagen (solo videollamada con chat): destella el video, queda
@@ -624,10 +626,8 @@ export function CenterColumn({
         enEspera={enEspera}
         enConsulta={!!conf.consulta && medioConferencia === "voz"}
         etiquetaEspera={
-          conf.consulta && conf.consulta.estado !== "llamando"
-            ? enEspera && conf.enConferencia
-              ? t("conferencia.hermes.hablarConTodos")
-              : t("conferencia.hermes.hablarCon", { nombre: enEspera ? nombreOtro : conf.consulta.destino.nombre })
+          conf.hablarCon
+            ? [conf.hablarCon.texto, conf.hablarCon.rol].filter(Boolean).join(" · ")
             : conf.enConferencia && !conf.consulta
               ? t(enEspera ? "conferencia.hermes.retomarTodos" : "conferencia.hermes.esperaTodos")
               : undefined

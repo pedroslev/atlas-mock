@@ -132,7 +132,14 @@ export type OpcionSalir = {
   onClick: () => void;
 };
 
+/** Rol de un participante: "Asesor", "Asesor de {cola}", "Supervisor"… */
+export function rolDestino(t: (clave: string, vars?: Record<string, string | number>) => string, d: DestinoConferencia) {
+  return d.cola ? t("conferencia.hermes.rol.agenteDe", { cola: d.cola }) : t(`conferencia.hermes.rol.${d.tipo}`);
+}
+
 export function useConferencia({
+  nombreOtro,
+  interno = false,
   medio,
   permiteConferencia,
   permiteTransferencia,
@@ -143,6 +150,9 @@ export function useConferencia({
   guardada,
   onCambio,
 }: {
+  /** Con quién es la interacción: el cliente o, en una interna, otro asesor. */
+  nombreOtro: string;
+  interno?: boolean;
   medio: MedioConferencia;
   /** "Permitir conferencia" de la campaña. En mail, nunca: se consulta o se
    *  transfiere, pero no se agrega a nadie. Sin esto, la consulta no ofrece Unir. */
@@ -378,6 +388,29 @@ export function useConferencia({
 
   const resumen = resumirConferencia(t, { consulta, terceros, retenidos }, { digital: medio === "digital" });
 
+  // A quién se pasa a hablar al cambiar en una consulta. Con el rol: en el video
+  // o en un chat no hay un recuadro al lado que aclare si es cliente o asesor.
+  const destinoConsulta = consulta?.destino;
+  const hablarCon =
+    !consulta || consulta.estado === "llamando" || medio !== "voz" || !destinoConsulta
+      ? undefined
+      : enEspera && enConferencia
+        ? { texto: t("conferencia.hermes.hablarConTodos"), rol: undefined, tipo: undefined }
+        : enEspera
+          ? interno
+            ? {
+                texto: t("conferencia.hermes.hablarCon", { nombre: nombreOtro }),
+                rol: t("conferencia.hermes.rol.agente"),
+                tipo: "agente" as const,
+              }
+            : // Cliente hay uno solo: se lo nombra por lo que es.
+              { texto: t("conferencia.hermes.hablarConCliente"), rol: undefined, tipo: undefined }
+          : {
+              texto: t("conferencia.hermes.hablarCon", { nombre: destinoConsulta.nombre }),
+              rol: rolDestino(t, destinoConsulta),
+              tipo: destinoConsulta.tipo,
+            };
+
   const motivoNoAbrir = consulta ? t("conferencia.hermes.abrirDeshabilitadoConsulta") : undefined;
   // El botón y el título del modal dicen lo que se puede hacer.
   const etiqueta = t(
@@ -394,6 +427,7 @@ export function useConferencia({
     permiteConferencia,
     puedeTransferir,
     enConferencia,
+    hablarCon,
     etiqueta,
     terceros,
     retenidos,
@@ -694,16 +728,19 @@ export function SumarAlguienDialog({
 
 // Pasar a hablar con quien espera, sin terminar la consulta. Cuando recién
 // atendieron es lo principal: la consulta empieza al tocarlo.
-export function CambiarConQuien({ conf, nombreCliente }: { conf: ConferenciaState; nombreCliente: string }) {
-  const t = useT();
-  const { consulta, terceros, enEspera, medio } = conf;
-  if (!consulta || consulta.estado === "llamando" || medio !== "voz") return null;
+export function CambiarConQuien({ conf }: { conf: ConferenciaState }) {
+  const { consulta, hablarCon } = conf;
+  if (!consulta || !hablarCon) return null;
   return (
     <Button size="sm" variant={consulta.estado === "atendio" ? "default" : "outline"} onClick={conf.alternar} className="w-fit">
       <ArrowRightLeft className="size-3.5" />
-      {enEspera && terceros.length > 0
-        ? t("conferencia.hermes.hablarConTodos")
-        : t("conferencia.hermes.hablarCon", { nombre: enEspera ? nombreCliente : consulta.destino.nombre })}
+      {hablarCon.texto}
+      {hablarCon.rol && (
+        <span className="flex items-center gap-1 rounded bg-current/10 px-1.5 py-0.5 text-xs">
+          {hablarCon.tipo && <IconoRol tipo={hablarCon.tipo} atendio className="size-3" />}
+          {hablarCon.rol}
+        </span>
+      )}
     </Button>
   );
 }
@@ -726,9 +763,10 @@ export function AccionesConsulta({
   if (!consulta) return null;
   const hablando = consulta.estado === "hablando";
   const salidas = ["unir", "transferir"].filter((x) => (x === "unir" ? conf.permiteConferencia : conf.puedeTransferir));
-  // Mismos atajos que en la barra: agregar a la llamada y transferir.
+  // Mismos atajos que en la barra: agregar a la llamada y transferir. En la
+  // franja de abajo, solo si entran sin pasar a otro renglón.
   const atajo = (x: string) => (
-    <KbdGroup className="ml-0.5 opacity-80">
+    <KbdGroup className={cn("ml-0.5 opacity-80", conCambio && "hidden @4xl:inline-flex")}>
       <Kbd>{isMac ? "⌘⇧" : "Ctrl ⇧"}</Kbd>
       <Kbd>{x === "unir" ? "P" : "X"}</Kbd>
     </KbdGroup>
@@ -736,7 +774,7 @@ export function AccionesConsulta({
   const terminar = consulta.estado !== "llamando" ? t("conferencia.hermes.terminarConsulta") : t("conferencia.hermes.cancelarConsulta");
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
-      {conCambio && <CambiarConQuien conf={conf} nombreCliente={nombreCliente} />}
+      {conCambio && <CambiarConQuien conf={conf} />}
       {hablando &&
         salidas.map((x, i) => (
           <Button
@@ -832,7 +870,7 @@ export function ConferenciaPanel({
 
   return (
     <>
-    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
+    <div className="@container flex shrink-0 flex-col gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
       {children}
 
       {consulta && (

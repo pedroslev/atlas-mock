@@ -5,7 +5,7 @@ import { MicOff, Pause, PhoneCall, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { IconoRol } from "@/components/pad-mock/icono-rol";
-import { AccionesConsulta, CambiarConQuien, type ConferenciaState } from "@/components/pad-mock/conferencia";
+import { AccionesConsulta, CambiarConQuien, rolDestino, type ConferenciaState } from "@/components/pad-mock/conferencia";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
@@ -262,8 +262,7 @@ export function useParticipantes({
   const t = useT();
   const { consulta, terceros, enEspera, retenidos } = conf;
 
-  const rol = (d: DestinoConferencia) =>
-    d.cola ? t("conferencia.hermes.rol.agenteDe", { cola: d.cola }) : t(`conferencia.hermes.rol.${d.tipo}`);
+  const rol = (d: DestinoConferencia) => rolDestino(t, d);
   const atendio = consulta?.estado === "atendio";
   // Durante una consulta la espera decide con quién se habla: con la llamada
   // en espera, con el consultado; sin espera, con el cliente.
@@ -370,7 +369,7 @@ export function ConferenciaRecuadros({
   );
 
   // Compactos, el botón va con las demás acciones para no sumar un renglón.
-  const cambiar = !compacto && <CambiarConQuien conf={conf} nombreCliente={nombreCliente} />;
+  const cambiar = !compacto && <CambiarConQuien conf={conf} />;
 
   const grupos = (
     <>

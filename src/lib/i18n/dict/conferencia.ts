@@ -73,6 +73,7 @@ export const conferencia: NamespaceDict = {
     "hermes.rol.cola": "Cola",
     "hermes.rol.numero": "Número externo",
     "hermes.hablarCon": "Hablar con {nombre}",
+    "hermes.hablarConCliente": "Hablar con el cliente",
     "hermes.hablarConTodos": "Hablar con la conferencia",
     "hermes.cancelarConsulta": "Cancelar",
     "hermes.terminarConsulta": "Terminar consulta",
