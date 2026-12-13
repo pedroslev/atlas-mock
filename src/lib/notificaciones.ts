@@ -66,7 +66,9 @@ export type Situacion = {
   // Lo que fue pasando.
   inicio: string;
   insistio?: string;
+  /** El que salió junto con el aviso, y el de cuando nadie la atendió. */
   mailEnviado?: string;
+  mailSinAtender?: string;
   atendida?: { usuarioId: string; cuando: string; comentario?: string };
   fin?: { cuando: string; motivo: MotivoFin };
 };
@@ -239,7 +241,7 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-6", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-7", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
@@ -465,7 +467,7 @@ export function avanzarAutomaticas() {
     const s = n.situacion;
     if (!s || !sinAtender(n)) return n;
     const insiste = s.insistencia !== "no" && !s.insistio && cumplio(s, s.minutosInsistir);
-    const manda = s.minutosMail !== undefined && !s.mailEnviado && cumplio(s, s.minutosMail);
+    const manda = s.minutosMail !== undefined && !s.mailSinAtender && cumplio(s, s.minutosMail);
     if (!insiste && !manda) return n;
     cambio = true;
     const cuando = new Date(ahora).toISOString();
@@ -474,7 +476,7 @@ export function avanzarAutomaticas() {
       criticidad: insiste && s.insistencia === "subir" ? ("critica" as const) : n.criticidad,
       // Al insistir vuelve a contar como sin leer.
       destinatarios: insiste ? n.destinatarios.map((d) => ({ usuarioId: d.usuarioId })) : n.destinatarios,
-      situacion: { ...s, insistio: insiste ? cuando : s.insistio, mailEnviado: manda ? cuando : s.mailEnviado },
+      situacion: { ...s, insistio: insiste ? cuando : s.insistio, mailSinAtender: manda ? cuando : s.mailSinAtender },
     };
   });
   if (cambio) store.write(todas);

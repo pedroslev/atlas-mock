@@ -198,7 +198,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
         (a.condiciones.some((c) => !valido(c.valor, minimoDe(c))) || a.condicionesCliente.some((c) => !c.valor.trim()))) ||
         !valido(a.masDeClientes, 0) ||
         !valido(a.sostiene, 0) ||
-        (a.mail === "sinAtender" && !valido(a.minutosMail, 1)) ||
+        (a.mailSinAtender && !valido(a.minutosMail, 1)) ||
         (a.insistencia !== "no" && !valido(a.minutosInsistir, 1)),
     ],
     ["repetida", !avanzado && new Set(claves).size < claves.length],
@@ -576,36 +576,12 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
               )}
               <label className="flex items-center gap-2">
                 <Checkbox
-                  checked={a.mail !== "no"}
-                  onCheckedChange={(v) => cambiar({ mail: v === true ? "siempre" : "no" })}
+                  checked={a.porMail}
+                  onCheckedChange={(v) => cambiar({ porMail: v === true })}
                   data-testid="alerta-mail"
                 />
                 {t("alertas.quien.mail")}
               </label>
-              {a.mail !== "no" && (
-                <div className="flex flex-wrap items-center gap-2 pl-6">
-                  <Elegir
-                    valor={a.mail}
-                    onChange={(mail) => cambiar({ mail })}
-                    opciones={(["siempre", "sinAtender"] as const).map((id) => ({ id, texto: t(`alertas.mail.${id}`) }))}
-                    etiqueta={t("alertas.quien.mail")}
-                    testid="alerta-mail-cuando"
-                  />
-                  {a.mail === "sinAtender" && (
-                    <>
-                      {t("alertas.insistencia.luego")}
-                      <Numero
-                        valor={a.minutosMail}
-                        minimo={1}
-                        onChange={(minutosMail) => cambiar({ minutosMail })}
-                        etiqueta={t("alertas.insistencia.minutos")}
-                        testid="alerta-mail-minutos"
-                      />
-                      {t("alertas.insistencia.minutos")}
-                    </>
-                  )}
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -655,6 +631,30 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                         minimo={1}
                         onChange={(minutosInsistir) => cambiar({ minutosInsistir })}
                         etiqueta={t("alertas.insistencia.minutos")}
+                      />
+                      {t("alertas.insistencia.minutos")}
+                    </>
+                  )}
+                </div>
+                {/* Con su propio tiempo: puede insistir antes y mandar el mail después. */}
+                <div className="flex min-h-8 flex-wrap items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2">
+                    <Checkbox
+                      checked={a.mailSinAtender}
+                      onCheckedChange={(v) => cambiar({ mailSinAtender: v === true })}
+                      data-testid="alerta-mail-sin-atender"
+                    />
+                    {t("alertas.insistencia.mail")}
+                  </label>
+                  {a.mailSinAtender && (
+                    <>
+                      {t("alertas.insistencia.luego")}
+                      <Numero
+                        valor={a.minutosMail}
+                        minimo={1}
+                        onChange={(minutosMail) => cambiar({ minutosMail })}
+                        etiqueta={t("alertas.insistencia.mail")}
+                        testid="alerta-mail-minutos"
                       />
                       {t("alertas.insistencia.minutos")}
                     </>

@@ -165,12 +165,14 @@ export type Alerta = {
   feriadosId?: string;
   /** Además de quienes supervisan eso, que la reciben siempre. */
   otrasPersonas: string[];
-  /** Junto con el aviso, o recién si pasan `minutosMail` y nadie la atiende. */
-  mail: "no" | "siempre" | "sinAtender";
-  minutosMail: number;
+  /** Junto con el aviso. */
+  porMail: boolean;
   criticidad: Criticidad;
   insistencia: Insistencia;
   minutosInsistir: number;
+  /** Si pasan `minutosMail` y nadie la atiende. Tiene su propio tiempo. */
+  mailSinAtender: boolean;
+  minutosMail: number;
 };
 
 /** Con qué arranca cada opción de «Qué vigilar». Las de un cliente van aparte. */
@@ -207,7 +209,8 @@ export const ALERTA_VACIA: Omit<Alerta, "id" | "condiciones"> = {
   alcance: { tipo: "todos", ids: [] },
   horario: "siempre",
   otrasPersonas: [],
-  mail: "no",
+  porMail: false,
+  mailSinAtender: false,
   minutosMail: 10,
   criticidad: "importante",
   insistencia: "subir",
@@ -249,7 +252,7 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
     id: "vipEsperando", vigila: "interaccion",
     condiciones: [c("etiquetaCliente", "igual", 1, { opcion: "et-vip" }), c("esperaEnCola", "mayor", 1, { unidad: "minutos" })],
   },
-  { id: "cuentaCaida", vigila: "cuenta", criticidad: "critica", insistencia: "repetir", mail: "siempre", condiciones: [c("noFunciona", "igual", 1)] },
+  { id: "cuentaCaida", vigila: "cuenta", criticidad: "critica", insistencia: "repetir", porMail: true, condiciones: [c("noFunciona", "igual", 1)] },
   { id: "cuentaFallas", vigila: "cuenta", condiciones: [c("fallasSeguidas", "mayor", 4)] },
   {
     id: "cuentaSilencio", vigila: "cuenta", condiciones: [c("sinActividad", "mayor", 2, { unidad: "horas" })],
@@ -282,7 +285,7 @@ const SEED: Alerta[] = [
   },
   {
     ...ALERTA_VACIA, id: "al-2", nombre: "Nadie para atender la cola", vigila: "campania",
-    criticidad: "critica", insistencia: "repetir", sostiene: 1, horario: "campania", mail: "siempre",
+    criticidad: "critica", insistencia: "repetir", sostiene: 1, horario: "campania", porMail: true,
     condiciones: plantilla("colaSinAgentes").condiciones,
   },
   {
@@ -305,7 +308,7 @@ const SEED: Alerta[] = [
   },
   {
     ...ALERTA_VACIA, id: "al-7", nombre: "Una cuenta dejó de funcionar", vigila: "cuenta", criticidad: "critica",
-    insistencia: "repetir", mail: "siempre", condiciones: plantilla("cuentaCaida").condiciones,
+    insistencia: "repetir", porMail: true, condiciones: plantilla("cuentaCaida").condiciones,
   },
   {
     ...ALERTA_VACIA, id: "al-8", nombre: "Dejó de compartir en Cobranzas", vigila: "interaccion", criticidad: "critica",
@@ -313,7 +316,7 @@ const SEED: Alerta[] = [
   },
 ];
 
-const store = createMockStore<Alerta[]>("atlas-mock-alertas-5", SEED);
+const store = createMockStore<Alerta[]>("atlas-mock-alertas-6", SEED);
 export function useAlertas() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
@@ -541,12 +544,12 @@ export function fraseAviso(a: Alerta, t: T) {
     t("alertas.frase.avisar", {
       quienes: unir([t(`alertas.supervisan.${a.vigila}`), ...otras], t("alertas.frase.y")),
       criticidad: t(`notificaciones.criticidad.${a.criticidad}`),
-      mail: a.mail === "siempre" ? t("alertas.frase.mail") : "",
+      mail: a.porMail ? t("alertas.frase.mail") : "",
     }),
     a.insistencia === "no"
       ? ""
       : t(`alertas.frase.insistir.${a.insistencia}`, { cuanto: cantidadDe(a.minutosInsistir, "minutos", t) }),
-    a.mail === "sinAtender" ? t("alertas.frase.mailSinAtender", { cuanto: cantidadDe(a.minutosMail, "minutos", t) }) : "",
+    a.mailSinAtender ? t("alertas.frase.mailSinAtender", { cuanto: cantidadDe(a.minutosMail, "minutos", t) }) : "",
   ].filter(Boolean).join(" ");
 }
 
@@ -592,7 +595,7 @@ export function simularDisparo(a: Alerta, t: T) {
       asunto: a.nombre,
       html: `<p><b>${seguro(sobre)}</b>${donde ? ` · ${seguro(donde)}` : ""}.</p>${partes.map((p) => `<p>${seguro(p)}</p>`).join("")}`,
       criticidad: a.criticidad,
-      porMail: a.mail === "siempre",
+      porMail: a.porMail,
       otrasPersonas: a.otrasPersonas,
     },
     {
@@ -600,7 +603,7 @@ export function simularDisparo(a: Alerta, t: T) {
       instantanea: a.modo === "basico" && a.condiciones.some((x) => INSTANTANEOS.includes(x.indicador)),
       insistencia: a.insistencia,
       minutosInsistir: a.minutosInsistir,
-      minutosMail: a.mail === "sinAtender" ? a.minutosMail : undefined,
+      minutosMail: a.mailSinAtender ? a.minutosMail : undefined,
     }
   );
 }

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CircleCheck, Clock, Paperclip, X } from "lucide-react";
 import { BORDE_CRITICIDAD, IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   atender,
+  comentar,
   MINUTOS_RECORDAR,
   minutosDesde,
   nombreDe,
@@ -204,26 +206,64 @@ function AccionesAutomatica({ n, onAbrir }: { n: Notificacion; onAbrir: (n: Noti
   );
 }
 
-// No desaparece de golpe: dice por qué dejó de avisar y se va.
+// No desaparece de golpe: dice por qué dejó de avisar y se va. A quien la
+// atendió le pide ahí mismo el comentario, sin obligarlo: ya dejó de avisarles a
+// los demás. Se va solo, pero espera mientras escribe.
 function TarjetaCierre({ id, n, onCerrar }: { id: string; n: Notificacion; onCerrar: (id: string) => void }) {
   const t = useT();
   const [cerrar] = useState(() => () => onCerrar(id));
-  const quien = n.situacion?.atendida?.usuarioId;
+  const [comentario, setComentario] = useState("");
+  const [escribiendo, setEscribiendo] = useState(false);
+  const atendida = n.situacion?.atendida;
+  const propia = atendida?.usuarioId === USUARIO_ACTUAL_ID;
+  const pide = propia && !atendida.comentario;
   return (
-    <Tarjeta segundos={5} onCerrar={cerrar} className="border-l-success" data-testid="notif-cierre">
+    <Tarjeta
+      segundos={pide ? 10 : 5}
+      enPausa={escribiendo || comentario.trim() !== ""}
+      onCerrar={cerrar}
+      className="border-l-success"
+      data-testid="notif-cierre"
+    >
       <p className="flex items-start gap-2 p-3 pr-9 text-sm">
         <CircleCheck className="size-5 shrink-0 text-success" />
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium">{n.asunto}</span>
           <span className="text-muted-foreground">
-            {quien === USUARIO_ACTUAL_ID
+            {propia
               ? t("alertas.cierre.vos")
-              : quien
-                ? t("alertas.cierre.otro", { nombre: nombreDe(quien) })
+              : atendida
+                ? t("alertas.cierre.otro", { nombre: nombreDe(atendida.usuarioId) })
                 : t(`alertas.cierre.${n.situacion?.fin?.motivo ?? "resuelta"}`)}
           </span>
         </span>
       </p>
+      {pide && (
+        <form
+          className="flex gap-2 px-3 pb-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!comentario.trim()) return;
+            comentar(n.id, comentario);
+            cerrar();
+          }}
+        >
+          <Input
+            value={comentario}
+            onChange={(e) => setComentario(e.target.value)}
+            onFocus={() => setEscribiendo(true)}
+            onBlur={() => setEscribiendo(false)}
+            maxLength={200}
+            placeholder={t("alertas.atender.queHiciste")}
+            aria-label={t("alertas.atender.queHiciste")}
+            className="h-8"
+            data-testid="cierre-comentario"
+          />
+          <Button type="submit" size="sm" className="h-8" disabled={!comentario.trim()} data-testid="cierre-guardar">
+            {t("alertas.atender.guardar")}
+          </Button>
+        </form>
+      )}
     </Tarjeta>
   );
 }

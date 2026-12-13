@@ -80,8 +80,8 @@ export function Recorrido({ n }: { n: Notificacion }) {
     { cuando: s.inicio, texto: t("alertas.recorrido.aviso", { nombres: n.destinatarios.map((d) => quien(d.usuarioId)).join(", ") }) },
   ];
   if (s.insistio) pasos.push({ cuando: s.insistio, texto: t(`alertas.recorrido.insistio.${s.insistencia}`) });
-  if (s.mailEnviado)
-    pasos.push({ cuando: s.mailEnviado, texto: t(s.minutosMail === undefined ? "alertas.recorrido.mail" : "alertas.recorrido.mailSinAtender") });
+  if (s.mailEnviado) pasos.push({ cuando: s.mailEnviado, texto: t("alertas.recorrido.mail") });
+  if (s.mailSinAtender) pasos.push({ cuando: s.mailSinAtender, texto: t("alertas.recorrido.mailSinAtender") });
   if (s.atendida)
     pasos.push({
       cuando: s.atendida.cuando,
@@ -159,7 +159,7 @@ export function SimularSituacion({ n, onCerrar }: { n: Notificacion; onCerrar: (
     <div className="flex flex-col gap-2 rounded-xl border border-dashed p-3 text-xs text-muted-foreground">
       {t("alertas.simular.titulo")}
       <span className="flex flex-wrap gap-2">
-        {!s.atendida && !s.insistio && (
+        {!s.atendida && !s.insistio && !s.mailSinAtender && (
           <Button size="sm" variant="outline" onClick={() => luego(() => adelantarReloj(n.id))} data-testid="simular-tiempo">
             <Clock />
             {t("alertas.simular.tiempo")}
