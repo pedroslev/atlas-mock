@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 export function Hora({ seg, onIr }: { seg: number; onIr?: (s: number) => void }) {
   const t = useT();
   if (!onIr) return <span className="text-xs text-muted-foreground tabular-nums">{corto(seg)}</span>;
-  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{corto(seg)}</button>;
+  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-muted-foreground tabular-nums underline-offset-2 hover:text-foreground hover:underline">{corto(seg)}</button>;
 }
 
 function Adjunto({ archivo: a, children }: { archivo: NonNullable<Mensaje["archivo"]>; children: ReactNode }) {
@@ -41,7 +41,7 @@ function Origen({ de }: { de: "voz" | "chat" }) {
   const rotulo = t(`reporteria.origen.${de}`);
   // La voz es lo esperable y va con el ícono solo. Lo que se escribió es lo que hay que notar.
   if (de === "voz") return <Icono role="img" aria-label={rotulo} className="size-3 text-muted-foreground"><title>{rotulo}</title></Icono>;
-  return <span className="inline-flex items-center gap-1 rounded-full bg-card px-1.5 text-[0.65rem] leading-4 font-medium text-card-foreground ring-1 ring-foreground/15"><Icono aria-hidden className="size-3" />{rotulo}</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 text-xs leading-4.5 font-medium text-card-foreground ring-1 ring-foreground/15"><Icono aria-hidden className="size-3" />{rotulo}</span>;
 }
 
 type Linea = { seg: number; clase: "voz" | "chat" | "marca" | "espera"; quien?: Mensaje["quien"]; texto: string; archivo?: Mensaje["archivo"]; privado?: boolean };

@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import {
   ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Minus, Pause, MessageSquareLock, PhoneForwarded, Play, Rewind, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
-import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
+import { IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccionesAgente, ConfirmarAccion } from "@/components/reporteria/acciones-agente";
 import { ConAtajo, useAtajosDeMonitoreo, useEtiquetaAtajo, useEtiquetaFicha, useEtiquetaSolapa } from "@/components/reporteria/atajos";
@@ -54,10 +54,10 @@ export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
 }
 
 // --- Interacción abierta ------------------------------------------------------
-// Vive en el layout de Olimpo, no en el tablero: así sigue en Picture-in-Picture mientras la
+// Vive en el layout de Olimpo, no en el tablero: así sigue en el cuadro flotante mientras la
 // persona navega (mismo comportamiento que el del video en Hermes).
 
-/** Cómo quedó una interacción al pasar a otra del mismo agente o a Picture-in-Picture: al volver, sigue igual. */
+/** Cómo quedó una interacción al pasar a otra del mismo agente o al minimizarla: al volver, sigue igual. */
 type Foto = {
   id: string;
   accion: string | null; pos: number; andando: boolean; atras: boolean; visor: Encuadre; enMonitor: boolean; mudo: boolean; vol: Vol; solapa: string; borrador: string;
@@ -68,6 +68,8 @@ type Foto = {
 /** `seg` son los segundos que ya pasaron en el guion; `fotos`, las que ya se miraron. */
 type Sesion = {
   id: string; seg: number; fotos: Record<string, Foto>;
+  /** La grabación empieza sola al abrirla. */
+  arranca?: boolean;
   /** Cómo se estaba mirando la pantalla del agente: es la misma al pasar de una interacción a otra. */
   pantalla?: Encuadre;
 };
@@ -206,7 +208,7 @@ const LugarContext = createContext<Lugar>({ entrar: () => {}, salir: () => {} })
 
 /**
  * La interacción abierta vive acá, en el layout de Olimpo. Su pantalla le presta un lugar donde
- * dibujarse; si la persona se va a otra, sigue sola en Picture-in-Picture.
+ * dibujarse; si la persona se va a otra, sigue sola en un cuadro flotante.
  */
 export function InteraccionProvider({ children }: { children: ReactNode }) {
   const t = useT();
@@ -225,7 +227,8 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
   }
   function abrirYa(id: string) {
     lectorRef.current = null;
-    setAbierta(nueva(id, (abierta?.n ?? 0) + 1));
+    // Quien abre una grabación viene a escucharla. Por un link directo no arranca: el navegador no deja sonar sin un clic.
+    setAbierta({ ...nueva(id, (abierta?.n ?? 0) + 1), arranca: getInteraccion(id)?.fase === "terminada" });
     router.push(direccion(id));
   }
   function abrir(id: string) {
@@ -261,6 +264,8 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
       setHueco(null);
       setAbierta((x) => {
         if (!x) return null;
+        // Todavía no se dibujó: no hay nada que minimizar ni que cerrar.
+        if (!foto && !aPip) return x;
         // Una terminada que no se está reproduciendo no tiene nada para seguir.
         const sigue = aPip || getInteraccion(x.id)?.fase === "curso" || !!foto?.andando;
         return sigue ? { ...x, ...guardar(x, foto), pip: true } : null;
@@ -384,16 +389,19 @@ function SesionVista({
 
   useAtajosDeMonitoreo(modo === "pagina");
   if (modo === "espera") return null;
+  // Con una sola no hace falta la fila: sus datos van al lado del título.
+  const unica = viva && todas.length === 1;
+  const ultimaNueva = todas.filter((x) => x.llega).at(-1);
   const contenido = (
     <Contenido
-      key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={enOtra}
+      key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} arranca={sesion.arranca} conFila={viva && !unica} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={enOtra}
       viva={viva} agenteEn={donde && donde.id !== i.id ? donde : undefined} onIrAlAgente={() => donde && onCambiar(donde.id)}
       onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual} onResponder={(s) => setRespondidas((r) => ({ ...r, [i.id]: s }))}
     />
   );
   // Lo que está pasando se titula con el agente; una terminada, con la interacción (en Contenido).
   const titulo = <span className="inline-flex items-center gap-2"><Headset aria-hidden className="size-5 shrink-0 text-chart-1" />{t("reporteria.varias.monitoreando", { nombre: agente })}</span>;
-  const fila = viva && (
+  const fila = viva && !unica && (
       <FilaDeInteracciones todas={todas} actual={i.id} donde={donde?.id} accionActual={accionActual} seg={seg} fotos={sesion.fotos} respondidas={respondidas} agente={agente} onCambiar={onCambiar} />
   );
   // Siempre en el mismo lugar: sin nada para cerrar, deshabilitado. Los dos llevan el mismo ícono,
@@ -423,7 +431,7 @@ function SesionVista({
   if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
   return createPortal(
     <div className="@container flex flex-col gap-4">
-      {viva && <PageHeader enLinea onBack={cerrar} title={titulo} actions={
+      {viva && <PageHeader enLinea onBack={cerrar} title={titulo} description={unica && <LaUnica x={i} n={novedades(i, seg, sesion.fotos[i.id], respondidas[i.id])} accion={accionActual} />} actions={
         <div className="flex items-center gap-2">
           {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
           <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
@@ -431,6 +439,7 @@ function SesionVista({
           <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} /><Minimizar onClick={onPip} /></div>
         </div>
       } />}
+      <span className="sr-only" role="status">{ultimaNueva ? t("reporteria.varias.ingreso", { cliente: ultimaNueva.cliente }) : ""}</span>
       {fila}
       {contenido}
       {avisoCierre}
@@ -457,6 +466,37 @@ function Minimizar({ onClick }: { onClick: () => void }) {
     <ConAtajo atajo="pip" texto={t("reporteria.pip.ir")}>
       <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.pip.ir")} onClick={onClick} data-testid="minimizar"><Minus /></Button>
     </ConAtajo>
+  );
+}
+
+/** Entra un solo dato: lo que hace el supervisor, después lo que pide atención y, si no, el tiempo. */
+function UnDato({ n, accion }: { n: ReturnType<typeof novedades>; accion: string | null }) {
+  const t = useT();
+  const terminada = n.fase !== "curso";
+  return accion ? (
+                    <span className="font-medium text-foreground">{t(`reporteria.pip.${accion}`)}</span>
+                  ) : terminada ? (
+                    t(`reporteria.int.fase.${n.fase}`)
+                  ) : n.sinResponder > 0 ? (
+                    <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder">{t("reporteria.varias.sinResponder", { tiempo: corto(n.sinResponder) })}</span>
+                  ) : n.enEspera > 0 ? (
+                    <span className={cn("font-medium", n.pasoEspera && "text-destructive")} title={n.pasoEspera ? t("reporteria.varias.pasoEspera", { n: n.alertas.espera }) : undefined} data-testid="en-espera">{t("reporteria.varias.enEspera", { tiempo: corto(n.enEspera) })}</span>
+                  ) : (
+                    <span className={cn(n.pasoDuracion && "font-medium text-destructive")} title={n.pasoDuracion ? t("reporteria.varias.pasoDuracion", { n: n.alertas.duracion }) : undefined} data-testid={n.pasoDuracion ? "paso-duracion" : undefined}>{corto(n.duracion)}</span>
+                  );
+}
+
+/** Cuando el agente atiende una sola: lo mismo que diría su tarjeta, en el título. */
+function LaUnica({ x, n, accion }: { x: Interaccion; n: ReturnType<typeof novedades>; accion: string | null }) {
+  const t = useT();
+  const Icono = ICONO_CANAL[x.canal];
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 tabular-nums" data-testid="unica-interaccion">
+      <Icono aria-label={t(`reporteria.int.canal.${x.canal}`)} className="size-4 shrink-0 text-foreground" />
+      <span className="font-medium text-foreground">{nombreCampania(x.campaniaId)}</span>
+      <span aria-hidden>·</span><span>{x.cliente}</span>
+      <span aria-hidden>·</span><span><UnDato n={n} accion={accion} /></span>
+    </span>
   );
 }
 
@@ -525,10 +565,8 @@ function FilaDeInteracciones({
     const otra = todas[pos + (a === "anterior" ? -1 : 1)];
     return <button key={a} type="button" tabIndex={-1} aria-hidden className="absolute size-px opacity-0" disabled={!otra} data-atajo-monitoreo={a} onClick={() => otra && onCambiar(otra.id)} />;
   };
-  const ultimaNueva = todas.filter((x) => x.llega).at(-1);
   return (
     <nav aria-label={titulo} className="relative flex min-w-0 items-center gap-2" data-testid="varias-interacciones">
-      <span className="sr-only" role="status">{ultimaNueva ? t("reporteria.varias.ingreso", { cliente: ultimaNueva.cliente }) : ""}</span>
       {saltar("anterior")}
       {saltar("siguiente")}
       {flecha("antes")}
@@ -561,18 +599,7 @@ function FilaDeInteracciones({
                   <span className="truncate">{x.cliente}</span>
                   <span className="shrink-0 whitespace-pre"> · </span>
                   <span className="shrink-0">
-                  {/* Entra un solo dato: lo que hace el supervisor, después lo que pide atención y, si no, el tiempo. */}
-                  {accion ? (
-                    <span className="font-medium text-foreground">{t(`reporteria.pip.${accion}`)}</span>
-                  ) : terminada ? (
-                    t(`reporteria.int.fase.${n.fase}`)
-                  ) : n.sinResponder > 0 ? (
-                    <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder">{t("reporteria.varias.sinResponder", { tiempo: corto(n.sinResponder) })}</span>
-                  ) : n.enEspera > 0 ? (
-                    <span className={cn("font-medium", n.pasoEspera && "text-destructive")} title={n.pasoEspera ? t("reporteria.varias.pasoEspera", { n: n.alertas.espera }) : undefined} data-testid="en-espera">{t("reporteria.varias.enEspera", { tiempo: corto(n.enEspera) })}</span>
-                  ) : (
-                    <span className={cn(n.pasoDuracion && "font-medium text-destructive")} title={n.pasoDuracion ? t("reporteria.varias.pasoDuracion", { n: n.alertas.duracion }) : undefined} data-testid={n.pasoDuracion ? "paso-duracion" : undefined}>{corto(n.duracion)}</span>
-                  )}
+                  <UnDato n={n} accion={accion} />
                   </span>
                 </span>
               </span>
@@ -592,13 +619,17 @@ function FilaDeInteracciones({
 }
 
 function Contenido({
-  i, modo, seg, foto, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar, onResponder,
+  i, modo, seg, foto, arranca, conFila, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar, onResponder,
 }: {
   i: Interaccion;
   modo: "pagina" | "pip";
   seg: number;
   /** Cómo estaba la última vez que se la miró. */
   foto?: Foto;
+  /** Empieza a reproducirse sola. */
+  arranca?: boolean;
+  /** Arriba está la fila con las interacciones del agente. */
+  conFila: boolean;
   pantalla?: Encuadre;
   lectorRef: RefObject<Lector | null>;
   nuevosEnOtras: number;
@@ -627,10 +658,12 @@ function Contenido({
   // En un chat en curso se ve la pantalla del agente, en vivo. No queda grabada con el chat.
   const fuentes = !conAudio && enCursoAlAbrir ? pantallasDe(i.agenteId) : fuentesDe(i);
   const chatConPantalla = !conAudio && fuentes.length > 0;
+  // Sin video, el reproductor es una franja a todo lo ancho y lo que se dijo queda a la vista, como en un chat terminado.
+  const soloAudio = conAudio && fuentes.length === 0;
   const [propios, setPropios] = useState<Mensaje[]>(foto?.propios ?? []);
   const desdeToma = propios.find((m) => m.toma)?.seg ?? Infinity;
   const mensajes = [...(i.chat ?? []).filter((m) => (fase !== "curso" || m.seg <= ahora) && !(m.quien === "agente" && m.seg > desdeToma)), ...propios].sort((a, b) => a.seg - b.seg);
-  const rep = useReproductor(conAudio, duracion, foto);
+  const rep = useReproductor(conAudio, duracion, foto ?? { andando: arranca });
   // En curso se puede retroceder: `vivo` dice si va con el vivo o atrás.
   const [vivo, setVivo] = useState(enCursoAlAbrir && !foto?.atras);
   const curso = fase === "curso";
@@ -646,9 +679,11 @@ function Contenido({
   const [vol, setVol] = useState<Vol>(foto?.vol ?? { cliente: 100, agente: 100 });
   const [mudo, setMudo] = useState(foto?.mudo ?? false);
   const [borrador, setBorrador] = useState(foto?.borrador ?? "");
-  const [solapa, setSolapa] = useState(foto?.solapa ?? (conAudio ? "texto" : chatConPantalla ? "chat" : "datos"));
+  const [solapa, setSolapa] = useState(foto?.solapa ?? (conAudio && !soloAudio ? "texto" : chatConPantalla ? "chat" : "datos"));
   const seccion = useRef<HTMLElement>(null);
-  const suena = !mudo && (sigueVivo || rep.andando);
+  // En espera no habla nadie.
+  const enEspera = i.esperas.some((e) => e.desde <= momento && momento < e.hasta);
+  const suena = !mudo && !enEspera && (sigueVivo || rep.andando);
   const habla = frases.reduce<Frase | undefined>((a, f) => (f.seg <= momento ? f : a), undefined)?.quien;
 
   const tomada = participacion === "tomar";
@@ -740,11 +775,13 @@ function Contenido({
     );
   }
 
-  const solapas = [conAudio && "texto", chatConPantalla && "chat", "marcas", "datos"].filter(Boolean);
+  const solapas = [conAudio && !soloAudio && "texto", chatConPantalla && "chat", "marcas", "datos"].filter(Boolean);
   const solapaN = (cual: string) => etiquetaSolapa(solapas.indexOf(cual) + 1);
   const IconoCanal = ICONO_CANAL[i.canal];
   // Hasta el borde de abajo. Monitoreando, arriba está además la fila de interacciones.
-  const alto = viva ? "h-[max(26rem,min(50rem,100dvh-14.5rem))]" : "h-[max(26rem,min(50rem,100dvh-11rem))]";
+  const alto = soloAudio
+    ? conFila ? "h-[max(22rem,min(50rem,100dvh-28.5rem))]" : "h-[max(22rem,min(50rem,100dvh-25rem))]"
+    : conFila ? "h-[max(26rem,min(50rem,100dvh-14.5rem))]" : "h-[max(26rem,min(50rem,100dvh-11rem))]";
   const controles = <ControlesVisor visor={visor} pantallaCompleta={pantallaCompleta} />;
   const charla = (
     <Conversacion
@@ -755,6 +792,12 @@ function Contenido({
         setPropios((m) => [...m, { seg: ahora, quien: "supervisor", texto: x, privado: participacion === "susurrar" }]);
         if (participacion !== "susurrar") onResponder(ahora);
       }}
+    />
+  );
+  const hablado = (
+    <Conversacion
+      className="flex-1" cliente={i.cliente} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} marcas={marcas} esperas={i.esperas} duracion={duracion}
+      vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir}
     />
   );
   const estado = (
@@ -776,9 +819,11 @@ function Contenido({
             ["intervenir", <UserPlus key="i" />, () => (participacion === "intervenir" ? participar(null) : setConfirmar("intervenir"))],
             ["tomar", conAudio ? <PhoneForwarded key="i" /> : <UserCheck key="i" />, () => setConfirmar("tomar")],
           ] as const).map(([a, icono, hacer]) => (
+            // Tomar va aparte: le saca la interacción al agente.
             // Participa un supervisor por vez, y después de tomarla ya no hay a quién susurrarle.
             <ConAtajo key={a} atajo={a} texto={t(`reporteria.sup.ayuda.${a}${conAudio ? "" : "Chat"}`)}>
             <Button
+              className={cn(a === "tomar" && "ml-auto")}
               size={viva ? "sm" : "default"} variant={participacion === a ? "default" : "outline"} aria-pressed={a === "tomar" ? undefined : participacion === a}
               disabled={!!i.otroSupervisor || participacion === "tomar"} onClick={hacer}
             >
@@ -818,11 +863,11 @@ function Contenido({
         }
       />}
 
-      <div className={cn("grid gap-4", "@2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]", conAudio || chatConPantalla ? "@5xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "@5xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-4", "@2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]", !soloAudio && (conAudio || chatConPantalla) ? "@5xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "@5xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
         {conAudio || chatConPantalla ? (
-          <section ref={seccion} className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10", fuentes.length > 0 && "self-start", "fullscreen:justify-center fullscreen:overflow-y-auto fullscreen:rounded-none")}>
+          <section ref={seccion} className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10", soloAudio ? "@2xl:col-span-2" : "self-start", conFila ? "[--resto:26.5rem]" : "[--resto:25.7rem]", "fullscreen:[--resto:16rem] fullscreen:justify-center fullscreen:overflow-y-auto fullscreen:rounded-none")}>
             {esperando ? (
-              <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg bg-muted p-6 text-center" role="status">
+              <div className={cn("flex flex-col items-center justify-center gap-2 rounded-lg bg-muted p-6 text-center", !soloAudio && "aspect-video")} role="status">
                 <Loader2 className="size-6 text-muted-foreground motion-safe:animate-spin" />
                 <p className="font-medium">{t("reporteria.int.procesando")}</p>
                 <p className="text-sm text-muted-foreground">{t("reporteria.int.procesandoAyuda")}</p>
@@ -830,7 +875,7 @@ function Contenido({
             ) : fuentes.length > 0 ? (
               <VisorVideo visor={visor} nombres={nombres} aviso={avisoOtra} mantener={mantener} rapida={rep.rapida} pausado={pausado} />
             ) : (
-              <SoloAudio mantener={mantener} rapida={rep.rapida} pausado={pausado} canal={i.canal} curso={curso} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
+              <SoloAudio mantener={mantener} rapida={rep.rapida} pausado={pausado} canal={i.canal} curso={curso} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
             )}
             {chatConPantalla && (
               <div className="flex items-center justify-between gap-2 text-sm">
@@ -846,9 +891,10 @@ function Contenido({
               />
             )}
           </section>
-        ) : (
-          <section aria-label={t("reporteria.int.conversacion")} className={cn("flex min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10", alto)}>
-            {charla}
+        ) : null}
+        {!chatConPantalla && (!conAudio || soloAudio) && (
+          <section aria-label={t(soloAudio && !i.chat ? "reporteria.int.transcripcion" : "reporteria.int.conversacion")} className={cn("flex min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10", alto)}>
+            {soloAudio ? hablado : charla}
           </section>
         )}
 
@@ -857,7 +903,7 @@ function Contenido({
         {viva && (
           <div className={cn("flex items-center justify-between gap-2", curso && "flex-wrap")} data-testid="detalle-vivo">
             <div className="flex min-w-0 items-center gap-x-3 text-sm text-muted-foreground empty:hidden">{estado}</div>
-            <div className="flex shrink-0 flex-wrap gap-2">{botones}</div>
+            <div className={cn("flex flex-wrap gap-2", curso ? "flex-1" : "shrink-0")}>{botones}</div>
           </div>
         )}
         {fase === "curso" && i.otroSupervisor && <p role="status" className="rounded-lg bg-warning-tint px-3 py-2 text-sm" data-testid="otro-supervisor">{t(`reporteria.sup.otro.${i.otroSupervisor.accion}`, { nombre: i.otroSupervisor.nombre })}</p>}
@@ -872,17 +918,14 @@ function Contenido({
           {/* Lleva al campo de la marca desde cualquier solapa. Sin botón a la vista: lo hace la solapa Marcas. */}
           <button type="button" tabIndex={-1} aria-label={t("reporteria.int.irAMarcar")} className="absolute size-px opacity-0" data-atajo-monitoreo="marcar" onClick={() => { setSolapa("marcas"); setTimeout(() => campoMarca.current?.focus(), 50); }} />
           <TabsList className="w-full">
-            {conAudio && <TabsTrigger value="texto" title={solapaN("texto")}>{t(i.chat ? "reporteria.int.conversacion" : "reporteria.int.transcripcion")}</TabsTrigger>}
+            {conAudio && !soloAudio && <TabsTrigger value="texto" title={solapaN("texto")}>{t(i.chat ? "reporteria.int.conversacion" : "reporteria.int.transcripcion")}</TabsTrigger>}
             {chatConPantalla && <TabsTrigger value="chat" title={solapaN("chat")}>{t("reporteria.panel.chat")}</TabsTrigger>}
             <TabsTrigger value="marcas" title={solapaN("marcas")}>{t("reporteria.int.marcasCorto")} ({marcas.length})</TabsTrigger>
             <TabsTrigger value="datos" title={solapaN("datos")}>{t("reporteria.panel.datos")}</TabsTrigger>
           </TabsList>
-          {conAudio && (
+          {conAudio && !soloAudio && (
             <TabsContent value="texto" className="flex min-h-0 flex-col">
-              <Conversacion
-                className="flex-1" cliente={i.cliente} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} marcas={marcas} esperas={i.esperas} duracion={duracion}
-                vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir}
-              />
+              {hablado}
             </TabsContent>
           )}
           {chatConPantalla && <TabsContent value="chat" className="flex min-h-0 flex-col">{charla}</TabsContent>}
@@ -936,24 +979,36 @@ function Contenido({
   );
 }
 
-/** Sin video: el mismo indicador de llamada en curso que usa Hermes, con quién habla. */
-function SoloAudio({ mantener, rapida, pausado, canal, curso, tiempo, suena, habla, nombres, momento }: { mantener: Mantener; rapida: number | null; pausado: boolean; canal: Interaccion["canal"]; curso: boolean; tiempo: string; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
+/** Sin video: una franja con quién habla. El tiempo ya está en el reproductor. */
+function SoloAudio({ mantener, rapida, pausado, canal, curso, suena, habla, nombres, momento }: { mantener: Mantener; rapida: number | null; pausado: boolean; canal: Interaccion["canal"]; curso: boolean; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
   const t = useT();
+  const Icono = ICONO_CANAL[canal];
   return (
-    <div {...mantener.eventos} onClick={mantener.onClick} className="relative flex min-h-64 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-muted/50 text-center select-none" data-testid="solo-audio">
+    <div {...mantener.eventos} onClick={mantener.onClick} className="relative flex min-h-14 flex-wrap items-center gap-x-6 gap-y-2 rounded-lg bg-muted/50 px-4 py-2 text-sm select-none" data-testid="solo-audio">
       <VaRapido x={rapida} />
-      {pausado && <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-1 text-xs text-white" data-testid="en-pausa"><Pause className="size-3.5" />{t("reporteria.int.pausado")}</span>}
-      <IconoEnCurso icono={ICONO_CANAL[canal]} activo={suena} finalizada={!curso && !suena} />
-      <p className="text-sm">{t(curso ? "reporteria.audio.curso" : "reporteria.audio.finalizada", { canal: t(`reporteria.int.canal.${canal}`) })}</p>
-      <span className="font-mono text-2xl font-bold tabular-nums">{tiempo}</span>
-      <Vumetro activo={suena} />
-      <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm">
-        {(["cliente", "agente"] as const).map((q) => (
-          <span key={q} className="inline-flex items-center gap-2"><IndicadorHabla nivel={habla === q ? 0.5 + 0.4 * Math.abs(Math.sin(momento * 3)) : 0} /><Rol quien={q}>{nombres[q]}</Rol></span>
+      <span className="inline-flex min-w-0 flex-1 items-center gap-3">
+        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", suena ? "bg-success/20 text-success" : "bg-muted text-muted-foreground")}>{pausado ? <Play className="ml-0.5 size-4 fill-current" data-testid="en-pausa" /> : <Icono className="size-4" />}</span>
+        <span>{pausado ? t(momento === 0 ? "reporteria.int.sinEmpezar" : "reporteria.int.pausado") : t(curso ? "reporteria.audio.curso" : "reporteria.audio.reproduciendo", { canal: t(`reporteria.int.canal.${canal}`) })}</span>
+        <Vumetro activo={suena} />
+      </span>
+      <span className="flex flex-wrap gap-x-6 gap-y-1">
+        {(["agente", "cliente"] as const).map((q) => (
+          <span key={q} className="inline-flex items-center gap-2"><Rol quien={q}>{nombres[q]}</Rol><IndicadorHabla nivel={habla === q ? 0.5 + 0.4 * Math.abs(Math.sin(momento * 3)) : 0} /></span>
         ))}
-      </div>
+      </span>
     </div>
   );
+}
+
+const CLAVE_CUADRO = "atlas-mock-reporteria-cuadro";
+/** Donde se lo dejó. La primera vez, abajo, sin tapar la columna de acciones de las tablas, que es la última. */
+function lugarDelCuadro(): { right: number; bottom: number } {
+  const margen = (x: number, max: number) => Math.max(0, Math.min(x, max));
+  let p = { right: 170, bottom: 24 };
+  try {
+    p = JSON.parse(window.sessionStorage.getItem(CLAVE_CUADRO) ?? "null") ?? p;
+  } catch {}
+  return { right: margen(p.right, window.innerWidth - 296), bottom: margen(p.bottom, window.innerHeight - 260) };
 }
 
 /**
@@ -966,12 +1021,12 @@ function PipInteraccion({
   i: Interaccion; fase: FaseInteraccion; visor: Visor; nombres: Nombres; duracion: number; momento: number; sigueVivo: boolean; mando: Mando; suena: boolean; ultimo?: string; participacion: string | null; accionEnOtra: string | null; nuevosEnOtras: number; onVolver: () => void; onCerrar: () => void;
 }) {
   const t = useT();
-  const [pos, setPos] = useState({ right: 24, bottom: 24 });
+  const [pos, setPos] = useState(lugarDelCuadro);
   const caja = useRef<HTMLDivElement>(null);
   const arrastre = useRef<{ x: number; y: number; right: number; bottom: number } | null>(null);
   const conVideo = fase !== "procesando" && visor.principal;
   return (
-    <div ref={caja} role="dialog" aria-label={t("reporteria.pip.titulo", { nombre: i.cliente })} style={pos} data-testid="pip" className="fixed z-40 w-72 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl">
+    <div ref={caja} role="dialog" aria-label={t("reporteria.pip.titulo", { nombre: nombres.agente, cliente: i.cliente })} style={pos} data-testid="pip" className="fixed z-40 w-72 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl">
       <div
         className="flex cursor-grab touch-none items-center select-none gap-1.5 px-2 py-1 text-xs active:cursor-grabbing"
         onPointerDown={(e) => {
@@ -989,11 +1044,17 @@ function PipInteraccion({
             bottom: Math.min(window.innerHeight - c.offsetHeight, Math.max(0, a.bottom - (e.clientY - a.y))),
           });
         }}
-        onPointerUp={() => (arrastre.current = null)}
+        onPointerUp={() => {
+          arrastre.current = null;
+          window.sessionStorage.setItem(CLAVE_CUADRO, JSON.stringify(pos));
+        }}
         onPointerCancel={() => (arrastre.current = null)}
       >
         <GripHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
-        <Rol quien="cliente" className="flex-1 font-medium">{i.cliente}</Rol>
+        <span className="flex min-w-0 flex-1 items-center gap-1" title={`${nombres.agente} · ${nombreCampania(i.campaniaId)} · ${i.cliente}`}>
+          <Rol quien="agente" className="shrink-0 font-medium">{nombres.agente}</Rol>
+          <span className="truncate text-muted-foreground">· {nombreCampania(i.campaniaId)}</span>
+        </span>
         <Button variant="ghost" size="icon-xs" aria-label={t("reporteria.pip.cerrar")} title={t("reporteria.pip.cerrar")} onClick={onCerrar}><X /></Button>
       </div>
       <button type="button" onClick={onVolver} aria-label={t("reporteria.pip.volver")} data-testid="pip-volver" className={cn("group relative block w-full overflow-hidden text-left", conVideo ? "aspect-video" : "h-28 bg-muted/50")}>
@@ -1152,7 +1213,7 @@ function Reproductor({
           <Pista key={quien} rotulo={<Rol quien={quien}>{t(`reporteria.int.${quien}`)}</Rol>}>
             {frases.map((f, n) =>
               f.quien !== quien || f.seg >= duracion ? null : (
-                <Tramo key={f.seg} desde={f.seg} hasta={finDeFrase(frases, n, duracion)} pct={pct} color={quien === "agente" ? "bg-chart-1" : "bg-chart-5"} />
+                <Tramo key={f.seg} desde={f.seg} hasta={Math.min(finDeFrase(frases, n, duracion), ...i.esperas.filter((e) => e.desde > f.seg).map((e) => e.desde))} pct={pct} color={quien === "agente" ? "bg-chart-1" : "bg-chart-5"} />
               )
             )}
           </Pista>

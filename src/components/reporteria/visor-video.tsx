@@ -9,7 +9,7 @@
 // REAL: cada fuente es un video propio y todas se mueven con un solo reloj.
 
 import { useEffect, useRef, useState } from "react";
-import { LayoutPanelLeft, Maximize, Minus, Pin, Plus, ZoomIn } from "lucide-react";
+import { GalleryThumbnails, Maximize, Minus, Pin, Plus, ZoomIn } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
 import { EnPausa, VaRapido, type Mantener } from "@/components/reporteria/mantener";
@@ -42,7 +42,7 @@ export function Imagen({ fuente: f, nombres, chica }: { fuente: Fuente; nombres:
 /** Qué video se eligió y cómo se lo mira, para dejarlo igual al volver. */
 export type Encuadre = { fijada: string | null; ocultos: boolean; zoom: number | null; left: number; top: number };
 
-/** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por el Picture-in-Picture. */
+/** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por el cuadro flotante. */
 export function useVisor(fuentes: Fuente[], seg: number, inicial?: Encuadre) {
   const [fijada, setFijada] = useState<string | null>(inicial?.fijada ?? null);
   const [ocultos, setOcultos] = useState(inicial?.ocultos ?? false);
@@ -82,7 +82,8 @@ export function VisorVideo({ visor, nombres, aviso, mantener, rapida, pausado }:
 
   return (
     <div role="group" aria-label={t("reporteria.visor.titulo")}>
-      <div className={cn("grid gap-2", demas.length > 0 && !ocultos && "grid-cols-[minmax(0,4fr)_minmax(0,1fr)]")}>
+      {/* Tan grande como entre sin desplazar la pantalla: `--resto` es lo que ocupa todo lo demás. */}
+      <div className={cn("mx-auto flex flex-col gap-2", demas.length > 0 && !ocultos ? "max-w-[max(28rem,calc((100dvh-var(--resto))*1.42))]" : "max-w-[max(28rem,calc((100dvh-var(--resto))*1.777))]")}>
         {/* Con acercamiento, arrastrar mueve la imagen: ahí el 2x queda en el botón de adelantar. */}
         <div {...(zoom ? {} : { ...mantener.eventos, onClick: mantener.onClick })} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-900 select-none" data-testid="video-principal" data-fuente={principal.id}>
           <div
@@ -126,18 +127,16 @@ export function VisorVideo({ visor, nombres, aviso, mantener, rapida, pausado }:
           )}
         </div>
         {demas.length > 0 && !ocultos && (
-          // Entran cuatro a la altura del principal; con más, la tira se desplaza.
-          <div className="relative">
-          <ul className="absolute inset-0 flex flex-col gap-2 overflow-y-auto" data-testid="videos-secundarios">
+          // Debajo, para que el principal use todo el ancho. Entran cuatro; con más, la tira se desplaza.
+          <ul className="flex gap-2 overflow-x-auto" data-testid="videos-secundarios">
             {demas.map((f) => (
-              <li key={f.id} className="relative max-h-[32%] min-h-[23%] flex-1 shrink-0 overflow-hidden rounded-lg bg-slate-900">
+              <li key={f.id} className="relative aspect-video w-[calc((100%-1.5rem)/4)] min-w-28 shrink-0 overflow-hidden rounded-lg bg-slate-900">
                 <Imagen fuente={f} nombres={nombres} chica />
                 <button type="button" onClick={() => elegir(f.id)} title={t("reporteria.visor.poner", { nombre: nombre(f) })} aria-label={t("reporteria.visor.poner", { nombre: nombre(f) })} data-testid={`fuente-${f.id}`} className="absolute inset-0 outline-none hover:ring-2 hover:ring-primary hover:ring-inset focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset" />
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/65 px-1.5 py-0.5 text-[0.65rem] text-white"><Rol quien={f.de} claro className="w-full">{nombre(f)}</Rol></span>
               </li>
             ))}
           </ul>
-          </div>
         )}
       </div>
     </div>
@@ -150,7 +149,7 @@ export function ControlesVisor({ visor: v, pantallaCompleta }: { visor: Visor; p
   return (
     <div className="flex items-center">
       {v.principal && <Control atajo="acercar" etiqueta={t(v.zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={v.zoom !== null} onClick={() => v.setZoom(v.zoom === null ? 200 : null)}><ZoomIn /></Control>}
-      {v.demas.length > 0 && <Control atajo="ocultar" etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}><LayoutPanelLeft /></Control>}
+      {v.demas.length > 0 && <Control atajo="ocultar" etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}><GalleryThumbnails /></Control>}
       {v.principal && <Control atajo="pantallaCompleta" etiqueta={t("reporteria.visor.completa")} onClick={pantallaCompleta}><Maximize /></Control>}
     </div>
   );
