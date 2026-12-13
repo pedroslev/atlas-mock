@@ -76,7 +76,7 @@ export function WidgetVista({
   filtros: Filtros;
   seg: number;
   avisar?: (texto: string) => void;
-  /** Abre una interacción en la ventana del tablero. */
+  /** Abre la pantalla de una interacción. */
   abrir?: AbrirInteraccion;
   onGuardar?: (w: Widget) => void;
   controles?: ReactNode;
