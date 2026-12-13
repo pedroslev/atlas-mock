@@ -261,7 +261,8 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
-          <Card>
+          {/* Sin recorte: la lista de sugerencias del avanzado sobresale. */}
+          <Card className="relative z-1 overflow-visible">
             <CardHeader>
               <CardTitle>{t("alertas.parte.que")}</CardTitle>
             </CardHeader>
