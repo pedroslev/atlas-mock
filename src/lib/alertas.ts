@@ -166,7 +166,7 @@ export type Alerta = {
   horas?: BusinessHours;
   /** En esas fechas no avisa. Solo con horario propio: si no, valen los de la campaña. */
   feriadosId?: string;
-  /** También a los agentes de la campaña o del grupo donde pasa. No la atienden. */
+  /** También a los agentes de la campaña o del grupo donde pasa. */
   aLosAgentes?: boolean;
   /** Además de quienes supervisan eso, que la reciben siempre. */
   otrasPersonas: string[];

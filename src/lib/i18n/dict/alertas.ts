@@ -308,7 +308,7 @@ export const alertas: NamespaceDict = {
     "quien.supervisan.ayuda": "La reciben siempre. Si nadie supervisa, les llega a los supervisores generales.",
     "quien.agentes.campania": "También a los agentes de la campaña",
     "quien.agentes.grupo": "También a los miembros del grupo",
-    "quien.agentes.ayuda": "A los que estén conectados, para que estén al tanto. La atiende quien supervisa.",
+    "quien.agentes.ayuda": "A los que estén conectados. Cualquiera de ellos la puede atender, y deja de avisarles a todos.",
     "agentes.campania": "los agentes de la campaña",
     "agentes.grupo": "los miembros del grupo",
     "quien.otras": "También a estas personas",

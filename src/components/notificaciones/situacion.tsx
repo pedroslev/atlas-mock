@@ -11,6 +11,7 @@ import {
   adelantarReloj,
   atender,
   atenderCaso,
+  atenderTodos,
   casosActivos,
   cerrarCasos,
   comentar,
@@ -53,9 +54,6 @@ export function EstadoSituacion({ n, ahora }: { n: Notificacion; ahora: number }
   const quien = useQuien();
   const s = n.situacion;
   if (!s) return null;
-  // Un agente no ve cómo se está resolviendo.
-  if (n.soloAviso)
-    return s.fin ? <Badge variant="outline" className="text-muted-foreground">{t("alertas.situacion.terminada")}</Badge> : null;
   const cantidad = s.fin ? s.casos.length : casosActivos(n).length;
   const casos = cantidad > 1 && <span className="font-medium text-foreground">{t("alertas.situacion.casos", { n: cantidad })}</span>;
   if (sinAtender(n))
@@ -90,7 +88,7 @@ export function Recorrido({ n }: { n: Notificacion }) {
   const hora = useHora();
   const quien = useQuien();
   const s = n.situacion;
-  if (!s || n.soloAviso) return null;
+  if (!s) return null;
   const agentes = n.destinatarios.filter((d) => d.casosPropios).length;
   const pasos: { cuando: string; texto: string; detalle?: string }[] = [];
   const comienzo = (s.anteriores[0] ?? s).inicio;
@@ -100,7 +98,7 @@ export function Recorrido({ n }: { n: Notificacion }) {
     if (c.inicio > comienzo) pasos.push({ cuando: c.inicio, texto: t("alertas.recorrido.caso", { nombre: c.sobre }) });
     // Si se atendieron todos juntos, alcanza con el paso general.
     if (c.atendido && !vueltas.some((v) => v.atendida?.cuando === c.atendido?.cuando))
-      pasos.push({ cuando: c.atendido.cuando, texto: t("alertas.recorrido.atendioCaso", { nombre: quien(c.atendido.usuarioId), caso: c.sobre }) });
+      pasos.push({ cuando: c.atendido.cuando, texto: t("alertas.recorrido.atendioCaso", { nombre: quien(c.atendido.usuarioId), caso: c.sobre }), detalle: c.atendido.comentario });
     if (c.fin && c.fin !== s.fin?.cuando && c.fin !== c.atendido?.cuando)
       pasos.push({
         cuando: c.fin,
@@ -156,7 +154,7 @@ export function Atender({ n }: { n: Notificacion }) {
   const t = useT();
   const [comentario, setComentario] = useState("");
   const s = n.situacion;
-  if (!s || n.soloAviso) return null;
+  if (!s) return null;
   const pendiente = sinAtender(n);
   const sumar = s.atendida?.usuarioId === USUARIO_ACTUAL_ID && !s.atendida.comentario;
   if (!pendiente && !sumar) return null;
@@ -260,7 +258,7 @@ function Activas({ alerta }: { alerta: { id: string; nombre: string } }) {
             {t("alertas.activas.resumen", { n: casos.length, faltan })}
           </span>
           {faltan > 0 && (
-            <Button size="sm" onClick={() => activas.forEach((n) => atender(n.id))} data-testid="activas-atender-todas">
+            <Button size="sm" onClick={() => activas.forEach((n) => atenderTodos(n.id))} data-testid="activas-atender-todas">
               {t("alertas.activas.atenderTodas", { n: faltan })}
             </Button>
           )}

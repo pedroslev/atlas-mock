@@ -286,7 +286,7 @@ function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onA
         <span className="text-xs text-muted-foreground">
           {mas > 0 && t(mas === 1 ? "notificaciones.flotante.otraCritica" : "notificaciones.flotante.otrasCriticas", { n: mas })}
         </span>
-        {n.situacion && !n.soloAviso ? (
+        {n.situacion ? (
           <AccionesAutomatica n={n} onAbrir={onAbrir} />
         ) : (
           <Button size="sm" onClick={() => onAbrir(n)} data-testid="notif-leer-confirmar">
@@ -363,7 +363,7 @@ function TarjetaRecibida({
         <Resumen n={n} recordatorio={flotante.recordatorio} />
       </button>
       <div className="flex items-center justify-end gap-1 px-2 pb-2">
-        {n.situacion && !n.soloAviso && (
+        {n.situacion && (
           <Button size="sm" className="order-last" onClick={() => atender(n.id)} data-testid="notif-atender">
             {t("alertas.atender.boton")}
           </Button>

@@ -58,7 +58,7 @@ export type Caso = {
   hechos: string[];
   inicio: string;
   /** Quién se ocupó de este caso, solo o junto con los demás. */
-  atendido?: { usuarioId: string; cuando: string };
+  atendido?: { usuarioId: string; cuando: string; comentario?: string };
   fin?: string;
   /** Si no dejó de pasar solo: quién lo dio por terminado desde «Ver activas». */
   cerradoPor?: string;
@@ -115,11 +115,9 @@ export type Notificacion = {
   // La lista de personas se resuelve al enviar: quien entra después al grupo o
   // a la campaña no la recibe.
   // `recordar`: cuándo vuelve a aparecer, si la persona pidió que se la recuerden.
-  // `casosPropios`: es un agente de la campaña o del grupo. La alerta le llega
-  // para que esté al tanto, solo con los casos de los suyos, y no la atiende.
+  // `casosPropios`: es un agente de la campaña o del grupo. Ve y atiende
+  // solo los casos de los suyos.
   destinatarios: { usuarioId: string; leida?: string; confirmada?: string; recordar?: string; casosPropios?: string[] }[];
-  /** Solo al leerla: así la ve un agente. No se guarda. */
-  soloAviso?: boolean;
 };
 
 export const USUARIO_ACTUAL_ID = "ag-1";
@@ -317,7 +315,7 @@ export function estaFinalizada(n: Notificacion, ahora = Date.now()) {
 }
 
 /** Automática que sigue pasando y de la que nadie se ocupó. */
-export const sinAtender = (n: Notificacion) => !!n.situacion && !n.soloAviso && !n.situacion.atendida && !n.situacion.fin;
+export const sinAtender = (n: Notificacion) => !!n.situacion && !n.situacion.atendida && !n.situacion.fin;
 
 export const minutosDesde = (iso: string, ahora = Date.now()) => Math.max(0, Math.floor((ahora - Date.parse(iso)) / 60_000));
 
@@ -346,8 +344,8 @@ export function recibidas(todas: Notificacion[], ahora = Date.now()) {
 }
 
 /**
- * A un agente la alerta le llega como cualquier notificación: sin quién la
- * atendió ni si insistió, y termina cuando deja de pasar en lo suyo.
+ * Un agente la ve como si fuera solo de su campaña o su grupo: queda atendida y
+ * termina por lo que pasa en lo suyo, aunque la alerta siga en otro lado.
  */
 function comoLaVe(n: Notificacion): Notificacion {
   const propios = estadoPropio(n)?.casosPropios;
@@ -355,18 +353,17 @@ function comoLaVe(n: Notificacion): Notificacion {
   if (!s || !propios) return n;
   const casos = s.casos.filter((c) => propios.includes(c.sobre));
   const terminaron = casos.every((c) => c.fin);
+  const pendiente = casos.some((c) => !c.fin && !c.atendido);
   return {
     ...n,
     html: textoDeCasos(casos),
-    criticidad: s.criticidad,
-    pideConfirmacion: s.criticidad === "critica",
-    soloAviso: true,
+    criticidad: pendiente ? n.criticidad : s.criticidad,
     situacion: {
       ...s,
       casos,
       anteriores: [],
-      insistio: undefined,
-      atendida: undefined,
+      insistio: pendiente ? s.insistio : undefined,
+      atendida: pendiente ? undefined : ultimoAtendido(casos),
       fin: s.fin ?? (terminaron ? { cuando: casos.at(-1)?.fin ?? s.inicio, motivo: "resuelta" } : undefined),
     },
   };
@@ -499,8 +496,8 @@ export function dispararAutomatica(
   // MOCK: sin el permiso Notificar, el usuario se prueba como agente y no supervisa.
   const supervisan = SUPERVISORES.filter((id) => id !== USUARIO_ACTUAL_ID || permisoNotificar.read());
   const atienden = [...new Set([...supervisan, ...n.otrasPersonas])].map((usuarioId) => ({ usuarioId }));
-  // Quien además supervisa la recibe como supervisor. A los agentes se les avisa
-  // una vez: lo que ya leyeron no vuelve a aparecer porque insista o se sume otro caso.
+  // Quien además supervisa la recibe como supervisor. A un agente no le vuelve a
+  // aparecer porque se sume un caso de otra campaña o de otro grupo.
   // REAL: solo a los agentes conectados en ese momento, y nunca por mail.
   const conAgentes = (previos: Notificacion["destinatarios"], base: Notificacion["destinatarios"]) => {
     const agentes = previos.filter((d) => d.casosPropios && !base.some((b) => b.usuarioId === d.usuarioId));
@@ -562,6 +559,10 @@ export function dispararAutomatica(
   ]);
 }
 
+function ultimoAtendido(casos: Caso[]) {
+  return casos.flatMap((c) => c.atendido ?? []).sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando))[0];
+}
+
 /**
  * Cambia los casos que siguen activos y deja la situación al día: si todos
  * tienen quién se ocupe queda atendida, y si no queda ninguno, termina.
@@ -573,7 +574,6 @@ function cambiarCasos(id: string, cambios: (c: Caso, n: Notificacion) => Partial
       const s = n.situacion;
       if (n.id !== id || !s || s.fin) return n;
       const casos = s.casos.map((c) => (c.fin ? c : { ...c, ...cambios(c, n) }));
-      const ultimo = casos.flatMap((c) => c.atendido ?? []).sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando))[0];
       const faltan = casos.some((c) => !c.fin && !c.atendido);
       return {
         ...n,
@@ -581,7 +581,7 @@ function cambiarCasos(id: string, cambios: (c: Caso, n: Notificacion) => Partial
         situacion: {
           ...s,
           casos,
-          atendida: s.atendida ?? (faltan ? undefined : ultimo),
+          atendida: s.atendida ?? (faltan ? undefined : ultimoAtendido(casos)),
           fin: casos.every((c) => c.fin) ? { cuando, motivo } : undefined,
         },
       };
@@ -589,13 +589,17 @@ function cambiarCasos(id: string, cambios: (c: Caso, n: Notificacion) => Partial
   );
 }
 
-/** La atiende uno por todos, con todos sus casos. Si otro llegó antes, vale el primero. */
+/** La atiende uno por todos, con todos los casos que ve. Si otro llegó antes, vale el primero. */
 export function atender(id: string, comentario = "", usuarioId = USUARIO_ACTUAL_ID) {
   // Si otro llegó antes, su comentario no se pisa.
-  const pendiente = store.read().some((n) => n.id === id && sinAtender(n));
-  atenderCasos(id, () => true, usuarioId);
+  const n = store.read().find((x) => x.id === id);
+  const pendiente = !!n && sinAtender(comoLaVe(n));
+  const propios = n?.destinatarios.find((d) => d.usuarioId === usuarioId)?.casosPropios;
+  atenderCasos(id, (c) => !propios || propios.includes(c.sobre), usuarioId);
   if (pendiente && comentario.trim()) comentar(id, comentario);
 }
+/** Todos, desde «Ver activas». */
+export const atenderTodos = (id: string) => atenderCasos(id, () => true, USUARIO_ACTUAL_ID);
 /** Uno solo, desde «Ver activas»: el aviso sigue mientras quede otro sin atender. */
 export const atenderCaso = (id: string, inicio: string, sobre: string) =>
   atenderCasos(id, (c) => c.inicio === inicio && c.sobre === sobre, USUARIO_ACTUAL_ID);
@@ -628,11 +632,17 @@ export function cerrarCasos(id: string, cual?: { inicio: string; sobre: string }
 }
 /** Quien la atendió puede sumar el comentario después. */
 export function comentar(id: string, comentario: string) {
-  const con = (v: Vuelta) => v.atendida && { ...v.atendida, comentario: comentario.trim() || undefined };
-  cambiarSituacion(id, (s) =>
-    // Si mientras escribía apareció un caso nuevo, el comentario es de la vuelta anterior.
-    s.atendida ? { atendida: con(s) } : { anteriores: s.anteriores.map((v, i) => (i === s.anteriores.length - 1 ? { ...v, atendida: con(v) } : v)) }
-  );
+  cambiarSituacion(id, (s) => {
+    // Va en lo último que atendió, aunque mientras escribía se haya sumado otro caso.
+    const mia = ultimoAtendido(s.casos.filter((c) => c.atendido?.usuarioId === USUARIO_ACTUAL_ID));
+    const con = <A extends { usuarioId: string; cuando: string }>(a?: A) =>
+      a && a.usuarioId === mia?.usuarioId && a.cuando === mia.cuando ? { ...a, comentario: comentario.trim() || undefined } : a;
+    return {
+      atendida: con(s.atendida),
+      casos: s.casos.map((c) => ({ ...c, atendido: con(c.atendido) })),
+      anteriores: s.anteriores.map((v) => ({ ...v, atendida: con(v.atendida) })),
+    };
+  });
 }
 /** Deja de pasar en uno de los casos o en todos. Sin casos, termina. */
 export function resolver(id: string, soloElPrimero = false) {
@@ -667,8 +677,10 @@ export function avanzarAutomaticas() {
     return {
       ...n,
       criticidad: insiste && s.insistencia === "subir" ? ("critica" as const) : n.criticidad,
-      // Al insistir vuelve a contar como sin leer. A los agentes no les insiste.
-      destinatarios: insiste ? n.destinatarios.map((d) => (d.casosPropios ? d : { usuarioId: d.usuarioId })) : n.destinatarios,
+      // Al insistir vuelve a contar como sin leer.
+      destinatarios: insiste
+        ? n.destinatarios.map((d) => ({ usuarioId: d.usuarioId, casosPropios: d.casosPropios }))
+        : n.destinatarios,
       situacion: { ...s, insistio: insiste ? cuando : s.insistio, mailSinAtender: manda ? cuando : s.mailSinAtender },
     };
   });
