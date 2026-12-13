@@ -54,6 +54,12 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   });
   const prueba = usePruebaMicrofono(micro.enUso, actualizar, muestra.escucharVoz);
 
+  // Una prueba a la vez: si no, la muestra se graba en la del micrófono.
+  const probarCanal = (id: Canal) => {
+    prueba.cancelar();
+    muestra.probar(id);
+  };
+
   const canal = (id: Canal, icono: LucideIcon, salida: { enUso: string; falta: boolean }) => {
     const { volumen, salida: elegida } = preferencias[id];
     const sonando = muestra.sonando === id;
@@ -68,13 +74,14 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
           // Al soltar el de Avisos suena una muestra, para dejarlo bien sin
           // esperar a que entre una interacción. El de Llamadas no: puede
           // haber un cliente hablando.
-          onSoltar={id === "avisos" ? () => muestra.probar(id) : undefined}
+          onSoltar={id === "avisos" ? () => probarCanal(id) : undefined}
         />
         <div className="flex items-center gap-2">
           {eligeSalida && (
             <SelectorDispositivo
               etiqueta={t(`audio.${id}.salida`)}
               enUso={salida.enUso}
+              falta={salida.falta ? elegida : undefined}
               opciones={salidas}
               onElegir={(d) => cambiarCanal(id, { salida: d })}
             />
@@ -83,7 +90,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
             icono={sonando ? Square : Play}
             texto={t(sonando ? "audio.detener" : "audio.probar")}
             etiqueta={sonando ? undefined : t(`audio.${id}.probar`)}
-            onClick={() => (sonando ? muestra.detener() : muestra.probar(id))}
+            onClick={() => (sonando ? muestra.detener() : probarCanal(id))}
           />
         </div>
         {eligeSalida && salida.falta && <Aviso>{t("audio.desconectado", { nombre: elegida.nombre })}</Aviso>}
@@ -113,10 +120,11 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
               onCheckedChange={(si) => cambiarSegundoTimbre(si ? otrasSalidas[0] : null)}
             />
           </div>
-          {segundo && otrasSalidas.length > 0 && (
+          {segundo && (otrasSalidas.length > 0 || segundoFalta) && (
             <SelectorDispositivo
               etiqueta={t("audio.segundo.elegir")}
               enUso={segundoEnUso ?? ""}
+              falta={segundoFalta ? segundo : undefined}
               opciones={otrasSalidas}
               sinPredeterminado
               onElegir={cambiarSegundoTimbre}
@@ -145,6 +153,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
               <SelectorDispositivo
                 etiqueta={t("audio.microfono.elegir")}
                 enUso={micro.enUso}
+                falta={micro.falta ? preferencias.microfono.dispositivo : undefined}
                 opciones={microfonos}
                 onElegir={(d) => cambiarMicrofono({ dispositivo: d })}
               />
@@ -227,12 +236,15 @@ function SelectorDispositivo({
   etiqueta,
   enUso,
   opciones,
+  falta,
   sinPredeterminado = false,
   onElegir,
 }: {
   etiqueta: string;
   enUso: string;
   opciones: Dispositivo[];
+  /** El elegido, si está desconectado: se ve como tal y se puede cambiar por otro. */
+  falta?: Dispositivo;
   /** Solo dispositivos puntuales, sin «Según la computadora». */
   sinPredeterminado?: boolean;
   onElegir: (d: Dispositivo) => void;
@@ -240,7 +252,7 @@ function SelectorDispositivo({
   const t = useT();
   return (
     <Select
-      value={enUso}
+      value={falta?.id ?? enUso}
       onValueChange={(id) => onElegir(opciones.find((d) => d.id === id) ?? { id: PREDETERMINADO, nombre: "" })}
     >
       <SelectTrigger
@@ -255,6 +267,11 @@ function SelectorDispositivo({
       </SelectTrigger>
       <SelectContent position="popper" className="max-w-80">
         {!sinPredeterminado && <SelectItem value={PREDETERMINADO}>{t("audio.predeterminado")}</SelectItem>}
+        {falta && (
+          <SelectItem value={falta.id} disabled>
+            {t("audio.noConectado", { nombre: falta.nombre })}
+          </SelectItem>
+        )}
         {opciones.map((d) => (
           <SelectItem key={d.id} value={d.id}>
             {d.nombre}
