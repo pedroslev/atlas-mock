@@ -81,7 +81,7 @@ export type Alerta = {
   alcance: Alcance;
   horario: "siempre" | "campania" | "propio";
   horas?: BusinessHours;
-  /** En esas fechas no avisa. */
+  /** En esas fechas no avisa. Solo con horario propio: si no, valen los de la campaña. */
   feriadosId?: string;
   /** Además de quienes supervisan eso, que la reciben siempre. */
   otrasPersonas: string[];
@@ -151,7 +151,7 @@ const SEED: Alerta[] = [
   },
   {
     ...ALERTA_VACIA, id: "al-2", nombre: "Nadie para atender la cola", abiertas: 1, vigila: "campania",
-    criticidad: "critica", insistencia: "repetir", sostiene: 1, horario: "campania", feriadosId: "fer-ar", porMail: true,
+    criticidad: "critica", insistencia: "repetir", sostiene: 1, horario: "campania", porMail: true,
     condiciones: PLANTILLAS[3].condiciones,
   },
   {

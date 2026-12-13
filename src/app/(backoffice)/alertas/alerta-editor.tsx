@@ -156,6 +156,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
       id: existente ? a.id : `al-${Date.now()}`,
       nombre: a.nombre.trim(),
       otrasPersonas: conOtras ? a.otrasPersonas : [],
+      feriadosId: a.horario === "propio" ? a.feriadosId : undefined,
     });
     router.push("/alertas");
   }
@@ -356,23 +357,30 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                   className="w-full"
                   testid="alerta-horario"
                 />
-                {a.horario === "propio" && (
+                <span className="text-xs text-muted-foreground">{t(`alertas.horario.${a.horario}.ayuda`)}</span>
+              </div>
+              {/* Los feriados se eligen solo con horario propio: en «siempre» no
+                  cortan y en el de la campaña son los de cada campaña. */}
+              {a.horario === "propio" && (
+                <>
                   <BusinessHoursEditor initialValue={a.horas} onChange={(horas) => cambiar({ horas })} />
-                )}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">{t("alertas.feriados")}</span>
-                <Elegir
-                  valor={a.feriadosId ?? "ninguno"}
-                  onChange={(v) => cambiar({ feriadosId: v === "ninguno" ? undefined : v })}
-                  opciones={[
-                    { id: "ninguno", texto: t("alertas.feriados.ninguno") },
-                    ...gruposFeriados.map((f) => ({ id: f.id, texto: t("alertas.feriados.grupo", { nombre: f.nombre }) })),
-                  ]}
-                  etiqueta={t("alertas.feriados")}
-                  className="w-full"
-                />
-              </div>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-sm font-medium">{t("alertas.feriados")}</span>
+                    <Elegir
+                      valor={a.feriadosId ?? "ninguno"}
+                      onChange={(v) => cambiar({ feriadosId: v === "ninguno" ? undefined : v })}
+                      opciones={[
+                        { id: "ninguno", texto: t("alertas.feriados.ninguno") },
+                        ...gruposFeriados.map((f) => ({ id: f.id, texto: t("alertas.feriados.grupo", { nombre: f.nombre }) })),
+                      ]}
+                      etiqueta={t("alertas.feriados")}
+                      className="w-full"
+                      testid="alerta-feriados"
+                    />
+                    <span className="text-xs text-muted-foreground">{t("alertas.feriados.ayuda")}</span>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

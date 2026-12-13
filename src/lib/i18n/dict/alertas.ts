@@ -112,10 +112,14 @@ export const alertas: NamespaceDict = {
 
     horario: "Horario",
     "horario.siempre": "Siempre",
+    "horario.siempre.ayuda": "Todos los días a toda hora, también en feriados.",
     "horario.campania": "En el horario de cada campaña",
+    "horario.campania.ayuda": "Usa el horario y los feriados que cada campaña ya tiene configurados.",
     "horario.propio": "En un horario propio",
+    "horario.propio.ayuda": "Los días y las horas que elijas acá, solo para esta alerta.",
     feriados: "Feriados",
     "feriados.ninguno": "También avisa en feriados",
+    "feriados.ayuda": "Los grupos se arman en la pantalla Feriados.",
     "feriados.grupo": "No avisa en {nombre}",
 
     "supervisan.agente": "quienes lo supervisan",
