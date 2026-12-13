@@ -560,9 +560,14 @@ export function PadMockShell() {
   const hayEnCurso = cola.some((f) => !f.chatInterno);
   const bloqueado = falta !== null && !hayEnCurso;
   // La llamada que se queda sin audio (en posllamada ya no lo necesita).
-  const filaVoz = cola.find(
+  // Con una interna retenida y un cliente en línea, importa la que está al aire.
+  const filasVoz = cola.filter(
     (f) => !f.chatInterno && f.canal !== "chat" && f.canal !== "mail" && !finalizadas.includes(f.id)
   );
+  const filaVoz =
+    filasVoz.find((f) => f.id === interaccionActivaId) ??
+    filasVoz.find((f) => f.retenidaDesde === undefined) ??
+    filasVoz[0];
   const vozALaVista = !!filaVoz && filaVoz.id === interaccionActivaId;
 
   return (

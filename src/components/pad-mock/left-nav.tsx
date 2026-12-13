@@ -98,6 +98,7 @@ export function LeftNav({
   const [colapsado, setColapsado] = useState(false);
   const [ancho, setAncho] = useState(ANCHO_INICIAL);
   const [nuevaInteraccionAbierta, setNuevaInteraccionAbierta] = useState(false);
+  if (sinNuevas && nuevaInteraccionAbierta) setNuevaInteraccionAbierta(false);
   // Tickea siempre: lo usa tanto el cronómetro del estado del agente (arriba
   // del todo) como el tiempo en espera de la fila en Hold.
   const now = useNow(true);
@@ -126,7 +127,7 @@ export function LeftNav({
   const dialogos = (
     <>
       <NewInteractionDialog
-        open={nuevaInteraccionAbierta && !sinNuevas}
+        open={nuevaInteraccionAbierta}
         onOpenChange={setNuevaInteraccionAbierta}
         onContactar={onIniciarInteraccion}
         onLlamarInterno={onLlamarInterno}
@@ -342,7 +343,7 @@ export function LeftNav({
             title={t(sinNuevas ? "audio.conexion.sinNuevas" : "padMock.leftNav.iniciarInteraccion")}
             disabled={sinNuevas}
             onClick={() => setNuevaInteraccionAbierta(true)}
-            className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-40"
+            className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="size-3.5" />
           </button>

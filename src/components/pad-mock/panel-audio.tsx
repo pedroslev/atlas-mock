@@ -37,7 +37,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const { preferencias, cambiarCanal, cambiarMicrofono, cambiarSegundoTimbre, restablecer } = useAudioDelAsesor();
   const dispositivos = useDispositivos();
   const { reales, salidaDelSistema, eligeSalida, actualizar } = dispositivos;
-  const { faltaMicrofono, faltaParlante, simulado, simular } = useConexionAudio();
+  const { faltaMicrofono, faltaParlante, simulado, simular, reemplazos } = useConexionAudio();
   // Los de ejemplo también se desconectan al simularlo.
   const conectados = (lista: Dispositivo[], falta: boolean) =>
     falta ? [] : simulado === "sinAuricular" ? lista.filter((d) => !d.id.endsWith("auricular")) : lista;
@@ -56,12 +56,17 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const segundoFalta = !!segundo && !salidas.some((d) => d.id === segundo.id);
   const conSegundo = !soloAvisos && eligeSalida && !!segundoEnUso;
 
+  // Suena por un reemplazo: el que usaba se desconectó y no eligió otro.
+  const enReemplazo: Record<Canal, boolean> = {
+    llamadas: salidaLlamadas.falta || reemplazos.llamadas?.elegido === preferencias.llamadas.salida.id,
+    avisos: salidaAvisos.falta || reemplazos.avisos?.elegido === preferencias.avisos.salida.id,
+  };
   const muestra = useMuestra(
     {
       llamadas: [salidaLlamadas.enUso],
       avisos: conSegundo ? [salidaAvisos.enUso, segundoEnUso] : [salidaAvisos.enUso],
     },
-    { llamadas: salidaLlamadas.falta, avisos: salidaAvisos.falta }
+    enReemplazo
   );
   const prueba = usePruebaMicrofono(micro.enUso, actualizar, muestra.escucharVoz);
 
@@ -81,6 +86,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
           de={id}
           valor={volumen}
           icono={volumen < VOLUMEN_NORMAL ? Volume1 : Volume2}
+          enReemplazo={enReemplazo[id]}
           onCambio={(v) => cambiarCanal(id, { volumen: v })}
           // Al soltar el de Avisos suena una muestra, para dejarlo bien sin
           // esperar a que entre una interacción. El de Llamadas no: puede
@@ -108,13 +114,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
         {faltaParlante ? (
           <Aviso>{t("audio.conexion.falta.parlante")}</Aviso>
         ) : (
-          eligeSalida &&
-          salida.falta && (
-            <Aviso>
-              {t("audio.desconectado", { nombre: elegida.nombre })}
-              {volumen > VOLUMEN_NORMAL && ` ${t("audio.sinAmplificar")}`}
-            </Aviso>
-          )
+          eligeSalida && salida.falta && <Aviso>{t("audio.desconectado", { nombre: elegida.nombre })}</Aviso>
         )}
       </section>
     );
@@ -239,7 +239,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
         <div className="flex flex-col gap-2 rounded-lg border border-dashed p-2.5" data-testid="audio-simular">
           <span className="text-xs font-medium text-muted-foreground">{t("audio.simular.titulo")}</span>
           <div className="flex flex-wrap gap-1.5">
-            {([null, "sinAuricular", "sinMicrofono", "sinParlante"] as const).map((que) => (
+            {([null, "sinAuricular", "sinMicrofono", "sinParlante", "sinNada"] as const).map((que) => (
               <Button
                 key={que ?? "todo"}
                 variant={simulado === que ? "secondary" : "outline"}
@@ -353,12 +353,15 @@ function ControlVolumen({
   de,
   valor,
   icono: Icono,
+  enReemplazo = false,
   onCambio,
   onSoltar,
 }: {
   de: Canal | "microfono";
   valor: number;
   icono: LucideIcon;
+  /** Suena por un reemplazo, que no pasa de 100 (ver volumenAplicado). */
+  enReemplazo?: boolean;
   onCambio: (v: number) => void;
   onSoltar?: () => void;
 }) {
@@ -389,7 +392,12 @@ function ControlVolumen({
         </span>
       </div>
       {valor <= bajo && <Aviso>{t(`audio.${de}.bajo`)}</Aviso>}
-      {valor > VOLUMEN_NORMAL && <p className="text-xs text-muted-foreground">{t(`audio.${de}.alto`)}</p>}
+      {valor > VOLUMEN_NORMAL &&
+        (enReemplazo ? (
+          <Aviso>{t("audio.sinAmplificar")}</Aviso>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t(`audio.${de}.alto`)}</p>
+        ))}
     </>
   );
 }

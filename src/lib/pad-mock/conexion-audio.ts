@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { leerAudio, PREDETERMINADO, type Dispositivo } from "@/lib/pad-mock/audio";
+import { leerAudio, PREDETERMINADO, type Canal, type Dispositivo } from "@/lib/pad-mock/audio";
 
 // Qué pasa cuando se desconecta un auricular, un micrófono o un parlante
 // (ATLAS-1713). Mientras quede otro, la atención sigue con el de la computadora.
@@ -10,12 +10,13 @@ import { leerAudio, PREDETERMINADO, type Dispositivo } from "@/lib/pad-mock/audi
 //
 // MOCK: escucha las desconexiones reales, y además se pueden simular desde Audio.
 // No bloquea si la computadora nunca tuvo micrófono, para poder recorrer el mock.
-// REAL: al entrar sin micrófono ya se bloquea hoy; esto suma lo que pasa durante
-// el turno. Al faltar uno: la interacción en curso no se corta ni se cierra la
+// REAL: al entrar sin micrófono ya se bloquea hoy; esto suma entrar sin parlante
+// (si el navegador los informa) y lo que pasa durante el turno. El estado del
+// asesor bloqueado sigue la misma regla que al perder el permiso. Al faltar uno: la interacción en curso no se corta ni se cierra la
 // sesión, y el agente deja de recibir interacciones nuevas.
 
 /** Solo para probar el mock. */
-export type Simulado = "sinAuricular" | "sinMicrofono" | "sinParlante" | null;
+export type Simulado = "sinAuricular" | "sinMicrofono" | "sinParlante" | "sinNada" | null;
 
 export type AvisoDeAudio =
   /** Se desconectó el que usaba y sigue con el de la computadora. */
@@ -32,9 +33,14 @@ type Conexion = {
   faltaParlante: boolean;
   simulado: Simulado;
   aviso: AvisoDeAudio | null;
+  /**
+   * Canales que suenan por un reemplazo: se desconectó el que usaban, elegido a
+   * mano o el de la computadora. Vale mientras no se elija otro (`elegido`).
+   */
+  reemplazos: Partial<Record<Canal, { elegido: string; perdido: string }>>;
 };
 
-const INICIAL: Conexion = { faltaMicrofono: false, faltaParlante: false, simulado: null, aviso: null };
+const INICIAL: Conexion = { faltaMicrofono: false, faltaParlante: false, simulado: null, aviso: null, reemplazos: {} };
 const AURICULAR_DE_EJEMPLO = "Auriculares Jabra Evolve2";
 
 // En memoria: al recargar se vuelve a mirar qué hay conectado.
@@ -47,21 +53,35 @@ function cambiar(cambio: Partial<Conexion>) {
 }
 const avisar = (aviso: SinId<AvisoDeAudio>) => cambiar({ aviso: { ...aviso, id: proximoAviso++ } as AvisoDeAudio });
 
+/** Devuelve si volvió el audio: faltaba algo y ya no. */
 function actualizarFaltantes(faltaMicrofono: boolean, faltaParlante: boolean) {
   const faltaba = estado.faltaMicrofono || estado.faltaParlante;
   const falta = faltaMicrofono || faltaParlante;
-  if (faltaMicrofono === estado.faltaMicrofono && faltaParlante === estado.faltaParlante) return;
-  // Sin ninguno, lo dice la pantalla: el aviso chico sobra.
+  if (faltaMicrofono === estado.faltaMicrofono && faltaParlante === estado.faltaParlante) return false;
+  // Sin alguno, lo dice la pantalla: el aviso chico sobra.
   cambiar({ faltaMicrofono, faltaParlante, ...(falta && { aviso: null }) });
-  if (faltaba && !falta) avisar({ tipo: "listo" });
+  if (!faltaba || falta) return false;
+  avisar({ tipo: "listo" });
+  return true;
 }
 
 /** Solo para probar el mock: deja la computadora como si faltara algo. */
 function simular(simulado: Simulado) {
   const antes = estado.simulado;
   if (simulado === antes) return;
-  cambiar({ simulado });
-  actualizarFaltantes(simulado === "sinMicrofono", simulado === "sinParlante");
+  const { llamadas, avisos } = leerAudio();
+  const reemplazo = (elegido: string) => ({ elegido, perdido: "simulado" });
+  cambiar({
+    simulado,
+    reemplazos:
+      simulado === "sinAuricular"
+        ? { llamadas: reemplazo(llamadas.salida.id), avisos: reemplazo(avisos.salida.id) }
+        : {},
+  });
+  actualizarFaltantes(
+    simulado === "sinMicrofono" || simulado === "sinNada",
+    simulado === "sinParlante" || simulado === "sinNada"
+  );
   if (simulado === "sinAuricular") avisar({ tipo: "paso", nombre: AURICULAR_DE_EJEMPLO, microfono: true, salida: true });
   if (antes === "sinAuricular" && simulado === null) avisar({ tipo: "volvio", nombre: AURICULAR_DE_EJEMPLO });
 }
@@ -72,8 +92,11 @@ type Tipo = "audioinput" | "audiooutput";
 const esAlias = (id: string) => id === "default" || id === "communications";
 
 let previa: MediaDeviceInfo[] | null = null;
-/** El elegido que se desconectó, para avisar cuando vuelve. */
-const perdidos: Partial<Record<Tipo, string>> = {};
+/** El que se usaba y se desconectó, para avisar cuando se lo vuelve a usar. */
+const perdidos: Partial<Record<Tipo, { id: string; nombre: string }>> = {};
+/** El micrófono y el parlante de un mismo auricular pueden llegar por separado. */
+const JUNTOS_MS = 2000;
+let ultimoPaso = 0;
 
 /** El que se está usando: el elegido si está conectado; si no, el de la computadora. */
 function enUso(lista: MediaDeviceInfo[], tipo: Tipo, elegido: Dispositivo) {
@@ -96,36 +119,53 @@ async function revisar() {
   const falta = (tipo: Tipo, faltaba: boolean) => !hay(lista, tipo) && (faltaba || hay(antes, tipo));
   const sinMicrofono = falta("audioinput", estado.faltaMicrofono);
   const sinParlante = falta("audiooutput", estado.faltaParlante);
-  actualizarFaltantes(sinMicrofono, sinParlante);
-  if (sinMicrofono || sinParlante) return;
+  const volvioElAudio = actualizarFaltantes(sinMicrofono, sinParlante);
 
   const preferencias = leerAudio();
-  const elegidos = { audioinput: preferencias.microfono.dispositivo, audiooutput: preferencias.llamadas.salida };
   const sigue = (id: string) => lista.some((d) => d.deviceId === id);
+  const elegidos = { audioinput: preferencias.microfono.dispositivo, audiooutput: preferencias.llamadas.salida };
+  const faltan = { audioinput: sinMicrofono, audiooutput: sinParlante };
+
+  const reemplazos = { ...estado.reemplazos };
+  (["llamadas", "avisos"] as const).forEach((canal) => {
+    const elegido = preferencias[canal].salida;
+    const usado = enUso(antes, "audiooutput", elegido);
+    if (usado && !sigue(usado.deviceId)) reemplazos[canal] ??= { elegido: elegido.id, perdido: usado.deviceId };
+    if (enUso(lista, "audiooutput", elegido)?.deviceId === reemplazos[canal]?.perdido) delete reemplazos[canal];
+  });
+  cambiar({ reemplazos });
+
   let nombre = "";
+  let volvio = "";
   const paso = { microfono: false, salida: false };
   (["audioinput", "audiooutput"] as const).forEach((tipo) => {
     const usado = enUso(antes, tipo, elegidos[tipo]);
     if (usado?.label && !sigue(usado.deviceId)) {
-      nombre ||= usado.label;
-      paso[tipo === "audioinput" ? "microfono" : "salida"] = true;
-      if (usado.deviceId === elegidos[tipo].id) perdidos[tipo] = usado.deviceId;
+      perdidos[tipo] ??= { id: usado.deviceId, nombre: usado.label };
+      // Si de este tipo no queda ninguno, no hay reemplazo: lo dice la pantalla.
+      if (!faltan[tipo]) {
+        nombre ||= usado.label;
+        paso[tipo === "audioinput" ? "microfono" : "salida"] = true;
+      }
     }
     const perdido = perdidos[tipo];
-    if (perdido && sigue(perdido)) {
+    if (perdido && enUso(lista, tipo, elegidos[tipo])?.deviceId === perdido.id) {
       delete perdidos[tipo];
-      if (elegidos[tipo].id === perdido) avisar({ tipo: "volvio", nombre: elegidos[tipo].nombre });
+      volvio = perdido.nombre;
     }
   });
-  if (!nombre) return;
-  // El micrófono y el parlante de un mismo auricular pueden llegar por separado.
-  const abierto = estado.aviso?.tipo === "paso" ? estado.aviso : null;
-  avisar({
-    tipo: "paso",
-    nombre: abierto?.nombre ?? nombre,
-    microfono: paso.microfono || !!abierto?.microfono,
-    salida: paso.salida || !!abierto?.salida,
-  });
+  if (nombre) {
+    const junto = estado.aviso?.tipo === "paso" && Date.now() - ultimoPaso < JUNTOS_MS ? estado.aviso : null;
+    ultimoPaso = Date.now();
+    avisar({
+      tipo: "paso",
+      nombre: junto?.nombre ?? nombre,
+      microfono: paso.microfono || !!junto?.microfono,
+      salida: paso.salida || !!junto?.salida,
+    });
+  } else if (volvio && !volvioElAudio && !sinMicrofono && !sinParlante) {
+    avisar({ tipo: "volvio", nombre: volvio });
+  }
 }
 
 /** Mira las conexiones mientras el pad está abierto. Va una sola vez, en el shell. */

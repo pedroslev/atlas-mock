@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleCheck, HeadphoneOff, MicOff, Pause, Unplug, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
@@ -113,6 +113,7 @@ export function BloqueoSinAudio({ falta }: { falta: Falta }) {
   const t = useT();
   const { revisar } = useConexionAudio();
   const boton = useRef<HTMLButtonElement>(null);
+  const [sinExito, setSinExito] = useState(false);
   useEffect(() => boton.current?.focus(), []);
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center p-4">
@@ -132,9 +133,15 @@ export function BloqueoSinAudio({ falta }: { falta: Falta }) {
         <p id="bloqueo-audio-detalle" className="text-sm text-muted-foreground">
           {t(`audio.conexion.bloqueoDetalle.${falta}`)}
         </p>
-        <Button ref={boton} onClick={() => void revisar()}>
+        {/* Si lo encuentra, el bloqueo se va; si sigue acá, es que no. */}
+        <Button ref={boton} onClick={() => void revisar().then(() => setSinExito(true))}>
           {t("audio.conexion.reintentar")}
         </Button>
+        {sinExito && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("audio.conexion.sinExito")}
+          </p>
+        )}
       </div>
     </div>
   );
