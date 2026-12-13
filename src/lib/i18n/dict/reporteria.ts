@@ -405,6 +405,7 @@ export const reporteria: NamespaceDict = {
     "int.reproducir": "Reproducir",
     "int.pausar": "Pausar",
     "int.atras": "Atrás 10 segundos",
+    "int.adelanteMantener": "Adelante 10 segundos. Mantené apretado para ir a 2x",
     "int.adelante": "Adelante 10 segundos",
     "int.posicion": "Posición de la reproducción",
     "int.velocidad": "Velocidad",

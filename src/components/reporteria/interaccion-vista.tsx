@@ -22,6 +22,7 @@ import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/c
 import { DescargaDialog } from "@/components/reporteria/descarga-dialog";
 import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
 import { Conversacion } from "@/components/reporteria/conversacion";
+import { useMantener, VaRapido, type Mantener } from "@/components/reporteria/mantener";
 import { ControlesVisor, Imagen, useVisor, VisorVideo, type Encuadre, type Nombres, type Visor } from "@/components/reporteria/visor-video";
 import { NoEsta } from "@/components/reporteria/no-esta";
 import {
@@ -672,7 +673,9 @@ function Contenido({
     rep.parar(ahora - 0.6);
     setVivo(false);
   }
-  const mando = { ir, alternar, andando: sigueVivo || rep.andando, velocidad: rep.velocidad, setVelocidad: rep.setVelocidad };
+  // En el vivo no hay nada más adelante, y participando no se mueve.
+  const mantener = useMantener(rep.acelerar, conAudio && puedeMover && !sigueVivo);
+  const mando = { ir, alternar, andando: sigueVivo || rep.andando, velocidad: rep.velocidad, setVelocidad: rep.setVelocidad, mantener };
   // Quien venía mirando atrás no pierde lo que le falta ver mientras se prepara la grabación.
   const esperando = fase === "procesando" && vivo;
 
@@ -797,9 +800,9 @@ function Contenido({
                 <p className="text-sm text-muted-foreground">{t("reporteria.int.procesandoAyuda")}</p>
               </div>
             ) : fuentes.length > 0 ? (
-              <VisorVideo visor={visor} nombres={nombres} aviso={avisoOtra} />
+              <VisorVideo visor={visor} nombres={nombres} aviso={avisoOtra} mantener={mantener} rapida={rep.rapida} />
             ) : (
-              <SoloAudio canal={i.canal} curso={curso} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
+              <SoloAudio mantener={mantener} rapida={rep.rapida} canal={i.canal} curso={curso} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
             )}
             {chatConPantalla && (
               <div className="flex items-center justify-between gap-2 text-sm">
@@ -912,10 +915,11 @@ function Contenido({
 }
 
 /** Sin video: el mismo indicador de llamada en curso que usa Hermes, con quién habla. */
-function SoloAudio({ canal, curso, tiempo, suena, habla, nombres, momento }: { canal: Interaccion["canal"]; curso: boolean; tiempo: string; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
+function SoloAudio({ mantener, rapida, canal, curso, tiempo, suena, habla, nombres, momento }: { mantener: Mantener; rapida: number | null; canal: Interaccion["canal"]; curso: boolean; tiempo: string; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
   const t = useT();
   return (
-    <div className="flex min-h-64 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-muted/50 text-center" data-testid="solo-audio">
+    <div {...mantener.eventos} className="relative flex min-h-64 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-muted/50 text-center select-none" data-testid="solo-audio">
+      <VaRapido x={rapida} />
       <IconoEnCurso icono={ICONO_CANAL[canal]} activo={suena} finalizada={!curso && !suena} />
       <p className="text-sm">{t(curso ? "reporteria.audio.curso" : "reporteria.audio.finalizada", { canal: t(`reporteria.int.canal.${canal}`) })}</p>
       <span className="font-mono text-2xl font-bold tabular-nums">{tiempo}</span>
@@ -1018,22 +1022,34 @@ function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: num
   const [pos, setPos] = useState(inicial?.pos ?? 0);
   const [andando, setAndando] = useState(inicial?.andando ?? false);
   const [velocidad, setVelocidad] = useState("1");
+  // Mientras se mantiene apretado va más rápido, y al soltar queda como estaba.
+  const [acelerado, setAcelerado] = useState(false);
+  const rapida = Number(velocidad) >= 2 ? 3 : 2;
+  // En vivo la duración crece cada segundo: si reiniciara el reloj, se perdería parte de cada uno.
+  const finRef = useRef(duracion);
   useEffect(() => {
-    if (!activo || !andando) return;
-    const id = setInterval(() => setPos((p) => Math.min(duracion, p + 0.25 * Number(velocidad))), 250);
+    finRef.current = duracion;
+  }, [duracion]);
+  useEffect(() => {
+    if (!activo || !(andando || acelerado)) return;
+    const id = setInterval(() => setPos((p) => Math.min(finRef.current, p + 0.25 * (acelerado ? rapida : Number(velocidad)))), 250);
     return () => clearInterval(id);
-  }, [activo, andando, velocidad, duracion]);
+  }, [activo, andando, acelerado, rapida, velocidad]);
   const termino = pos >= duracion;
   return {
     pos,
-    andando: andando && !termino,
+    andando: (andando || acelerado) && !termino,
     /** Está en marcha, aunque haya llegado al final. */
-    quiere: andando,
+    quiere: andando || acelerado,
+    /** A qué velocidad va por mantener apretado. */
+    rapida: acelerado ? rapida : null,
+    acelerar: setAcelerado,
     velocidad,
     setVelocidad,
     ir: (s: number) => setPos(Math.min(duracion, Math.max(0, s))),
     andar: () => setAndando(true),
     parar: (s: number) => {
+      setAcelerado(false);
       setAndando(false);
       setPos(Math.max(0, s));
       setVelocidad("1");
@@ -1044,7 +1060,7 @@ function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: num
     },
   };
 }
-type Mando = { ir: (s: number) => void; alternar: () => void; andando: boolean; velocidad: string; setVelocidad: (v: string) => void };
+type Mando = { ir: (s: number) => void; alternar: () => void; andando: boolean; velocidad: string; setVelocidad: (v: string) => void; mantener: Mantener };
 
 /**
  * El mismo para una interacción en curso y una terminada. En curso la barra llega hasta ahora, y se
@@ -1066,29 +1082,11 @@ function Reproductor({
   const ir = bloqueado ? undefined : mando.ir;
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <div
-          className="relative"
-          onPointerMove={(e) => {
-            const c = e.currentTarget.getBoundingClientRect();
-            setSobre(Math.min(duracion, Math.max(0, ((e.clientX - c.left) / c.width) * duracion)));
-          }}
-          onPointerLeave={() => setSobre(null)}
-        >
-          {sobre !== null && <span className="pointer-events-none absolute bottom-full z-10 -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 text-xs text-background tabular-nums" style={{ left: pct(sobre) }}>{reloj(sobre)}</span>}
-          <input
-            type="range" min={0} max={Math.floor(duracion)} step={1} value={Math.floor(momento)} disabled={bloqueado} onChange={(e) => mando.ir(Number(e.target.value))}
-            aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(momento)} className="block w-full accent-primary" data-testid="posicion"
-          />
-        </div>
         <div className="flex flex-wrap items-center gap-1">
-          <ConAtajo atajo="atras" texto={t("reporteria.int.atras")}><Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button></ConAtajo>
-          <ConAtajo atajo="reproducir" texto={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")}><Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button></ConAtajo>
-          <ConAtajo atajo="adelante" texto={t("reporteria.int.adelante")}><Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} onClick={() => mando.ir(momento + 10)}><FastForward /></Button></ConAtajo>
           {vivo?.sigue ? (
-            <span className="ml-2 inline-flex items-center gap-2 text-sm" data-testid="en-vivo"><PuntoEnVivo />{t("reporteria.vivo.enVivo")}<span className="text-muted-foreground tabular-nums">{reloj(duracion)}</span></span>
+            <span className="inline-flex items-center gap-2 text-sm" data-testid="en-vivo"><PuntoEnVivo />{t("reporteria.vivo.enVivo")}<span className="text-muted-foreground tabular-nums">{reloj(duracion)}</span></span>
           ) : (
-            <span className="ml-2 text-sm text-muted-foreground tabular-nums">{reloj(momento)} / {reloj(duracion)}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">{reloj(momento)} / {reloj(duracion)}</span>
           )}
           {vivo && !vivo.sigue && (
             <>
@@ -1108,11 +1106,33 @@ function Reproductor({
           )}
         </div>
         {bloqueado && <p className="text-xs text-muted-foreground">{t("reporteria.vivo.bloqueado")}</p>}
-      </div>
-      {/* Quién habla: una línea por persona, con lo compartido, las esperas y las marcas. */}
+      {/* La barra y las líneas usan las mismas columnas: un momento está en la misma vertical en todas. */}
+      <div className="relative flex flex-col gap-1.5">
+        <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
+          <div className="flex items-center gap-1">
+            <ConAtajo atajo="atras" texto={t("reporteria.int.atras")}><Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button></ConAtajo>
+            <ConAtajo atajo="reproducir" texto={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")}><Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button></ConAtajo>
+            <ConAtajo atajo="adelante" texto={t(vivo?.sigue ? "reporteria.int.adelante" : "reporteria.int.adelanteMantener")}><Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} {...mando.mantener.eventos} onClick={() => !mando.mantener.fueLargo() && mando.ir(momento + 10)}><FastForward /></Button></ConAtajo>
+          </div>
+        <div
+          className="relative"
+          onPointerMove={(e) => {
+            const c = e.currentTarget.getBoundingClientRect();
+            setSobre(Math.min(duracion, Math.max(0, ((e.clientX - c.left) / c.width) * duracion)));
+          }}
+          onPointerLeave={() => setSobre(null)}
+        >
+          {sobre !== null && <span className="pointer-events-none absolute bottom-full z-10 -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 text-xs text-background tabular-nums" style={{ left: pct(sobre) }}>{reloj(sobre)}</span>}
+          <input
+            type="range" min={0} max={Math.floor(duracion)} step={1} value={Math.floor(momento)} disabled={bloqueado} onChange={(e) => mando.ir(Number(e.target.value))}
+            aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(momento)} className="-mx-2 block w-[calc(100%+1rem)] max-w-none accent-primary" data-testid="posicion"
+          />
+        </div>
+        </div>
+        {/* Quién habla: una línea por persona, con lo compartido, las esperas y las marcas. */}
       <div className="flex flex-col gap-1.5" role="group" aria-label={t("reporteria.int.turnos")} data-testid="lineas">
         {(["agente", "cliente"] as const).map((quien) => (
-          <Pista key={quien} rotulo={<Rol quien={quien}>{t(`reporteria.int.${quien}`)}</Rol>} momento={pct(momento)}>
+          <Pista key={quien} rotulo={<Rol quien={quien}>{t(`reporteria.int.${quien}`)}</Rol>}>
             {frases.map((f, n) =>
               f.quien !== quien || f.seg >= duracion ? null : (
                 <Tramo key={f.seg} desde={f.seg} hasta={finDeFrase(frases, n, duracion)} pct={pct} titulo={f.texto} onIr={ir} color={quien === "agente" ? "bg-chart-1" : "bg-chart-5"} />
@@ -1121,20 +1141,22 @@ function Reproductor({
           </Pista>
         ))}
         {compartidas.map((c) => (
-          <Pista key={c.id} rotulo={t(`reporteria.pista.compartida.${c.de}`)} momento={pct(momento)}>
+          <Pista key={c.id} rotulo={t(`reporteria.pista.compartida.${c.de}`)}>
             <Tramo desde={c.desde ?? 0} hasta={Math.min(c.hasta ?? duracion, duracion)} pct={pct} titulo={t(`reporteria.pista.compartida.${c.de}`)} onIr={ir} color="bg-chart-3" />
           </Pista>
         ))}
         {i.esperas.some((e) => e.desde < duracion) && (
-          <Pista rotulo={t("reporteria.int.espera")} momento={pct(momento)}>
+          <Pista rotulo={t("reporteria.int.espera")}>
             {i.esperas.filter((e) => e.desde < duracion).map((e) => <Tramo key={e.desde} desde={e.desde} hasta={Math.min(e.hasta, duracion)} pct={pct} titulo={t("reporteria.int.espera")} onIr={ir} color="bg-warning" />)}
           </Pista>
         )}
         {marcas.length > 0 && (
-          <Pista rotulo={t("reporteria.int.marcasCorto")} momento={pct(momento)}>
+          <Pista rotulo={t("reporteria.int.marcasCorto")}>
             {marcas.map((m, n) => <button key={n} type="button" disabled={!ir} onClick={() => ir?.(m.seg)} aria-label={`${m.texto}, ${reloj(m.seg)}`} title={m.texto} className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: pct(m.seg) }} />)}
           </Pista>
         )}
+      </div>
+        <div aria-hidden className="pointer-events-none absolute top-4 right-0 bottom-0 left-[8rem]"><span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: pct(momento) }} data-testid="cursor" /></div>
       </div>
     </>
   );
@@ -1152,13 +1174,12 @@ function Tramo({ desde, hasta, pct, titulo, onIr, color }: { desde: number; hast
   );
 }
 
-function Pista({ rotulo, momento, children }: { rotulo: ReactNode; momento: string; children: ReactNode }) {
+function Pista({ rotulo, children }: { rotulo: ReactNode; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
       <span className="text-xs text-muted-foreground">{rotulo}</span>
       <div className="relative h-4 rounded bg-muted">
         {children}
-        <span aria-hidden className="pointer-events-none absolute -inset-y-0.5 w-0.5 bg-foreground" style={{ left: momento }} />
       </div>
     </div>
   );
