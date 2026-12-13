@@ -186,6 +186,8 @@ export function Conversacion({
             </InputGroupAddon>
           )}
         </InputGroup>
+        {/* Juntos: si no entran al lado, bajan todos. */}
+        <div className="flex items-center gap-1">
         {(["agente", "cliente"] as const).map((x) => (
           <Filtro key={x} icono={x === "agente" ? Headset : User} rotulo={t(`reporteria.buscar.${x}`)} puesto={persona === x} onClick={() => { setPersona(persona === x ? null : x); setNro(0); }} id={`buscar-${x}`} />
         ))}
@@ -197,6 +199,7 @@ export function Conversacion({
             ))}
           </>
         )}
+        </div>
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
       <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="conversacion">
