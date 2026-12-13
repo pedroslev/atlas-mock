@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BellRing,
   Megaphone,
   Landmark,
   Tags,
@@ -60,6 +61,8 @@ export const navItems: NavItem[] = [
   { href: "/agentes", labelKey: "common.nav.usuarios", icon: Users },
   { href: "/grupos-de-trabajo", labelKey: "common.nav.gruposRoles", icon: UsersRound },
   { href: "/estados-auxiliares", labelKey: "common.nav.estadosAuxiliares", icon: CircleDot },
+  // Alertas (ATLAS-1712): reglas que generan notificaciones solas.
+  { href: "/alertas", labelKey: "common.nav.alertas", icon: BellRing, visible: () => puedeModulo("Alertas", "lectura") },
 ];
 
 // Configuración del tenant: lo que es del tenant entero. Va al pie del menú

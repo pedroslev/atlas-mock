@@ -31,8 +31,10 @@ function sumarHoras(hora: string, horas: number) {
 
 export function BusinessHoursEditor({
   initialValue,
+  onChange,
 }: {
   initialValue?: BusinessHours;
+  onChange?: (horas: BusinessHours) => void;
 }) {
   const [horas, setHoras] = useState<Record<DiaSemana, BandaHoraria[]>>(
     () => {
@@ -45,7 +47,9 @@ export function BusinessHoursEditor({
   );
 
   function setBandasDia(dia: DiaSemana, bandas: BandaHoraria[]) {
-    setHoras((prev) => ({ ...prev, [dia]: bandas }));
+    const nuevas = { ...horas, [dia]: bandas };
+    setHoras(nuevas);
+    onChange?.(nuevas);
   }
 
   function toggleDia(dia: DiaSemana, activo: boolean) {

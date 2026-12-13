@@ -1,0 +1,63 @@
+"use client";
+
+import { use } from "react";
+import Link from "next/link";
+import { PencilRuler } from "lucide-react";
+import { IconoCriticidad } from "@/components/notificaciones/criticidad";
+import { PageHeader } from "@/components/layout/page-header";
+import { ALERTA_VACIA, fraseCuando, nuevaCondicion, PLANTILLAS, useAlertas, type Alerta } from "@/lib/alertas";
+import { useT } from "@/lib/i18n";
+import { AlertaEditor } from "../alerta-editor";
+
+const TARJETA =
+  "flex items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-accent/40";
+
+// Primero se elige un caso armado o desde cero; después se ajusta en la misma
+// pantalla que la edición. Duplicar saltea el primer paso.
+export default function NuevaAlertaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ desde?: string; duplicar?: string }>;
+}) {
+  const t = useT();
+  const { desde, duplicar } = use(searchParams);
+  const original = useAlertas().find((a) => a.id === duplicar);
+  const plantilla = PLANTILLAS.find((p) => p.id === desde);
+
+  if (original) return <AlertaEditor key={original.id} inicial={{ ...original, id: "", abiertas: 0 }} />;
+  if (plantilla)
+    return (
+      <AlertaEditor
+        key={plantilla.id}
+        inicial={{ ...ALERTA_VACIA, ...plantilla, id: "", nombre: t(`alertas.plantilla.${plantilla.id}`) } as Alerta}
+      />
+    );
+  if (desde === "cero")
+    return <AlertaEditor key="cero" inicial={{ ...ALERTA_VACIA, id: "", condiciones: [nuevaCondicion("agente")] }} />;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t("alertas.plantilla.titulo")} description={t("alertas.plantilla.ayuda")} backHref="/alertas" />
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {PLANTILLAS.map((p) => (
+          <Link key={p.id} href={`/alertas/nueva?desde=${p.id}`} className={TARJETA} data-testid={`plantilla-${p.id}`}>
+            <IconoCriticidad criticidad={p.criticidad ?? ALERTA_VACIA.criticidad} className="mt-0.5" />
+            <span className="flex flex-col gap-1">
+              <span className="text-sm font-medium">{t(`alertas.plantilla.${p.id}`)}</span>
+              <span className="text-xs text-muted-foreground">
+                {fraseCuando({ ...ALERTA_VACIA, ...p }, t).replace(/,$/, ".")}
+              </span>
+            </span>
+          </Link>
+        ))}
+        <Link href="/alertas/nueva?desde=cero" className={`${TARJETA} border-dashed`} data-testid="plantilla-cero">
+          <PencilRuler className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("alertas.plantilla.cero")}</span>
+            <span className="text-xs text-muted-foreground">{t("alertas.plantilla.cero.ayuda")}</span>
+          </span>
+        </Link>
+      </div>
+    </div>
+  );
+}

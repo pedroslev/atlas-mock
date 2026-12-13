@@ -1277,6 +1277,7 @@ export const modulosPermisos = [
   "Agentes y roles",
   "Grupos de trabajo",
   "Estados auxiliares",
+  "Alertas",
 ] as const;
 
 export const gruposTrabajo: GrupoTrabajo[] = [
@@ -1292,6 +1293,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Cuentas", acciones: ["lectura"] },
       { modulo: "Dominios de email", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
+      { modulo: "Alertas", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
     ],
     accesoHermes: true,

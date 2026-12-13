@@ -36,6 +36,7 @@ const MODULO_KEYS: Record<string, string> = {
   "Agentes y roles": "common.nav.usuarios",
   "Grupos de trabajo": "common.nav.gruposRoles",
   "Estados auxiliares": "common.nav.estadosAuxiliares",
+  Alertas: "common.nav.alertas",
 };
 
 // Árbol de checkboxes lectura/escritura/eliminación por módulo → construye el
