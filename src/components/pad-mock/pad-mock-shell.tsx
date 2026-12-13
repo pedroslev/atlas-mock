@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ConferenciaGuardada } from "@/components/pad-mock/conferencia";
 import { LeftNav, type Modo } from "@/components/pad-mock/left-nav";
 import { CenterColumn } from "@/components/pad-mock/center-column";
 import { ContextColumn } from "@/components/pad-mock/context-column";
@@ -127,7 +128,17 @@ export function PadMockShell() {
 
   // Al volver a una llamada interna que quedó retenida por una atención
   // forzada, sigue en espera (con su tiempo) hasta que el agente la retome.
+  // La que se deja en espera sigue en espera al salir de ella, y tocar la fila de
+  // la que ya está abierta no la saca de espera.
   const seleccionarInteraccion = useCallback((id: string, retenidaDesde?: number) => {
+    if (id === interaccionActivaId) {
+      setModo("interaccion");
+      setAccesoAbiertoId(null);
+      return;
+    }
+    if (enEspera && holdStartedAt !== null) {
+      setCola((cur) => cur.map((f) => (f.id === interaccionActivaId ? { ...f, retenidaDesde: holdStartedAt } : f)));
+    }
     setInteraccionActivaId(id);
     setModo("interaccion");
     setEnEspera(retenidaDesde !== undefined);
@@ -136,7 +147,7 @@ export function PadMockShell() {
     if (retenidaDesde !== undefined) {
       setCola((cur) => cur.map((f) => (f.id === id ? { ...f, retenidaDesde: undefined } : f)));
     }
-  }, []);
+  }, [interaccionActivaId, enEspera, holdStartedAt]);
 
   // Una fila de chat interno no cambia la interacción activa: abre su
   // ventana flotante (o la trae al frente) y deja de titilar.
@@ -385,6 +396,16 @@ export function PadMockShell() {
     [cerrarInteraccion]
   );
 
+  // Consultas y conferencias en curso, por interacción: viven acá para no
+  // perderse al ir a Inicio o a otra, y para mostrarlas en la lista.
+  const [conferencias, setConferencias] = useState<Record<string, ConferenciaGuardada>>({});
+  const guardarConferencia = useCallback(
+    (c: ConferenciaGuardada) => {
+      if (interaccionActivaId) setConferencias((cur) => ({ ...cur, [interaccionActivaId]: c }));
+    },
+    [interaccionActivaId]
+  );
+
   const toggleEspera = useCallback(() => {
     setEnEspera((prev) => {
       const next = !prev;
@@ -530,6 +551,8 @@ export function PadMockShell() {
         modo={modo}
         onModo={cambiarModo}
         cola={colaOrdenada}
+        conferencias={conferencias}
+        finalizadas={finalizadas}
         chatsInternosAbiertos={ventanasChat}
         interaccionActivaId={interaccionActivaId}
         onSeleccionarInteraccion={seleccionarFila}
@@ -588,6 +611,8 @@ export function PadMockShell() {
               sonando={filaActiva?.sonando}
               nombreInterno={filaActiva?.interno ? filaActiva.numeroCliente : undefined}
               nombreCliente={filaActiva?.numeroCliente}
+              conferencia={interaccionActivaId ? conferencias[interaccionActivaId] : undefined}
+              onConferencia={guardarConferencia}
               onSimularForzada={filaActiva?.interno ? simularAtencionForzada : undefined}
               onSimularRechazo={
                 filaActiva?.sonando ? () => rechazarSaliente(filaActiva.id) : undefined
@@ -639,6 +664,7 @@ export function PadMockShell() {
 
       {nombreVideo && sigueALaVista && !solapaVideoVisible && !pip.activo && (
         <VentanitaVideo
+          enEspera={filaVideo?.id === interaccionActivaId ? enEspera : filaVideo?.retenidaDesde !== undefined}
           nombre={nombreVideo}
           fuente={fuenteALaVista}
           webcall={!filaVideoEsVideo}

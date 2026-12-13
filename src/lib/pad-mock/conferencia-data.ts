@@ -12,6 +12,8 @@ export type DestinoConferencia = {
   /** Asesores y supervisores: su estado actual (clave de ESTADOS_DIRECTORIO).
    *  Las colas y los números no tienen estado. */
   estadoId?: keyof typeof ESTADOS_DIRECTORIO;
+  /** Quien atendió por una cola: de cuál. */
+  cola?: string;
   /** Solo colas: cuántos esperan hoy. */
   enEspera?: number;
   /** Asesores en interacción: qué están atendiendo y si les queda capacidad
@@ -55,7 +57,7 @@ const colasMock: DestinoConferencia[] = [
 
 /** Cuando alguien de la cola atiende, se muestra quién es. */
 export function alAtender(d: DestinoConferencia): DestinoConferencia {
-  return d.tipo === "cola" ? { ...d, nombre: `Rocío Vera · ${d.nombre}` } : d;
+  return d.tipo === "cola" ? { ...d, nombre: "Rocío Vera", cola: d.nombre } : d;
 }
 
 // Orden de la definición de Omnipad ("Estado del agente destino al

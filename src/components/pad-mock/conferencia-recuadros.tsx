@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRightLeft, Hash, Headset, MicOff, Pause, PhoneCall, Users, X } from "lucide-react";
+import { MicOff, Pause, PhoneCall, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
-import { AccionesConsulta, type ConferenciaState } from "@/components/pad-mock/conferencia";
+import { IconoRol } from "@/components/pad-mock/icono-rol";
+import { AccionesConsulta, CambiarConQuien, type ConferenciaState } from "@/components/pad-mock/conferencia";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
@@ -26,7 +27,7 @@ import type { DestinoConferencia, TipoDestino } from "@/lib/pad-mock/conferencia
 
 type EstadoRecuadro = "activo" | "espera" | "llamando" | "cola";
 
-type Participante = {
+export type Participante = {
   id: string;
   nombre: string;
   rol: string;
@@ -93,7 +94,6 @@ function VumetroParticipante({ nivel, estado, chico }: { nivel: number; estado: 
 
 function iniciales(nombre: string) {
   return nombre
-    .split(" · ")[0]
     .split(/\s+/)
     .slice(0, 2)
     .map((x) => x[0]?.toUpperCase() ?? "")
@@ -109,21 +109,26 @@ function Avatar({ p, hablando }: { p: Participante; hablando: boolean }) {
           ? "bg-warning/15 text-[color-mix(in_oklab,var(--warning),black_45%)] dark:text-warning"
           : p.tipo === "usted"
             ? "bg-primary text-primary-foreground"
-            : "bg-accent text-accent-foreground",
+            : p.tipo === "cliente"
+              ? "bg-muted text-foreground"
+              : "bg-primary/15 text-primary",
         hablando && "ring-3 ring-success/40"
       )}
     >
       {(p.estado === "llamando" || p.estado === "cola") && (
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-info/20 [animation-duration:2s] motion-reduce:hidden" />
       )}
-      {p.tipo === "usted" ? (
-        <Headset className="size-5" />
-      ) : p.tipo === "numero" ? (
-        <Hash className="size-5" />
-      ) : p.tipo === "cola" && p.estado !== "activo" ? (
-        <Users className="size-5" />
+      {p.tipo === "usted" || p.tipo === "numero" || p.estado === "cola" ? (
+        <IconoRol tipo={p.tipo} className="size-5" />
       ) : (
-        iniciales(p.nombre)
+        <>
+          {iniciales(p.nombre)}
+          {p.tipo !== "cliente" && (
+            <span className="absolute -right-1 -bottom-1 flex size-5.5 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground">
+              <IconoRol tipo={p.tipo} atendio className="size-3" />
+            </span>
+          )}
+        </>
       )}
     </span>
   );
@@ -189,6 +194,7 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
   if (compacto)
     return (
       <li className={cn(borde, "flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm")}>
+        <IconoRol tipo={p.tipo} atendio={p.estado !== "cola"} className="size-3.5 text-primary" />
         <span className="max-w-40 truncate font-medium">{p.nombre}</span>
         {p.estado === "activo" && !p.silenciado ? <VumetroParticipante nivel={nivel} estado={p.estado} chico /> : <TextoEstado p={p} now={now} />}
         {sacar}
@@ -203,7 +209,9 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
         <span className="truncate text-sm font-medium" title={p.nombre}>
           {p.nombre}
         </span>
-        <span className="text-xs text-muted-foreground">{p.rol}</span>
+        <span className="truncate text-xs text-muted-foreground" title={p.rol}>
+          {p.rol}
+        </span>
       </span>
       <VumetroParticipante nivel={nivel} estado={p.estado} />
       <TextoEstado p={p} now={now} />
@@ -211,27 +219,31 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
   );
 }
 
-export function ConferenciaRecuadros({
+// Quiénes están, en qué grupo y quién habla. Lo usan los recuadros y la
+// videollamada, que los muestra con su cámara.
+export function useParticipantes({
   conf,
+  activo,
   nombreCliente,
   interno = false,
   silenciado,
   holdStartedAt,
-  compacto = false,
 }: {
   conf: ConferenciaState;
+  /** Hay una consulta o una conferencia de voz en curso. */
+  activo: boolean;
   nombreCliente: string;
   /** Llamada interna: del otro lado hay un asesor, no un cliente. */
   interno?: boolean;
   silenciado: boolean;
   holdStartedAt: number | null;
-  compacto?: boolean;
 }) {
   const t = useT();
-  const now = useNow(true);
   const { consulta, terceros, enEspera } = conf;
 
-  const rol = (d: DestinoConferencia) => t(`conferencia.hermes.rol.${d.tipo}`);
+  const rol = (d: DestinoConferencia) =>
+    d.cola ? t("conferencia.hermes.rol.agenteDe", { cola: d.cola }) : t(`conferencia.hermes.rol.${d.tipo}`);
+  const atendio = consulta?.estado === "atendio";
   // Durante una consulta la espera decide con quién se habla: con la llamada
   // en espera, con el consultado; sin espera, con el cliente.
   const aparte = !!consulta && enEspera;
@@ -249,7 +261,7 @@ export function ConferenciaRecuadros({
       id: "cliente",
       nombre: nombreCliente,
       rol: interno ? t("conferencia.hermes.rol.agente") : t("conferencia.hermes.cliente"),
-      tipo: "cliente",
+      tipo: interno ? "agente" : "cliente",
       estado: enEspera ? "espera" : "activo",
       desde: enEspera ? (holdStartedAt ?? undefined) : undefined,
     },
@@ -279,15 +291,33 @@ export function ConferenciaRecuadros({
               : aparte
                 ? "activo"
                 : "espera",
-          desde: aparte && consulta.estado === "hablando" ? consulta.desde : undefined,
+          desde: atendio || (aparte && consulta.estado === "hablando") ? consulta.desde : undefined,
         },
       ]
     : [];
 
   const conversando = [usted, ...(aparte ? consultado : llamada)];
   const enPausa = aparte ? llamada : consultado;
-  const hablan = conversando.filter((p) => p.estado === "activo" && !p.silenciado).map((p) => p.id);
+  const hablan = (activo ? conversando : []).filter((p) => p.estado === "activo" && !p.silenciado).map((p) => p.id);
   const turno = useTurnosDeHabla(hablan);
+  return { conversando, enPausa, aparte, atendio, turno };
+}
+
+export function ConferenciaRecuadros({
+  conf,
+  participantes,
+  nombreCliente,
+  compacto = false,
+}: {
+  conf: ConferenciaState;
+  participantes: ReturnType<typeof useParticipantes>;
+  nombreCliente: string;
+  compacto?: boolean;
+}) {
+  const t = useT();
+  const now = useNow(true);
+  const { consulta, enEspera } = conf;
+  const { conversando, enPausa, aparte, atendio, turno } = participantes;
 
   const grupo = (titulo: string, lista: Participante[], accion?: ReactNode) => (
     <section className={cn("flex flex-col", compacto ? "gap-1" : "items-center gap-2.5")}>
@@ -301,16 +331,8 @@ export function ConferenciaRecuadros({
     </section>
   );
 
-  // Con quién se puede pasar a hablar sin terminar la consulta.
-  const cambiar =
-    consulta?.estado === "hablando" ? (
-      <Button size="sm" variant="outline" onClick={conf.alternar} className={compacto ? "w-fit" : undefined}>
-        <ArrowRightLeft className="size-3.5" />
-        {aparte && terceros.length > 0
-          ? t("conferencia.hermes.hablarConTodos")
-          : t("conferencia.hermes.hablarCon", { nombre: enPausa[0]?.nombre.split(" · ")[0] ?? "" })}
-      </Button>
-    ) : undefined;
+  // Compactos, el botón va con las demás acciones para no sumar un renglón.
+  const cambiar = !compacto && <CambiarConQuien conf={conf} nombreCliente={nombreCliente} />;
 
   const grupos = (
     <>
@@ -333,9 +355,11 @@ export function ConferenciaRecuadros({
       <div className="flex flex-wrap items-start justify-center gap-x-10 gap-y-6">{grupos}</div>
       {consulta && (
         <div className="flex flex-col items-center gap-2">
-          {consulta.estado === "llamando" && !enEspera && (
-            <p className="text-center text-sm text-muted-foreground">
-              {t("conferencia.hermes.alAtender", { nombre: nombreCliente })}
+          {!enEspera && consulta.estado !== "hablando" && (
+            <p className="max-w-md text-center text-sm text-balance text-muted-foreground">
+              {atendio
+                ? t("conferencia.hermes.atendioYEspera", { nombre: consulta.destino.nombre, cliente: nombreCliente })
+                : t("conferencia.hermes.alAtender", { nombre: nombreCliente })}
             </p>
           )}
           <AccionesConsulta conf={conf} nombreCliente={nombreCliente} />

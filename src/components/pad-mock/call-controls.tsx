@@ -329,10 +329,10 @@ export function InteractionControls({
   /** ATLAS-1639: "Agregar participante" (conferencia). Sin esto, la campaña no
    *  permite conferencia en este tipo de contacto y el botón no aparece.
    *  Deshabilitado con motivo (consulta en curso). */
-  sumar?: { onClick: () => void; disabledReason?: string };
+  sumar?: { onClick: () => void; disabledReason?: string; atajo?: () => void };
   /** ATLAS-1639: "Transferir". Abre el mismo modal que Agregar participante.
    *  Sin esto, la campaña no permite transferir y el botón no aparece. */
-  transferir?: { onClick: () => void; disabledReason?: string };
+  transferir?: { onClick: () => void; disabledReason?: string; atajo?: () => void };
 }) {
   const t = useT();
   const isMac = useIsMac();
@@ -408,12 +408,12 @@ export function InteractionControls({
         if (key === SHORTCUTS.compartir.toLowerCase() && !cortada && video) {
           e.preventDefault();
           video.onToggleCompartir();
-        } else if (key === SHORTCUTS.participante.toLowerCase() && !cortada && sumar && !sumar.disabledReason) {
+        } else if (key === SHORTCUTS.participante.toLowerCase() && !cortada && sumar && (sumar.atajo || !sumar.disabledReason)) {
           e.preventDefault();
-          sumar.onClick();
-        } else if (key === SHORTCUTS.transferir.toLowerCase() && !cortada && transferir && !transferir.disabledReason) {
+          (sumar.atajo ?? sumar.onClick)();
+        } else if (key === SHORTCUTS.transferir.toLowerCase() && !cortada && transferir && (transferir.atajo || !transferir.disabledReason)) {
           e.preventDefault();
-          transferir.onClick();
+          (transferir.atajo ?? transferir.onClick)();
         }
         return;
       }

@@ -2,13 +2,10 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
+  ArrowRightLeft,
   Forward,
-  Headset,
-  Hash,
   Search,
   Send,
-  ShieldCheck,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -23,7 +20,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
+import { ICONO_TIPO, IconoRol } from "@/components/pad-mock/icono-rol";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { sonarAviso } from "@/lib/pad-mock/sonido-aviso";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 import { ESTADOS_DIRECTORIO } from "@/lib/pad-mock/data";
 import { useT } from "@/lib/i18n";
@@ -75,19 +74,47 @@ type Tercero = { destino: DestinoConferencia; estado: "llamando" | "conectado"; 
 type MensajeConsulta = { de: "vos" | "tercero"; texto: string };
 type Consulta = {
   destino: DestinoConferencia;
-  estado: "llamando" | "hablando";
+  /** atendio: ya atendió y espera que el asesor le hable (solo voz). */
+  estado: "llamando" | "atendio" | "hablando";
   desde: number;
   mensajes: MensajeConsulta[];
   /** Para qué se abrió: la salida que queda resaltada. */
   objetivo: ModoModal;
 };
 
-const ICONO_TIPO: Record<TipoDestino, typeof UserRound> = {
-  agente: Headset,
-  supervisor: ShieldCheck,
-  cola: Users,
-  numero: Hash,
-};
+/** Lo que sobrevive a cambiar de interacción o ir a Inicio. */
+export type ConferenciaGuardada = { terceros: Tercero[]; consulta: Consulta | null };
+
+// Qué está pasando, en pocas palabras: en la solapa de la interacción y en su
+// fila de "Interacciones en curso".
+export function resumirConferencia(
+  t: (clave: string, vars?: Record<string, string | number>) => string,
+  { consulta, terceros }: ConferenciaGuardada,
+  /** digital: no hay una llamada que suene. corto: sin el nombre, para la lista. */
+  { digital = false, corto = false }: { digital?: boolean; corto?: boolean } = {}
+) {
+  if (consulta) {
+    const clave = ({
+      llamando: consulta.destino.tipo === "cola" ? "resumenEnCola" : digital ? "resumenEsperando" : "resumenLlamando",
+      atendio: "resumenAtendio",
+      hablando: "consultaTitulo",
+    } as const)[consulta.estado];
+    const tono = { llamando: "info", atendio: "success", hablando: "warning" } as const;
+    if (corto) {
+      const claveCorta = { resumenEnCola: "corto.enCola", resumenEsperando: "corto.esperando", resumenLlamando: "corto.llamando", resumenAtendio: "corto.atendio", consultaTitulo: "enConsulta" }[clave];
+      return { texto: t(`conferencia.hermes.${claveCorta}`), tono: tono[consulta.estado] };
+    }
+    return { texto: t(`conferencia.hermes.${clave}`, { nombre: consulta.destino.nombre }), tono: tono[consulta.estado] };
+  }
+  if (terceros.length > 0)
+    return {
+      texto: corto
+        ? t("conferencia.hermes.corto.conferencia")
+        : t("conferencia.hermes.resumenConferencia", { n: 2 + terceros.length }),
+      tono: "success" as const,
+    };
+  return undefined;
+}
 
 export type OpcionSalir = {
   id: string;
@@ -105,6 +132,8 @@ export function useConferencia({
   enEspera,
   onToggleEspera,
   onFinalizar,
+  guardada,
+  onCambio,
 }: {
   medio: MedioConferencia;
   /** "Permitir conferencia" de la campaña. En mail, nunca: se consulta o se
@@ -116,10 +145,14 @@ export function useConferencia({
   enEspera: boolean;
   onToggleEspera: () => void;
   onFinalizar?: () => void;
+  /** Con qué arranca: lo que había al salir de esta interacción. */
+  guardada?: ConferenciaGuardada;
+  onCambio?: (c: ConferenciaGuardada) => void;
 }) {
   const t = useT();
-  const [terceros, setTerceros] = useState<Tercero[]>([]);
-  const [consulta, setConsulta] = useState<Consulta | null>(null);
+  const [terceros, setTerceros] = useState<Tercero[]>(guardada?.terceros ?? []);
+  const [consulta, setConsulta] = useState<Consulta | null>(guardada?.consulta ?? null);
+  useEffect(() => onCambio?.({ terceros, consulta }), [onCambio, terceros, consulta]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [modo, setModo] = useState<ModoModal>("agregar");
@@ -154,29 +187,32 @@ export function useConferencia({
       onFinalizar?.();
       return;
     }
-    if (medio === "voz") {
-      setTerceros((cur) => [...cur, { destino, estado: "llamando", desde: Date.now() }]);
-    } else {
-      setTerceros((cur) => [...cur, { destino, estado: "conectado", desde: Date.now() }]);
-      setAviso(t("conferencia.hermes.sumado", { nombre: destino.nombre }));
-    }
+    // También en un chat: entra recién cuando acepta.
+    setTerceros((cur) => [...cur, { destino, estado: "llamando", desde: Date.now() }]);
   }
 
   function simularAtiende() {
     if (consulta?.estado === "llamando") {
-      setConsulta({ ...consulta, destino: alAtender(consulta.destino), estado: "hablando", desde: Date.now() });
-      // Recién ahora el cliente pasa a espera: mientras el otro no atiende,
-      // sigue hablando con el asesor.
-      ponerEnEspera(true);
+      // El cliente sigue con el asesor: quien atendió espera a que le hable, así
+      // puede avisarle antes de dejarlo en espera. Si ya estaba en espera, o en
+      // un chat, la consulta empieza en el momento.
+      const destino = alAtender(consulta.destino);
+      const empieza = medio === "digital" || enEspera;
+      setConsulta({ ...consulta, destino, estado: empieza ? "hablando" : "atendio", desde: Date.now() });
+      if (!empieza) setAviso(t("conferencia.hermes.avisoAtendio", { nombre: destino.nombre }));
+      sonarAviso();
       return;
     }
-    setTerceros((cur) => {
-      const i = cur.findIndex((x) => x.estado === "llamando");
-      if (i === -1) return cur;
-      const next = [...cur];
-      next[i] = { ...next[i], destino: alAtender(next[i].destino), estado: "conectado", desde: Date.now() };
-      return next;
-    });
+    const pendiente = terceros.find((x) => x.estado === "llamando");
+    if (!pendiente) return;
+    const destino = alAtender(pendiente.destino);
+    setTerceros((cur) =>
+      cur.map((x) => (x === pendiente ? { destino, estado: "conectado", desde: Date.now() } : x))
+    );
+    setAviso(
+      t(medio === "voz" ? "conferencia.hermes.sumadoLlamada" : "conferencia.hermes.sumado", { nombre: destino.nombre })
+    );
+    sonarAviso();
   }
 
   function simularNoAtiende() {
@@ -192,7 +228,11 @@ export function useConferencia({
     const pendiente = terceros.find((x) => x.estado === "llamando");
     if (!pendiente) return;
     setTerceros((cur) => cur.filter((x) => x !== pendiente));
-    setAviso(t("conferencia.hermes.directoNoAtendio", { nombre: pendiente.destino.nombre }));
+    setAviso(
+      t(medio === "voz" ? "conferencia.hermes.directoNoAtendio" : "conferencia.hermes.directoRechazo", {
+        nombre: pendiente.destino.nombre,
+      })
+    );
   }
 
   function simularResponde() {
@@ -211,7 +251,14 @@ export function useConferencia({
   // de la barra: en espera el cliente, se habla con el consultado; sin espera,
   // con el cliente (y el consultado espera).
   function alternar() {
-    if (!consulta || consulta.estado !== "hablando") return;
+    if (!consulta || consulta.estado === "llamando") return;
+    if (consulta.estado === "atendio") {
+      // Empieza la consulta: recién ahora el cliente pasa a espera.
+      setConsulta({ ...consulta, estado: "hablando", desde: Date.now() });
+      setAviso(null);
+      ponerEnEspera(true);
+      return;
+    }
     onToggleEspera();
   }
 
@@ -280,7 +327,7 @@ export function useConferencia({
                   consulta.estado === "llamando"
                     ? t("conferencia.hermes.cancelarConsulta")
                     : t("conferencia.hermes.terminarConsulta"),
-                desc: t("conferencia.hermes.terminarConsultaMenu", { nombre: consulta.destino.nombre.split(" · ")[0] }),
+                desc: t("conferencia.hermes.terminarConsultaMenu", { nombre: consulta.destino.nombre }),
                 onClick: volverConCliente,
               }
             : {
@@ -300,22 +347,7 @@ export function useConferencia({
         ]
       : undefined;
 
-  // Lo que se lee en la solapa de la interacción, también desde el CRM.
-  const resumen = consulta
-    ? {
-        texto: t(
-          consulta.estado === "hablando"
-            ? "conferencia.hermes.consultaTitulo"
-            : consulta.destino.tipo === "cola"
-              ? "conferencia.hermes.resumenEnCola"
-              : "conferencia.hermes.resumenLlamando",
-          { nombre: consulta.destino.nombre.split(" · ")[0] }
-        ),
-        tono: consulta.estado === "hablando" ? ("warning" as const) : ("info" as const),
-      }
-    : terceros.length > 0
-      ? { texto: t("conferencia.hermes.resumenConferencia", { n: ocupados }), tono: "success" as const }
-      : undefined;
+  const resumen = resumirConferencia(t, { consulta, terceros }, { digital: medio === "digital" });
 
   const motivoNoSumar = consulta ? t("conferencia.hermes.sumarDeshabilitadoConsulta") : undefined;
   const motivoNoTransferirBoton = consulta ? t("conferencia.hermes.transferirDeshabilitadoConsulta") : undefined;
@@ -346,6 +378,10 @@ export function useConferencia({
     transferir,
     volverConCliente,
     sacar,
+    // Con la consulta en curso, los atajos de la barra terminan la consulta en
+    // lugar de abrir el modal: agregar al consultado, o transferirle.
+    atajoUnir: consulta?.estado === "hablando" && permiteConferencia ? unir : undefined,
+    atajoTransferir: consulta?.estado === "hablando" && permiteTransferencia ? transferir : undefined,
     alSalir,
     resumen,
   };
@@ -374,7 +410,14 @@ export type ConferenciaState = ReturnType<typeof useConferencia>;
 // Las dos formas son dos botones, no una elección aparte: "Agregar sin
 // consultar" solo aparece cuando se puede usar.
 
-export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
+export function SumarAlguienDialog({
+  conf,
+  yaEnLlamada,
+}: {
+  conf: ConferenciaState;
+  /** Llamada interna: el asesor con el que ya se habla no se ofrece. */
+  yaEnLlamada?: string;
+}) {
   const t = useT();
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl";
@@ -392,14 +435,14 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
   // Lista plana y en orden, para moverse con las flechas.
   const opciones = useMemo(() => {
     const lista = destinosConferencia().filter(
-      (d) => !yaEstan.has(d.id) && (!q || d.nombre.toLowerCase().includes(q))
+      (d) => !yaEstan.has(d.id) && d.nombre !== yaEnLlamada && (!q || d.nombre.toLowerCase().includes(q))
     );
     const numero: DestinoConferencia[] = esNumero
       ? [{ id: `num-${digitos}`, nombre: busqueda.trim(), tipo: "numero" }]
       : [];
     return [...numero, ...lista];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, esNumero, digitos, conf.terceros]);
+  }, [q, esNumero, digitos, conf.terceros, yaEnLlamada]);
 
   const elegido = opciones[Math.min(indice, opciones.length - 1)];
   // A un número externo siempre se lo consulta primero.
@@ -591,19 +634,53 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
 // Panel de consulta y conferencia (arriba de la barra de controles)
 // ---------------------------------------------------------------------------
 
+// Pasar a hablar con quien espera, sin terminar la consulta. Cuando recién
+// atendieron es lo principal: la consulta empieza al tocarlo.
+export function CambiarConQuien({ conf, nombreCliente }: { conf: ConferenciaState; nombreCliente: string }) {
+  const t = useT();
+  const { consulta, terceros, enEspera, medio } = conf;
+  if (!consulta || consulta.estado === "llamando" || medio !== "voz") return null;
+  return (
+    <Button size="sm" variant={consulta.estado === "atendio" ? "default" : "outline"} onClick={conf.alternar} className="w-fit">
+      <ArrowRightLeft className="size-3.5" />
+      {enEspera && terceros.length > 0
+        ? t("conferencia.hermes.hablarConTodos")
+        : t("conferencia.hermes.hablarCon", { nombre: enEspera ? nombreCliente : consulta.destino.nombre })}
+    </Button>
+  );
+}
+
 // Salidas de la consulta. La del botón con el que se abrió va primero y
 // resaltada. Terminar corta con el consultado y retoma al cliente.
-export function AccionesConsulta({ conf, nombreCliente }: { conf: ConferenciaState; nombreCliente: string }) {
+export function AccionesConsulta({
+  conf,
+  nombreCliente,
+  conCambio = false,
+}: {
+  conf: ConferenciaState;
+  nombreCliente: string;
+  /** Suma "Hablar con…", cuando no está junto a los recuadros. */
+  conCambio?: boolean;
+}) {
   const t = useT();
+  const isMac = useIsMac();
   const { consulta, medio } = conf;
   if (!consulta) return null;
   const hablando = consulta.estado === "hablando";
   const salidas = (consulta.objetivo === "transferir" ? ["transferir", "unir"] : ["unir", "transferir"]).filter((x) =>
     x === "unir" ? conf.permiteConferencia : conf.permiteTransferencia
   );
-  const terminar = hablando ? t("conferencia.hermes.terminarConsulta") : t("conferencia.hermes.cancelarConsulta");
+  // Mismos atajos que en la barra: agregar a la llamada y transferir.
+  const atajo = (x: string) => (
+    <KbdGroup className="ml-0.5 opacity-80">
+      <Kbd>{isMac ? "⌘⇧" : "Ctrl ⇧"}</Kbd>
+      <Kbd>{x === "unir" ? "P" : "X"}</Kbd>
+    </KbdGroup>
+  );
+  const terminar = consulta.estado !== "llamando" ? t("conferencia.hermes.terminarConsulta") : t("conferencia.hermes.cancelarConsulta");
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
+      {conCambio && <CambiarConQuien conf={conf} nombreCliente={nombreCliente} />}
       {hablando &&
         salidas.map((x, i) => (
           <Button
@@ -618,6 +695,7 @@ export function AccionesConsulta({ conf, nombreCliente }: { conf: ConferenciaSta
               : medio === "voz"
                 ? t("conferencia.hermes.unir")
                 : t("conferencia.hermes.unirDigital")}
+            {atajo(x)}
           </Button>
         ))}
       <ActionTooltip
@@ -625,7 +703,7 @@ export function AccionesConsulta({ conf, nombreCliente }: { conf: ConferenciaSta
         label={
           medio === "voz" && hablando
             ? t("conferencia.hermes.terminarConsultaDesc", {
-                nombre: consulta.destino.nombre.split(" · ")[0],
+                nombre: consulta.destino.nombre,
                 cliente: nombreCliente,
               })
             : terminar
@@ -667,49 +745,65 @@ export function ConferenciaPanel({
   const [texto, setTexto] = useState("");
 
   const pendienteDirecto = terceros.some((x) => x.estado === "llamando");
-  const nombreConsultado = consulta?.destino.nombre.split(" · ")[0] ?? "";
+  const nombreConsultado = consulta?.destino.nombre ?? "";
   const hablando = consulta?.estado === "hablando";
   const simula =
     activo && simulador && (consulta?.estado === "llamando" || pendienteDirecto || (medio === "digital" && hablando));
 
-  if (!conf.aviso && !(activo && detalle) && !simula) return null;
+  // La línea para probar el mock va aparte: no es parte de la pantalla.
+  const linea = simula && (
+    <div className="flex shrink-0 items-center gap-3 border-t border-dashed border-border px-4 py-1.5 text-xs text-muted-foreground">
+      {t("conferencia.simular.titulo")}
+      {!(medio === "digital" && hablando) && (
+        <>
+          <button type="button" onClick={conf.simularAtiende} className="underline-offset-2 hover:text-foreground hover:underline">
+            {t("conferencia.simular.atiende")}
+          </button>
+          <button type="button" onClick={conf.simularNoAtiende} className="underline-offset-2 hover:text-foreground hover:underline">
+            {t("conferencia.simular.noAtiende")}
+          </button>
+        </>
+      )}
+      {medio === "digital" && hablando && (
+        <button type="button" onClick={conf.simularResponde} className="underline-offset-2 hover:text-foreground hover:underline">
+          {t("conferencia.simular.responde")}
+        </button>
+      )}
+    </div>
+  );
+
+  if (!(activo && detalle) || !(children || consulta || medio === "digital")) return linea || null;
 
   return (
+    <>
     <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
-      {conf.aviso && (
-        <div role="status" className="flex items-center gap-2 text-sm">
-          <span className="flex-1">{conf.aviso}</span>
-          <button
-            type="button"
-            aria-label={t("conferencia.hermes.cerrarAviso")}
-            onClick={() => conf.setAviso(null)}
-            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
+      {children}
 
-      {activo && detalle && children}
-
-      {activo && detalle && consulta && (
+      {consulta && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-sm font-medium">{conf.resumen?.texto}</p>
-          <AccionesConsulta conf={conf} nombreCliente={nombreCliente} />
+          {/* En voz ya lo dice la solapa; en digital encabeza la charla aparte. */}
+          {medio === "digital" && <p className="min-w-0 truncate text-sm font-medium">{conf.resumen?.texto}</p>}
+          <AccionesConsulta conf={conf} nombreCliente={nombreCliente} conCambio />
         </div>
       )}
 
       {/* Digital: no hay audio. Los participantes van en una línea y la
           consulta es una conversación aparte, que el cliente no ve. */}
-      {activo && detalle && medio === "digital" && !consulta && (
+      {medio === "digital" && !consulta && (
         <ul className="flex flex-wrap gap-1.5">
           {[
-            { id: "usted", nombre: t("conferencia.hermes.tu"), tercero: undefined },
-            { id: "cliente", nombre: nombreCliente, tercero: undefined },
-            ...terceros.map((x) => ({ id: x.destino.id, nombre: x.destino.nombre, tercero: x })),
+            { id: "usted", nombre: t("conferencia.hermes.tu"), tipo: "usted" as const, tercero: undefined },
+            { id: "cliente", nombre: nombreCliente, tipo: "cliente" as const, tercero: undefined },
+            ...terceros.map((x) => ({ id: x.destino.id, nombre: x.destino.nombre, tipo: x.destino.tipo, tercero: x })),
           ].map((p) => (
             <li key={p.id} className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm">
+              <IconoRol tipo={p.tipo} atendio={p.tercero?.estado === "conectado"} className="size-3.5 text-primary" />
               <span className="max-w-44 truncate">{p.nombre}</span>
+              {p.tercero?.estado === "llamando" && (
+                <span className="text-xs text-muted-foreground">
+                  {t(p.tercero.destino.tipo === "cola" ? "conferencia.hermes.enCola" : "conferencia.hermes.esperando")}
+                </span>
+              )}
               {p.tercero && (
                 <ActionTooltip label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}>
                   <Button
@@ -727,7 +821,7 @@ export function ConferenciaPanel({
           ))}
         </ul>
       )}
-      {activo && detalle && medio === "digital" && consulta && hablando && (
+      {medio === "digital" && consulta && hablando && (
         <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-2">
           <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
             {consulta.mensajes.map((m, i) => (
@@ -762,28 +856,38 @@ export function ConferenciaPanel({
           </form>
         </div>
       )}
+    </div>
+    {linea}
+    </>
+  );
+}
 
-      {/* Solo para probar el mock: lo que haría el tercero. No es parte de la
-          pantalla. */}
-      {simula && (
-        <div className="flex items-center gap-3 border-t border-dashed border-border pt-1.5 text-xs text-muted-foreground">
-          {t("conferencia.simular.titulo")}
-          {(consulta?.estado === "llamando" || pendienteDirecto) && (
-            <>
-              <button type="button" onClick={conf.simularAtiende} className="underline-offset-2 hover:text-foreground hover:underline">
-                {t("conferencia.simular.atiende")}
-              </button>
-              <button type="button" onClick={conf.simularNoAtiende} className="underline-offset-2 hover:text-foreground hover:underline">
-                {t("conferencia.simular.noAtiende")}
-              </button>
-            </>
-          )}
-          {medio === "digital" && consulta?.estado === "hablando" && (
-            <button type="button" onClick={conf.simularResponde} className="underline-offset-2 hover:text-foreground hover:underline">
-              {t("conferencia.simular.responde")}
+// Algo que acaba de pasar ("… no atendió"): flota sobre la pantalla y se va
+// solo. No ocupa un lugar fijo. Va arriba: abajo taparía lo que se escribe.
+export function AvisoConferencia({ conf, aLaVista }: { conf: ConferenciaState; aLaVista: boolean }) {
+  const t = useT();
+  const { aviso, setAviso } = conf;
+  useEffect(() => {
+    if (!aviso) return;
+    const id = window.setTimeout(() => setAviso(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [aviso, setAviso]);
+  return (
+    <div className="pointer-events-none absolute inset-x-4 top-19 z-20 flex justify-center" role="status">
+      {/* Que atendieron ya se ve en la pantalla de la interacción: el aviso es
+          para quien está en otra solapa. */}
+      {aviso && !(aLaVista && conf.consulta?.estado === "atendio") && (
+          <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-lg border border-border bg-popover py-2 pr-2 pl-3.5 text-sm text-popover-foreground shadow-lg">
+            {aviso}
+            <button
+              type="button"
+              aria-label={t("conferencia.hermes.cerrarAviso")}
+              onClick={() => setAviso(null)}
+              className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-3.5" />
             </button>
-          )}
-        </div>
+          </div>
       )}
     </div>
   );
