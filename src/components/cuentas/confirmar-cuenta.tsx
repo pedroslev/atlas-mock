@@ -33,10 +33,10 @@ export function ConfirmarCuenta({
   etiqueta?: string;
 }) {
   const t = useT();
-  const { requerido, elegido, inicial } = useWorkflowElegido();
+  const { requerido, elegido, inicial, faltaDato } = useWorkflowElegido();
   const workflows = useWorkflows();
 
-  if (requerido && !elegido) {
+  if ((requerido && !elegido) || faltaDato) {
     return (
       <Button disabled data-testid="confirmar-cuenta">
         {t(etiqueta)}

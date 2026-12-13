@@ -214,7 +214,7 @@ export function ControlesAgenteTab({
           id="allow-attachments"
           label={t("campanias.parametros.allowAttachments")}
           description={t("campanias.parametros.allowAttachmentsDesc")}
-          alcance={t("campanias.parametros.alcanceChats")}
+          alcance={t("campanias.parametros.alcanceChatsMail")}
           checked={value.allowAttachments}
           onCheckedChange={(v) => set("allowAttachments", v)}
         />
@@ -222,7 +222,7 @@ export function ControlesAgenteTab({
           id="allow-download-client-files"
           label={t("campanias.parametros.allowDownloadClientFiles")}
           description={t("campanias.parametros.allowDownloadClientFilesDesc")}
-          alcance={t("campanias.parametros.alcanceChats")}
+          alcance={t("campanias.parametros.alcanceChatsMail")}
           checked={value.allowDownloadClientFiles}
           onCheckedChange={(v) => set("allowDownloadClientFiles", v)}
         >

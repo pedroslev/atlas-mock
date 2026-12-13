@@ -15,7 +15,9 @@ import type { Cuenta } from "@/lib/mock-data";
 import {
   estaAlDia,
   fechaCorta,
+  nombreDeNumero,
   nombreUsuario,
+  nombreVersion,
   publicada,
   type Borrador,
   type ConflictoNodo,
@@ -60,15 +62,21 @@ function Item({
 // scroll y aire a la derecha para que nada toque el borde.
 const CONTENIDO = "min-h-0 flex-1 overflow-y-auto py-2 pr-3 pl-2 [scrollbar-gutter:stable]";
 
+export type Solapa = "versiones" | "borradores" | "cuentas";
+
 export type Seleccion = { tipo: "version"; numero: number } | { tipo: "borrador"; id: string } | null;
 
 export function PanelFlujo({
   wf,
   cuentas,
   seleccion,
+  escribe,
+  solapa,
+  onSolapa,
   onVerVersion,
   onAbrirBorrador,
   onNuevoBorrador,
+  onRestaurarDirecto,
   onRestaurar,
   onDuplicarVersion,
   onRenombrarBorrador,
@@ -77,9 +85,15 @@ export function PanelFlujo({
   wf: WorkflowCatalogo;
   cuentas: Cuenta[];
   seleccion: Seleccion;
+  // Con Flujos.escritura: restaurar, duplicar y crear borradores.
+  escribe: boolean;
+  // La solapa la controla el espacio de trabajo: «Editar» pasa a Borradores.
+  solapa: Solapa;
+  onSolapa: (solapa: Solapa) => void;
   onVerVersion: (numero: number) => void;
   onAbrirBorrador: (id: string) => void;
   onNuevoBorrador: () => void;
+  onRestaurarDirecto: (numero: number) => void;
   onRestaurar: (numero: number) => void;
   onDuplicarVersion: (numero: number) => void;
   onRenombrarBorrador: (b: Borrador) => void;
@@ -95,7 +109,7 @@ export function PanelFlujo({
   );
 
   return (
-    <Tabs defaultValue="versiones" className="flex min-h-0 flex-1 flex-col gap-0">
+    <Tabs value={solapa} onValueChange={(v) => onSolapa(v as Solapa)} className="flex min-h-0 flex-1 flex-col gap-0">
       <div className="border-b p-2">
         <TabsList className="w-full">
           <TabsTrigger value="versiones" data-testid="panel-versiones">{t("workflows.panel.versiones")}</TabsTrigger>
@@ -121,18 +135,23 @@ export function PanelFlujo({
                   seleccionado={seleccion?.tipo === "version" && seleccion.numero === v.numero}
                   onClick={() => onVerVersion(v.numero)}
                   acciones={
+                    escribe && (
                     <RowActions
                       actions={[
                         ...(v.numero === vigente?.numero
                           ? []
-                          : [{ label: t("workflows.barra.restaurar"), onSelect: () => onRestaurar(v.numero) }]),
+                          : [
+                              { label: t("workflows.barra.restaurarDirecto"), onSelect: () => onRestaurarDirecto(v.numero) },
+                              { label: t("workflows.barra.restaurar"), onSelect: () => onRestaurar(v.numero) },
+                            ]),
                         { label: t("workflows.panel.duplicarVersion"), onSelect: () => onDuplicarVersion(v.numero) },
                       ]}
                     />
+                    )
                   }
                 >
                   <span className="flex items-center gap-2 font-medium">
-                    {t("workflows.version", { n: v.numero })}
+                    {t("workflows.version", { n: nombreVersion(v) })}
                     {v.numero === vigente?.numero && (
                       <Badge className="bg-success/15 text-success">{t("workflows.historial.vigente")}</Badge>
                     )}
@@ -156,10 +175,12 @@ export function PanelFlujo({
 
       {/* Borradores: propios editables, ajenos en solo lectura. */}
       <TabsContent value="borradores" className={cn(CONTENIDO, "flex flex-col gap-2")}>
-        <Button variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
-          <Plus />
-          {t("workflows.borradores.nuevo")}
-        </Button>
+        {escribe && (
+          <Button variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
+            <Plus />
+            {t("workflows.borradores.nuevo")}
+          </Button>
+        )}
         {borradores.length === 0 ? (
           <p className="p-2 text-sm text-muted-foreground">{t("workflows.borradores.ninguno")}</p>
         ) : (
@@ -194,7 +215,7 @@ export function PanelFlujo({
                   <span className="text-xs text-muted-foreground">
                     {propio ? t("workflows.borradores.tuyo") : t("workflows.borradores.de", { usuario: nombreUsuario(b.duenoId) })}
                     {" · "}
-                    {b.baseVersion > 0 ? t("workflows.borradores.sale", { n: b.baseVersion }) : t("workflows.borradores.sinVersion")}
+                    {b.baseVersion > 0 ? t("workflows.borradores.sale", { n: nombreDeNumero(wf, b.baseVersion) }) : t("workflows.borradores.sinVersion")}
                     {" · "}
                     {fechaCorta(b.editadoEl)}
                   </span>

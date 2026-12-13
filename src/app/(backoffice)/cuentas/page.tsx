@@ -22,8 +22,8 @@ import { cuentas, type Cuenta } from "@/lib/mock-data";
 import { useWorkflows } from "@/lib/mock-workflows";
 import { puedeModulo } from "@/lib/mock-claves-api";
 
-// El ADM gestiona telefonía SIP, chat y videollamada; WhatsApp, SMS y Email
-// siguen fuera de alcance por ahora.
+// El ADM gestiona telefonía SIP, chat, videollamada, webcall y email; WhatsApp
+// y SMS siguen fuera de alcance por ahora.
 const cuentasGestionadas = cuentas.filter((c) =>
   TIPOS_CUENTA.some((x) => x.value === c.tipo)
 );

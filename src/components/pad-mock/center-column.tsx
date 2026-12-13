@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Headset, Link2, MessageSquareText, MonitorUp, Phone, Video } from "lucide-react";
+import { ExternalLink, Headset, Link2, Mail, MessageSquareText, MonitorUp, Phone, Video } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Kbd } from "@/components/ui/kbd";
 import { ConversationPanel, formatoTamano, type AdjuntoExterno } from "@/components/pad-mock/conversation-panel";
@@ -11,7 +11,16 @@ import { ConferenciaPanel, SumarAlguienDialog, useConferencia } from "@/componen
 import { conferenciaCampaniaMock, transferenciaCampaniaMock } from "@/lib/pad-mock/conferencia-data";
 import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
 import { PantallaClientePanel, VideoPanel, capturarCliente, type FuenteVideo } from "@/components/pad-mock/video-panel";
-import { paginasExternas, type InteraccionEntrante, type PaginaExterna, type Tipificacion } from "@/lib/pad-mock/data";
+import {
+  FIRMA_MAIL_EJEMPLO,
+  paginasExternas,
+  type CuentaSaliente,
+  type DatosMail,
+  type InteraccionEntrante,
+  type PaginaExterna,
+  type Tipificacion,
+} from "@/lib/pad-mock/data";
+import { ConversacionMail } from "@/components/pad-mock/conversacion-mail";
 import { ALTO_CABECERA_COLUMNA } from "@/lib/pad-mock/layout";
 import { useT } from "@/lib/i18n";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
@@ -86,6 +95,7 @@ export function CenterColumn({
   finalizada = false,
   onFinalizar,
   nombreCliente,
+  mailSaliente,
 }: {
   tipificaciones: Tipificacion[];
   /** La campaña exige tipificar antes de cerrar (badge Obligatoria/Opcional). */
@@ -127,12 +137,27 @@ export function CenterColumn({
   /** Número o nombre del cliente de una llamada (en chat, webcall y
    *  videollamada sale de entrante). Lo usa la conferencia (ATLAS-1639). */
   nombreCliente?: string;
+  /** Mail saliente manual: la cuenta de email de la campaña y la dirección del cliente. */
+  mailSaliente?: { cuenta: CuentaSaliente; para: string };
 }) {
   const t = useT();
   const isMac = useIsMac();
   const chat = entrante?.canal === "chat";
   const webcall = entrante?.canal === "webcall";
   const video = entrante?.canal === "videollamada";
+  // Mail: el entrante trae su hilo; el saliente manual arranca sin hilo, desde
+  // la cuenta de email elegida en la campaña.
+  const datosMail: DatosMail | undefined =
+    entrante?.mail ??
+    (mailSaliente && {
+      casilla: mailSaliente.cuenta.identificador,
+      remitente: mailSaliente.cuenta.nombre,
+      firma: FIRMA_MAIL_EJEMPLO,
+      hilo: [],
+      errorEnvio: mailSaliente.cuenta.errorEnvio,
+    });
+  const mail = datosMail !== undefined;
+  const paraMail = mailSaliente?.para ?? entrante?.datosCliente?.["cliente.email"] ?? "";
   // La solapa muestra el chat en un chat y en una webcall cuya cuenta suma
   // chat durante la llamada; si no, el cuerpo de una llamada. En la
   // videollamada el chat va en su propia solapa.
@@ -313,7 +338,9 @@ export function CenterColumn({
             value="conversacion"
             className="sticky left-0 z-10 flex-none gap-2 bg-background! py-3 pr-4 pl-7 text-sm"
           >
-            {chat ? (
+            {mail ? (
+              <Mail className="size-5" />
+            ) : chat ? (
               <MessageSquareText className="size-5" />
             ) : video ? (
               <Video className="size-5" />
@@ -322,7 +349,9 @@ export function CenterColumn({
             ) : (
               <Phone className="size-5" />
             )}
-            {chat
+            {mail
+              ? t("padMock.centerColumn.mail")
+              : chat
               ? t("padMock.centerColumn.conversacion")
               : video
                 ? t("padMock.centerColumn.video")
@@ -389,7 +418,15 @@ export function CenterColumn({
         </TabsList>
 
         <TabsContent value="conversacion" className="min-h-0 flex-1 overflow-hidden">
-          {video && entrante && finalizada ? (
+          {mail && datosMail ? (
+            <ConversacionMail
+              mail={datosMail}
+              para={paraMail}
+              datosCliente={entrante?.datosCliente}
+              campania={entrante?.campania}
+              finalizada={finalizada}
+            />
+          ) : video && entrante && finalizada ? (
             <ConversationPanel
               tiempo={formatDuration(elapsedTotal)}
               enEspera={false}
@@ -521,7 +558,8 @@ export function CenterColumn({
         enEspera={enEspera}
         onToggleEspera={onToggleEspera}
         onCerrarInteraccion={onCerrarInteraccion}
-        chat={chat}
+        chat={chat || mail}
+        mail={mail}
         llamadaWeb={webcall || video}
         {...((webcall || video) && { silenciado, onToggleSilenciado: () => setSilenciado((v) => !v) })}
         video={

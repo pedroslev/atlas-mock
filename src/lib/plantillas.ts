@@ -54,7 +54,9 @@ export type OrigenVariable =
   | "campania"
   | "asesor"
   // Solo URLs de Hermes por interacción (variables-url.ts); las plantillas no la usan.
-  | "interaccion";
+  | "interaccion"
+  // Solo flujos del canal email: el mail que entró. Las plantillas no la usan.
+  | "email";
 
 export type VariablePlantilla = {
   clave: string;
@@ -114,6 +116,13 @@ export const variablesPlantilla: VariablePlantilla[] = [
     })),
   { clave: "campania.nombre", origen: "campania", ejemplo: "Cobranzas Activa PCP" },
   { clave: "asesor.nombre", origen: "asesor", ejemplo: "Ana" },
+];
+
+/** Datos del mail que entró, para los flujos del canal email (Responder email, IF, CASE). */
+export const variablesEmail: VariablePlantilla[] = [
+  { clave: "email.asunto", origen: "email", ejemplo: "Consulta sobre mi factura" },
+  { clave: "email.de", origen: "email", ejemplo: "juan@empresa.com" },
+  { clave: "email.cuerpo", origen: "email", ejemplo: "Buen día, escribo para consultar…" },
 ];
 
 /** Las variables que puede usar un usuario: lo que su grupo ve en la ficha. */

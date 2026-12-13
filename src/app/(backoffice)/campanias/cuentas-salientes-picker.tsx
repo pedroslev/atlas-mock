@@ -27,13 +27,15 @@ const iconoPorTipo: Record<Cuenta["tipo"], LucideIcon> = {
   Email: Mail,
 };
 
-// REGLA (la implementación real debe respetarla): solo se ofrecen cuentas
-// SIP (`sipcall`) con uso "saliente" u "omnicanal/ambas". Chat, videollamada y webcall
-// son siempre inbound (el cliente inicia la interacción), así que una campaña
-// nunca origina por ellas; una SIP "entrante" tampoco puede originar. Filtrar
-// en el backend también, no solo en este selector.
+// REGLA (la implementación real debe respetarla): se ofrecen cuentas SIP
+// (`sipcall`) con uso "saliente" u "omnicanal/ambas" y cuentas de email (la
+// misma casilla recibe por su flujo entrante y el asesor envía mails nuevos
+// desde la campaña). Chat, videollamada y webcall son siempre inbound (el
+// cliente inicia la interacción), así que una campaña nunca origina por ellas;
+// una SIP "entrante" tampoco puede originar. Filtrar en el backend también,
+// no solo en este selector.
 const cuentasSalientes = cuentas.filter(
-  (c) => c.tipo === "Llamada" && (c.uso === "saliente" || c.uso === "ambas")
+  (c) => (c.tipo === "Llamada" && (c.uso === "saliente" || c.uso === "ambas")) || c.tipo === "Email"
 );
 
 // Picker de cuentas salientes asociadas a la campaña (campaigns.outbound

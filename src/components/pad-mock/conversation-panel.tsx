@@ -67,6 +67,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
+import { useVariablesHermes } from "@/components/pad-mock/variables-hermes";
 
 // Chat: hilo de mensajes arriba (cliente a la izquierda, asesor a la
 // derecha) con "Volver al vivo", y el redactor abajo. Traído de la branch
@@ -409,6 +410,9 @@ export function Redactor({
   // Una variable sin dato queda como [NOMBRE] en el texto; mientras quede
   // alguna, no se puede enviar: el asesor la completa a mano y el chip desaparece.
   const sinDato = variablesPendientes(texto, datos);
+  // «{{» escribe el dato del cliente (o su marcador si falta). No en el chat
+  // interno, que no tiene cliente.
+  const vars = useVariablesHermes(datos, setTexto);
   // El tooltip del primer chip se abre solo la primera vez que se carga una
   // plantilla con faltantes; después solo con hover o foco.
   const [tooltipAbierto, setTooltipAbierto] = useState<string | null>(precargada?.sinDato[0] ?? null);
@@ -823,14 +827,21 @@ export function Redactor({
           ))}
         </div>
       )}
+      <div className="relative">
       <Textarea
         ref={textareaRef}
         value={texto}
         onChange={(e) => {
           setTexto(e.target.value);
           if (aviso === "precargada") setAviso(null);
+          if (!sinPlantillas) vars.evaluar(e.currentTarget);
         }}
+        onSelect={(e) => !sinPlantillas && vars.evaluar(e.currentTarget)}
+        onBlur={vars.cerrar}
         onKeyDown={(e) => {
+          // Con la lista de variables abierta, las flechas, Enter y Tab son de la lista.
+          vars.onKeyDown(e);
+          if (e.defaultPrevented) return;
           // "/" con el cuadro vacío abre el selector de plantillas.
           if (!sinPlantillas && e.key === "/" && texto.trim() === "") {
             e.preventDefault();
@@ -855,6 +866,8 @@ export function Redactor({
         rows={3}
         className="resize-none"
       />
+      {vars.lista}
+      </div>
 
       {adjuntosPlantilla.length > 0 && (
         <div className="flex flex-col gap-1">

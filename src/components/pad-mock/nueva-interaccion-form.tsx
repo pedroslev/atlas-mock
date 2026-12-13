@@ -62,8 +62,12 @@ export function NuevaInteraccionForm({
   const cuenta = campania?.cuentas.find((c) => c.id === cuentaId);
   const CanalIcon = cuenta ? CANAL_ICON[cuenta.canal] : PhoneCall;
 
+  // Con una cuenta de email, el dato es la dirección del cliente.
+  const esMail = cuenta?.canal === "mail";
+  const valido = esMail ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(numero.trim()) : numero.trim() !== "";
+
   function contactar() {
-    if (!campania || !cuenta || !numero.trim()) return;
+    if (!campania || !cuenta || !valido) return;
     onContactar(campania, cuenta, numero.trim());
     setNumero("");
   }
@@ -133,14 +137,21 @@ export function NuevaInteraccionForm({
 
       {cuenta && (
         <div className={cn("flex flex-col gap-1.5", fila && "min-w-48 flex-[1.5]")}>
-          <Label htmlFor={`${idPrefix}-numero`}>{t("padMock.nuevaInteraccion.numero")}</Label>
+          <Label htmlFor={`${idPrefix}-numero`}>
+            {esMail ? t("padMock.nuevaInteraccion.emailCliente") : t("padMock.nuevaInteraccion.numero")}
+          </Label>
           <Input
             id={`${idPrefix}-numero`}
+            // Texto con teclado de email: sin autocompletado del navegador.
+            inputMode={esMail ? "email" : undefined}
+            autoComplete="off"
             value={numero}
             onChange={(e) => setNumero(e.target.value)}
             autoFocus={fila}
             placeholder={
-              cuenta.canal === "sms"
+              esMail
+                ? "cliente@empresa.com"
+                : cuenta.canal === "sms"
                 ? t("padMock.nuevaInteraccion.numeroPlaceholderSms")
                 : t("padMock.nuevaInteraccion.numeroPlaceholderDefault")
             }
@@ -153,13 +164,13 @@ export function NuevaInteraccionForm({
           // Botón primario de la pantalla de inicio: más grande, se destaca
           // apenas hay número cargado (deshabilitado si no, mismo criterio
           // que el layout de columna).
-          <Button type="submit" size="lg" disabled={!numero.trim()} className="gap-1.5">
+          <Button type="submit" size="lg" disabled={!valido} className="gap-1.5">
             <CanalIcon className="size-4" />
             {t("padMock.nuevaInteraccion.contactar")}
           </Button>
         ) : (
           <div className="flex justify-end">
-            <Button type="submit" disabled={!numero.trim()} className="gap-1.5">
+            <Button type="submit" disabled={!valido} className="gap-1.5">
               <CanalIcon className="size-4" />
               {t("padMock.nuevaInteraccion.contactar")}
             </Button>
