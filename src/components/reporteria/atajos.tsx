@@ -58,6 +58,11 @@ export const useEtiquetaSolapa = () => {
   return (n: number) => etiqueta(letra(String(n)), isMac);
 };
 
+export const useEtiquetaAtajo = () => {
+  const isMac = useIsMac();
+  return (a: AtajoMonitoreo) => etiqueta(ATAJOS[a], isMac);
+};
+
 /** El nombre de un control y su atajo al pasar el mouse. Con `atajo`, además responde a él. */
 export function ConAtajo({ atajo, texto, children }: { atajo?: AtajoMonitoreo; texto: ReactNode; children: ReactElement }) {
   const isMac = useIsMac();

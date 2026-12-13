@@ -346,6 +346,8 @@ export function reloj(segundos: number) {
   const dos = (n: number) => String(n).padStart(2, "0");
   return `${dos(h)}:${dos(Math.floor((s % 3600) / 60))}:${dos(s % 60)}`;
 }
+/** Sin la hora cuando no llega a una: 01:13. */
+export const corto = (segundos: number) => reloj(segundos).replace(/^00:/, "");
 export function formatear(valor: number, unidad: Unidad) {
   if (unidad === "porcentaje") return `${valor} %`;
   if (unidad === "tiempo") return reloj(valor);

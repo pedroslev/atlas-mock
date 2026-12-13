@@ -11,12 +11,12 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccionesAgente, ConfirmarAccion } from "@/components/reporteria/acciones-agente";
-import { ConAtajo, useAtajosDeMonitoreo, useEtiquetaFicha, useEtiquetaSolapa } from "@/components/reporteria/atajos";
+import { ConAtajo, useAtajosDeMonitoreo, useEtiquetaAtajo, useEtiquetaFicha, useEtiquetaSolapa } from "@/components/reporteria/atajos";
 import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { DescargaDialog } from "@/components/reporteria/descarga-dialog";
@@ -38,7 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 import { enCursoDe, fichaDe, fuentesDe, getInteraccion, nombreAgente, nombreCampania, pantallasDe, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion, type Mensaje } from "@/lib/mock-interacciones";
 import { campanias } from "@/lib/mock-data";
-import { reloj, YO } from "@/lib/mock-reporteria";
+import { corto, reloj, YO } from "@/lib/mock-reporteria";
 import { createMockStore } from "@/lib/mock-store";
 import { cn } from "@/lib/utils";
 
@@ -116,7 +116,6 @@ function dondeEsta(agenteId: string, seg: number, tomadas: string[]): Interaccio
 const cerrarSolasStore = createMockStore("atlas-mock-reporteria-cerrar-solas", false);
 
 /** Minutos y segundos, y las horas solo si hay. */
-const corto = (s: number) => reloj(s).replace(/^00:/, "");
 
 /** Qué pasa en una interacción que no se está mirando. */
 function novedades(i: Interaccion, seg: number, foto?: Foto, respondida = -1) {
@@ -1008,19 +1007,25 @@ function PipInteraccion({
 
 type Vol = { cliente: number; agente: number };
 
-/** Volumen de cada persona por separado, de 0 a 200 %. */
-function Volumen({ vol, onChange, nombres }: { vol: Vol; onChange: (v: Vol) => void; nombres: { cliente: string; agente: string } }) {
+/** Todo el sonido en un botón: el volumen de cada persona, de 0 a 200 %, y silenciar. */
+function Sonido({ vol, onChange, mudo, setMudo, nombres }: { vol: Vol; onChange: (v: Vol) => void; mudo: boolean; setMudo: (v: boolean) => void; nombres: { cliente: string; agente: string } }) {
   const t = useT();
+  const etiquetaAtajo = useEtiquetaAtajo();
+  const silenciar = t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar");
+  const rotulo = t(mudo ? "reporteria.rep.sonidoMudo" : "reporteria.rep.sonido");
   return (
     <Popover>
-      <PopoverTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t("reporteria.rep.volumen")} title={t("reporteria.rep.volumen")} data-testid="volumen"><SlidersHorizontal /></Button></PopoverTrigger>
-      <PopoverContent align="end" className="flex w-72 flex-col gap-4">
+      {/* El atajo silencia directo, sin abrir nada. */}
+      <button type="button" tabIndex={-1} aria-hidden className="pointer-events-none absolute size-px opacity-0" data-atajo-monitoreo="silenciar" onClick={() => setMudo(!mudo)} />
+      <PopoverTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={rotulo} title={rotulo} data-testid="volumen">{mudo ? <VolumeX className="text-destructive" /> : <Volume2 />}</Button></PopoverTrigger>
+      <PopoverContent align="start" className="flex w-72 flex-col gap-4">
         {(["cliente", "agente"] as const).map((q) => (
           <label key={q} className="flex flex-col gap-1.5 text-sm">
             <span className="flex justify-between"><Rol quien={q}>{nombres[q]}</Rol><span className="text-muted-foreground tabular-nums">{vol[q]} %</span></span>
             <input type="range" min={0} max={200} step={5} value={vol[q]} onChange={(e) => onChange({ ...vol, [q]: Number(e.target.value) })} className="w-full accent-primary" />
           </label>
         ))}
+        <Button variant="outline" size="sm" aria-pressed={mudo} onClick={() => setMudo(!mudo)} data-testid="silenciar">{mudo ? <Volume2 /> : <VolumeX />}{silenciar}<Kbd>{etiquetaAtajo("silenciar")}</Kbd></Button>
       </PopoverContent>
     </Popover>
   );
@@ -1114,16 +1119,15 @@ function Reproductor({
               <Button size="sm" variant="outline" className="ml-1" onClick={vivo.volver} data-testid="volver-vivo"><PuntoEnVivo />{t("reporteria.vivo.volver")}<span className="text-muted-foreground tabular-nums" data-testid="atraso">−{corto(duracion - momento)}</span></Button>
             </ConAtajo>
           )}
-          <span className="flex-1" />
-          {controles}
-          <ConAtajo atajo="silenciar" texto={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")}><Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>{mudo ? <VolumeX /> : <Volume2 />}</Button></ConAtajo>
-          <Volumen vol={vol} onChange={setVol} nombres={nombres} />
+          <Sonido vol={vol} onChange={setVol} mudo={mudo} setMudo={setMudo} nombres={nombres} />
           {!vivo?.sigue && (
             <Select value={mando.velocidad} onValueChange={mando.setVelocidad}>
-              <SelectTrigger size="sm" aria-label={t("reporteria.int.velocidad")}><SelectValue /></SelectTrigger>
+              <SelectTrigger size="sm" className={cn("gap-1 border-0 bg-transparent px-2 shadow-none hover:bg-accent dark:bg-transparent", mando.velocidad !== "1" && "font-medium text-primary")} aria-label={t("reporteria.int.velocidad")}><SelectValue /></SelectTrigger>
               <SelectContent>{["0.25", "0.5", "1", "1.25", "1.5", "2", "3"].map((v) => <SelectItem key={v} value={v}>{v.replace(".", ",")}x</SelectItem>)}</SelectContent>
             </Select>
           )}
+          <span className="flex-1" />
+          {controles}
         </div>
         {bloqueado && <p className="text-xs text-muted-foreground">{t("reporteria.vivo.bloqueado")}</p>}
       {/* Las líneas son la barra de avance: muestran por dónde va, y se toca o se arrastra en cualquier parte. */}

@@ -13,13 +13,13 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useT } from "@/lib/i18n";
 import type { Frase, Mensaje } from "@/lib/mock-interacciones";
-import { reloj } from "@/lib/mock-reporteria";
+import { corto, reloj } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
 
 export function Hora({ seg, onIr }: { seg: number; onIr?: (s: number) => void }) {
   const t = useT();
-  if (!onIr) return <span className="text-xs text-muted-foreground tabular-nums">{reloj(seg)}</span>;
-  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{reloj(seg)}</button>;
+  if (!onIr) return <span className="text-xs text-muted-foreground tabular-nums">{corto(seg)}</span>;
+  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{corto(seg)}</button>;
 }
 
 function Adjunto({ archivo: a, children }: { archivo: NonNullable<Mensaje["archivo"]>; children: ReactNode }) {
@@ -38,7 +38,10 @@ const ORIGEN = { voz: Mic, chat: MessageSquare };
 function Origen({ de }: { de: "voz" | "chat" }) {
   const t = useT();
   const Icono = ORIGEN[de];
-  return <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 text-[0.65rem] leading-4", de === "chat" ? "bg-card font-medium text-card-foreground ring-1 ring-foreground/15" : "text-muted-foreground")}><Icono aria-hidden className="size-3" />{t(`reporteria.origen.${de}`)}</span>;
+  const rotulo = t(`reporteria.origen.${de}`);
+  // La voz es lo esperable y va con el ícono solo. Lo que se escribió es lo que hay que notar.
+  if (de === "voz") return <Icono role="img" aria-label={rotulo} className="size-3 text-muted-foreground"><title>{rotulo}</title></Icono>;
+  return <span className="inline-flex items-center gap-1 rounded-full bg-card px-1.5 text-[0.65rem] leading-4 font-medium text-card-foreground ring-1 ring-foreground/15"><Icono aria-hidden className="size-3" />{rotulo}</span>;
 }
 
 type Linea = { seg: number; clase: "voz" | "chat" | "marca" | "espera"; quien?: Mensaje["quien"]; texto: string; archivo?: Mensaje["archivo"]; privado?: boolean };
@@ -62,7 +65,7 @@ function buscarEn(lineas: Linea[], q: string, persona: "agente" | "cliente" | nu
 
 /** Prendido deja lo suyo; apagado, todo. */
 function Filtro({ icono: Icono, rotulo, puesto, onClick, id }: { icono: LucideIcon; rotulo: string; puesto: boolean; onClick: () => void; id: string }) {
-  return <Button variant="ghost" size="icon-sm" aria-pressed={puesto} aria-label={rotulo} title={rotulo} className={cn("shrink-0", puesto && "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:hover:bg-primary/90")} onClick={onClick} data-testid={id}><Icono /></Button>;
+  return <Button variant={puesto ? "default" : "ghost"} size="icon-sm" aria-pressed={puesto} aria-label={rotulo} title={rotulo} className="shrink-0" onClick={onClick} data-testid={id}><Icono /></Button>;
 }
 
 export function Conversacion({
@@ -106,7 +109,7 @@ export function Conversacion({
       ...marcas.map((m): Linea => ({ ...m, clase: "marca" })),
       ...(esperas ?? []).filter((e) => e.desde < duracion).map((e): Linea => ({
         seg: e.desde, clase: "espera",
-        texto: e.hasta > duracion ? t("reporteria.int.esperando") : t("reporteria.baja.enEspera", { tiempo: reloj(e.hasta - e.desde) }),
+        texto: e.hasta > duracion ? t("reporteria.int.esperando") : t("reporteria.baja.enEspera", { tiempo: corto(e.hasta - e.desde) }),
       })),
     ];
     return todo.filter((l) => ver === "todo" || l.clase === ver).sort((a, b) => a.seg - b.seg);
@@ -200,6 +203,9 @@ export function Conversacion({
         {lineas.length === 0 && <li className="text-sm text-muted-foreground">{t(frases ? "reporteria.int.esperandoTexto" : "reporteria.chat.vacio")}</li>}
         {lineas.map((l, k) => {
           const { quien } = l;
+          const anterior = lineas[k - 1];
+          // Seguidos de la misma persona: el nombre va una sola vez.
+          const sigueHablando = !!quien && anterior?.quien === quien && !anterior.privado && !l.privado;
           const apagado = persona && quien !== persona && "opacity-40";
           if (l.clase === "marca" || l.clase === "espera") {
             const Icono = l.clase === "marca" ? Bookmark : Hourglass;
@@ -216,20 +222,21 @@ export function Conversacion({
             <li
               key={`${l.clase}-${l.seg}-${k}`} data-clase={l.clase} data-quien={quien} aria-current={k === actual || undefined}
               className={cn(
-                "max-w-[88%] rounded-lg px-3 py-2 text-sm",
+                "max-w-[88%] rounded-lg px-3 py-2 text-sm", sigueHablando && "-mt-1",
                 quien === "cliente" ? "self-start bg-muted dark:bg-background" : "self-end bg-accent text-accent-foreground",
                 l.privado && "border border-dashed border-warning bg-warning-tint text-foreground",
-                k === actual && "ring-2 ring-primary", apagado
+                k === actual && "ring-2 ring-primary ring-inset", apagado
               )}
             >
-              <span className="flex items-baseline gap-2 text-xs">
+              {/* Seguido del mismo, el nombre queda solo para lectores de pantalla. */}
+              <span className={cn("flex items-center gap-2 text-xs", sigueHablando && "sr-only")}>
                 {quien === "cliente" || quien === "agente" ? <Rol quien={quien} className="font-medium">{nombre[quien]}</Rol> : <span className="font-medium">{quien && nombre[quien]}</span>}
-                {hora(l.seg)}
                 {l.privado && <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" />{t("reporteria.chat.privado", { nombre: agente })}</span>}
-                {frases && mensajes && <Origen de={l.clase} />}
               </span>
               <span className="break-words">{resaltado(l, "texto")}</span>
               {l.archivo && <Adjunto archivo={l.archivo}>{resaltado(l, "archivo")}</Adjunto>}
+              {/* Al pie y a la derecha: comparte renglón con el final del texto si entra. */}
+              <span className="float-right mt-1 ml-3 flex items-center gap-1.5">{frases && mensajes && <Origen de={l.clase} />}{hora(l.seg)}</span>
             </li>
           );
         })}
