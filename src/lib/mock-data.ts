@@ -612,6 +612,11 @@ export type EstadoAuxiliar = {
   // aux_agent_status.productive: la persona sigue trabajando mientras está en
   // el estado (capacitación, atención desde otra herramienta).
   productivo: boolean;
+  // ATLAS-1639 (propuesta, sin acordar con Pedro): otro asesor puede
+  // transferirle una interacción o agregarlo como participante mientras está
+  // en este estado. Aparte de productivo. No cambia el ruteo: el sistema sigue
+  // sin derivarle interacciones.
+  admiteTransferencias: boolean;
 };
 
 export const proyectos: Proyecto[] = [
@@ -1300,15 +1305,15 @@ export const agentes: Agente[] = [
 // toda UI que asigne auxiliares tiene que ser buscable, nunca una lista plana
 // de checkboxes (feedback de producto 2026-07-16).
 export const estadosAuxiliares: EstadoAuxiliar[] = [
-  { id: "aux-almuerzo", nombre: "Almuerzo", color: "#FFC107", icono: "utensils", productivo: false },
-  { id: "aux-capacitacion", nombre: "Capacitación", color: "#0074B5", icono: "graduation-cap", productivo: true },
-  { id: "aux-reunion", nombre: "Reunión", color: "#807CDB", icono: "users", productivo: true },
-  { id: "aux-descanso", nombre: "Descanso", color: "#28A745", icono: "coffee", productivo: false },
-  { id: "aux-bano", nombre: "Baño", color: "#17A2B8", icono: "door-open", productivo: false },
-  { id: "aux-gestion", nombre: "Gestión interna", color: "#6A6A6A", icono: "clipboard-list", productivo: true },
-  { id: "aux-feedback", nombre: "Feedback con supervisor", color: "#9C27B0", icono: "message-circle", productivo: true },
-  { id: "aux-tecnico", nombre: "Inconveniente técnico", color: "#D7373F", icono: "wrench", productivo: false },
-  { id: "aux-redes", nombre: "Redes", color: "#E1306C", icono: "message-circle", productivo: true },
+  { id: "aux-almuerzo", nombre: "Almuerzo", color: "#FFC107", icono: "utensils", productivo: false, admiteTransferencias: false },
+  { id: "aux-capacitacion", nombre: "Capacitación", color: "#0074B5", icono: "graduation-cap", productivo: true, admiteTransferencias: false },
+  { id: "aux-reunion", nombre: "Reunión", color: "#807CDB", icono: "users", productivo: true, admiteTransferencias: false },
+  { id: "aux-descanso", nombre: "Descanso", color: "#28A745", icono: "coffee", productivo: false, admiteTransferencias: false },
+  { id: "aux-bano", nombre: "Baño", color: "#17A2B8", icono: "door-open", productivo: false, admiteTransferencias: false },
+  { id: "aux-gestion", nombre: "Gestión interna", color: "#6A6A6A", icono: "clipboard-list", productivo: true, admiteTransferencias: true },
+  { id: "aux-feedback", nombre: "Feedback con supervisor", color: "#9C27B0", icono: "message-circle", productivo: true, admiteTransferencias: false },
+  { id: "aux-tecnico", nombre: "Inconveniente técnico", color: "#D7373F", icono: "wrench", productivo: false, admiteTransferencias: false },
+  { id: "aux-redes", nombre: "Redes", color: "#E1306C", icono: "message-circle", productivo: true, admiteTransferencias: true },
 ];
 
 // Catálogo de módulos para el árbol de permisos simplificado (working_groups.permissions).

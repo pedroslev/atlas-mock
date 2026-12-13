@@ -175,10 +175,12 @@ export function CenterColumn({
   // contacto, no aparece "Sumar a alguien". El estado vive acá: como esta
   // columna se monta de nuevo al cambiar de interacción, en el mock una
   // consulta no sobrevive a cambiar de interacción.
-  const medioConferencia = chat ? "digital" : "voz";
+  // Mail: no se agrega a nadie; se consulta a otra persona o se transfiere.
+  const medioConferencia = chat || mail ? "digital" : "voz";
   const cfgConferencia = conferenciaCampaniaMock;
   const conferenciaPermitida =
     cfgConferencia.enabled &&
+    !mail &&
     (chat
       ? cfgConferencia.medios.chat
       : webcall || video
@@ -192,11 +194,12 @@ export function CenterColumn({
     cfg: cfgConferencia,
     tcfg: cfgTransferencia,
     medio: medioConferencia,
+    permiteUnir: !mail,
     enEspera,
     onToggleEspera,
     onFinalizar: interno ? onCerrarInteraccion : onFinalizar,
   });
-  const nombreOtro = (interno ? nombreInterno : entrante?.nombre ?? nombreCliente) ?? "";
+  const nombreOtro = (interno ? nombreInterno : entrante?.nombre ?? (mail ? paraMail : nombreCliente)) ?? "";
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
   const fijas = solapaChat || solapaPantalla ? 2 : 1;
   // Captura de imagen (solo videollamada con chat): destella el video, queda

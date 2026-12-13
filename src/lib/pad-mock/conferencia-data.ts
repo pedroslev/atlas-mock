@@ -1,6 +1,6 @@
 // ATLAS-1639 (propuesta, sin acordar con Pedro): datos de ejemplo para
-// "Sumar a alguien" en Hermes.
-import { defaultParametros, type ConferenceParams, type TransferParams } from "@/lib/mock-data";
+// "Agregar participante" y "Transferir" en Hermes.
+import { defaultParametros, estadosAuxiliares, type ConferenceParams, type TransferParams } from "@/lib/mock-data";
 import { ESTADOS_DIRECTORIO, agentesDirectorioMock } from "@/lib/pad-mock/data";
 
 export type TipoDestino = "agente" | "supervisor" | "cola" | "numero";
@@ -14,10 +14,10 @@ export type DestinoConferencia = {
   estadoId?: keyof typeof ESTADOS_DIRECTORIO;
   /** Solo colas: cuántos esperan hoy. */
   enEspera?: number;
-  /** Asesores en interacción: la campaña de lo que están atendiendo y si
-   *  tiene atención forzada. Decide si se les puede transferir. */
-  campania?: string;
-  atencionForzada?: boolean;
+  /** Asesores en interacción: qué están atendiendo y si les queda capacidad
+   *  para otra. Decide si se los puede elegir. */
+  atiende?: "llamada" | "chats";
+  quedaCapacidad?: boolean;
 };
 
 // La configuración de conferencia de la campaña de la interacción. En el mock
@@ -34,23 +34,17 @@ export const transferenciaCampaniaMock: TransferParams = {
   ...defaultParametros().transfer,
 };
 
-// Campaña de lo que atienden los asesores que están en interacción (en el
-// directorio compartido con la llamada interna no está ese dato).
-const CAMPANIA_EN_CURSO: Record<string, { campania: string; atencionForzada: boolean }> = {
-  "ad-2": { campania: "Soporte técnico Nivel 1", atencionForzada: false },
+// Qué atienden los asesores que están en interacción (en el directorio
+// compartido con la llamada interna no está ese dato).
+const EN_CURSO: Record<string, Pick<DestinoConferencia, "atiende" | "quedaCapacidad">> = {
+  "ad-2": { atiende: "chats", quedaCapacidad: true },
 };
 
-// Asesores que solo aparecen en este modal, para poder mostrar a alguien en
-// interacción en una campaña con atención forzada.
+// Asesores que solo aparecen en este modal, para poder mostrar los demás casos.
 const agentesExtraMock: DestinoConferencia[] = [
-  {
-    id: "ad-11",
-    nombre: "Bruno Castro",
-    tipo: "agente",
-    estadoId: "en-interaccion",
-    campania: "Cobranzas Activa PCP",
-    atencionForzada: true,
-  },
+  { id: "ad-11", nombre: "Bruno Castro", tipo: "agente", estadoId: "en-interaccion", atiende: "llamada", quedaCapacidad: false },
+  { id: "ad-12", nombre: "Valeria Núñez", tipo: "agente", estadoId: "en-interaccion", atiende: "chats", quedaCapacidad: false },
+  { id: "ad-13", nombre: "Nadia Peralta", tipo: "agente", estadoId: "gestion" },
 ];
 
 const supervisoresMock: DestinoConferencia[] = [
@@ -82,7 +76,7 @@ export function destinosConferencia(cfg: ConferenceParams): DestinoConferencia[]
       nombre: a.nombre,
       tipo: "agente",
       estadoId: a.estadoId,
-      ...CAMPANIA_EN_CURSO[a.id],
+      ...EN_CURSO[a.id],
     }));
   agentes.push(...agentesExtraMock);
   return [
@@ -92,38 +86,34 @@ export function destinosConferencia(cfg: ConferenceParams): DestinoConferencia[]
   ];
 }
 
-// Regla de destino para Transferir y Agregar participante (decisión del PO,
-// 2026-12-09). Sin consultar se puede elegir a un asesor:
+// Regla de destino para Transferir y Agregar participante, igual para consultar
+// y para ir sin consultar (decisión del PO, 2026-12-13). Se puede elegir a un
+// asesor:
 // - Disponible;
-// - en un estado auxiliar (Almuerzo, Descanso…): le llega para aceptar;
-// - En interacción SOLO si la campaña de lo que atiende tiene la atención
-//   forzada inactiva: le llega para aceptar y no le cae encima.
-// No se puede: No disponible, posllamada (ACW) ni en una llamada interna.
-// Consultar es hablar ya, así que para consultar tiene que estar Disponible.
-// Colas y números no tienen estado. Devuelve el motivo por el que no se
-// puede, o undefined.
-const ESTADOS_AUXILIARES = new Set(["almuerzo", "descanso", "capacitacion"]);
-
-export type MotivoTransferencia =
-  | { clave: "consultaSoloDisponible" }
-  | { clave: "atencionForzada"; campania: string }
+// - en un estado auxiliar con "Admite transferencias y conferencias" (Olimpo →
+//   Estados auxiliares);
+// - En interacción, si le queda capacidad. Con una llamada en curso no recibe
+//   otra (A REVISAR CON PEDRO: el sistema anterior permite dos, con la primera en
+//   espera).
+// No se puede: No disponible, posllamada (ACW) ni en una llamada interna. La
+// atención forzada no interviene: define cómo entra la interacción, no a quién
+// se puede elegir. Colas y números no tienen estado.
+export type MotivoDestino =
+  | { clave: "enLlamada" }
+  | { clave: "sinCapacidad" }
+  | { clave: "auxiliarNoAdmite"; estado: string }
   | { clave: "estadoNoPermite"; estado: string };
 
-export function motivoNoTransferir(
-  d: DestinoConferencia,
-  forma: "consulta" | "directo"
-): MotivoTransferencia | undefined {
+export function motivoNoElegible(d: DestinoConferencia, medio: "voz" | "digital"): MotivoDestino | undefined {
   if (!d.estadoId || d.estadoId === "disponible") return undefined;
-  const permitidoSinConsultar =
-    ESTADOS_AUXILIARES.has(d.estadoId) || (d.estadoId === "en-interaccion" && !d.atencionForzada);
-  if (permitidoSinConsultar) return forma === "consulta" ? { clave: "consultaSoloDisponible" } : undefined;
-  if (d.estadoId === "en-interaccion") return { clave: "atencionForzada", campania: d.campania ?? "" };
-  return { clave: "estadoNoPermite", estado: ESTADOS_DIRECTORIO[d.estadoId]?.nombre ?? d.estadoId };
-}
-
-/** Le llega para aceptar: no está Disponible pero se le puede enviar. */
-export function llegaParaAceptar(d: DestinoConferencia) {
-  return !!d.estadoId && d.estadoId !== "disponible";
+  if (d.estadoId === "en-interaccion") {
+    if (medio === "voz" && d.atiende === "llamada") return { clave: "enLlamada" };
+    return d.quedaCapacidad ? undefined : { clave: "sinCapacidad" };
+  }
+  const estado = ESTADOS_DIRECTORIO[d.estadoId]?.nombre ?? String(d.estadoId);
+  const auxiliar = estadosAuxiliares.find((e) => e.id === `aux-${d.estadoId}`);
+  if (auxiliar) return auxiliar.admiteTransferencias ? undefined : { clave: "auxiliarNoAdmite", estado };
+  return { clave: "estadoNoPermite", estado };
 }
 
 // Respuestas de ejemplo del tercero en una consulta de chat.

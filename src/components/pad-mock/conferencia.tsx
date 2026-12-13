@@ -37,10 +37,9 @@ import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import type { ConferenceParams, TransferParams } from "@/lib/mock-data";
 import {
   destinosConferencia,
-  llegaParaAceptar,
-  motivoNoTransferir,
+  motivoNoElegible,
   respuestasConsultaMock,
-  type MotivoTransferencia,
+  type MotivoDestino,
   type DestinoConferencia,
   type TipoDestino,
 } from "@/lib/pad-mock/conferencia-data";
@@ -101,6 +100,7 @@ export function useConferencia({
   cfg,
   tcfg,
   medio,
+  permiteUnir = true,
   enEspera,
   onToggleEspera,
   onFinalizar,
@@ -108,6 +108,8 @@ export function useConferencia({
   cfg: ConferenceParams;
   tcfg: TransferParams;
   medio: MedioConferencia;
+  /** Mail: se consulta o se transfiere, pero no se agrega a nadie. */
+  permiteUnir?: boolean;
   enEspera: boolean;
   onToggleEspera: () => void;
   onFinalizar?: () => void;
@@ -146,11 +148,7 @@ export function useConferencia({
       // asesor sale a tipificar su tramo.
       setTerceros([]);
       ponerEnEspera(false);
-      setAviso(
-        llegaParaAceptar(destino)
-          ? t("conferencia.hermes.transferidoParaAceptar", { nombre: destino.nombre })
-          : t("conferencia.hermes.transferirConfirma", { nombre: destino.nombre })
-      );
+      setAviso(t("conferencia.hermes.transferirConfirma", { nombre: destino.nombre }));
       onFinalizar?.();
       return;
     }
@@ -266,6 +264,7 @@ export function useConferencia({
     cfg,
     tcfg,
     medio,
+    permiteUnir,
     modo,
     abrir,
     motivoNoTransferirBoton,
@@ -309,7 +308,7 @@ export type ConferenciaState = ReturnType<typeof useConferencia>;
 // Estados: cada asesor y supervisor muestra su estado en un chip, y la lista
 // se ordena por estado (definición de Omnipad de Manuel Klurfan, "Estado del
 // agente destino al transferir"). La regla de quién se puede elegir es la
-// misma para Transferir y Agregar participante: ver motivoNoTransferir en
+// misma para Transferir y Agregar participante: ver motivoNoElegible en
 // conferencia-data.ts. Lo que no se puede elegir se ve grisado, con el motivo.
 //
 // Las dos formas son dos botones, no una elección aparte: "Agregar sin
@@ -346,29 +345,13 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
   const formas = transferir ? conf.tcfg.formas : cfg.formas;
   const directoPermitido = formas === "consultaODirecto" && elegido?.tipo !== "numero";
 
-  // Transferir: regla de estado del destino (motivoNoTransferir). Agregar
-  // participante: solo un aviso, como en la definición de Omnipad.
-  const textoMotivo = (m: MotivoTransferencia) =>
-    m.clave === "atencionForzada"
-      ? t("conferencia.hermes.motivo.atencionForzada", { campania: m.campania })
-      : m.clave === "estadoNoPermite"
-        ? t("conferencia.hermes.motivo.estadoNoPermite", { estado: m.estado })
-        : t("conferencia.hermes.motivo.consultaSoloDisponible");
-  const bloqueoConsulta = elegido ? motivoNoTransferir(elegido, "consulta") : undefined;
-  const bloqueoDirecto = elegido ? motivoNoTransferir(elegido, "directo") : undefined;
-  const puedeConsultar = !!elegido && !bloqueoConsulta;
-  const puedeDirecto = !!elegido && directoPermitido && !bloqueoDirecto;
-
-  // Si no se puede de ninguna forma, el motivo de "sin consultar" (el más
-  // amplio); si solo falla la consulta, que para consultar tiene que estar
-  // Disponible (y, si la campaña lo permite, que puede ir sin consultar).
-  const alerta = bloqueoDirecto
-    ? textoMotivo(bloqueoDirecto)
-    : bloqueoConsulta
-      ? directoPermitido
-        ? textoMotivo(bloqueoConsulta)
-        : t("conferencia.hermes.motivo.consultaSoloDisponibleSinDirecto")
-      : null;
+  // Regla del destino: la misma para los dos botones y para las dos formas.
+  const textoMotivo = (m: MotivoDestino) =>
+    t(`conferencia.hermes.motivo.${m.clave}`, "estado" in m ? { estado: m.estado } : undefined);
+  const bloqueo = elegido ? motivoNoElegible(elegido, medio) : undefined;
+  const alerta = bloqueo ? textoMotivo(bloqueo) : null;
+  const puedeConsultar = !!elegido && !bloqueo;
+  const puedeDirecto = puedeConsultar && directoPermitido;
 
   function cerrar(open: boolean) {
     conf.setDialogAbierto(open);
@@ -449,10 +432,7 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
             const Icono = ICONO_TIPO[d.tipo];
             const sel = elegido?.id === d.id;
             const est = d.estadoId ? ESTADOS_DIRECTORIO[d.estadoId] : undefined;
-            // Grisado si no se lo puede elegir de ninguna forma.
-            const noTransferible =
-              !!motivoNoTransferir(d, "consulta") &&
-              (!!motivoNoTransferir(d, "directo") || formas === "consulta" || d.tipo === "numero");
+            const noElegible = !!motivoNoElegible(d, medio);
             return (
               <div key={d.id}>
                 {cabecera && <p className="px-1 pt-2 pb-1 text-xs font-medium text-muted-foreground">{cabecera}</p>}
@@ -465,7 +445,7 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
                   onClick={() => setIndice(i)}
                   onDoubleClick={() => {
                     setIndice(i);
-                    if (!transferir || !motivoNoTransferir(d, "consulta")) conf.sumar(d, "consulta");
+                    if (!noElegible) conf.sumar(d, "consulta");
                   }}
                   ref={(el) => {
                     if (sel) el?.scrollIntoView({ block: "nearest" });
@@ -473,7 +453,7 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
                   className={cn(
                     "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
                     sel ? "bg-primary/10 ring-1 ring-primary/40" : "hover:bg-muted/60",
-                    noTransferible && "text-muted-foreground"
+                    noElegible && "text-muted-foreground"
                   )}
                 >
                   <Icono className="size-4 shrink-0 text-muted-foreground" />
@@ -705,12 +685,12 @@ export function ConferenciaPanel({
                 {/* Las tres salidas siempre; la del botón con el que se abrió
                     queda resaltada y primero. */}
                 {(consulta.objetivo === "transferir" ? ["transferir", "unir"] : ["unir", "transferir"]).map((salida, i) =>
-                  salida === "unir" ? (
+                  salida === "unir" ? (!conf.permiteUnir ? null : (
                     <Button key="unir" size="sm" variant={i === 0 ? "default" : "outline"} onClick={conf.unir}>
                       <Users className="size-3.5" />
                       {medio === "voz" ? t("conferencia.hermes.unir") : t("conferencia.hermes.unirDigital")}
                     </Button>
-                  ) : conf.tcfg.enabled ? (
+                  )) : conf.tcfg.enabled ? (
                     <Button key="transferir" size="sm" variant={i === 0 ? "default" : "outline"} onClick={conf.transferir}>
                       <Forward className="size-3.5" />
                       {t("conferencia.hermes.transferir")}

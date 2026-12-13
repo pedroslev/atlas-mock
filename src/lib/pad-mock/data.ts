@@ -826,6 +826,7 @@ export const ESTADOS_DIRECTORIO: Record<string, EstadoDirectorio> = {
   "no-disponible": { nombre: "No disponible", dotClass: "bg-destructive", llamable: false },
   almuerzo: { nombre: "Almuerzo", dotClass: "bg-warning", llamable: false },
   descanso: { nombre: "Descanso", dotClass: "bg-secondary", llamable: false },
+  gestion: { nombre: "Gestión interna", dotClass: "bg-secondary", llamable: false },
 };
 
 export type AgenteDirectorio = {
