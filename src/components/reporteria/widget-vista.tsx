@@ -5,17 +5,17 @@ import { MoreVertical } from "lucide-react";
 import { AccionesAgente, type AbrirInteraccion } from "@/components/reporteria/acciones-agente";
 import { COLUMNAS_DETALLE, interaccionesFiltradas, TablaDetalle } from "@/components/reporteria/detalle-interacciones";
 import { Barras, Linea } from "@/components/reporteria/graficos";
-import { PuntoEnVivo } from "@/components/reporteria/comunes";
+import { ICONO_CANAL, PuntoEnVivo } from "@/components/reporteria/comunes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useT, type TranslateFn } from "@/lib/i18n";
-import { getInteraccion, nombreAgente, nombreCampania } from "@/lib/mock-interacciones";
+import { nombreAgente, nombreCampania, type Interaccion } from "@/lib/mock-interacciones";
 import { getGrupoTrabajo } from "@/lib/mock-data";
 import {
   agentesEnVivo, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
-  type EstadoAgente, type Filtros, type Widget,
+  type EstadoAgente, type FilaAgente, type Filtros, type Widget,
 } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
 
@@ -44,10 +44,16 @@ export function filasDeWidget(w: Widget, f: Filtros, seg: number, t: TranslateFn
     ];
   }
   if (w.forma === "tabla") {
-    const filas = agentesEnVivo(seg, f).filter((a) => w.indicador === "agentes" || a.interaccionId);
+    const filas = agentesEnVivo(seg, f);
+    if (w.indicador === "enCurso") {
+      return [
+        ["agente", "canal", "cliente", "tiempo", "campania", "grupo"].map((c) => t(`reporteria.tabla.${c}`)),
+        ...filas.flatMap((a) => a.enCurso.map((i) => [a.nombre, t(`reporteria.int.canal.${i.canal}`), i.cliente, reloj(i.duracion + seg), nombreCampania(i.campaniaId), getGrupoTrabajo(a.grupoId)?.nombre ?? ""])),
+      ];
+    }
     return [
-      ["agente", "estado", "tiempo", "campania", "grupo"].map((c) => t(`reporteria.tabla.${c}`)),
-      ...filas.map((a) => [a.nombre, t(`reporteria.estado.${a.estado}`), reloj(a.segundos), nombreCampania(a.campaniaId), getGrupoTrabajo(a.grupoId)?.nombre ?? ""]),
+      ["agente", "estado", "atendiendo", "tiempo", "campania", "grupo"].map((c) => t(`reporteria.tabla.${c}`)),
+      ...filas.map((a) => [a.nombre, t(`reporteria.estado.${a.estado}`), a.enCurso.length, reloj(a.segundos), nombreCampania(a.campaniaId), getGrupoTrabajo(a.grupoId)?.nombre ?? ""]),
     ];
   }
   const rotulo = rotuloDe(t, w);
@@ -125,6 +131,22 @@ export function WidgetVista({
   );
 }
 
+/** Cuántas interacciones tiene el agente en curso, por canal. */
+function Atendiendo({ enCurso }: { enCurso: Interaccion[] }) {
+  const t = useT();
+  const canales = [...new Set(enCurso.map((i) => i.canal))];
+  return (
+    <span className="inline-flex items-center gap-3">
+      {canales.map((c) => {
+        const Icono = ICONO_CANAL[c];
+        const n = enCurso.filter((i) => i.canal === c).length;
+        const texto = `${t(`reporteria.int.canal.${c}`)}: ${n}`;
+        return <span key={c} role="img" aria-label={texto} title={texto} className="inline-flex items-center gap-1 tabular-nums"><Icono className="size-4 text-muted-foreground" />{n}</span>;
+      })}
+    </span>
+  );
+}
+
 function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filtros; seg: number; t: TranslateFn; avisar?: (texto: string) => void; abrir?: AbrirInteraccion; comoTabla: boolean }) {
   const { unidad } = indicadorDe(w.indicador);
   const rotulo = rotuloDe(t, w);
@@ -135,7 +157,8 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
 
   if (w.forma === "tabla") {
     const soloEnCurso = w.indicador === "enCurso";
-    const filas = agentesEnVivo(seg, f).filter((a) => !soloEnCurso || a.interaccionId);
+    // Una fila por agente o, en las interacciones en curso, una por interacción.
+    const filas = agentesEnVivo(seg, f).flatMap((a): { a: FilaAgente; int?: Interaccion }[] => (soloEnCurso ? a.enCurso.map((int) => ({ a, int })) : [{ a }]));
     if (filas.length === 0) return vacio;
     return (
       <Table>
@@ -148,7 +171,10 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
                 <TableHead>{t("reporteria.tabla.cliente")}</TableHead>
               </>
             ) : (
-              <TableHead>{t("reporteria.tabla.estado")}</TableHead>
+              <>
+                <TableHead>{t("reporteria.tabla.estado")}</TableHead>
+                <TableHead>{t("reporteria.tabla.atendiendo")}</TableHead>
+              </>
             )}
             <TableHead>{t("reporteria.tabla.tiempo")}</TableHead>
             <TableHead>{t("reporteria.tabla.campania")}</TableHead>
@@ -157,28 +183,30 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filas.map((a) => {
-            const int = a.interaccionId ? getInteraccion(a.interaccionId) : undefined;
+          {filas.map(({ a, int }) => {
             return (
-              <TableRow key={a.id}>
+              <TableRow key={int?.id ?? a.id}>
                 <TableCell className="font-medium">{a.nombre}</TableCell>
-                {soloEnCurso && int ? (
+                {int ? (
                   <>
                     <TableCell>{t(`reporteria.int.canal.${int.canal}`)}</TableCell>
                     <TableCell>{abrir ? <button type="button" onClick={() => abrir(int.id)} className="font-medium text-chart-1 hover:underline">{int.cliente}</button> : int.cliente}</TableCell>
                   </>
                 ) : (
-                  <TableCell>
-                    <span className="inline-flex items-center gap-2">
-                      <span aria-hidden className={cn("size-2 rounded-full", COLOR_ESTADO[a.estado])} />
-                      {t(`reporteria.estado.${a.estado}`)}
-                    </span>
-                  </TableCell>
+                  <>
+                    <TableCell>
+                      <span className="inline-flex items-center gap-2">
+                        <span aria-hidden className={cn("size-2 rounded-full", COLOR_ESTADO[a.estado])} />
+                        {t(`reporteria.estado.${a.estado}`)}
+                      </span>
+                    </TableCell>
+                    <TableCell><Atendiendo enCurso={a.enCurso} /></TableCell>
+                  </>
                 )}
-                <TableCell className="tabular-nums">{reloj(a.segundos)}</TableCell>
-                <TableCell>{nombreCampania(a.campaniaId)}</TableCell>
+                <TableCell className="tabular-nums">{reloj(int ? int.duracion + seg : a.segundos)}</TableCell>
+                <TableCell>{nombreCampania(int?.campaniaId ?? a.campaniaId)}</TableCell>
                 <TableCell>{getGrupoTrabajo(a.grupoId)?.nombre}</TableCell>
-                {avisar && abrir && <TableCell className="text-right"><AccionesAgente agente={a} avisar={avisar} abrir={abrir} /></TableCell>}
+                {avisar && abrir && <TableCell className="text-right"><AccionesAgente agente={a} interaccionId={int?.id} avisar={avisar} abrir={abrir} /></TableCell>}
               </TableRow>
             );
           })}

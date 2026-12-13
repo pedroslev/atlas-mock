@@ -96,7 +96,7 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tablero.widgets.map((w) => (
           <WidgetVista
-            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={(id, accion) => abrirInteraccion({ id, accion })} className={CLASE_ANCHO[w.ancho]}
+            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={(id) => abrirInteraccion({ id })} className={CLASE_ANCHO[w.ancho]}
             onGuardar={({ titulo, indicador, forma, corte, ancho }) => {
               guardarWidget({ titulo, indicador, forma, corte, ancho }, "privado");
               avisar(t("reporteria.widget.guardado", { nombre: titulo }));

@@ -22,25 +22,26 @@ import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { useT } from "@/lib/i18n";
 import type { FilaAgente } from "@/lib/mock-reporteria";
 
-export type AbrirInteraccion = (id: string, accion?: string) => void;
+export type AbrirInteraccion = (id: string) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
 
 /**
  * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
  * interviene o se toma: antes de participar hay que escuchar.
  */
-export function AccionesAgente({ agente, avisar, abrir }: { agente: FilaAgente; avisar: (texto: string) => void; abrir: AbrirInteraccion }) {
+export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir }: { agente: FilaAgente; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; abrir: AbrirInteraccion }) {
   const t = useT();
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
   const [dialogo, setDialogo] = useState<"notificar" | "verPantalla" | null>(null);
   const [mensaje, setMensaje] = useState("");
   // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
-  const [interaccionId, setInteraccionId] = useState(agente.interaccionId);
+  const primera = deLaFila ?? agente.enCurso[0]?.id;
+  const [interaccionId, setInteraccionId] = useState(primera);
   const nombre = agente.nombre;
 
   return (
     <>
-      <DropdownMenu onOpenChange={(v) => v && setInteraccionId(agente.interaccionId)}>
+      <DropdownMenu onOpenChange={(v) => v && setInteraccionId(primera)}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
             <Zap />

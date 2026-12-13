@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { createMockStore } from "@/lib/mock-store";
 import { agentes, campanias, gruposTrabajo } from "@/lib/mock-data";
+import { enCursoDe, type Interaccion } from "@/lib/mock-interacciones";
 
 /** Usuario conectado en el mock: el mismo que usa la vista recordada de las tablas. */
 export const YO = agentes[0].id;
@@ -269,25 +270,25 @@ export const ESTADOS = ["disponible", "conectado", "administrativo", "pausa"] as
 export type EstadoAgente = (typeof ESTADOS)[number];
 
 export type FilaAgente = {
-  id: string; nombre: string; grupoId: string; campaniaId: string; estado: EstadoAgente; segundos: number; interaccionId?: string; yo: boolean;
+  id: string; nombre: string; grupoId: string; campaniaId: string; estado: EstadoAgente; segundos: number; enCurso: Interaccion[]; yo: boolean;
 };
 
 /** Agentes en vivo. Cada uno pasa por una secuencia de estados; `seg` son los segundos desde que se abrió. */
 export function agentesEnVivo(seg: number, f: Filtros): FilaAgente[] {
   const ids = ["ag-1", "ag-2", "ag-3", "ag-6", "ag-7", "ag-8", "ag-9", "ag-5", "ag-10"];
-  const enCurso: Record<string, string> = { "ag-2": "int-1001", "ag-3": "int-1002", "ag-6": "int-1003", "ag-7": "int-1004" };
   return ids
     .map((id, i) => {
       const a = agentes.find((x) => x.id === id)!;
       const grupo = gruposTrabajo.find((g) => g.usuarioIds.includes(id))!;
       const campaniaId = MIS_CAMPANIAS[i % MIS_CAMPANIAS.length].id;
-      if (enCurso[id]) {
-        return { id, nombre: a.nombre, grupoId: grupo.id, campaniaId, estado: "conectado" as const, segundos: 60 + i * 47 + seg, interaccionId: enCurso[id], yo: id === YO };
+      const enCurso = enCursoDe(id);
+      if (enCurso.length > 0) {
+        return { id, nombre: a.nombre, grupoId: grupo.id, campaniaId, estado: "conectado" as const, segundos: 60 + i * 47 + seg, enCurso, yo: id === YO };
       }
       const resto: EstadoAgente[] = ["disponible", "administrativo", "disponible", "pausa"];
       const largo = 25 + i * 7;
       const t = seg + i * 13;
-      return { id, nombre: a.nombre, grupoId: grupo.id, campaniaId, estado: resto[(Math.floor(t / largo) + i) % 4], segundos: (t % largo) + i * 9, yo: id === YO };
+      return { id, nombre: a.nombre, grupoId: grupo.id, campaniaId, estado: resto[(Math.floor(t / largo) + i) % 4], segundos: (t % largo) + i * 9, enCurso, yo: id === YO };
     })
     .filter((a) => (!f.grupo || a.grupoId === f.grupo) && (!f.campania || a.campaniaId === f.campania));
 }
@@ -312,7 +313,7 @@ export function serieDe(x: Widget, f: Filtros, seg: number): Punto[] {
     return [{ clave: "", valor: agentesEnVivo(seg, f).filter((a) => a.estado === "disponible").length }];
   }
   if (x.indicador === "enCurso" && x.corte === "ninguno") {
-    return [{ clave: "", valor: agentesEnVivo(seg, f).filter((a) => a.interaccionId).length }];
+    return [{ clave: "", valor: agentesEnVivo(seg, f).reduce((n, a) => n + a.enCurso.length, 0) }];
   }
   const escalaDias = ind.unidad === "cantidad" && !ind.vivo ? f.dias : 1;
   const campaniasVisibles = MIS_CAMPANIAS.filter((c) => !f.campania || c.id === f.campania);

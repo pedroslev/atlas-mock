@@ -15,7 +15,7 @@ import type { Mensaje } from "@/lib/mock-interacciones";
 import { cn } from "@/lib/utils";
 
 export function Conversacion({
-  mensajes, inicio, cliente, agente, vivo, hasta, onIr, escribir, onEnviar, className,
+  mensajes, inicio, cliente, agente, vivo, hasta, onIr, escribir, onEnviar, borrador: texto = "", setBorrador: setTexto = () => {}, className,
 }: {
   mensajes: Mensaje[];
   inicio: string;
@@ -28,11 +28,13 @@ export function Conversacion({
   /** Con qué participa el supervisor, si participa. */
   escribir?: "susurrar" | "intervenir" | "tomar" | null;
   onEnviar?: (texto: string) => void;
+  /** Lo que está escribiendo. Vive afuera para no perderse al pasar a otra interacción. */
+  borrador?: string;
+  setBorrador?: (x: string) => void;
   className?: string;
 }) {
   const t = useT();
   const [buscar, setBuscar] = useState("");
-  const [texto, setTexto] = useState("");
   const caja = useRef<HTMLOListElement>(null);
   const q = buscar.trim().toLowerCase();
   const coincide = useMemo(() => mensajes.filter((m) => q && `${m.texto} ${m.archivo?.nombre ?? ""}`.toLowerCase().includes(q)), [mensajes, q]);
