@@ -132,7 +132,7 @@ function novedades(i: Interaccion, seg: number, foto?: Foto, respondida = -1) {
     sinResponder: alertas.respuesta && sinResponder >= alertas.respuesta ? sinResponder : 0,
     pasoDuracion: curso && alertas.duracion > 0 && duracion >= alertas.duracion * 60,
     pasoEspera: alertas.espera > 0 && enEspera >= alertas.espera,
-    accion: curso ? loQueCorta(i, foto?.accion ?? null, foto?.borrador ?? "") : null,
+    accion: foto?.accion === "tomar" ? "tomar" : curso ? loQueCorta(i, foto?.accion ?? null, foto?.borrador ?? "") : null,
   };
 }
 
@@ -333,10 +333,12 @@ function SesionVista({
   const solas = useSyncExternalStore(cerrarSolasStore.subscribe, cerrarSolasStore.read, cerrarSolasStore.serverSnapshot);
   const [cerradas, setCerradas] = useState<string[]>([]);
   const atendidas = viva ? enCursoDe(i.agenteId, seg) : [i];
-  const terminadas = atendidas.filter((x) => estadoDe(x, seg).fase !== "curso" && !cerradas.includes(x.id));
+  // Las que tomó el supervisor ya no son del agente: siguen en su Hermes.
+  const tomadas = atendidas.filter((x) => (x.id === i.id ? accionActual : sesion.fotos[x.id]?.accion) === "tomar").map((x) => x.id);
+  const terminadas = atendidas.filter((x) => (estadoDe(x, seg).fase !== "curso" || tomadas.includes(x.id)) && !cerradas.includes(x.id));
   // La que se está mirando no se cierra sola: se va al pasar a otra.
   const todas = atendidas.filter((x) => x.id === i.id || !(cerradas.includes(x.id) || (solas && terminadas.includes(x))));
-  const donde = viva ? dondeEsta(i.agenteId, seg, atendidas.filter((x) => (x.id === i.id ? accionActual : sesion.fotos[x.id]?.accion) === "tomar").map((x) => x.id)) : undefined;
+  const donde = viva ? dondeEsta(i.agenteId, seg, tomadas) : undefined;
   function cerrarTerminadas() {
     setCerradas([...cerradas, ...terminadas.map((x) => x.id)]);
     if (!terminadas.includes(i)) return;
@@ -350,7 +352,9 @@ function SesionVista({
     cerrarSolasStore.write(v);
   }
   const otras = todas.filter((x) => x.id !== i.id).map((x) => novedades(x, seg, sesion.fotos[x.id], respondidas[x.id]));
-  const participando = accionActual ?? otras.find((x) => x.accion)?.accion ?? null;
+  // Irse no corta lo que tomó: lo atiende en Hermes.
+  const enOtra = otras.find((x) => x.accion && x.accion !== "tomar")?.accion ?? null;
+  const participando = (accionActual === "tomar" ? null : accionActual) ?? enOtra;
   useEffect(() => {
     onParticipar(participando);
     return () => onParticipar(null);
@@ -361,7 +365,7 @@ function SesionVista({
   if (modo === "espera") return null;
   const contenido = (
     <Contenido
-      key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={otras.find((x) => x.accion)?.accion ?? null}
+      key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={enOtra}
       viva={viva} agenteEn={donde && donde.id !== i.id ? donde : undefined} onIrAlAgente={() => donde && onCambiar(donde.id)}
       onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual} onResponder={(s) => setRespondidas((r) => ({ ...r, [i.id]: s }))}
     />
@@ -443,7 +447,7 @@ function FilaDeInteracciones({
     todas.some((x) => {
       if (!ids.includes(x.id) || x.id === actual) return false;
       const n = novedades(x, seg, fotos[x.id], respondidas[x.id]);
-      return esNueva(x) || n.nuevos > 0 || n.sinResponder > 0 || n.pasoEspera;
+      return esNueva(x) || n.nuevos > 0 || (n.accion !== "tomar" && (n.sinResponder > 0 || n.pasoEspera));
     });
   const flecha = (lado: "antes" | "despues") => {
     const avisa = conNovedades(fuera[lado]);
@@ -494,7 +498,7 @@ function FilaDeInteracciones({
                   )}
                   {n.enEspera > 0 && <span className={cn("font-medium", n.pasoEspera && "text-destructive")} title={n.pasoEspera ? t("reporteria.varias.pasoEspera", { n: n.alertas.espera }) : undefined} data-testid="en-espera"> · {t("reporteria.varias.enEspera", { tiempo: reloj(n.enEspera) })}</span>}
                   {accion && <span className="font-medium text-foreground"> · {t(`reporteria.pip.${accion}`)}</span>}
-                  {n.sinResponder > 0 && <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder"> · {t("reporteria.varias.sinResponder", { tiempo: reloj(n.sinResponder) })}</span>}
+                  {n.sinResponder > 0 && accion !== "tomar" && <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder"> · {t("reporteria.varias.sinResponder", { tiempo: reloj(n.sinResponder) })}</span>}
                 </span>
               </span>
               {escuchando && <Volume2 aria-label={t("reporteria.varias.escuchando")} className="size-4 shrink-0 text-muted-foreground" />}
@@ -569,7 +573,8 @@ function Contenido({
   const suena = !mudo && (sigueVivo || rep.andando);
   const habla = frases.reduce<Frase | undefined>((a, f) => (f.seg <= momento ? f : a), undefined)?.quien;
 
-  const participando = curso ? participacion : null;
+  const tomada = participacion === "tomar";
+  const participando = curso || tomada ? participacion : null;
   const corta = loQueCorta(i, participando, borrador);
   useEffect(() => {
     onParticipar(corta);
@@ -582,6 +587,8 @@ function Contenido({
   /** Participar es siempre en vivo. */
   function participar(a: string | null) {
     if (a) volverAlVivo();
+    // La sigue escuchando en Hermes, no acá.
+    if (a === "tomar") setMudo(true);
     if (!conAudio) {
       // En un chat el cliente ve quién entra y quién sale de la conversación.
       const yo = nombreAgente(YO);
@@ -594,7 +601,7 @@ function Contenido({
     setParticipacion(a);
   }
   // Mover la reproducción. En curso, moverse hacia atrás se despega del vivo.
-  const puedeMover = !participando;
+  const puedeMover = !participando || tomada;
   function ir(s: number) {
     if (!puedeMover) return;
     if (!curso) return rep.ir(s);
@@ -655,7 +662,7 @@ function Contenido({
   const charla = (
     <Conversacion
       className="flex-1" mensajes={mensajes} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={fase === "curso"}
-      escribir={fase === "curso" ? (participacion as "susurrar" | "intervenir" | "tomar" | null) : null}
+      escribir={fase === "curso" ? (tomada ? null : (participacion as "susurrar" | "intervenir" | null)) : null}
       borrador={borrador} setBorrador={setBorrador}
       onEnviar={(x) => {
         setPropios((m) => [...m, { seg: ahora, quien: "supervisor", texto: x, privado: participacion === "susurrar" }]);
@@ -771,8 +778,12 @@ function Contenido({
           </div>
         )}
         {fase === "curso" && i.otroSupervisor && <p role="status" className="rounded-lg bg-warning-tint px-3 py-2 text-sm" data-testid="otro-supervisor">{t(`reporteria.sup.otro.${i.otroSupervisor.accion}`, { nombre: i.otroSupervisor.nombre })}</p>}
-        {fase === "curso" && participacion && (
-          <p role="status" className="rounded-lg bg-info-tint px-3 py-2 text-sm">{t(`reporteria.sup.hecho.${participacion}${conAudio ? "" : "Chat"}`, { nombre: agente })}</p>
+        {participando && (
+          <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-info-tint px-3 py-2 text-sm">
+            <span>{t(`reporteria.sup.hecho.${participando}${conAudio ? "" : "Chat"}`, { nombre: agente })}</span>
+            {/* MOCK: abre Hermes, sin la interacción. REAL: se la pasa a su Hermes, donde la atiende, la clasifica y la cierra. */}
+            {tomada && <Button size="sm" variant="outline" asChild><a href="/pad" target="hermes">{t("reporteria.sup.irHermes")}</a></Button>}
+          </div>
         )}
         <Tabs value={solapa} onValueChange={setSolapa} className="min-h-0 min-w-0 flex-1 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
           <TabsList className="w-full">
