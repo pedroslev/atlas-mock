@@ -49,6 +49,28 @@ export type AdjuntoNotificacion = {
   url?: string;
 };
 
+export type MotivoFin = "resuelta" | "atendida" | "pausada" | "eliminada";
+
+/**
+ * Solo en las automáticas (ATLAS-1712): lo que pasó, compartido por todos los
+ * que recibieron el aviso. La atiende uno y deja de avisarles a los demás.
+ */
+export type Situacion = {
+  alertaId: string;
+  /** Pasó en un momento (una marca, un corte): termina al atenderla, no sola. */
+  instantanea: boolean;
+  // Cómo estaba configurada la alerta cuando avisó.
+  insistencia: "no" | "repetir" | "subir";
+  minutosInsistir: number;
+  minutosMail?: number;
+  // Lo que fue pasando.
+  inicio: string;
+  insistio?: string;
+  mailEnviado?: string;
+  atendida?: { usuarioId: string; cuando: string; comentario?: string };
+  fin?: { cuando: string; motivo: MotivoFin };
+};
+
 export type Notificacion = {
   id: string;
   remitenteId: string;
@@ -65,6 +87,7 @@ export type Notificacion = {
   vence?: string;
   /** Lo elegido en la vigencia, para volver a mostrarlo al editar una programada. */
   vigencia?: Vigencia;
+  situacion?: Situacion;
   destino: { tipo: TipoDestino; nombres: string[]; ids?: string[] };
   // La lista de personas se resuelve al enviar: quien entra después al grupo o
   // a la campaña no la recibe.
@@ -73,8 +96,11 @@ export type Notificacion = {
 };
 
 export const USUARIO_ACTUAL_ID = "ag-1";
+/** Remitente de las automáticas. */
+export const ATLAS_ID = "atlas";
 
 export function nombreDe(usuarioId: string) {
+  if (usuarioId === ATLAS_ID) return "Atlas";
   return agentes.find((a) => a.id === usuarioId)?.nombre ?? usuarioId;
 }
 
@@ -91,7 +117,37 @@ export function resolverDestinatarios(tipo: TipoDestino, ids: string[]): string[
   return habilitados.filter((id) => elegidos.includes(id));
 }
 
+// Las de ejemplo se cuentan desde ahora, para que «hace 4 min» tenga sentido.
+const hace = (minutos: number) => new Date(Date.now() - minutos * 60_000).toISOString();
+const SUPERVISORES = ["ag-1", "ag-3", "ag-5"];
+const automatica = (
+  id: string,
+  minutos: number,
+  asunto: string,
+  html: string,
+  criticidad: Criticidad,
+  situacion: Pick<Situacion, "alertaId"> & Partial<Situacion>
+): Notificacion => ({
+  id, remitenteId: ATLAS_ID, asunto, html, criticidad, adjuntos: [], pideConfirmacion: false, porMail: false,
+  enviada: hace(minutos),
+  destino: { tipo: "personas", nombres: [] },
+  destinatarios: SUPERVISORES.map((usuarioId) => ({ usuarioId })),
+  situacion: { instantanea: false, insistencia: "no", minutosInsistir: 5, inicio: hace(minutos), ...situacion },
+});
+
 const SEED: Notificacion[] = [
+  automatica("sit-1", 3, "VIP esperando", "<p><b>Llamada de Carla Núñez</b> · Cobranzas Activa PCP.</p><p>El cliente tiene la etiqueta VIP y espera en cola hace más de 1 minuto.</p>", "importante", { alertaId: "al-6" }),
+  automatica("sit-2", 9, "Almuerzo largo en Cobranzas", "<p><b>Julián Ferreyra</b> · Cobranzas.</p><p>Lleva más de 20 minutos en Almuerzo.</p>", "importante", {
+    alertaId: "al-1",
+    atendida: { usuarioId: "ag-5", cuando: hace(6), comentario: "Hablé con él, vuelve en 5 minutos." },
+  }),
+  automatica("sit-3", 14, "Nadie para atender la cola", "<p><b>Cobranzas Mora Tardía</b>.</p><p>Tiene interacciones en cola y ningún agente disponible.</p>", "critica", {
+    alertaId: "al-2", insistencia: "repetir", insistio: hace(9), mailEnviado: hace(14),
+    atendida: { usuarioId: "ag-3", cuando: hace(8), comentario: "Paso dos agentes de Cobranzas Activa." },
+  }),
+  automatica("sit-4", 95, "Almuerzo largo en Cobranzas", "<p><b>Diego Sosa</b> · Cobranzas.</p><p>Llevaba más de 20 minutos en Almuerzo.</p>", "importante", {
+    alertaId: "al-1", fin: { cuando: hace(88), motivo: "resuelta" },
+  }),
   {
     id: "nt-6",
     remitenteId: "ag-1",
@@ -183,7 +239,7 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-5", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-6", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
@@ -202,10 +258,20 @@ export function estaProgramada(n: Notificacion, ahora = Date.now()) {
   return Date.parse(n.enviada) > ahora;
 }
 
-/** Ya no avisa; en el panel se ve solo con el filtro «Vencidas». */
+/** Una escrita por una persona a la que se le pasó la fecha. */
 export function estaVencida(n: Notificacion, ahora = Date.now()) {
   return !!n.vence && Date.parse(n.vence) <= ahora;
 }
+
+/** Ya no avisa: venció o terminó. En el panel se ve solo con el filtro «Finalizadas». */
+export function estaFinalizada(n: Notificacion, ahora = Date.now()) {
+  return estaVencida(n, ahora) || !!n.situacion?.fin;
+}
+
+/** Automática que sigue pasando y de la que nadie se ocupó. */
+export const sinAtender = (n: Notificacion) => !!n.situacion && !n.situacion.atendida && !n.situacion.fin;
+
+export const minutosDesde = (iso: string, ahora = Date.now()) => Math.max(0, Math.floor((ahora - Date.parse(iso)) / 60_000));
 
 /** Si entre los dos momentos salió o venció alguna. */
 export function huboCambioDeHora(todas: Notificacion[], desde: number, hasta: number) {
@@ -329,3 +395,100 @@ export function recordarLuego(id: string, cuando?: Date) {
 }
 export const marcarLeidas = (ids: string[]) => marcar(ids, "leida");
 export const confirmarLectura = (id: string) => marcar([id], "confirmada");
+// --- Automáticas (ATLAS-1712) -----------------------------------------------
+// MOCK: las dispara un botón de prueba y el paso del tiempo lo mira el navegador.
+// REAL: lo lleva el backend, una sola vez para todos los que la recibieron.
+
+function cambiarSituacion(id: string, cambios: (s: Situacion, n: Notificacion) => Partial<Situacion>) {
+  store.write(
+    store.read().map((n) => (n.id === id && n.situacion ? { ...n, situacion: { ...n.situacion, ...cambios(n.situacion, n) } } : n))
+  );
+}
+
+export function dispararAutomatica(
+  n: Pick<Notificacion, "asunto" | "html" | "criticidad" | "porMail"> & { otrasPersonas: string[] },
+  situacion: Omit<Situacion, "inicio">
+) {
+  const ahora = new Date().toISOString();
+  const { otrasPersonas, ...resto } = n;
+  const nueva: Notificacion = {
+    ...resto,
+    id: `sit-${Date.now()}`,
+    remitenteId: ATLAS_ID,
+    adjuntos: [],
+    pideConfirmacion: false,
+    enviada: ahora,
+    destino: { tipo: "personas", nombres: [] },
+    destinatarios: [...new Set([...SUPERVISORES, ...otrasPersonas])].map((usuarioId) => ({ usuarioId })),
+    situacion: { ...situacion, inicio: ahora, mailEnviado: n.porMail ? ahora : undefined },
+  };
+  store.write([nueva, ...store.read()]);
+}
+
+/** La atiende uno por todos. Si otro llegó antes, vale el primero. */
+export function atender(id: string, comentario = "", usuarioId = USUARIO_ACTUAL_ID) {
+  const cuando = new Date().toISOString();
+  cambiarSituacion(id, (s) =>
+    s.atendida || s.fin
+      ? {}
+      : {
+          atendida: { usuarioId, cuando, comentario: comentario.trim() || undefined },
+          fin: s.instantanea ? { cuando, motivo: "atendida" } : undefined,
+        }
+  );
+}
+/** Quien la atendió puede sumar el comentario después. */
+export function comentar(id: string, comentario: string) {
+  cambiarSituacion(id, (s) => (s.atendida ? { atendida: { ...s.atendida, comentario: comentario.trim() || undefined } } : {}));
+}
+export function resolver(id: string) {
+  cambiarSituacion(id, (s) => (s.fin ? {} : { fin: { cuando: new Date().toISOString(), motivo: "resuelta" } }));
+}
+/** Al pausar o eliminar una alerta, lo que tenga activo termina. */
+export function terminarDeAlerta(alertaId: string, motivo: MotivoFin) {
+  const cuando = new Date().toISOString();
+  store.write(
+    store.read().map((n) =>
+      n.situacion?.alertaId === alertaId && !n.situacion.fin
+        ? { ...n, situacion: { ...n.situacion, fin: { cuando, motivo } } }
+        : n
+    )
+  );
+}
+
+/** Lo que toca si nadie la atendió: insistir una vez y, si se pidió, mandar el mail. */
+export function avanzarAutomaticas() {
+  const ahora = Date.now();
+  const cumplio = (s: Situacion, minutos: number) => ahora - Date.parse(s.inicio) >= minutos * 60_000;
+  let cambio = false;
+  const todas = store.read().map((n) => {
+    const s = n.situacion;
+    if (!s || !sinAtender(n)) return n;
+    const insiste = s.insistencia !== "no" && !s.insistio && cumplio(s, s.minutosInsistir);
+    const manda = s.minutosMail !== undefined && !s.mailEnviado && cumplio(s, s.minutosMail);
+    if (!insiste && !manda) return n;
+    cambio = true;
+    const cuando = new Date(ahora).toISOString();
+    return {
+      ...n,
+      criticidad: insiste && s.insistencia === "subir" ? ("critica" as const) : n.criticidad,
+      // Al insistir vuelve a contar como sin leer.
+      destinatarios: insiste ? n.destinatarios.map((d) => ({ usuarioId: d.usuarioId })) : n.destinatarios,
+      situacion: { ...s, insistio: insiste ? cuando : s.insistio, mailEnviado: manda ? cuando : s.mailEnviado },
+    };
+  });
+  if (cambio) store.write(todas);
+}
+/** MOCK: adelanta el reloj de una, para no esperar los minutos configurados. */
+export function adelantarReloj(id: string) {
+  cambiarSituacion(id, (s) => ({
+    inicio: new Date(Date.now() - Math.max(s.minutosInsistir, s.minutosMail ?? 0) * 60_000).toISOString(),
+  }));
+  avanzarAutomaticas();
+}
+
+/** Las que siguen pasando, atendidas o no, de todas las alertas o de una. */
+export function useActivas(alertaId?: string) {
+  const todas = useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
+  return todas.filter((n) => n.situacion && !n.situacion.fin && (!alertaId || n.situacion.alertaId === alertaId));
+}

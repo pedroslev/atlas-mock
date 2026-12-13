@@ -4,6 +4,7 @@ import { use, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
+import { ActivasDialog } from "@/components/notificaciones/situacion";
 import { PageHeader } from "@/components/layout/page-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-table";
@@ -23,6 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   activarAlerta,
   alcanzaCampania,
+  simularDisparo,
   eliminarAlerta,
   fraseCuando,
   nombresAlcance,
@@ -32,9 +34,13 @@ import {
 } from "@/lib/alertas";
 import { useCampanias } from "@/lib/campanias-store";
 import { marcadores } from "@/lib/mock-data";
+import { useActivas } from "@/lib/notificaciones";
 import { useT } from "@/lib/i18n";
 
 // Alertas (ATLAS-1712): las reglas que generan notificaciones solas.
+/** Con cuántas situaciones tiene pasando ahora. */
+type Fila = Alerta & { activas: number };
+
 // Desde una campaña o una marca se llega con el listado ya filtrado.
 export default function AlertasPage({
   searchParams,
@@ -54,9 +60,12 @@ export default function AlertasPage({
     : marca
       ? t("alertas.filtro.marca", { nombre: marcadores.find((m) => m.id === marca)?.nombre ?? "" })
       : null;
-  const [pausando, setPausando] = useState<Alerta | null>(null);
+  const [pausando, setPausando] = useState<Fila | null>(null);
+  const [viendo, setViendo] = useState<Alerta | null>(null);
+  const activas = useActivas();
+  const filas = alertas.map<Fila>((a) => ({ ...a, activas: activas.filter((n) => n.situacion?.alertaId === a.id).length }));
 
-  const columns = useMemo<MRT_ColumnDef<Alerta>[]>(
+  const columns = useMemo<MRT_ColumnDef<Fila>[]>(
     () => [
       {
         accessorKey: "nombre",
@@ -96,12 +105,14 @@ export default function AlertasPage({
         ),
       },
       {
-        accessorKey: "abiertas",
-        header: t("alertas.col.abiertas"),
+        accessorKey: "activas",
+        header: t("alertas.col.activas"),
         size: 130,
         Cell: ({ row: { original: a } }) =>
-          a.abiertas > 0 ? (
-            <Badge variant="destructive">{a.abiertas}</Badge>
+          a.activas > 0 ? (
+            <button type="button" onClick={() => setViendo(a)} aria-label={t("alertas.activas.ver")} data-testid={`alerta-activas-${a.id}`}>
+              <Badge variant="destructive">{a.activas}</Badge>
+            </button>
           ) : (
             <span className="text-muted-foreground">0</span>
           ),
@@ -115,8 +126,8 @@ export default function AlertasPage({
           <Switch
             checked={a.activa}
             aria-label={t("alertas.activar.aria", { nombre: a.nombre })}
-            // Con abiertas pregunta antes: pausarla las termina.
-            onCheckedChange={(v) => (!v && a.abiertas > 0 ? setPausando(a) : activarAlerta(a.id, v))}
+            // Con activas pregunta antes: pausarla las termina.
+            onCheckedChange={(v) => (!v && a.activas > 0 ? setPausando(a) : activarAlerta(a.id, v))}
             data-testid={`alerta-activa-${a.id}`}
           />
         ),
@@ -154,14 +165,20 @@ export default function AlertasPage({
 
       <MitrolTable
         columns={columns}
-        data={alertas}
+        data={filas}
         options={{
           enableRowActions: true,
           renderRowActions: ({ row: { original: a } }) => (
             <RowActions
               actions={[
                 { label: t("common.acciones.editar"), href: `/alertas/${a.id}` },
+                { label: t("alertas.activas.ver"), onSelect: () => setViendo(a) },
                 { label: t("common.acciones.duplicar"), href: `/alertas/nueva?duplicar=${a.id}` },
+                {
+                  label: t("alertas.simular.disparar"),
+                  separatorBefore: true,
+                  onSelect: () => simularDisparo(a, t),
+                },
                 {
                   label: t("common.acciones.eliminar"),
                   destructive: true,
@@ -176,12 +193,14 @@ export default function AlertasPage({
         }}
       />
 
+      <ActivasDialog alerta={viendo} onClose={() => setViendo(null)} />
+
       <AlertDialog open={pausando !== null} onOpenChange={(o) => !o && setPausando(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("alertas.pausar.titulo")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("alertas.pausar.descripcion", { n: pausando?.abiertas ?? 0 })}
+              {t("alertas.pausar.descripcion", { n: pausando?.activas ?? 0 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

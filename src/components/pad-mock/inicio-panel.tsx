@@ -16,6 +16,7 @@ import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat"
 import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { simularDisparo, useAlertas } from "@/lib/alertas";
 import { cambiarPermisoNotificar, usePuedeNotificar } from "@/lib/notificaciones";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import {
@@ -79,6 +80,7 @@ export function InicioPanel({
 }) {
   const t = useT();
   const puedeNotificar = usePuedeNotificar();
+  const alertas = useAlertas().filter((a) => a.activa);
   const estado =
     estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId) ?? estadosAgenteDisponibles[0];
   const disponible = estado.id === "disponible";
@@ -290,6 +292,16 @@ export function InicioPanel({
             />
             {t("notificaciones.simularPermiso")}
           </label>
+          {puedeNotificar && alertas.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
+              {t("alertas.simular.hermes")}
+              {alertas.map((a) => (
+                <Button key={a.id} size="sm" variant="outline" onClick={() => simularDisparo(a, t)} data-testid={`mock-disparar-${a.id}`}>
+                  {a.nombre}
+                </Button>
+              ))}
+            </div>
+          )}
 
           {/* 2. Nueva interacción saliente — misma lógica que el modal del
               "+", en una barra ancha en vez de una card angosta. Foco en

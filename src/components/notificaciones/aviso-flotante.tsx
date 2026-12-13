@@ -11,14 +11,25 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MINUTOS_RECORDAR, nombreDe, SEGUNDOS_EN_PANTALLA, type Notificacion } from "@/lib/notificaciones";
+import {
+  atender,
+  MINUTOS_RECORDAR,
+  minutosDesde,
+  nombreDe,
+  SEGUNDOS_EN_PANTALLA,
+  sinAtender,
+  USUARIO_ACTUAL_ID,
+  type Notificacion,
+} from "@/lib/notificaciones";
 import { useLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** `pendiente`: ya se vio, pero falta confirmarla y vuelve al ingresar. */
 export type Flotante =
   | { tipo: "recibida"; id: string; notificacion: Notificacion; recordatorio?: boolean; pendiente?: boolean }
-  | { tipo: "enviada"; id: string; cantidad: number; programada?: string };
+  | { tipo: "enviada"; id: string; cantidad: number; programada?: string }
+  /** Una automática que estaba en pantalla y se atendió o se resolvió. */
+  | { tipo: "cierre"; id: string; notificacion: Notificacion };
 
 const MAX_A_LA_VEZ = 3;
 
@@ -122,6 +133,8 @@ export function AvisosFlotantes({
       {aLaVista.map((f) =>
         f.tipo === "enviada" ? (
           <TarjetaEnviada key={f.id} id={f.id} cantidad={f.cantidad} programada={f.programada} onCerrar={onCerrar} />
+        ) : f.tipo === "cierre" ? (
+          <TarjetaCierre key={f.id} id={f.id} n={f.notificacion} onCerrar={onCerrar} />
         ) : (
           <TarjetaRecibida key={f.id} flotante={f} onAbrir={onAbrir} onCerrar={onCerrar} onRecordar={onRecordar} />
         )
@@ -153,6 +166,11 @@ function Resumen({ n, recordatorio }: { n: Notificacion; recordatorio?: boolean 
             {t("notificaciones.recordar.recordatorio")}
           </span>
         )}
+        {n.situacion?.insistio && sinAtender(n) && (
+          <span className="text-xs font-medium text-destructive">
+            {t("alertas.situacion.sinAtender", { n: minutosDesde(n.situacion.inicio, Date.parse(n.situacion.insistio)) })}
+          </span>
+        )}
         <span className="truncate text-sm font-semibold">{n.asunto}</span>
         <span className="line-clamp-2 text-sm text-muted-foreground">{textoPlano(n.html)}</span>
         <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
@@ -172,8 +190,47 @@ function Resumen({ n, recordatorio }: { n: Notificacion; recordatorio?: boolean 
   );
 }
 
+function AccionesAutomatica({ n, onAbrir }: { n: Notificacion; onAbrir: (n: Notificacion) => void }) {
+  const t = useT();
+  return (
+    <span className="flex gap-2">
+      <Button size="sm" variant="ghost" onClick={() => onAbrir(n)} data-testid="notif-ver">
+        {t("alertas.atender.ver")}
+      </Button>
+      <Button size="sm" onClick={() => atender(n.id)} data-testid="notif-atender">
+        {t("alertas.atender.boton")}
+      </Button>
+    </span>
+  );
+}
+
+// No desaparece de golpe: dice por qué dejó de avisar y se va.
+function TarjetaCierre({ id, n, onCerrar }: { id: string; n: Notificacion; onCerrar: (id: string) => void }) {
+  const t = useT();
+  const [cerrar] = useState(() => () => onCerrar(id));
+  const quien = n.situacion?.atendida?.usuarioId;
+  return (
+    <Tarjeta segundos={5} onCerrar={cerrar} className="border-l-success" data-testid="notif-cierre">
+      <p className="flex items-start gap-2 p-3 pr-9 text-sm">
+        <CircleCheck className="size-5 shrink-0 text-success" />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium">{n.asunto}</span>
+          <span className="text-muted-foreground">
+            {quien === USUARIO_ACTUAL_ID
+              ? t("alertas.cierre.vos")
+              : quien
+                ? t("alertas.cierre.otro", { nombre: nombreDe(quien) })
+                : t(`alertas.cierre.${n.situacion?.fin?.motivo ?? "resuelta"}`)}
+          </span>
+        </span>
+      </p>
+    </Tarjeta>
+  );
+}
+
 // Sin X ni cuenta: sale de la pantalla solo al confirmar la lectura, y eso se
-// hace con el mensaje completo a la vista, en el panel.
+// hace con el mensaje completo a la vista, en el panel. Una automática se puede
+// atender desde acá.
 function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onAbrir: (n: Notificacion) => void }) {
   const t = useT();
   return (
@@ -185,9 +242,13 @@ function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onA
         <span className="text-xs text-muted-foreground">
           {mas > 0 && t(mas === 1 ? "notificaciones.flotante.otraCritica" : "notificaciones.flotante.otrasCriticas", { n: mas })}
         </span>
-        <Button size="sm" onClick={() => onAbrir(n)} data-testid="notif-leer-confirmar">
-          {t("notificaciones.flotante.leerConfirmar")}
-        </Button>
+        {n.situacion ? (
+          <AccionesAutomatica n={n} onAbrir={onAbrir} />
+        ) : (
+          <Button size="sm" onClick={() => onAbrir(n)} data-testid="notif-leer-confirmar">
+            {t("notificaciones.flotante.leerConfirmar")}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -257,7 +318,12 @@ function TarjetaRecibida({
       <button type="button" onClick={() => onAbrir(n)} className="flex w-full gap-2.5 rounded-xl p-3 pr-9 pb-1.5 text-left">
         <Resumen n={n} recordatorio={flotante.recordatorio} />
       </button>
-      <div className="flex justify-end px-2 pb-2">
+      <div className="flex items-center justify-end gap-1 px-2 pb-2">
+        {n.situacion && (
+          <Button size="sm" className="order-last" onClick={() => atender(n.id)} data-testid="notif-atender">
+            {t("alertas.atender.boton")}
+          </Button>
+        )}
         <DropdownMenu modal={false} open={eligiendo} onOpenChange={setEligiendo}>
           <DropdownMenuTrigger asChild>
             <Button

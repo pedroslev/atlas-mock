@@ -32,7 +32,7 @@ export default function NuevaAlertaPage({
   const original = useAlertas().find((a) => a.id === duplicar);
   const plantilla = PLANTILLAS.find((p) => p.id === desde);
 
-  if (original) return <AlertaEditor key={original.id} inicial={{ ...original, id: "", abiertas: 0 }} />;
+  if (original) return <AlertaEditor key={original.id} inicial={{ ...original, id: "" }} />;
   if (plantilla)
     return (
       <AlertaEditor

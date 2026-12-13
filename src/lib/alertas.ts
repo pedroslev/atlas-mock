@@ -5,8 +5,8 @@
 // indicadores, a qué se aplica, cuándo y a quién le avisa. No se escriben
 // fórmulas.
 //
-// MOCK: se guardan en el navegador y nadie las evalúa. Las cantidades de
-// abiertas son de ejemplo.
+// MOCK: se guardan en el navegador y nadie las evalúa; se disparan con un botón
+// de prueba.
 // REAL: un servicio compara los datos en vivo contra cada regla activa. Qué
 // indicadores hay y con qué demora lo confirma el Chief Innovation Architect.
 
@@ -36,7 +36,7 @@ import {
 } from "@/lib/consulta-clientes";
 import { campoFiltro, condicionVacia, cumpleFiltro, type Condicion as CondicionCliente } from "@/lib/filtro-clientes";
 import { clientes, etiquetasCatalogo } from "@/lib/mock-clientes";
-import type { Criticidad } from "@/lib/notificaciones";
+import { dispararAutomatica, terminarDeAlerta, type Criticidad } from "@/lib/notificaciones";
 
 export type Vigila = "agente" | "grupo" | "campania" | "interaccion" | "cliente" | "cuenta";
 export const VIGILA: Vigila[] = ["agente", "grupo", "campania", "interaccion", "cliente", "cuenta"];
@@ -165,11 +165,12 @@ export type Alerta = {
   feriadosId?: string;
   /** Además de quienes supervisan eso, que la reciben siempre. */
   otrasPersonas: string[];
-  porMail: boolean;
+  /** Junto con el aviso, o recién si pasan `minutosMail` y nadie la atiende. */
+  mail: "no" | "siempre" | "sinAtender";
+  minutosMail: number;
   criticidad: Criticidad;
   insistencia: Insistencia;
   minutosInsistir: number;
-  abiertas: number;
 };
 
 /** Con qué arranca cada opción de «Qué vigilar». Las de un cliente van aparte. */
@@ -206,11 +207,11 @@ export const ALERTA_VACIA: Omit<Alerta, "id" | "condiciones"> = {
   alcance: { tipo: "todos", ids: [] },
   horario: "siempre",
   otrasPersonas: [],
-  porMail: false,
+  mail: "no",
+  minutosMail: 10,
   criticidad: "importante",
   insistencia: "subir",
   minutosInsistir: 5,
-  abiertas: 0,
 };
 
 type Parcial = Partial<Alerta> & { condiciones: Condicion[] };
@@ -248,7 +249,7 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
     id: "vipEsperando", vigila: "interaccion",
     condiciones: [c("etiquetaCliente", "igual", 1, { opcion: "et-vip" }), c("esperaEnCola", "mayor", 1, { unidad: "minutos" })],
   },
-  { id: "cuentaCaida", vigila: "cuenta", criticidad: "critica", insistencia: "repetir", porMail: true, condiciones: [c("noFunciona", "igual", 1)] },
+  { id: "cuentaCaida", vigila: "cuenta", criticidad: "critica", insistencia: "repetir", mail: "siempre", condiciones: [c("noFunciona", "igual", 1)] },
   { id: "cuentaFallas", vigila: "cuenta", condiciones: [c("fallasSeguidas", "mayor", 4)] },
   {
     id: "cuentaSilencio", vigila: "cuenta", condiciones: [c("sinActividad", "mayor", 2, { unidad: "horas" })],
@@ -276,12 +277,12 @@ export const esDeConducta = (p: { id: string; condiciones: Condicion[] }) =>
 const plantilla = (id: string) => PLANTILLAS.find((p) => p.id === id)!;
 const SEED: Alerta[] = [
   {
-    ...ALERTA_VACIA, id: "al-1", nombre: "Almuerzo largo en Cobranzas", abiertas: 1,
+    ...ALERTA_VACIA, id: "al-1", nombre: "Almuerzo largo en Cobranzas",
     alcance: { tipo: "grupos", ids: ["wg-cobranzas"] }, condiciones: plantilla("auxiliar").condiciones,
   },
   {
-    ...ALERTA_VACIA, id: "al-2", nombre: "Nadie para atender la cola", abiertas: 1, vigila: "campania",
-    criticidad: "critica", insistencia: "repetir", sostiene: 1, horario: "campania", porMail: true,
+    ...ALERTA_VACIA, id: "al-2", nombre: "Nadie para atender la cola", vigila: "campania",
+    criticidad: "critica", insistencia: "repetir", sostiene: 1, horario: "campania", mail: "siempre",
     condiciones: plantilla("colaSinAgentes").condiciones,
   },
   {
@@ -299,12 +300,12 @@ const SEED: Alerta[] = [
     condicionesCliente: plantilla("deudaSinContactar").condicionesCliente!,
   },
   {
-    ...ALERTA_VACIA, id: "al-6", nombre: "VIP esperando", vigila: "interaccion",
+    ...ALERTA_VACIA, id: "al-6", nombre: "VIP esperando", vigila: "interaccion", insistencia: "no",
     condiciones: plantilla("vipEsperando").condiciones,
   },
   {
     ...ALERTA_VACIA, id: "al-7", nombre: "Una cuenta dejó de funcionar", vigila: "cuenta", criticidad: "critica",
-    insistencia: "repetir", porMail: true, condiciones: plantilla("cuentaCaida").condiciones,
+    insistencia: "repetir", mail: "siempre", condiciones: plantilla("cuentaCaida").condiciones,
   },
   {
     ...ALERTA_VACIA, id: "al-8", nombre: "Dejó de compartir en Cobranzas", vigila: "interaccion", criticidad: "critica",
@@ -312,7 +313,7 @@ const SEED: Alerta[] = [
   },
 ];
 
-const store = createMockStore<Alerta[]>("atlas-mock-alertas-4", SEED);
+const store = createMockStore<Alerta[]>("atlas-mock-alertas-5", SEED);
 export function useAlertas() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
@@ -320,9 +321,10 @@ export function guardarAlerta(a: Alerta) {
   const todas = store.read();
   store.write(todas.some((x) => x.id === a.id) ? todas.map((x) => (x.id === a.id ? a : x)) : [...todas, a]);
 }
-/** Pausar termina las que estén abiertas. */
+/** Pausar termina las que estén activas. */
 export function activarAlerta(id: string, activa: boolean) {
-  store.write(store.read().map((a) => (a.id === id ? { ...a, activa, abiertas: activa ? a.abiertas : 0 } : a)));
+  store.write(store.read().map((a) => (a.id === id ? { ...a, activa } : a)));
+  if (!activa) terminarDeAlerta(id, "pausada");
 }
 /** Las que alcanzan a una campaña: las suyas, las de su proyecto y las de todas. */
 export function alcanzaCampania(a: Alerta, campania: { id: string; proyectoId: string }) {
@@ -338,6 +340,7 @@ export function usaMarca(a: Alerta, marcaId: string) {
 }
 export function eliminarAlerta(id: string) {
   store.write(store.read().filter((a) => a.id !== id));
+  terminarDeAlerta(id, "eliminada");
 }
 
 type T = (clave: string, vars?: Record<string, string | number>) => string;
@@ -538,12 +541,81 @@ export function fraseAviso(a: Alerta, t: T) {
     t("alertas.frase.avisar", {
       quienes: unir([t(`alertas.supervisan.${a.vigila}`), ...otras], t("alertas.frase.y")),
       criticidad: t(`notificaciones.criticidad.${a.criticidad}`),
-      mail: a.porMail ? t("alertas.frase.mail") : "",
+      mail: a.mail === "siempre" ? t("alertas.frase.mail") : "",
     }),
     a.insistencia === "no"
       ? ""
       : t(`alertas.frase.insistir.${a.insistencia}`, { cuanto: cantidadDe(a.minutosInsistir, "minutos", t) }),
+    a.mail === "sinAtender" ? t("alertas.frase.mailSinAtender", { cuanto: cantidadDe(a.minutosMail, "minutos", t) }) : "",
   ].filter(Boolean).join(" ");
 }
 
 export const gruposFeriados = feriados;
+
+// --- Disparo de prueba ------------------------------------------------------
+/** Pasan en un momento: no «dejan de pasar», terminan al atenderlas. */
+const INSTANTANEOS = [
+  "marca", "dejoCompartir", "bloqueoPc", "salioDeHermes", "cortoAgente", "cortoAntes", "perdioConexion",
+  "noAtendidasSeguidas", "mismoNumero", "numerosSinCliente", "abandonosSeguidos",
+];
+
+// MOCK: dispara la alerta con un caso de ejemplo. El texto queda en el idioma de
+// quien la dispara.
+// REAL: lo arma el backend con lo que pasó, en el idioma de cada persona.
+export function simularDisparo(a: Alerta, t: T) {
+  const primero = <X extends { id: string; nombre: string }>(lista: X[], tipo: Alcance["tipo"]) =>
+    lista.find((x) => a.alcance.tipo === tipo && a.alcance.ids.includes(x.id)) ?? lista[0];
+  const grupo = primero(gruposTrabajo, "grupos");
+  const campania = primero(campanias, "campanias");
+  // El supervisor que prueba no se avisa de sí mismo.
+  const agente = agentes.find((x) => x.habilitado && x.id !== "ag-1" && grupo.usuarioIds.includes(x.id)) ?? agentes[1];
+  const conducta = a.condiciones.some((x) => indicadorDe(x.indicador).conducta);
+  const n = a.modo === "avanzado" || a.vigila !== "cliente" ? 0 : clientesQueCumplen(a, t) ?? 0;
+  const [sobre, donde] = {
+    agente: [agente.nombre, grupo.nombre],
+    grupo: [grupo.nombre, ""],
+    campania: [campania.nombre, ""],
+    interaccion: [t("alertas.hecho.interaccion"), conducta ? agente.nombre : campania.nombre],
+    cliente: [t("alertas.hecho.clientes", { n: Math.max(1, n, a.masDeClientes + 1) }), ""],
+    cuenta: [primero(cuentas, "cuentas").nombre, ""],
+  }[a.vigila];
+  const partes =
+    a.modo === "avanzado"
+      ? [t("alertas.hecho.consulta", { consulta: a.consulta.trim() })]
+      : a.vigila === "cliente"
+        ? [t("alertas.hecho.cliente", { condiciones: unir(a.condicionesCliente.map((x) => fraseCondicionCliente(x, t)), t("alertas.frase.y")) })]
+        : // Con «alguna», alcanza con que pase una.
+          (a.union === "todas" ? a.condiciones : a.condiciones.slice(0, 1)).map((x) => hecho(x, t));
+  const seguro = (texto: string) => texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  dispararAutomatica(
+    {
+      asunto: a.nombre,
+      html: `<p><b>${seguro(sobre)}</b>${donde ? ` · ${seguro(donde)}` : ""}.</p>${partes.map((p) => `<p>${seguro(p)}</p>`).join("")}`,
+      criticidad: a.criticidad,
+      porMail: a.mail === "siempre",
+      otrasPersonas: a.otrasPersonas,
+    },
+    {
+      alertaId: a.id,
+      instantanea: a.modo === "basico" && a.condiciones.some((x) => INSTANTANEOS.includes(x.indicador)),
+      insistencia: a.insistencia,
+      minutosInsistir: a.minutosInsistir,
+      minutosMail: a.mail === "sinAtender" ? a.minutosMail : undefined,
+    }
+  );
+}
+
+/** Una condición contada como algo que pasó. */
+function hecho(x: Condicion, t: T) {
+  const i = indicadorDe(x.indicador);
+  const opcion = x.opcion ? nombreOpcion(x, t) : "";
+  if (i.tipo === "cantidad")
+    return t("alertas.hecho.cantidad", {
+      que: i.pide ? t("alertas.hecho.enEstado", { opcion }) : t(`alertas.ind.${x.indicador}`),
+      n: x.operador === "mayor" ? x.valor + 1 : x.operador === "menor" ? Math.max(0, x.valor - 1) : x.valor,
+    });
+  return t(`alertas.hecho.${x.indicador}`, {
+    opcion,
+    cuanto: i.tipo === "tiempo" ? cantidadDe(x.valor, x.unidad ?? "minutos", t) : "",
+  });
+}

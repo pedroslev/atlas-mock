@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Pencil, Search } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, ChevronDown, CircleCheck, Clock, Mail, Paperclip, Pencil, Search } from "lucide-react";
 import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
 import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
+import { Atender, EstadoSituacion, Recorrido, SimularSituacion } from "@/components/notificaciones/situacion";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { MensajeEnriquecido } from "@/components/notificaciones/editor-enriquecido";
 import { editarNotificacion, EVENTO_ENVIADA, useEnvioEnCurso, type EnvioHecho } from "@/components/notificaciones/enviar-notificacion";
@@ -27,11 +28,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  avanzarAutomaticas,
   cancelarProgramada,
   confirmarLectura,
   CRITICIDADES,
   estadoPropio,
   estaProgramada,
+  estaFinalizada,
   estaVencida,
   esIngreso,
   huboCambioDeHora,
@@ -41,6 +50,7 @@ import {
   notificacionesDelServidor,
   recibidas,
   recordarLuego,
+  sinAtender,
   suscribirNotificaciones,
   USUARIO_ACTUAL_ID,
   usePuedeNotificar,
@@ -53,6 +63,8 @@ import { cn } from "@/lib/utils";
 
 type Vista = "recibidas" | "enviadas";
 type Orden = "recientes" | "criticidad";
+type Estado = "vigentes" | "sinLeer" | "sinAtender" | "programadas" | "finalizadas";
+type Origen = "todos" | "personas" | "automaticas";
 
 // --- Aviso del navegador y sonido -------------------------------------------
 // MOCK: la pestaña que se está mirando lo anota en localStorage, para que otra
@@ -72,6 +84,8 @@ function anotarVista(id: string) {
 }
 /** Por cuándo salió, no por cuándo se escribió. */
 const masNuevaPrimero = (a: Notificacion, b: Notificacion) => Date.parse(b.enviada) - Date.parse(a.enviada);
+/** Nadie tiene que ocuparse más: finalizó o alguien la atendió. */
+const dejoDeAvisar = (n: Notificacion, ahora?: number) => estaFinalizada(n, ahora) || !!n.situacion?.atendida;
 function mirandoAtlas() {
   return document.visibilityState === "visible" && document.hasFocus();
 }
@@ -116,12 +130,12 @@ export function CampanaNotificaciones() {
   const [ahora, setAhora] = useState(() => Date.now());
 
   const propias = recibidas(todas, ahora);
-  const sinLeer = propias.filter((n) => !estadoPropio(n)?.leida && !estaVencida(n, ahora)).length;
+  const sinLeer = propias.filter((n) => !estadoPropio(n)?.leida && !dejoDeAvisar(n, ahora)).length;
   // Las críticas salen de la bandeja misma, no de lo que fue llegando: están en
   // pantalla mientras falte confirmarlas y no venzan, también al entrar o al
   // recargar.
   const criticas = propias
-    .filter((n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada && !estaVencida(n, ahora))
+    .filter((n) => n.criticidad === "critica" && !estadoPropio(n)?.confirmada && !dejoDeAvisar(n, ahora))
     .sort(masNuevaPrimero);
   // Los avisos van fuera del árbol de la página: solo en el navegador.
   const enNavegador = useSyncExternalStore(
@@ -155,7 +169,13 @@ export function CampanaNotificaciones() {
   // Las que llegan con el aplicativo abierto y, al entrar, las que llegaron
   // mientras la persona estaba desconectada.
   useEffect(() => {
-    const conocidas = new Set(recibidas(leerNotificaciones()).map((n) => n.id));
+    // Cuando insiste, una automática vuelve a llegar.
+    const llegada = (n: Notificacion) => (n.situacion?.insistio ? `${n.id}-insistio` : n.id);
+    const conocidas = new Set(recibidas(leerNotificaciones()).map(llegada));
+    // Las automáticas sin atender, con la criticidad con la que estaban en pantalla.
+    let pendientesDeAtender = new Map(
+      recibidas(leerNotificaciones()).filter(sinAtender).map((n) => [n.id, n.criticidad])
+    );
 
     // `clave` distingue la llegada de cada recordatorio de la misma notificación.
     const avisar = (n: Notificacion, clave = n.id) => {
@@ -196,7 +216,7 @@ export function CampanaNotificaciones() {
       // postergar, porque le falta la confirmación.
       const sinVer = recibidas(leerNotificaciones()).filter((n) => {
         const propio = estadoPropio(n);
-        return (!propio?.leida || propio.recordar) && !estaVencida(n);
+        return (!propio?.leida || propio.recordar) && !estaFinalizada(n);
       });
       for (const n of sinVer) {
         const cuando = estadoPropio(n)?.recordar;
@@ -227,18 +247,23 @@ export function CampanaNotificaciones() {
     const alCambiar = () => {
       setAhora(Date.now());
       const actuales = recibidas(leerNotificaciones());
-      const nuevas = actuales.filter((n) => !conocidas.has(n.id));
+      const nuevas = actuales.filter((n) => !conocidas.has(llegada(n)) && !dejoDeAvisar(n));
       nuevas.forEach((n) => {
-        conocidas.add(n.id);
-        avisar(n);
+        conocidas.add(llegada(n));
+        avisar(n, llegada(n));
       });
+      const cerradas = actuales.filter((n) => pendientesDeAtender.has(n.id) && !sinAtender(n));
+      const eranCriticas = cerradas.filter((n) => pendientesDeAtender.get(n.id) === "critica").map((n) => n.id);
+      pendientesDeAtender = new Map(actuales.filter(sinAtender).map((n) => [n.id, n.criticidad]));
       const ahora = Date.now();
       const fuera = (x: Flotante) => {
         const n = x.tipo === "recibida" && actuales.find((a) => a.id === x.id);
         if (!n) return false;
         const propio = estadoPropio(n);
         return (
-          estaVencida(n) ||
+          dejoDeAvisar(n) ||
+          // La que insiste vuelve a entrar, o subió a crítica y queda fija.
+          nuevas.includes(n) ||
           // La que volvió al ingresar ya podía estar leída: sale al confirmarla.
           !!(x.tipo === "recibida" && x.pendiente ? propio?.confirmada : propio?.leida) ||
           (!!propio?.recordar && Date.parse(propio.recordar) > ahora)
@@ -251,6 +276,11 @@ export function CampanaNotificaciones() {
               .filter((n) => n.criticidad !== "critica")
               .map((n) => ({ tipo: "recibida" as const, id: n.id, notificacion: n }))),
         // Vencida, o leída o postergada en el otro aplicativo: acá también deja de flotar.
+        ...(abiertoRef.current
+          ? []
+          : cerradas
+              .filter((n) => eranCriticas.includes(n.id) || f.some((x) => x.id === n.id))
+              .map((n) => ({ tipo: "cierre" as const, id: `cierre-${n.id}`, notificacion: n }))),
         ...f.filter((x) => !fuera(x)),
       ]);
       revisarRecordatorios();
@@ -267,6 +297,9 @@ export function CampanaNotificaciones() {
     const cadaSegundo = setInterval(() => {
       const desde = ultima;
       ultima = Date.now();
+      avanzarAutomaticas();
+      // Para que «hace 4 min» avance.
+      if (Math.floor(ultima / 30_000) !== Math.floor(desde / 30_000)) setAhora(ultima);
       if (huboCambioDeHora(leerNotificaciones(), desde, ultima)) alCambiar();
     }, 1000);
 
@@ -284,7 +317,7 @@ export function CampanaNotificaciones() {
         const propio = estadoPropio(n);
         return (
           n.criticidad !== "critica" &&
-          !estaVencida(n) &&
+          !dejoDeAvisar(n) &&
           !propio?.recordar &&
           (vuelve(n) || (!propio?.leida && !yaMostradas.includes(n.id)))
         );
@@ -353,6 +386,7 @@ export function CampanaNotificaciones() {
           {detalle && (
             <Detalle n={detalle} ahora={ahora} enviada={vista === "enviadas"}
               onVolver={() => setDetalleId(null)}
+              onCerrar={() => cambiarAbierto(false)}
               onEditar={() => {
                 cambiarAbierto(false);
                 editarNotificacion(detalle);
@@ -437,21 +471,26 @@ function Lista({
   const fecha = useFecha();
   const destino = useDestino();
   const [consulta, setConsulta] = useState("");
-  const [filtro, setFiltro] = useState<"todas" | "sinLeer" | "programadas" | "vencidas" | Criticidad>("todas");
+  // Siempre abre en vigentes: nadie deja de ver algo por un filtro olvidado.
+  const [estado, setEstado] = useState<Estado>("vigentes");
+  const [elegidas, setElegidas] = useState<Criticidad[]>([]);
+  const [origen, setOrigen] = useState<Origen>("todos");
   const [orden, setOrden] = useState<Orden>("recientes");
 
   const esRecibida = vista === "recibidas";
   // Una vencida ya no reclama atención: no se marca como nueva.
-  const leida = (n: Notificacion) => !esRecibida || !!estadoPropio(n)?.leida || estaVencida(n, ahora);
+  const leida = (n: Notificacion) => !esRecibida || !!estadoPropio(n)?.leida || dejoDeAvisar(n, ahora);
   const q = consulta.trim().toLowerCase();
   const visibles = notificaciones
     .filter((n) => {
-      // Las vencidas salen de la lista: se ven solo con su filtro.
-      if (estaVencida(n, ahora) !== (filtro === "vencidas")) return false;
-      if (filtro === "todas" || filtro === "vencidas") return true;
-      if (filtro === "sinLeer") return !leida(n);
-      if (filtro === "programadas") return estaProgramada(n, ahora);
-      return n.criticidad === filtro;
+      // Las finalizadas salen de la lista: se ven solo con su filtro.
+      if (estaFinalizada(n, ahora) !== (estado === "finalizadas")) return false;
+      if (elegidas.length > 0 && !elegidas.includes(n.criticidad)) return false;
+      if (origen !== "todos" && !!n.situacion !== (origen === "automaticas")) return false;
+      if (estado === "sinLeer") return !leida(n);
+      if (estado === "sinAtender") return sinAtender(n);
+      if (estado === "programadas") return estaProgramada(n, ahora);
+      return true;
     })
     .filter((n) =>
       [n.asunto, textoPlano(n.html), esRecibida ? nombreDe(n.remitenteId) : destino(n)].some((x) =>
@@ -465,7 +504,7 @@ function Lista({
     );
   // Las que piden confirmación (todas las críticas) no se marcan en grupo: quien
   // la envió vería «Leyó» sin que nadie la haya abierto.
-  const marcables = notificaciones.filter((n) => !leida(n) && !n.pideConfirmacion).map((n) => n.id);
+  const marcables = notificaciones.filter((n) => !leida(n) && !n.pideConfirmacion && n.criticidad !== "critica").map((n) => n.id);
 
   return (
     <>
@@ -477,7 +516,8 @@ function Lista({
             value={vista}
             onValueChange={(v) => {
               onVista(v as Vista);
-              setFiltro("todas");
+              setEstado("vigentes");
+              setOrigen("todos");
             }}
           >
             <TabsList className="w-full">
@@ -501,22 +541,60 @@ function Lista({
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Select value={filtro} onValueChange={(v) => setFiltro(v as typeof filtro)}>
-            <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.filtrar")} data-testid="notif-filtro">
+          <Select value={estado} onValueChange={(v) => setEstado(v as Estado)}>
+            <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.estado")} data-testid="notif-filtro">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="todas">{t("notificaciones.panel.todas")}</SelectItem>
-              {esRecibida && <SelectItem value="sinLeer">{t("notificaciones.panel.sinLeer")}</SelectItem>}
-              {!esRecibida && <SelectItem value="programadas">{t("notificaciones.panel.programadas")}</SelectItem>}
-              {[...CRITICIDADES].reverse().map((c) => (
-                <SelectItem key={c} value={c}>
-                  {t(`notificaciones.panel.${c}`)}
+              {(esRecibida
+                ? (["vigentes", "sinLeer", "sinAtender", "finalizadas"] as const)
+                : (["vigentes", "programadas", "finalizadas"] as const)
+              ).map((e) => (
+                <SelectItem key={e} value={e}>
+                  {t(`notificaciones.panel.${e}`)}
                 </SelectItem>
               ))}
-              <SelectItem value="vencidas">{t("notificaciones.panel.vencidas")}</SelectItem>
             </SelectContent>
           </Select>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="justify-between font-normal" data-testid="notif-criticidad">
+                <span className="truncate">
+                  {elegidas.length === 0
+                    ? t("notificaciones.panel.todaCriticidad")
+                    : elegidas.map((c) => t(`notificaciones.criticidad.${c}`)).join(", ")}
+                </span>
+                <ChevronDown className="text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {[...CRITICIDADES].reverse().map((c) => (
+                <DropdownMenuCheckboxItem
+                  key={c}
+                  checked={elegidas.includes(c)}
+                  onCheckedChange={(v) => setElegidas((x) => (v ? [...x, c] : x.filter((y) => y !== c)))}
+                  // Se eligen varias sin que se cierre.
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {t(`notificaciones.criticidad.${c}`)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {esRecibida && (
+            <Select value={origen} onValueChange={(v) => setOrigen(v as Origen)}>
+              <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.origen")} data-testid="notif-origen">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["todos", "personas", "automaticas"] as const).map((o) => (
+                  <SelectItem key={o} value={o}>
+                    {t(`notificaciones.panel.origen.${o}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Select value={orden} onValueChange={(v) => setOrden(v as Orden)}>
             <SelectTrigger className="w-full" aria-label={t("notificaciones.panel.ordenar")} data-testid="notif-orden">
               <SelectValue />
@@ -527,7 +605,7 @@ function Lista({
             </SelectContent>
           </Select>
         </div>
-        {marcables.length > 0 && filtro !== "vencidas" && (
+        {marcables.length > 0 && estado !== "finalizadas" && (
           <Button
             variant="ghost"
             size="sm"
@@ -563,7 +641,7 @@ function Lista({
             {t(
               notificaciones.length === 0
                 ? `notificaciones.panel.vacio.${vista}`
-                : filtro === "todas" && !q
+                : estado === "vigentes" && elegidas.length === 0 && origen === "todos" && !q
                   ? "notificaciones.panel.todasVencidas"
                   : "notificaciones.panel.sinResultados"
             )}
@@ -573,6 +651,7 @@ function Lista({
           const propio = estadoPropio(n);
           const nueva = !leida(n);
           const vencida = estaVencida(n, ahora);
+          const finalizada = estaFinalizada(n, ahora);
           const programada = estaProgramada(n, ahora);
           return (
             <li key={n.id}>
@@ -608,11 +687,12 @@ function Lista({
                         {n.adjuntos.length}
                       </span>
                     )}
+                    <EstadoSituacion n={n} ahora={ahora} />
                     {vencida && <Badge variant="outline" className="text-muted-foreground">{t("notificaciones.panel.vencida")}</Badge>}
                     {esRecibida && n.pideConfirmacion && !propio?.confirmada && !vencida && (
                       <Badge variant="outline">{t("notificaciones.panel.faltaConfirmar")}</Badge>
                     )}
-                    {esRecibida && propio?.recordar && !vencida && (
+                    {esRecibida && propio?.recordar && !finalizada && (
                       <span className="flex items-center gap-1">
                         <Clock className="size-3" />
                         {t("notificaciones.recordar.alas", { hora: fecha(propio.recordar) })}
@@ -661,12 +741,14 @@ function Detalle({
   ahora,
   enviada,
   onVolver,
+  onCerrar,
   onEditar,
 }: {
   n: Notificacion;
   ahora: number;
   enviada: boolean;
   onVolver: () => void;
+  onCerrar: () => void;
   onEditar: () => void;
 }) {
   const t = useT();
@@ -707,6 +789,13 @@ function Detalle({
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <MensajeEnriquecido html={n.html} />
+
+        {n.situacion && (
+          <section className="flex flex-col gap-4 border-t pt-4">
+            <Recorrido n={n} />
+            <SimularSituacion n={n} onCerrar={onCerrar} />
+          </section>
+        )}
 
         {n.adjuntos.length > 0 && (
           <ul className="flex flex-col gap-2">
@@ -771,6 +860,12 @@ function Detalle({
           </section>
         )}
       </div>
+
+      {n.situacion && (
+        <div className="border-t p-4 empty:hidden">
+          <Atender n={n} />
+        </div>
+      )}
 
       {!enviada && n.pideConfirmacion && (
         <div className="border-t p-4">
