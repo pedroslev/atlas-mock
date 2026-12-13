@@ -1065,7 +1065,7 @@ function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: num
 type Mando = { ir: (s: number) => void; alternar: () => void; andando: boolean; velocidad: string; setVelocidad: (v: string) => void; mantener: Mantener };
 
 /**
- * El mismo para una interacción en curso y una terminada. En curso la barra llega hasta ahora, y se
+ * El mismo para una interacción en curso y una terminada. En curso las líneas llegan hasta ahora, y se
  * puede retroceder y volver al vivo.
  * REAL: hoy la grabación se sube cuando la interacción termina. Retroceder en vivo necesita tener
  * disponible lo ya grabado, y las líneas de tiempo, quién habla y las esperas mientras pasan: a
@@ -1082,9 +1082,20 @@ function Reproductor({
   const pct = (s: number) => `${(Math.min(s, duracion) / duracion) * 100}%`;
   const compartidas = (i.compartidas ?? []).filter((c) => (c.desde ?? 0) < duracion);
   const ir = bloqueado ? undefined : mando.ir;
+  /** Qué pasaba en ese momento. */
+  const queHay = (s: number) => {
+    if (i.esperas.some((e) => e.desde <= s && s < e.hasta)) return t("reporteria.int.espera");
+    const f = frases.reduce<Frase | undefined>((a, x) => (x.seg <= s ? x : a), undefined);
+    return f ? `${nombres[f.quien]}: ${f.texto}` : "";
+  };
   return (
     <>
         <div className="flex flex-wrap items-center gap-1">
+          <div className="mr-2 flex items-center gap-1">
+            <ConAtajo atajo="atras" texto={t("reporteria.int.atras")}><Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button></ConAtajo>
+            <ConAtajo atajo="reproducir" texto={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")}><Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button></ConAtajo>
+            <ConAtajo atajo="adelante" texto={t(vivo?.sigue ? "reporteria.int.adelante" : "reporteria.int.adelanteMantener")}><Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} {...mando.mantener.eventos} onClick={() => !mando.mantener.fueLargo() && mando.ir(momento + 10)}><FastForward /></Button></ConAtajo>
+          </div>
           {vivo?.sigue ? (
             <span className="inline-flex items-center gap-2 text-sm" data-testid="en-vivo"><PuntoEnVivo />{t("reporteria.vivo.enVivo")}<span className="text-muted-foreground tabular-nums">{reloj(duracion)}</span></span>
           ) : (
@@ -1108,57 +1119,60 @@ function Reproductor({
           )}
         </div>
         {bloqueado && <p className="text-xs text-muted-foreground">{t("reporteria.vivo.bloqueado")}</p>}
-      {/* La barra y las líneas usan las mismas columnas: un momento está en la misma vertical en todas. */}
-      <div className="relative flex flex-col gap-1.5">
-        <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
-          <div className="flex items-center gap-1">
-            <ConAtajo atajo="atras" texto={t("reporteria.int.atras")}><Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button></ConAtajo>
-            <ConAtajo atajo="reproducir" texto={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")}><Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button></ConAtajo>
-            <ConAtajo atajo="adelante" texto={t(vivo?.sigue ? "reporteria.int.adelante" : "reporteria.int.adelanteMantener")}><Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} {...mando.mantener.eventos} onClick={() => !mando.mantener.fueLargo() && mando.ir(momento + 10)}><FastForward /></Button></ConAtajo>
-          </div>
-        <div
-          className="relative"
-          onPointerMove={(e) => {
-            const c = e.currentTarget.getBoundingClientRect();
-            setSobre(Math.min(duracion, Math.max(0, ((e.clientX - c.left) / c.width) * duracion)));
-          }}
-          onPointerLeave={() => setSobre(null)}
-        >
-          {sobre !== null && <span className="pointer-events-none absolute bottom-full z-10 -translate-x-1/2 rounded-md bg-foreground px-2 py-0.5 text-xs text-background tabular-nums" style={{ left: pct(sobre) }}>{reloj(sobre)}</span>}
-          <input
-            type="range" min={0} max={Math.floor(duracion)} step={1} value={Math.floor(momento)} disabled={bloqueado} onChange={(e) => mando.ir(Number(e.target.value))}
-            aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(momento)} className="-mx-2 block w-[calc(100%+1rem)] max-w-none accent-primary" data-testid="posicion"
-          />
-        </div>
-        </div>
+      {/* Las líneas son la barra de avance: muestran por dónde va, y se toca o se arrastra en cualquier parte. */}
+      <div className="relative pt-3">
         {/* Quién habla: una línea por persona, con lo compartido, las esperas y las marcas. */}
       <div className="flex flex-col gap-1.5" role="group" aria-label={t("reporteria.int.turnos")} data-testid="lineas">
         {(["agente", "cliente"] as const).map((quien) => (
           <Pista key={quien} rotulo={<Rol quien={quien}>{t(`reporteria.int.${quien}`)}</Rol>}>
             {frases.map((f, n) =>
               f.quien !== quien || f.seg >= duracion ? null : (
-                <Tramo key={f.seg} desde={f.seg} hasta={finDeFrase(frases, n, duracion)} pct={pct} titulo={f.texto} onIr={ir} color={quien === "agente" ? "bg-chart-1" : "bg-chart-5"} />
+                <Tramo key={f.seg} desde={f.seg} hasta={finDeFrase(frases, n, duracion)} pct={pct} color={quien === "agente" ? "bg-chart-1" : "bg-chart-5"} />
               )
             )}
           </Pista>
         ))}
         {compartidas.map((c) => (
           <Pista key={c.id} rotulo={t(`reporteria.pista.compartida.${c.de}`)}>
-            <Tramo desde={c.desde ?? 0} hasta={Math.min(c.hasta ?? duracion, duracion)} pct={pct} titulo={t(`reporteria.pista.compartida.${c.de}`)} onIr={ir} color="bg-chart-3" />
+            <Tramo desde={c.desde ?? 0} hasta={Math.min(c.hasta ?? duracion, duracion)} pct={pct} color="bg-chart-3" />
           </Pista>
         ))}
         {i.esperas.some((e) => e.desde < duracion) && (
           <Pista rotulo={t("reporteria.int.espera")}>
-            {i.esperas.filter((e) => e.desde < duracion).map((e) => <Tramo key={e.desde} desde={e.desde} hasta={Math.min(e.hasta, duracion)} pct={pct} titulo={t("reporteria.int.espera")} onIr={ir} color="bg-warning" />)}
+            {i.esperas.filter((e) => e.desde < duracion).map((e) => <Tramo key={e.desde} desde={e.desde} hasta={Math.min(e.hasta, duracion)} pct={pct} color="bg-warning" />)}
           </Pista>
         )}
         {marcas.length > 0 && (
-          <Pista rotulo={t("reporteria.int.marcasCorto")}>
-            {marcas.map((m, n) => <button key={n} type="button" disabled={!ir} onClick={() => ir?.(m.seg)} aria-label={`${m.texto}, ${reloj(m.seg)}`} title={m.texto} className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: pct(m.seg) }} />)}
-          </Pista>
+          <Pista rotulo={t("reporteria.int.marcasCorto")} />
         )}
       </div>
-        <div aria-hidden className="pointer-events-none absolute top-4 right-0 bottom-0 left-[8rem]"><span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: pct(momento) }} data-testid="cursor" /></div>
+        <div
+          className="absolute inset-y-0 right-0 left-[8rem]" data-testid="avance"
+          onPointerMove={(e) => {
+            const c = e.currentTarget.getBoundingClientRect();
+            setSobre(Math.min(duracion, Math.max(0, ((e.clientX - c.left) / c.width) * duracion)));
+          }}
+          onPointerLeave={() => setSobre(null)}
+        >
+          {/* Un control de verdad, invisible: da el arrastre, las flechas del teclado y el lector de pantalla. */}
+          <input
+            type="range" min={0} max={Math.floor(duracion)} step={1} value={Math.floor(momento)} disabled={bloqueado} onChange={(e) => mando.ir(Number(e.target.value))}
+            aria-label={t("reporteria.int.posicion")} aria-valuetext={reloj(momento)} className="peer absolute inset-y-0 -left-2 z-[5] m-0 h-full w-[calc(100%+1rem)] max-w-none cursor-pointer opacity-0 disabled:cursor-default" data-testid="posicion"
+          />
+          <span aria-hidden className="pointer-events-none absolute top-3 bottom-0 left-0 rounded-l bg-primary/10" style={{ width: pct(momento) }} />
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 z-[6] w-0.5 -translate-x-1/2 bg-foreground before:absolute before:top-0 before:left-1/2 before:size-3 before:-translate-x-1/2 before:rounded-full before:bg-primary before:ring-2 before:ring-card peer-focus-visible:before:ring-4 peer-focus-visible:before:ring-ring" style={{ left: pct(momento) }} data-testid="cursor" />
+          {/* Las marcas van por encima: tocarlas lleva justo a su momento. */}
+          {marcas.length > 0 && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[7] h-4">
+              {marcas.map((m, n) => <button key={n} type="button" disabled={!ir} onClick={() => ir?.(m.seg)} aria-label={`${m.texto}, ${reloj(m.seg)}`} title={m.texto} className="pointer-events-auto absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: pct(m.seg) }} data-testid="marca" />)}
+            </div>
+          )}
+          {sobre !== null && (
+            <span className="pointer-events-none absolute bottom-full z-10 flex max-w-64 -translate-x-1/2 items-baseline gap-1.5 rounded-md bg-foreground px-2 py-0.5 text-xs whitespace-nowrap text-background" style={{ left: `clamp(4rem, ${pct(sobre)}, calc(100% - 4rem))` }} data-testid="sobre">
+              <span className="tabular-nums">{reloj(sobre)}</span><span className="truncate opacity-80">{queHay(sobre)}</span>
+            </span>
+          )}
+        </div>
       </div>
     </>
   );
@@ -1166,17 +1180,11 @@ function Reproductor({
 
 const finDeFrase = (frases: Frase[], n: number, duracion: number) => Math.min(duracion, frases[n + 1]?.seg ?? duracion);
 
-function Tramo({ desde, hasta, pct, titulo, onIr, color }: { desde: number; hasta: number; pct: (s: number) => string; titulo: string; onIr?: (s: number) => void; color: string }) {
-  const t = useT();
-  return (
-    <button
-      type="button" disabled={!onIr} title={`${reloj(desde)} – ${reloj(hasta)} · ${titulo}`} aria-label={t("reporteria.int.irA", { hora: reloj(desde) })} onClick={() => onIr?.(desde)}
-      className={cn("absolute inset-y-0.5 rounded-sm enabled:hover:brightness-110", color)} style={{ left: pct(desde), width: `max(2px, calc(${pct(hasta - desde)} - 2px))` }}
-    />
-  );
+function Tramo({ desde, hasta, pct, color }: { desde: number; hasta: number; pct: (s: number) => string; color: string }) {
+  return <span aria-hidden className={cn("absolute inset-y-0.5 rounded-sm", color)} style={{ left: pct(desde), width: `max(2px, calc(${pct(hasta - desde)} - 2px))` }} />;
 }
 
-function Pista({ rotulo, children }: { rotulo: ReactNode; children: ReactNode }) {
+function Pista({ rotulo, children }: { rotulo: ReactNode; children?: ReactNode }) {
   return (
     <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-2">
       <span className="text-xs text-muted-foreground">{rotulo}</span>
