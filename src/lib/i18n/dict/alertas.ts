@@ -104,7 +104,7 @@ export const alertas: NamespaceDict = {
     "pausar.descripcion": "Tiene {n} activa(s) ahora: se dan por terminadas y dejan de avisar.",
     "pausar.boton": "Pausar",
     "eliminar.titulo": "¿Eliminar la alerta?",
-    "eliminar.descripcion": "Deja de avisar. Lo que ya avisó queda en el historial.",
+    "eliminar.descripcion": "Deja de avisar y lo que tenga activo termina. Lo que ya avisó queda en el panel, en «Finalizadas».",
 
     "plantilla.titulo": "¿De qué querés que te avise?",
     "plantilla.ayuda": "Elegí un caso y ajustalo, o armala desde cero.",

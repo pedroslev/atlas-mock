@@ -273,6 +273,8 @@ export function CampanaNotificaciones() {
       const nuevas = actuales.filter((n) => !conocidas.has(llegada(n)) && !dejoDeAvisar(n));
       nuevas.forEach((n) => {
         conocidas.add(llegada(n));
+        // Ya está otra vez en pantalla: lo postergado antes no hace falta.
+        pendientes.delete(n.id);
         avisar(n, llegada(n));
       });
       const cerradas = actuales.filter((n) => pendientesDeAtender.has(n.id) && !sinAtender(n));

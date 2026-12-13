@@ -335,10 +335,10 @@ export function activarAlerta(id: string, activa: boolean) {
   store.write(store.read().map((a) => (a.id === id ? { ...a, activa } : a)));
   if (!activa) terminarDeAlerta(id, "pausada");
 }
-/** Las que alcanzan a una campaña: las suyas, las de su proyecto y las de todas. */
+/** Las que valen para una campaña, entre las que se pueden elegir por campaña: las suyas, las de su proyecto y las de todo. */
 export function alcanzaCampania(a: Alerta, campania: { id: string; proyectoId: string }) {
   if (a.alcance.tipo === "campanias") return a.alcance.ids.includes(campania.id);
-  if (a.vigila !== "campania" && a.vigila !== "interaccion") return false;
+  if (!ALCANCES[a.vigila].includes("campanias")) return false;
   if (a.alcance.tipo === "proyectos") return a.alcance.ids.includes(campania.proyectoId);
   return a.alcance.tipo === "todos";
 }

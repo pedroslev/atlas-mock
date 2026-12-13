@@ -343,6 +343,21 @@ export function recibidas(todas: Notificacion[], ahora = Date.now()) {
     .map(comoLaVe);
 }
 
+/** Nadie tiene que ocuparse más de estos casos. */
+const resueltos = (casos: Caso[]) => casos.every((c) => c.fin || c.atendido);
+
+/** Cada vez que un caso empieza con los anteriores ya resueltos, es un aviso nuevo. */
+function vueltasDe(casos: Caso[]): Vuelta[] {
+  const grupos: Caso[][] = [];
+  for (const c of casos) {
+    const ultimo = grupos.at(-1);
+    const seSuma = ultimo?.some((x) => x.inicio === c.inicio || !((x.atendido?.cuando ?? x.fin ?? "9") < c.inicio));
+    if (ultimo && seSuma) ultimo.push(c);
+    else grupos.push([c]);
+  }
+  return grupos.map((g) => ({ inicio: g[0].inicio, atendida: ultimoAtendido(g) }));
+}
+
 /**
  * Un agente la ve como si fuera solo de su campaña o su grupo: queda atendida y
  * termina por lo que pasa en lo suyo, aunque la alerta siga en otro lado.
@@ -353,6 +368,7 @@ function comoLaVe(n: Notificacion): Notificacion {
   if (!s || !propios) return n;
   const casos = s.casos.filter((c) => propios.includes(c.sobre));
   const terminaron = casos.every((c) => c.fin);
+  const vueltas = vueltasDe(casos);
   const pendiente = casos.some((c) => !c.fin && !c.atendido);
   return {
     ...n,
@@ -361,7 +377,8 @@ function comoLaVe(n: Notificacion): Notificacion {
     situacion: {
       ...s,
       casos,
-      anteriores: [],
+      inicio: vueltas.at(-1)?.inicio ?? s.inicio,
+      anteriores: vueltas.slice(0, -1),
       insistio: pendiente ? s.insistio : undefined,
       atendida: pendiente ? undefined : ultimoAtendido(casos),
       fin: s.fin ?? (terminaron ? { cuando: casos.at(-1)?.fin ?? s.inicio, motivo: "resuelta" } : undefined),
@@ -496,6 +513,8 @@ export function dispararAutomatica(
   // MOCK: sin el permiso Notificar, el usuario se prueba como agente y no supervisa.
   const supervisan = SUPERVISORES.filter((id) => id !== USUARIO_ACTUAL_ID || permisoNotificar.read());
   const atienden = [...new Set([...supervisan, ...n.otrasPersonas])].map((usuarioId) => ({ usuarioId }));
+  const activa = activaDe(configurada.alertaId);
+  const s = activa?.situacion;
   // Quien además supervisa la recibe como supervisor. A un agente no le vuelve a
   // aparecer porque se sume un caso de otra campaña o de otro grupo.
   // REAL: solo a los agentes conectados en ese momento, y nunca por mail.
@@ -506,24 +525,31 @@ export function dispararAutomatica(
         if (base.some((d) => d.usuarioId === usuarioId)) continue;
         const i = agentes.findIndex((d) => d.usuarioId === usuarioId);
         if (i < 0) agentes.push({ usuarioId, casosPropios: [c.sobre] });
-        else agentes[i] = { ...agentes[i], casosPropios: [...(agentes[i].casosPropios ?? []), c.sobre] };
+        else {
+          const suyos = agentes[i].casosPropios ?? [];
+          // Si ya estaba todo lo suyo atendido, es un aviso nuevo: vuelve a estar sin leer.
+          const deNuevo = resueltos(s?.casos.filter((x) => suyos.includes(x.sobre)) ?? []);
+          agentes[i] = { ...(deNuevo ? { usuarioId } : agentes[i]), casosPropios: [...new Set([...suyos, c.sobre])] };
+        }
       }
     return [...base, ...agentes];
   };
   const vuelta: Vuelta = { inicio: ahora, mailEnviado: n.porMail ? ahora : undefined };
-  const activa = activaDe(configurada.alertaId);
-  const s = activa?.situacion;
   if (activa && s) {
     const todos = [...s.casos, ...casos];
     const { inicio, insistio, mailEnviado, mailSinAtender, atendida } = s;
     const sumada: Notificacion = s.atendida
       ? {
           ...activa,
-          criticidad: s.criticidad,
+          // Vuelve a avisar con la alerta como está configurada ahora.
+          asunto: n.asunto,
+          porMail: n.porMail,
+          criticidad: configurada.criticidad,
           enviada: ahora,
           destinatarios: conAgentes(activa.destinatarios, atienden),
           situacion: {
             ...s,
+            ...configurada,
             insistio: undefined,
             mailSinAtender: undefined,
             atendida: undefined,
