@@ -131,7 +131,7 @@ const TABLEROS: Tablero[] = [
     ],
   },
   {
-    id: "cobranzas-turno-tarde", nombre: "Cobranzas · turno tarde", descripcion: "Lo que miro al arrancar el turno.",
+    id: "cobranzas-turno-tarde", nombre: "Cobranzas · turno tarde", descripcion: "Indicadores para el inicio del turno.",
     duenio: "ag-5", visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-09",
     base: { id: "supervision-en-vivo", nombre: "Supervisión en vivo" },
     widgets: [
