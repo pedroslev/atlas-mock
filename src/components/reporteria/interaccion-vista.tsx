@@ -7,11 +7,11 @@
 // REAL: el estado cambia con los eventos de la interacción. En curso pide el permiso Monitorear;
 // terminada, Revisar historial y grabaciones. La transcripción en vivo de voz hoy no existe en Atlas.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquare, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
@@ -21,7 +21,7 @@ import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { DescargaDialog } from "@/components/reporteria/descarga-dialog";
 import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
-import { Adjunto, Conversacion } from "@/components/reporteria/conversacion";
+import { Conversacion, Hora } from "@/components/reporteria/conversacion";
 import { useMantener, VaRapido, type Mantener } from "@/components/reporteria/mantener";
 import { ControlesVisor, Imagen, useVisor, VisorVideo, type Encuadre, type Nombres, type Visor } from "@/components/reporteria/visor-video";
 import { NoEsta } from "@/components/reporteria/no-esta";
@@ -32,7 +32,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -420,7 +419,7 @@ function SesionVista({
   if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
   return createPortal(
     <div className="@container flex flex-col gap-4">
-      {viva && <PageHeader onBack={cerrar} title={titulo} actions={
+      {viva && <PageHeader enLinea onBack={cerrar} title={titulo} actions={
         <div className="flex items-center gap-2">
           {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
           <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
@@ -730,10 +729,12 @@ function Contenido({
   const solapas = [conAudio && "texto", chatConPantalla && "chat", "marcas", "datos"].filter(Boolean);
   const solapaN = (cual: string) => etiquetaSolapa(solapas.indexOf(cual) + 1);
   const IconoCanal = ICONO_CANAL[i.canal];
+  // Hasta el borde de abajo. Monitoreando, arriba está además la fila de interacciones.
+  const alto = viva ? "h-[max(26rem,min(50rem,100dvh-14.5rem))]" : "h-[max(26rem,min(50rem,100dvh-11rem))]";
   const controles = <ControlesVisor visor={visor} onPip={onPip} pantallaCompleta={pantallaCompleta} />;
   const charla = (
     <Conversacion
-      className="flex-1" mensajes={mensajes} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={fase === "curso"}
+      className="flex-1" mensajes={mensajes} marcas={marcas} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={fase === "curso"} duracion={duracion}
       escribir={fase === "curso" ? (tomada ? null : (participacion as "susurrar" | "intervenir" | null)) : null}
       borrador={borrador} setBorrador={setBorrador}
       onEnviar={(x) => {
@@ -790,6 +791,7 @@ function Contenido({
   return (
     <div className="flex flex-col gap-4">
       {!viva && <PageHeader
+        enLinea
         onBack={onCerrar}
         title={<span className="inline-flex items-center gap-2"><IconoCanal aria-hidden className="size-5 shrink-0 text-secondary dark:text-muted-foreground" />{t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}</span>}
         description={
@@ -832,13 +834,13 @@ function Contenido({
             )}
           </section>
         ) : (
-          <section aria-label={t("reporteria.int.conversacion")} className="flex h-[max(26rem,min(44rem,100dvh-17rem))] min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <section aria-label={t("reporteria.int.conversacion")} className={cn("flex min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10", alto)}>
             {charla}
           </section>
         )}
 
         {/* El aviso va de este lado para no mover la pantalla del agente. */}
-        <div className="flex h-[max(26rem,min(44rem,100dvh-17rem))] min-w-0 flex-col gap-3">
+        <div className={cn("flex min-w-0 flex-col gap-3", alto)}>
         {viva && (
           <div className={cn("flex items-center justify-between gap-2", curso && "flex-wrap")} data-testid="detalle-vivo">
             <div className="flex min-w-0 items-center gap-x-3 text-sm text-muted-foreground empty:hidden">{estado}</div>
@@ -864,7 +866,10 @@ function Contenido({
           </TabsList>
           {conAudio && (
             <TabsContent value="texto" className="flex min-h-0 flex-col">
-              <Transcripcion i={i} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir} />
+              <Conversacion
+                className="flex-1" cliente={i.cliente} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} marcas={marcas} esperas={i.esperas} duracion={duracion}
+                vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir}
+              />
             </TabsContent>
           )}
           {chatConPantalla && <TabsContent value="chat" className="flex min-h-0 flex-col">{charla}</TabsContent>}
@@ -1195,89 +1200,4 @@ function Pista({ rotulo, children }: { rotulo: ReactNode; children?: ReactNode }
       </div>
     </div>
   );
-}
-
-// --- Transcripción ----------------------------------------------------------
-
-function Hora({ seg, onIr }: { seg: number; onIr?: (s: number) => void }) {
-  const t = useT();
-  if (!onIr) return <span className="text-xs text-muted-foreground tabular-nums">{reloj(seg)}</span>;
-  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{reloj(seg)}</button>;
-}
-
-type Dicho = { seg: number; quien: Mensaje["quien"]; texto: string; origen: "voz" | "chat"; archivo?: Mensaje["archivo"] };
-const ORIGEN = { voz: Mic, chat: MessageSquare };
-
-/**
- * Lo que se dijo. Si además hubo chat, lo escrito va en el mismo hilo, en el momento en que se mandó:
- * cada mensaje dice de dónde viene y se puede dejar uno solo.
- */
-function Transcripcion({ i, agente, frases: habladas, mensajes, vivo, pos, onIr }: { i: Interaccion; agente: string; frases: Frase[]; mensajes?: Mensaje[]; vivo: boolean; pos: number | null; onIr?: (s: number) => void }) {
-  const t = useT();
-  const [ver, setVer] = useState<"todo" | "voz" | "chat">("todo");
-  const frases = useMemo(() => {
-    const todo: Dicho[] = [...habladas.map((f): Dicho => ({ ...f, origen: "voz" })), ...(mensajes ?? []).map((m): Dicho => ({ ...m, origen: "chat" }))];
-    return todo.filter((d) => ver === "todo" || d.origen === ver).sort((a, b) => a.seg - b.seg);
-  }, [habladas, mensajes, ver]);
-  const [buscar, setBuscar] = useState("");
-  const [sigue, setSigue] = useState(true);
-  const caja = useRef<HTMLOListElement>(null);
-  const q = buscar.trim().toLowerCase();
-  const coincide = useMemo(() => frases.filter((f) => q && `${f.texto} ${f.archivo?.nombre ?? ""}`.toLowerCase().includes(q)), [frases, q]);
-  // La frase que se está escuchando: la última que ya empezó.
-  const actual = pos === null ? -1 : frases.reduce((a, f, n) => (f.seg <= pos ? n : a), -1);
-  const foco = vivo ? frases.length - 1 : actual;
-
-  useEffect(() => {
-    const ol = caja.current;
-    const el = ol?.children[foco] as HTMLElement | undefined;
-    if (!ol || !el || !sigue || q) return;
-    // Se mueve solo la caja, no la pantalla.
-    ol.scrollTo({ top: el.offsetTop - ol.clientHeight / 2 + el.clientHeight / 2 });
-  }, [foco, sigue, q]);
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <InputGroup>
-          <InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupInput type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder={t("reporteria.int.buscar")} aria-label={t("reporteria.int.buscar")} />
-        </InputGroup>
-        {q && <span className="shrink-0 text-xs text-muted-foreground" role="status">{t("reporteria.int.coincidencias", { n: coincide.length })}</span>}
-      </div>
-      {mensajes && (
-        <div role="group" aria-label={t("reporteria.origen.ver")} className="flex gap-1">
-          {(["todo", "voz", "chat"] as const).map((o) => {
-            const Icono = o === "todo" ? null : ORIGEN[o];
-            return <Button key={o} size="xs" variant="ghost" aria-pressed={ver === o} className={cn(ver === o && "bg-accent text-accent-foreground hover:bg-accent")} onClick={() => setVer(o)} data-testid={`ver-${o}`}>{Icono && <Icono />}{t(`reporteria.origen.${o}`)}</Button>;
-          })}
-        </div>
-      )}
-      {!sigue && (vivo || pos !== null) && <Button size="xs" variant="outline" className="self-center" onClick={() => setSigue(true)}>{t("reporteria.int.seguir")}</Button>}
-      <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="transcripcion">
-        {frases.length === 0 && <li className="text-sm text-muted-foreground">{t("reporteria.int.esperandoTexto")}</li>}
-        {frases.map((f, n) => (
-          <li
-            key={`${f.origen}-${f.seg}`} data-origen={f.origen}
-            aria-current={n === actual || undefined}
-            className={cn("max-w-[88%] rounded-lg px-3 py-2 text-sm", f.quien === "cliente" ? "self-start bg-muted dark:bg-background" : "self-end bg-accent text-accent-foreground", n === actual && "ring-2 ring-primary", q && !coincide.includes(f) && "opacity-40")}
-          >
-            <span className="flex items-baseline gap-2">
-              {f.quien === "cliente" || f.quien === "agente" ? <Rol quien={f.quien} className="text-xs font-medium">{f.quien === "agente" ? agente : i.cliente}</Rol> : <span className="text-xs font-medium">{f.quien === "bot" ? t("reporteria.chat.bot") : f.quien === "supervisor" ? t("reporteria.chat.supervisor") : ""}</span>}
-              <Hora seg={f.seg} onIr={onIr && ((s) => { setSigue(true); onIr(s); })} />
-              {mensajes && <Origen de={f.origen} />}
-            </span>
-            <span className="break-words">{f.texto}</span>
-            {f.archivo && <Adjunto archivo={f.archivo} />}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function Origen({ de }: { de: "voz" | "chat" }) {
-  const t = useT();
-  const Icono = ORIGEN[de];
-  return <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 text-[0.65rem] leading-4", de === "chat" ? "bg-card font-medium text-card-foreground ring-1 ring-foreground/15" : "text-muted-foreground")}><Icono aria-hidden className="size-3" />{t(`reporteria.origen.${de}`)}</span>;
 }

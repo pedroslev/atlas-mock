@@ -1,40 +1,82 @@
 "use client";
 
-// El chat de una interacción: el de un chat, o el que acompaña a una videollamada (ATLAS-1585).
+// Lo que se dijo en una interacción: lo hablado, lo escrito o los dos en un solo hilo, con las
+// marcas y las esperas en el momento en que pasaron (ATLAS-1585).
 // MOCK: los archivos no se descargan.
-// REAL: sale del chat guardado con la interacción, con sus archivos.
+// REAL: sale de la transcripción y del chat guardados con la interacción.
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, EyeOff, FileText, ImageIcon, Search, SendHorizontal } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Bookmark, ChevronDown, ChevronUp, Download, EyeOff, FileText, Headset, Hourglass, ImageIcon, MessageSquare, Mic, Search, SendHorizontal, User } from "lucide-react";
 import { Rol } from "@/components/reporteria/rol";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useT } from "@/lib/i18n";
-import type { Mensaje } from "@/lib/mock-interacciones";
+import type { Frase, Mensaje } from "@/lib/mock-interacciones";
+import { reloj } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
 
-export function Adjunto({ archivo: a }: { archivo: NonNullable<Mensaje["archivo"]> }) {
+export function Hora({ seg, onIr }: { seg: number; onIr?: (s: number) => void }) {
+  const t = useT();
+  if (!onIr) return <span className="text-xs text-muted-foreground tabular-nums">{reloj(seg)}</span>;
+  return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{reloj(seg)}</button>;
+}
+
+function Adjunto({ archivo: a, children }: { archivo: NonNullable<Mensaje["archivo"]>; children: ReactNode }) {
   const t = useT();
   return (
     <span className="mt-2 flex items-center gap-2 rounded-md bg-card p-2 text-card-foreground ring-1 ring-foreground/10">
       {a.imagen ? <ImageIcon className="size-5 shrink-0 text-muted-foreground" /> : <FileText className="size-5 shrink-0 text-muted-foreground" />}
-      <span className="flex min-w-0 flex-1 flex-col"><span className="truncate">{a.nombre}</span><span className="text-xs text-muted-foreground">{a.peso}</span></span>
+      <span className="flex min-w-0 flex-1 flex-col"><span className="truncate">{children}</span><span className="text-xs text-muted-foreground">{a.peso}</span></span>
       <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.chat.descargar", { nombre: a.nombre })}><Download /></Button>
     </span>
   );
 }
 
+const ORIGEN = { voz: Mic, chat: MessageSquare };
+
+function Origen({ de }: { de: "voz" | "chat" }) {
+  const t = useT();
+  const Icono = ORIGEN[de];
+  return <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 text-[0.65rem] leading-4", de === "chat" ? "bg-card font-medium text-card-foreground ring-1 ring-foreground/15" : "text-muted-foreground")}><Icono aria-hidden className="size-3" />{t(`reporteria.origen.${de}`)}</span>;
+}
+
+type Linea = { seg: number; clase: "voz" | "chat" | "marca" | "espera"; quien?: Mensaje["quien"]; texto: string; archivo?: Mensaje["archivo"]; privado?: boolean };
+/** Una coincidencia: en qué línea, en el texto o en el nombre del archivo, y desde qué letra. */
+type Hallazgo = { linea: Linea; en: "texto" | "archivo"; desde: number };
+
+/** Sin mayúsculas ni acentos, letra por letra: las posiciones son las del texto original. */
+const plano = (x: string) => x.split("").map((c) => c.normalize("NFD")[0].toLowerCase()[0]).join("");
+
+function buscarEn(lineas: Linea[], q: string, persona: "agente" | "cliente" | null): Hallazgo[] {
+  if (!q) return [];
+  return lineas.filter((l) => !persona || l.quien === persona).flatMap((linea) =>
+    (["texto", "archivo"] as const).flatMap((en) => {
+      const texto = plano((en === "texto" ? linea.texto : linea.archivo?.nombre) ?? "");
+      const hallados: Hallazgo[] = [];
+      for (let d = texto.indexOf(q); d >= 0; d = texto.indexOf(q, d + q.length)) hallados.push({ linea, en, desde: d });
+      return hallados;
+    })
+  );
+}
+
 export function Conversacion({
-  mensajes, inicio, cliente, agente, vivo, hasta, onIr, escribir, onEnviar, borrador: texto = "", setBorrador: setTexto = () => {}, className,
+  frases, mensajes, marcas, esperas, duracion, inicio, cliente, agente, vivo, pos = null, onIr, escribir, onEnviar, borrador: texto = "", setBorrador: setTexto = () => {}, className,
 }: {
-  mensajes: Mensaje[];
-  inicio: string;
+  /** Lo hablado, si hubo voz. */
+  frases?: Frase[];
+  /** Lo escrito, si hubo chat. */
+  mensajes?: Mensaje[];
+  marcas: { seg: number; texto: string }[];
+  esperas?: { desde: number; hasta: number }[];
+  duracion: number;
+  /** Solo en un chat: la hora de cada mensaje es la del reloj y no el momento de la grabación. */
+  inicio?: string;
   cliente: string;
   agente: string;
   vivo: boolean;
-  /** En una videollamada terminada, por dónde va la reproducción: lo que falta se ve atenuado. */
-  hasta?: number;
+  /** Por dónde va la reproducción, si hay. */
+  pos?: number | null;
   onIr?: (seg: number) => void;
   /** Con qué participa el supervisor, si participa. */
   escribir?: "susurrar" | "intervenir" | "tomar" | null;
@@ -46,56 +88,148 @@ export function Conversacion({
 }) {
   const t = useT();
   const [buscar, setBuscar] = useState("");
+  const [persona, setPersona] = useState<"agente" | "cliente" | null>(null);
+  const [ver, setVer] = useState<"todo" | "voz" | "chat">("todo");
+  const [nro, setNro] = useState(0);
+  const [sigue, setSigue] = useState(true);
   const caja = useRef<HTMLOListElement>(null);
-  const q = buscar.trim().toLowerCase();
-  const coincide = useMemo(() => mensajes.filter((m) => q && `${m.texto} ${m.archivo?.nombre ?? ""}`.toLowerCase().includes(q)), [mensajes, q]);
-  const ultimo = hasta === undefined ? mensajes.length - 1 : mensajes.reduce((a, m, n) => (m.seg <= hasta ? n : a), 0);
+
+  const lineas = useMemo(() => {
+    const todo: Linea[] = [
+      ...(frases ?? []).map((f): Linea => ({ ...f, clase: "voz" })),
+      ...(mensajes ?? []).map((m): Linea => ({ ...m, clase: "chat" })),
+      ...marcas.map((m): Linea => ({ ...m, clase: "marca" })),
+      ...(esperas ?? []).filter((e) => e.desde < duracion).map((e): Linea => ({
+        seg: e.desde, clase: "espera",
+        texto: e.hasta > duracion ? t("reporteria.int.esperando") : t("reporteria.baja.enEspera", { tiempo: reloj(e.hasta - e.desde) }),
+      })),
+    ];
+    return todo.filter((l) => ver === "todo" || l.clase === ver).sort((a, b) => a.seg - b.seg);
+  }, [frases, mensajes, marcas, esperas, duracion, ver, t]);
+
+  const q = plano(buscar.trim());
+  const hallados = useMemo(() => buscarEn(lineas, q, persona), [lineas, q, persona]);
+  const n = Math.min(nro, Math.max(hallados.length - 1, 0));
+  const enfocado = hallados.at(n);
+  // Al llegar a la última sigue por la primera, y al revés.
+  const recorrer = (paso: number) => hallados.length && setNro((n + paso + hallados.length) % hallados.length);
+
+  // Lo que se está escuchando: lo último que ya empezó.
+  const actual = pos === null ? -1 : lineas.reduce((a, l, k) => (l.quien && l.seg <= pos ? k : a), -1);
+  const foco = vivo ? lineas.length - 1 : actual;
+  const sigueSolo = vivo || pos !== null;
 
   useEffect(() => {
     const ol = caja.current;
-    const el = ol?.children[ultimo] as HTMLElement | undefined;
-    // Un chat terminado se lee desde el principio; en vivo y con reproductor, sigue solo.
-    if (!ol || !el || q || (!vivo && hasta === undefined)) return;
-    ol.scrollTop = el.offsetTop - ol.clientHeight + el.clientHeight + 8;
-  }, [ultimo, q, vivo, hasta]);
+    const el = ol?.children[foco] as HTMLElement | undefined;
+    if (!ol || !el || !sigue || q) return;
+    // Se mueve solo la caja, no la pantalla.
+    ol.scrollTo({ top: el.offsetTop - ol.clientHeight / 2 + el.clientHeight / 2 });
+  }, [foco, sigue, q]);
 
-  const hora = (seg: number) => new Date(new Date(inicio).getTime() + seg * 1000).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
-  const quien = { cliente, agente, bot: t("reporteria.chat.bot"), supervisor: t("reporteria.chat.supervisor"), sistema: "" };
+  const clave = enfocado && `${enfocado.linea.clase}-${enfocado.linea.seg}-${enfocado.en}-${enfocado.desde}`;
+  useEffect(() => {
+    const ol = caja.current;
+    const el = clave && ol?.querySelector("[data-enfocado]");
+    if (!ol || !el) return;
+    ol.scrollTo({ top: ol.scrollTop + el.getBoundingClientRect().top - ol.getBoundingClientRect().top - ol.clientHeight / 2 });
+  }, [clave, n, q]);
+
+  const nombre = { cliente, agente, bot: t("reporteria.chat.bot"), supervisor: t("reporteria.chat.supervisor"), sistema: "" };
+  const hora = (seg: number) =>
+    inicio ? <span className="text-xs text-muted-foreground tabular-nums">{new Date(new Date(inicio).getTime() + seg * 1000).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
+      : <Hora seg={seg} onIr={onIr && ((s) => { setSigue(true); onIr(s); })} />;
+
+  /** El texto con lo buscado resaltado. */
+  const resaltado = (linea: Linea, en: Hallazgo["en"]) => {
+    const original = (en === "texto" ? linea.texto : linea.archivo?.nombre) ?? "";
+    const partes: ReactNode[] = [];
+    let corte = 0;
+    for (const h of hallados) {
+      if (h.linea !== linea || h.en !== en) continue;
+      partes.push(original.slice(corte, h.desde));
+      corte = h.desde + q.length;
+      partes.push(
+        <mark key={h.desde} data-enfocado={h === enfocado || undefined} className={cn("rounded-xs", h === enfocado ? "bg-primary text-primary-foreground" : "bg-warning/40 text-foreground")}>{original.slice(h.desde, corte)}</mark>
+      );
+    }
+    return [...partes, original.slice(corte)];
+  };
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-3", className)}>
-      <div className="flex items-center gap-2">
-        <InputGroup>
+      <div className="flex items-center gap-1" role="search">
+        <InputGroup className="mr-1 min-w-0 flex-1">
           <InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupInput type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder={t("reporteria.int.buscar")} aria-label={t("reporteria.int.buscar")} />
+          <InputGroupInput
+            type="text" value={buscar} placeholder={t("reporteria.int.buscar")} aria-label={t("reporteria.int.buscar")} data-testid="buscar-texto"
+            onChange={(e) => { setBuscar(e.target.value); setNro(0); }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              recorrer(e.shiftKey ? -1 : 1);
+            }}
+          />
+          {q && (
+            <InputGroupAddon align="inline-end" className="gap-0.5">
+              <span className="text-xs tabular-nums" role="status" aria-label={t("reporteria.buscar.van", { n: hallados.length ? n + 1 : 0, total: hallados.length })} data-testid="coincidencias">{hallados.length ? n + 1 : 0}/{hallados.length}</span>
+              <Button variant="ghost" size="icon-xs" disabled={!hallados.length} onClick={() => recorrer(-1)} aria-label={t("reporteria.buscar.anterior")} title={t("reporteria.buscar.anterior")} data-testid="coincidencia-anterior"><ChevronUp /></Button>
+              <Button variant="ghost" size="icon-xs" disabled={!hallados.length} onClick={() => recorrer(1)} aria-label={t("reporteria.buscar.siguiente")} title={t("reporteria.buscar.siguiente")} data-testid="coincidencia-siguiente"><ChevronDown /></Button>
+            </InputGroupAddon>
+          )}
         </InputGroup>
-        {q && <span className="shrink-0 text-xs text-muted-foreground" role="status">{t("reporteria.int.coincidencias", { n: coincide.length })}</span>}
+        {(["agente", "cliente"] as const).map((x) => {
+          const Icono = x === "agente" ? Headset : User;
+          const rotulo = t(`reporteria.buscar.${x}`);
+          return <Button key={x} variant="ghost" size="icon-sm" aria-pressed={persona === x} aria-label={rotulo} title={rotulo} className={cn(persona === x && "bg-accent text-accent-foreground hover:bg-accent")} onClick={() => { setPersona(persona === x ? null : x); setNro(0); }} data-testid={`buscar-${x}`}><Icono /></Button>;
+        })}
       </div>
-      <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" data-testid="conversacion">
-        {mensajes.length === 0 && <li className="text-sm text-muted-foreground">{t("reporteria.chat.vacio")}</li>}
-        {mensajes.map((m, n) =>
-          m.quien === "sistema" ? (
-            <li key={n} className="self-center rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground">{m.texto} · {hora(m.seg)}</li>
-          ) : (
+      {frases && mensajes && (
+        <div role="group" aria-label={t("reporteria.origen.ver")} className="flex gap-1">
+          {(["todo", "voz", "chat"] as const).map((o) => {
+            const Icono = o === "todo" ? null : ORIGEN[o];
+            return <Button key={o} size="xs" variant="ghost" aria-pressed={ver === o} className={cn(ver === o && "bg-accent text-accent-foreground hover:bg-accent")} onClick={() => { setVer(o); setNro(0); }} data-testid={`ver-${o}`}>{Icono && <Icono />}{t(`reporteria.origen.${o}`)}</Button>;
+          })}
+        </div>
+      )}
+      {!sigue && !q && sigueSolo && <Button size="xs" variant="outline" className="self-center" onClick={() => setSigue(true)}>{t(frases ? "reporteria.int.seguir" : "reporteria.chat.ultimo")}</Button>}
+      <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="conversacion">
+        {lineas.length === 0 && <li className="text-sm text-muted-foreground">{t(frases ? "reporteria.int.esperandoTexto" : "reporteria.chat.vacio")}</li>}
+        {lineas.map((l, k) => {
+          const { quien } = l;
+          const apagado = persona && quien !== persona && "opacity-40";
+          if (l.clase === "marca" || l.clase === "espera") {
+            const Icono = l.clase === "marca" ? Bookmark : Hourglass;
+            return (
+              <li key={`${l.clase}-${l.seg}-${k}`} data-clase={l.clase} className={cn("flex max-w-[88%] items-start gap-1.5 self-center rounded-lg border px-2.5 py-1 text-xs", l.clase === "espera" ? "border-warning bg-warning-tint text-foreground" : "bg-card text-card-foreground", apagado)}>
+                <Icono aria-hidden className="mt-0.5 size-3 shrink-0" />
+                <span className="min-w-0 break-words"><span className="font-medium">{t(l.clase === "marca" ? "reporteria.baja.marca" : "reporteria.int.espera")}:</span> {resaltado(l, "texto")}</span>
+                {hora(l.seg)}
+              </li>
+            );
+          }
+          if (quien === "sistema") return <li key={`${l.clase}-${l.seg}-${k}`} data-clase="aviso" className={cn("self-center rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground", apagado)}>{resaltado(l, "texto")} · {hora(l.seg)}</li>;
+          return (
             <li
-              key={n}
+              key={`${l.clase}-${l.seg}-${k}`} data-clase={l.clase} data-quien={quien} aria-current={k === actual || undefined}
               className={cn(
-                "max-w-[80%] rounded-lg px-3 py-2 text-sm",
-                m.quien === "cliente" ? "self-start bg-muted dark:bg-background" : "self-end bg-accent text-accent-foreground",
-                m.privado && "border border-dashed border-warning bg-warning-tint text-foreground",
-                ((q && !coincide.includes(m)) || n > ultimo) && "opacity-40"
+                "max-w-[88%] rounded-lg px-3 py-2 text-sm",
+                quien === "cliente" ? "self-start bg-muted dark:bg-background" : "self-end bg-accent text-accent-foreground",
+                l.privado && "border border-dashed border-warning bg-warning-tint text-foreground",
+                k === actual && "ring-2 ring-primary", apagado
               )}
             >
               <span className="flex items-baseline gap-2 text-xs">
-                {m.quien === "cliente" || m.quien === "agente" ? <Rol quien={m.quien} className="font-medium">{quien[m.quien]}</Rol> : <span className="font-medium">{quien[m.quien]}</span>}
-                {onIr ? <button type="button" onClick={() => onIr(m.seg)} className="text-chart-1 tabular-nums hover:underline">{hora(m.seg)}</button> : <span className="text-muted-foreground tabular-nums">{hora(m.seg)}</span>}
-                {m.privado && <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" />{t("reporteria.chat.privado", { nombre: agente })}</span>}
+                {quien === "cliente" || quien === "agente" ? <Rol quien={quien} className="font-medium">{nombre[quien]}</Rol> : <span className="font-medium">{quien && nombre[quien]}</span>}
+                {hora(l.seg)}
+                {l.privado && <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" />{t("reporteria.chat.privado", { nombre: agente })}</span>}
+                {frases && mensajes && <Origen de={l.clase} />}
               </span>
-              <span className="break-words">{m.texto}</span>
-              {m.archivo && <Adjunto archivo={m.archivo} />}
+              <span className="break-words">{resaltado(l, "texto")}</span>
+              {l.archivo && <Adjunto archivo={l.archivo}>{resaltado(l, "archivo")}</Adjunto>}
             </li>
-          )
-        )}
+          );
+        })}
       </ol>
       {escribir && onEnviar && (
         <form

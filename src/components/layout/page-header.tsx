@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
   // ReactNode y no string: los Server Components pasan <T k="…" /> acá.
@@ -12,6 +13,8 @@ type PageHeaderProps = {
   backHref?: string;
   /** «Volver» hace algo más que navegar (ej. cerrar lo que se está mirando). Reemplaza a backHref. */
   onBack?: () => void;
+  /** Volver, título y descripción en una sola línea, para pantallas donde importa el alto. */
+  enLinea?: boolean;
   actions?: ReactNode;
 };
 
@@ -20,20 +23,21 @@ export function PageHeader({
   description,
   backHref,
   onBack,
+  enLinea,
   actions,
 }: PageHeaderProps) {
   const t = useT();
   return (
-    <div className="sticky top-0 z-10 flex flex-col gap-4 border-b bg-background pt-4 pb-4 sm:flex-row sm:items-start sm:justify-between sm:pt-6">
+    <div className={cn("sticky top-0 z-10 flex flex-col border-b bg-background sm:flex-row sm:justify-between", enLinea ? "gap-2 py-2.5 sm:items-center" : "gap-4 pt-4 pb-4 sm:items-start sm:pt-6")}>
       {/* pt-4/pt-6 acá y no en el <main> (layout.tsx): position:sticky en
           Chrome ignora el margen negativo de un elemento para calcular su
           posición pegada — el truco de -mt/-mx para "robarle" el padding al
           <main> se ve bien sin scrollear pero al pegarse salta al padding
           real y deja ver el fondo scrolleado. Sacando el padding-top del
           <main> y poniéndolo acá, el header se pega justo al borde real. */}
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className={cn("flex min-w-0", enLinea ? "flex-wrap items-center gap-x-3 gap-y-1" : "flex-col gap-1")}>
         {onBack && (
-          <button type="button" onClick={onBack} className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={onBack} className={cn("flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground", enLinea ? "sm:border-r sm:pr-3" : "self-start")}>
             <ChevronLeft className="size-4" />
             {t("common.acciones.volver")}
           </button>
@@ -47,7 +51,7 @@ export function PageHeader({
             {t("common.acciones.volver")}
           </Link>
         )}
-        <h1 className="text-xl font-semibold text-foreground sm:text-2xl">
+        <h1 className={cn("font-semibold text-foreground", enLinea ? "text-lg" : "text-xl sm:text-2xl")}>
           {title}
         </h1>
         {description && (
