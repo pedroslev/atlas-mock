@@ -25,12 +25,15 @@ function Aviso({ aviso, enEspera, onCerrar }: { aviso: AvisoDeAudio; enEspera: b
   useEffect(() => {
     cerrar.current = onCerrar;
   }, [onCerrar]);
+  // El de desconexión queda hasta que el asesor lo cierra, para que no se le
+  // pase. Los de que ya se resolvió se van solos.
+  const paso = aviso.tipo === "paso";
   useEffect(() => {
+    if (paso) return;
     const id = window.setTimeout(() => cerrar.current(), SEGUNDOS_DEL_AVISO * 1000);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [paso]);
 
-  const paso = aviso.tipo === "paso";
   const titulo =
     aviso.tipo === "listo" ? t("audio.conexion.listo") : t(`audio.conexion.${aviso.tipo}`, { nombre: aviso.nombre });
   const detalle =
