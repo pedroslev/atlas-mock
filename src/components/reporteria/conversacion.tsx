@@ -6,7 +6,7 @@
 // REAL: sale de la transcripción y del chat guardados con la interacción.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bookmark, ChevronDown, ChevronUp, Download, EyeOff, FileText, Headset, Hourglass, ImageIcon, MessageSquare, Mic, Search, SendHorizontal, User } from "lucide-react";
+import { ArrowDown, Bookmark, ChevronDown, ChevronUp, Download, EyeOff, FileText, Headset, Hourglass, ImageIcon, MessageSquare, Mic, Search, SendHorizontal, User, type LucideIcon } from "lucide-react";
 import { Rol } from "@/components/reporteria/rol";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +58,11 @@ function buscarEn(lineas: Linea[], q: string, persona: "agente" | "cliente" | nu
       return hallados;
     })
   );
+}
+
+/** Prendido deja lo suyo; apagado, todo. */
+function Filtro({ icono: Icono, rotulo, puesto, onClick, id }: { icono: LucideIcon; rotulo: string; puesto: boolean; onClick: () => void; id: string }) {
+  return <Button variant="ghost" size="icon-sm" aria-pressed={puesto} aria-label={rotulo} title={rotulo} className={cn("shrink-0", puesto && "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:hover:bg-primary/90")} onClick={onClick} data-testid={id}><Icono /></Button>;
 }
 
 export function Conversacion({
@@ -158,11 +163,11 @@ export function Conversacion({
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-3", className)}>
-      <div className="flex items-center gap-1" role="search">
-        <InputGroup className="mr-1 min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-1" role="search">
+        <InputGroup className="mr-1 w-auto min-w-48 flex-1">
           <InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput
-            type="text" value={buscar} placeholder={t("reporteria.int.buscar")} aria-label={t("reporteria.int.buscar")} data-testid="buscar-texto"
+            type="text" value={buscar} placeholder={t("reporteria.buscar.corto")} aria-label={t("reporteria.int.buscar")} data-testid="buscar-texto"
             onChange={(e) => { setBuscar(e.target.value); setNro(0); }}
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
@@ -178,21 +183,19 @@ export function Conversacion({
             </InputGroupAddon>
           )}
         </InputGroup>
-        {(["agente", "cliente"] as const).map((x) => {
-          const Icono = x === "agente" ? Headset : User;
-          const rotulo = t(`reporteria.buscar.${x}`);
-          return <Button key={x} variant="ghost" size="icon-sm" aria-pressed={persona === x} aria-label={rotulo} title={rotulo} className={cn(persona === x && "bg-accent text-accent-foreground hover:bg-accent")} onClick={() => { setPersona(persona === x ? null : x); setNro(0); }} data-testid={`buscar-${x}`}><Icono /></Button>;
-        })}
+        {(["agente", "cliente"] as const).map((x) => (
+          <Filtro key={x} icono={x === "agente" ? Headset : User} rotulo={t(`reporteria.buscar.${x}`)} puesto={persona === x} onClick={() => { setPersona(persona === x ? null : x); setNro(0); }} id={`buscar-${x}`} />
+        ))}
+        {frases && mensajes && (
+          <>
+            <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+            {(["voz", "chat"] as const).map((o) => (
+              <Filtro key={o} icono={ORIGEN[o]} rotulo={t(`reporteria.ver.${o}`)} puesto={ver === o} onClick={() => { setVer(ver === o ? "todo" : o); setNro(0); }} id={`ver-${o}`} />
+            ))}
+          </>
+        )}
       </div>
-      {frases && mensajes && (
-        <div role="group" aria-label={t("reporteria.origen.ver")} className="flex gap-1">
-          {(["todo", "voz", "chat"] as const).map((o) => {
-            const Icono = o === "todo" ? null : ORIGEN[o];
-            return <Button key={o} size="xs" variant="ghost" aria-pressed={ver === o} className={cn(ver === o && "bg-accent text-accent-foreground hover:bg-accent")} onClick={() => { setVer(o); setNro(0); }} data-testid={`ver-${o}`}>{Icono && <Icono />}{t(`reporteria.origen.${o}`)}</Button>;
-          })}
-        </div>
-      )}
-      {!sigue && !q && sigueSolo && <Button size="xs" variant="outline" className="self-center" onClick={() => setSigue(true)}>{t(frases ? "reporteria.int.seguir" : "reporteria.chat.ultimo")}</Button>}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="conversacion">
         {lineas.length === 0 && <li className="text-sm text-muted-foreground">{t(frases ? "reporteria.int.esperandoTexto" : "reporteria.chat.vacio")}</li>}
         {lineas.map((l, k) => {
@@ -231,6 +234,9 @@ export function Conversacion({
           );
         })}
       </ol>
+      {/* Flota sobre el texto: no le saca lugar ni lo corre al aparecer. */}
+      {!sigue && !q && sigueSolo && <Button size="xs" variant="outline" className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-card shadow-md dark:bg-card" onClick={() => setSigue(true)}><ArrowDown />{t(frases ? "reporteria.int.seguir" : "reporteria.chat.ultimo")}</Button>}
+      </div>
       {escribir && onEnviar && (
         <form
           className="flex gap-2"
