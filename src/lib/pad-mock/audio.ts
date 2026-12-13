@@ -36,6 +36,13 @@ export type Dispositivo = { id: string; nombre: string };
 export type Canal = "llamadas" | "avisos";
 export type PreferenciasAudio = Record<Canal, { volumen: number; salida: Dispositivo }> & {
   microfono: { volumen: number; dispositivo: Dispositivo };
+  /**
+   * Segundo dispositivo del timbre (null: apagado), por si el asesor se sacó el
+   * auricular. Va aparte de `avisos` porque es solo de Hermes.
+   * REAL: solo el timbre, con el volumen de avisos, y solo si no hay una llamada,
+   * webcall o videollamada en curso: por los parlantes lo oiría el cliente.
+   */
+  timbreTambienEn: Dispositivo | null;
 };
 
 const SISTEMA: Dispositivo = { id: PREDETERMINADO, nombre: "" };
@@ -43,6 +50,7 @@ const INICIALES: PreferenciasAudio = {
   llamadas: { volumen: 100, salida: SISTEMA },
   avisos: { volumen: 100, salida: SISTEMA },
   microfono: { volumen: 100, dispositivo: SISTEMA },
+  timbreTambienEn: null,
 };
 
 // Por persona y por computadora: la clave lleva al usuario y vive en este
@@ -66,6 +74,7 @@ export function useAudioDelAsesor() {
       const actual = store.read();
       store.write({ ...actual, microfono: { ...actual.microfono, ...cambio } });
     },
+    cambiarSegundoTimbre: (timbreTambienEn: Dispositivo | null) => store.write({ ...store.read(), timbreTambienEn }),
     /** En Olimpo solo se ven los avisos, y solo eso se restablece. */
     restablecer: (soloAvisos: boolean) =>
       store.write(soloAvisos ? { ...store.read(), avisos: INICIALES.avisos } : INICIALES),
@@ -86,7 +95,13 @@ const DE_EJEMPLO = {
 };
 const esDeEjemplo = (id: string) => id.startsWith("demo-");
 
-type Lista = { salidas: Dispositivo[]; microfonos: Dispositivo[]; reales: boolean };
+type Lista = {
+  salidas: Dispositivo[];
+  microfonos: Dispositivo[];
+  reales: boolean;
+  /** Cuál de las salidas es hoy la de la computadora, si el navegador lo dice. */
+  salidaDelSistema?: string;
+};
 
 /** Los dispositivos conectados; la lista se actualiza al enchufar o desenchufar. */
 export function useDispositivos() {
@@ -101,7 +116,15 @@ export function useDispositivos() {
         .filter((d) => d.kind === tipo && d.label && d.deviceId !== "default" && d.deviceId !== "communications")
         .map((d) => ({ id: d.deviceId, nombre: d.label }));
     const microfonos = de("audioinput");
-    setLista(microfonos.length ? { salidas: de("audiooutput"), microfonos, reales: true } : { ...DE_EJEMPLO, reales: false });
+    const sistema = todos.find((d) => d.kind === "audiooutput" && d.deviceId === "default");
+    const salidaDelSistema = todos.find(
+      (d) => d.kind === "audiooutput" && sistema?.groupId && d.groupId === sistema.groupId && d.deviceId !== "default" && d.deviceId !== "communications"
+    )?.deviceId;
+    setLista(
+      microfonos.length
+        ? { salidas: de("audiooutput"), microfonos, reales: true, salidaDelSistema }
+        : { ...DE_EJEMPLO, reales: false }
+    );
     // Algunos navegadores no dejan elegir por dónde se escucha.
     setEligeSalida("setSinkId" in HTMLMediaElement.prototype);
   }, []);
@@ -222,8 +245,11 @@ function crearMuestra(canal: Canal): string {
 /** Lo que está sonando: la muestra de un canal o lo que el asesor acaba de decir. */
 type Sonido = Canal | "voz";
 
-/** Probar cómo se escucha, con el volumen y el dispositivo elegidos. Uno a la vez. */
-export function useMuestra(salidas: Record<Canal, string>) {
+/**
+ * Probar cómo se escucha, con el volumen y el dispositivo elegidos. Uno a la
+ * vez. Un canal puede sonar por más de un dispositivo (el timbre).
+ */
+export function useMuestra(salidas: Record<Canal, string[]>) {
   const [sonando, setSonando] = useState<Sonido | null>(null);
   const cortar = useRef<(() => void) | null>(null);
 
@@ -244,8 +270,15 @@ export function useMuestra(salidas: Record<Canal, string>) {
     const destino = ctx.createMediaStreamDestination();
     ctx.createMediaElementSource(origen).connect(ganancia);
     limitador.connect(destino);
-    const salida = new Audio();
-    salida.srcObject = destino.stream;
+    // MOCK: un dispositivo de ejemplo no existe; el primero suena por el de la
+    // computadora y el segundo no suena.
+    const parlantes = salidas[canal]
+      .filter((id, i) => i === 0 || !esDeEjemplo(id))
+      .map((id) => {
+        const salida = new Audio();
+        salida.srcObject = destino.stream;
+        return { id, salida };
+      });
     // Mover el volumen mientras suena se escucha en el momento.
     const dejarDeSeguir = store.subscribe(() => {
       ganancia.gain.value = store.read()[canal].volumen / 100;
@@ -253,7 +286,7 @@ export function useMuestra(salidas: Record<Canal, string>) {
     const esteCorte = () => {
       dejarDeSeguir();
       origen.pause();
-      salida.pause();
+      parlantes.forEach(({ salida }) => salida.pause());
       URL.revokeObjectURL(url);
       void ctx.close();
     };
@@ -264,11 +297,13 @@ export function useMuestra(salidas: Record<Canal, string>) {
     origen.onended = terminar;
     setSonando(que);
     try {
-      if ("setSinkId" in salida && !esDeEjemplo(salidas[canal])) {
-        await salida.setSinkId(salidas[canal] === PREDETERMINADO ? "" : salidas[canal]);
-      }
+      await Promise.all(
+        parlantes.map(async ({ id, salida }) => {
+          if ("setSinkId" in salida && !esDeEjemplo(id)) await salida.setSinkId(id === PREDETERMINADO ? "" : id);
+        })
+      );
       if (cortar.current !== esteCorte) return;
-      await Promise.all([salida.play(), origen.play()]);
+      await Promise.all([...parlantes.map(({ salida }) => salida.play()), origen.play()]);
     } catch {
       terminar();
     }

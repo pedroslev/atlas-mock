@@ -2,9 +2,11 @@
 
 import { BellRing, Ear, Headphones, Mic, Play, Square, TriangleAlert, Volume1, Volume2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import {
   LIMITES,
@@ -31,14 +33,25 @@ const BARRAS_NIVEL = 20;
 // mismo ajuste que en Hermes.
 export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const t = useT();
-  const { preferencias, cambiarCanal, cambiarMicrofono, restablecer } = useAudioDelAsesor();
-  const { salidas, microfonos, reales, eligeSalida, actualizar } = useDispositivos();
+  const { preferencias, cambiarCanal, cambiarMicrofono, cambiarSegundoTimbre, restablecer } = useAudioDelAsesor();
+  const { salidas, microfonos, reales, salidaDelSistema, eligeSalida, actualizar } = useDispositivos();
 
   const salidaLlamadas = resolverDispositivo(preferencias.llamadas.salida, salidas, reales);
   const salidaAvisos = resolverDispositivo(preferencias.avisos.salida, salidas, reales);
   const micro = resolverDispositivo(preferencias.microfono.dispositivo, microfonos, reales);
 
-  const muestra = useMuestra({ llamadas: salidaLlamadas.enUso, avisos: salidaAvisos.enUso });
+  // El segundo dispositivo del timbre: uno distinto del de Avisos.
+  const segundo = preferencias.timbreTambienEn;
+  const principal = salidaAvisos.enUso === PREDETERMINADO ? salidaDelSistema : salidaAvisos.enUso;
+  const otrasSalidas = salidas.filter((d) => d.id !== principal);
+  const segundoEnUso = otrasSalidas.find((d) => d.id === segundo?.id)?.id;
+  const segundoFalta = !!segundo && !salidas.some((d) => d.id === segundo.id);
+  const conSegundo = !soloAvisos && eligeSalida && !!segundoEnUso;
+
+  const muestra = useMuestra({
+    llamadas: [salidaLlamadas.enUso],
+    avisos: conSegundo ? [salidaAvisos.enUso, segundoEnUso] : [salidaAvisos.enUso],
+  });
   const prueba = usePruebaMicrofono(micro.enUso, actualizar, muestra.escucharVoz);
 
   const canal = (id: Canal, icono: LucideIcon, salida: { enUso: string; falta: boolean }) => {
@@ -87,6 +100,35 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
         </>
       )}
       {canal("avisos", BellRing, salidaAvisos)}
+      {!soloAvisos && eligeSalida && (
+        <div className="flex flex-col gap-2" data-testid="audio-segundo-timbre">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="audio-segundo-timbre" className="font-normal">
+              {t("audio.segundo.titulo")}
+            </Label>
+            <Switch
+              id="audio-segundo-timbre"
+              checked={!!segundo}
+              disabled={!segundo && otrasSalidas.length === 0}
+              onCheckedChange={(si) => cambiarSegundoTimbre(si ? otrasSalidas[0] : null)}
+            />
+          </div>
+          {segundo && otrasSalidas.length > 0 && (
+            <SelectorDispositivo
+              etiqueta={t("audio.segundo.elegir")}
+              enUso={segundoEnUso ?? ""}
+              opciones={otrasSalidas}
+              sinPredeterminado
+              onElegir={cambiarSegundoTimbre}
+            />
+          )}
+          {!segundo && otrasSalidas.length === 0 && (
+            <p className="text-xs text-muted-foreground">{t("audio.segundo.noHay")}</p>
+          )}
+          {segundoFalta && <Aviso>{t("audio.segundo.desconectado", { nombre: segundo.nombre })}</Aviso>}
+          {segundo && !segundoFalta && !segundoEnUso && <Aviso>{t("audio.segundo.repetido")}</Aviso>}
+        </div>
+      )}
       {!eligeSalida && <p className="text-xs text-muted-foreground">{t("audio.sinSalida")}</p>}
       {!soloAvisos && (
         <>
@@ -185,11 +227,14 @@ function SelectorDispositivo({
   etiqueta,
   enUso,
   opciones,
+  sinPredeterminado = false,
   onElegir,
 }: {
   etiqueta: string;
   enUso: string;
   opciones: Dispositivo[];
+  /** Solo dispositivos puntuales, sin «Según la computadora». */
+  sinPredeterminado?: boolean;
   onElegir: (d: Dispositivo) => void;
 }) {
   const t = useT();
@@ -199,17 +244,17 @@ function SelectorDispositivo({
       onValueChange={(id) => onElegir(opciones.find((d) => d.id === id) ?? { id: PREDETERMINADO, nombre: "" })}
     >
       <SelectTrigger
-        className="min-w-0 flex-1"
+        className="w-full min-w-0 flex-1"
         aria-label={etiqueta}
         // Ctrl/⌘+Enter es atender: que no abra además esta lista.
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.preventDefault();
         }}
       >
-        <SelectValue />
+        <SelectValue placeholder={t("audio.segundo.elegirOtro")} />
       </SelectTrigger>
       <SelectContent position="popper" className="max-w-80">
-        <SelectItem value={PREDETERMINADO}>{t("audio.predeterminado")}</SelectItem>
+        {!sinPredeterminado && <SelectItem value={PREDETERMINADO}>{t("audio.predeterminado")}</SelectItem>}
         {opciones.map((d) => (
           <SelectItem key={d.id} value={d.id}>
             {d.nombre}
