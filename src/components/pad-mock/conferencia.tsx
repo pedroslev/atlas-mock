@@ -63,8 +63,8 @@ import {
 // cliente lo ve.
 //
 // Durante la conferencia: lista de participantes con su tiempo, sacar a
-// cualquiera, Retirarme (si la campaña permite transferir y no deja al cliente solo
-// con un número externo) y, con el botón de siempre, cortar para todos.
+// cualquiera, Retirarme (si la campaña permite transferir: retirarse dejando al
+// cliente con otro es una transferencia) y, con el botón de siempre, cortar para todos.
 //
 // La barra punteada de abajo ("Simular conferencia") existe solo para probar
 // el mock: que el tercero atienda, no atienda o responda.
@@ -237,12 +237,10 @@ export function useConferencia({
   }
 
   const conectados = terceros.filter((x) => x.estado === "conectado");
-  const soloExternos = conectados.length > 0 && conectados.every((x) => x.destino.tipo === "numero");
-  const motivoNoRetirarse = !permiteTransferencia
-    ? t("conferencia.hermes.retirarmeNoTransferencia")
-    : soloExternos
-      ? t("conferencia.hermes.retirarmeNoExterno")
-      : undefined;
+  // Retirarse deja al cliente con otro: es una transferencia. La decide
+  // "Permitir transferencia", también si queda con un número externo. Sin ese
+  // permiso, el asesor sigue en la conferencia o corta para todos.
+  const motivoNoRetirarse = permiteTransferencia ? undefined : t("conferencia.hermes.retirarmeNoTransferencia");
 
   function retirarme() {
     if (motivoNoRetirarse || conectados.length === 0) return;
@@ -405,7 +403,7 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
               setIndice(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder={t("conferencia.hermes.buscar")}
+            placeholder={permiteNumero ? t("conferencia.hermes.buscarConNumero") : t("conferencia.hermes.buscar")}
             className="pl-8"
             autoFocus
             role="combobox"

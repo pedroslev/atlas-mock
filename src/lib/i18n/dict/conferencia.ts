@@ -10,9 +10,10 @@ export const conferencia: NamespaceDict = {
     "hermes.sumar": "Agregar participante",
     "hermes.sumarDeshabilitadoConsulta": "Hay una consulta en curso. Al terminarla se puede agregar a otra persona.",
     "hermes.dialogTitulo": "Agregar participante",
-    "hermes.dialogDesc": "Buscar por nombre o escribir un número.",
+    "hermes.dialogDesc": "Elegir a una persona o una cola, o escribir un número externo.",
     "hermes.dialogDescSinNumero": "Buscar por nombre.",
     "hermes.buscar": "Buscar por nombre…",
+    "hermes.buscarConNumero": "Nombre o número de teléfono…",
     "hermes.grupo.agentes": "Asesores",
     "hermes.grupo.supervisores": "Supervisores",
     "hermes.grupo.colas": "Colas",
@@ -58,7 +59,6 @@ export const conferencia: NamespaceDict = {
     "hermes.sacar": "Sacar de la conferencia",
     "hermes.retirarme": "Retirarme",
     "hermes.retirarmeDesc": "Al retirarse, los demás siguen hablando.",
-    "hermes.retirarmeNoExterno": "No se puede dejar al cliente solo con un número externo.",
     "hermes.retirado": "Se retiró de la conferencia. Falta tipificar para cerrar.",
     "hermes.sumado": "{nombre} se unió a la conversación",
     "hermes.salio": "{nombre} salió de la conversación",
@@ -76,7 +76,7 @@ export const conferencia: NamespaceDict = {
     "hermes.motivo.auxiliarNoAdmite": "{estado} no admite transferencias ni conferencias.",
     "hermes.motivo.estadoNoPermite": "No se puede elegir en este estado: {estado}.",
     "hermes.consultaTransferirTitulo": "Consulta para transferir a {nombre}",
-    "hermes.retirarmeNoTransferencia": "Esta campaña no permite transferir, por eso no es posible retirarse.",
+    "hermes.retirarmeNoTransferencia": "Esta campaña no permite transferir, y retirarse deja al cliente con otra persona.",
 
     // Solo para probar el mock
     "simular.titulo": "Simular conferencia:",
