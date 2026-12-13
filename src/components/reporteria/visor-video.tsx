@@ -115,12 +115,13 @@ export function VisorVideo({ visor, nombres, aviso, mantener, rapida, pausado }:
           <VaRapido x={rapida} />
           {pausado && <EnPausa />}
           {aviso && <div className="absolute top-2 right-2 max-w-[65%]">{aviso}</div>}
+          {/* Al 100 % no hay acercamiento: al llegar ahí se apaga. */}
           {zoom !== null && (
             <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/65 px-1 text-xs text-white">
-              <BotonVideo etiqueta={t("reporteria.visor.zoomMenos")} disabled={zoom <= 100} onClick={() => setZoom(zoom - 50)}><Minus /></BotonVideo>
+              <BotonVideo etiqueta={t("reporteria.visor.zoomMenos")} onClick={() => setZoom(zoom > 150 ? zoom - 50 : null)}><Minus /></BotonVideo>
               <span className="w-10 text-center tabular-nums" data-testid="zoom">{zoom} %</span>
               <BotonVideo etiqueta={t("reporteria.visor.zoomMas")} disabled={zoom >= 400} onClick={() => setZoom(zoom + 50)}><Plus /></BotonVideo>
-              <button type="button" className="rounded px-2 py-1 hover:bg-white/20" onClick={() => setZoom(100)}>{t("reporteria.visor.zoomReset")}</button>
+              <button type="button" className="rounded px-2 py-1 hover:bg-white/20" onClick={() => setZoom(null)}>{t("reporteria.visor.zoomReset")}</button>
             </div>
           )}
         </div>
