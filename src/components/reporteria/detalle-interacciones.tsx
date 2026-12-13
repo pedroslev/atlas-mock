@@ -51,10 +51,18 @@ export function interaccionesFiltradas(f: Filtros) {
     .sort((a, b) => b.inicio.localeCompare(a.inicio));
 }
 
+/** La última página vista con unos filtros, para volver a ella desde una interacción. */
+const recordada = { filtros: "", pagina: 0 };
+
 export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?: (id: string) => void }) {
   const t = useT();
   const filas = interaccionesFiltradas(filtros);
-  const [pagina, setPagina] = useState(0);
+  const clave = JSON.stringify(filtros);
+  const [pagina, ponerPagina] = useState(recordada.filtros === clave ? recordada.pagina : 0);
+  function setPagina(n: number) {
+    Object.assign(recordada, { filtros: clave, pagina: n });
+    ponerPagina(n);
+  }
   const paginas = Math.ceil(filas.length / POR_PAGINA);
   if (filas.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">{t("reporteria.widget.sinDatos")}</p>;
   const desde = Math.min(pagina, paginas - 1) * POR_PAGINA;

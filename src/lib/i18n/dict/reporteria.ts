@@ -137,6 +137,7 @@ export const reporteria: NamespaceDict = {
     "tabla.valor": "Valor",
 
     "sup.menu": "Acciones sobre {nombre}",
+    "sup.accionSobre": "{accion}: {nombre}",
     "sup.monitorear": "Monitorear",
     "sup.susurrar": "Susurrar",
     "sup.intervenir": "Intervenir",
@@ -279,6 +280,7 @@ export const reporteria: NamespaceDict = {
     "varias.nuevos.uno": "1 mensaje nuevo",
     "varias.nuevos.otros": "{n} mensajes nuevos",
     "varias.sinResponder": "Sin responder {tiempo}",
+    "varias.pipEnOtra": "{accion}, en otra de sus interacciones",
     "varias.enPip": "Mensajes nuevos en otras: {n}",
     "corte.susurrar.titulo": "Estás susurrando a {nombre}",
     "corte.susurrar.desc": "Si seguís, se corta el susurro.",

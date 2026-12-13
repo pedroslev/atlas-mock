@@ -1,7 +1,6 @@
 "use client";
 
-// Una interacción, en curso o terminada, en la misma pantalla (ATLAS-1585). Se abre en una
-// ventana sobre el tablero, y también tiene dirección propia.
+// Una interacción, en curso o terminada, en la misma pantalla (ATLAS-1585), con dirección propia.
 // Inspirada en el detalle de la grabación de Analytics.
 // MOCK: las que están en curso terminan solas cuando se acaba el guion, para ver el paso a
 // «Procesando» y después al reproductor. No hay audio ni video reales.
@@ -9,6 +8,7 @@
 // terminada, Revisar historial y grabaciones. La transcripción en vivo de voz hoy no existe en Atlas.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, Loader2, Maximize2, Mic, Pause, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserPlus, Volume2, VolumeX, X,
@@ -28,7 +28,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -58,6 +57,7 @@ export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
 
 /** Cómo quedó una interacción al pasar a otra del mismo agente o a Picture-in-Picture: al volver, sigue igual. */
 type Foto = {
+  id: string;
   accion: string | null; pos: number; andando: boolean; atras: boolean; visor: Encuadre; enMonitor: boolean; mudo: boolean; vol: Vol; solapa: string; borrador: string;
   propios: Mensaje[]; marcas: { seg: number; texto: string }[];
   /** Hasta qué segundo se vio: lo que llegó después es nuevo. */
@@ -69,8 +69,7 @@ type Sesion = {
   /** Cómo se estaba mirando la pantalla del agente: es la misma al pasar de una interacción a otra. */
   pantalla?: Encuadre;
 };
-type Apertura = Pick<Sesion, "id" | "pantalla"> & { seg?: number; fotos?: Record<string, Foto>; pip?: boolean };
-const AbrirContext = createContext<(a: Apertura) => void>(() => {});
+const AbrirContext = createContext<(id: string) => void>(() => {});
 export const useAbrirInteraccion = () => useContext(AbrirContext);
 
 /** Guion del mock: en curso hasta la última frase, unos segundos procesando y después terminada. */
@@ -135,82 +134,149 @@ function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir }: { accion
   );
 }
 
+const direccion = (id: string) => `/reporteria/interacciones/${id}`;
+/** Es la misma, u otra de las que atiende ahora el mismo agente. */
+function delMismoAgente(a: string, b: string) {
+  const x = getInteraccion(a);
+  const y = getInteraccion(b);
+  return !!x && !!y && (x.id === y.id || (x.fase === "curso" && y.fase === "curso" && x.agenteId === y.agenteId));
+}
+
+/** Desde dónde se abrió, para volver igual. */
+const vuelta = { direccion: "/reporteria", scroll: 0 };
+export const ultimoPunto = () => [...document.querySelectorAll("main")].at(-1);
+/** Al volver a la pantalla de origen, queda a la altura en la que estaba. */
+export function useVolverAlPunto() {
+  useEffect(() => {
+    if (vuelta.direccion !== window.location.pathname || !vuelta.scroll) return;
+    const id = setTimeout(() => {
+      ultimoPunto()?.scrollTo({ top: vuelta.scroll });
+      vuelta.scroll = 0;
+    }, 50);
+    return () => clearTimeout(id);
+  }, []);
+}
+
+type Lugar = { entrar: (id: string, hueco: HTMLElement) => void; salir: () => void };
+const LugarContext = createContext<Lugar>({ entrar: () => {}, salir: () => {} });
+
+/**
+ * La interacción abierta vive acá, en el layout de Olimpo. Su pantalla le presta un lugar donde
+ * dibujarse; si la persona se va a otra, sigue sola en Picture-in-Picture.
+ */
 export function InteraccionProvider({ children }: { children: ReactNode }) {
   const t = useT();
+  const router = useRouter();
   const [abierta, setAbierta] = useState<(Sesion & { n: number; pip: boolean }) | null>(null);
+  const [hueco, setHueco] = useState<HTMLElement | null>(null);
   // Con qué participa en lo que está abierto, y lo que quiso abrir mientras tanto.
   const participando = useRef<string | null>(null);
   const lectorRef = useRef<Lector | null>(null);
-  const [pendiente, setPendiente] = useState<{ a: Apertura; accion: string } | null>(null);
+  const pidioPip = useRef(false);
+  const [pendiente, setPendiente] = useState<{ id: string; accion: string } | null>(null);
   const i = abierta && getInteraccion(abierta.id);
 
-  const mostrar = (id: string, pip: boolean) => abierta && setAbierta({ ...abierta, ...guardar(abierta, lectorRef.current), id, pip });
-  function abrirYa(a: Apertura) {
-    setAbierta({ id: a.id, seg: a.seg ?? 0, fotos: a.fotos ?? {}, pantalla: a.pantalla, pip: !!a.pip, n: (abierta?.n ?? 0) + 1 });
+  function nueva(id: string, n: number) {
+    return { id, seg: getInteraccion(id)?.llega ?? 0, fotos: {}, pip: false, n };
   }
-  function abrir(a: Apertura) {
-    const nueva = getInteraccion(a.id);
-    const delMismo = i && nueva && (nueva.id === i.id || (nueva.fase === "curso" && i.fase === "curso" && nueva.agenteId === i.agenteId));
+  function abrirYa(id: string) {
+    lectorRef.current = null;
+    setAbierta(nueva(id, (abierta?.n ?? 0) + 1));
+    router.push(direccion(id));
+  }
+  function abrir(id: string) {
+    if (!window.location.pathname.startsWith("/reporteria/interacciones/")) {
+      vuelta.direccion = window.location.pathname;
+      vuelta.scroll = ultimoPunto()?.scrollTop ?? 0;
+    }
     // Otra del mismo agente no reemplaza: se pasa a esa sin cortar nada.
-    if (delMismo) mostrar(a.id, !!a.pip);
-    else if (participando.current) setPendiente({ a, accion: participando.current });
-    else abrirYa(a);
+    if (abierta && delMismoAgente(abierta.id, id)) router.push(direccion(id));
+    else if (participando.current) setPendiente({ id, accion: participando.current });
+    else abrirYa(id);
   }
+  function cambiar(id: string) {
+    const foto = lectorRef.current?.();
+    setAbierta((x) => x && { ...x, ...guardar(x, foto), id });
+    // La dirección es la de la que se está mirando.
+    window.history.replaceState(null, "", direccion(id));
+  }
+  function cerrar() {
+    lectorRef.current = null;
+    setAbierta(null);
+    if (hueco) router.push(vuelta.direccion);
+  }
+  const lugar: Lugar = {
+    entrar: (id, donde) => {
+      const foto = lectorRef.current?.();
+      setHueco(donde);
+      setAbierta((x) => (x && delMismoAgente(x.id, id) ? { ...x, ...guardar(x, foto), id, pip: false } : nueva(id, (x?.n ?? 0) + 1)));
+    },
+    salir: () => {
+      const foto = lectorRef.current?.();
+      const aPip = pidioPip.current;
+      pidioPip.current = false;
+      setHueco(null);
+      setAbierta((x) => {
+        if (!x) return null;
+        // Una terminada que no se está reproduciendo no tiene nada para seguir.
+        const sigue = aPip || getInteraccion(x.id)?.fase === "curso" || !!foto?.andando;
+        return sigue ? { ...x, ...guardar(x, foto), pip: true } : null;
+      });
+    },
+  };
   return (
     <AbrirContext.Provider value={abrir}>
-      {children}
-      {abierta && i && (
-        <SesionVista
-          key={abierta.n} sesion={abierta} modo={abierta.pip ? "pip" : "ventana"} lectorRef={lectorRef}
-          onCambiar={(id) => mostrar(id, false)} onPip={() => mostrar(abierta.id, true)} onVolver={() => mostrar(abierta.id, false)} onCerrar={() => setAbierta(null)}
-          onParticipar={(x) => { participando.current = x; }}
+      <LugarContext.Provider value={lugar}>
+        {children}
+        {abierta && i && (
+          <SesionVista
+            key={abierta.n} sesion={abierta} modo={hueco ? "pagina" : abierta.pip ? "pip" : "espera"} hueco={hueco} lectorRef={lectorRef}
+            onCambiar={cambiar} onVolver={() => router.push(direccion(abierta.id))} onCerrar={cerrar}
+            onPip={() => {
+              pidioPip.current = true;
+              router.push(vuelta.direccion);
+            }}
+            onParticipar={(x) => { participando.current = x; }}
+          />
+        )}
+        <AvisoDeCorte
+          accion={pendiente?.accion ?? null} nombre={i ? nombreAgente(i.agenteId) : ""} seguir={t("reporteria.corte.abrir")}
+          onQuedarme={() => setPendiente(null)}
+          onSeguir={() => {
+            const p = pendiente;
+            setPendiente(null);
+            if (p) abrirYa(p.id);
+          }}
         />
-      )}
-      <AvisoDeCorte
-        accion={pendiente?.accion ?? null} nombre={i ? nombreAgente(i.agenteId) : ""} seguir={t("reporteria.corte.abrir")}
-        onQuedarme={() => setPendiente(null)}
-        onSeguir={() => {
-          const a = pendiente?.a;
-          setPendiente(null);
-          if (a) abrirYa(a);
-        }}
-      />
+      </LugarContext.Provider>
     </AbrirContext.Provider>
   );
 }
 
 type Lector = () => Foto;
-function guardar(s: Sesion, leer: Lector | null): Pick<Sesion, "fotos" | "pantalla"> {
-  if (!leer) return { fotos: s.fotos, pantalla: s.pantalla };
-  const foto = leer();
-  return { fotos: { ...s.fotos, [s.id]: foto }, pantalla: foto.enMonitor ? foto.visor : s.pantalla };
+function guardar(s: Sesion, foto?: Foto): Pick<Sesion, "fotos" | "pantalla"> {
+  if (!foto) return { fotos: s.fotos, pantalla: s.pantalla };
+  return { fotos: { ...s.fotos, [foto.id]: foto }, pantalla: foto.enMonitor ? foto.visor : s.pantalla };
 }
 
-/** Con dirección propia: para abrirla en otra pestaña o pasar el link. */
+/** La pantalla de una interacción. Solo presta el lugar: lo que se ve lo dibuja InteraccionProvider. */
 export function InteraccionPagina({ id }: { id: string }) {
   const t = useT();
   const montado = useMontado();
-  const router = useRouter();
-  const abrir = useAbrirInteraccion();
-  const lectorRef = useRef<Lector | null>(null);
-  const [sesion, setSesion] = useState<Sesion>({ id, seg: getInteraccion(id)?.llega ?? 0, fotos: {} });
   if (!montado) return null;
   if (!getInteraccion(id)) return <NoEsta texto={t("reporteria.int.noEsta")} />;
-  return (
-    <SesionVista
-      sesion={sesion} modo="pagina" lectorRef={lectorRef}
-      onCambiar={(otra) => {
-        setSesion({ ...sesion, ...guardar(sesion, lectorRef.current), id: otra });
-        // La dirección es la de la que se está mirando.
-        window.history.replaceState(null, "", `/reporteria/interacciones/${otra}`);
-      }}
-      // El Picture-in-Picture sigue en Olimpo, en el mismo punto.
-      onPip={(seg) => {
-        abrir({ id: sesion.id, seg, ...guardar(sesion, lectorRef.current), pip: true });
-        router.push("/reporteria");
-      }}
-    />
-  );
+  return <Hueco key={id} id={id} />;
+}
+
+function Hueco({ id }: { id: string }) {
+  const { entrar, salir } = useContext(LugarContext);
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (caja.current) entrar(id, caja.current);
+    return salir;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al entrar y al salir de la pantalla
+  }, [id]);
+  return <div ref={caja} data-testid="pantalla-interaccion" />;
 }
 
 /**
@@ -218,16 +284,18 @@ export function InteraccionPagina({ id }: { id: string }) {
  * de una a otra no corta la escucha ni la participación. Las que le ingresan se suman solas.
  */
 function SesionVista({
-  sesion, modo, lectorRef, onCambiar, onPip, onVolver, onCerrar, onParticipar,
+  sesion, modo, hueco, lectorRef, onCambiar, onPip, onVolver, onCerrar, onParticipar,
 }: {
   sesion: Sesion;
-  modo: "pagina" | "ventana" | "pip";
+  /** `espera`: mientras se abre su pantalla. */
+  modo: "pagina" | "pip" | "espera";
+  hueco: HTMLElement | null;
   lectorRef: RefObject<Lector | null>;
   onCambiar: (id: string) => void;
-  onPip: (seg: number) => void;
-  onVolver?: () => void;
-  onCerrar?: () => void;
-  onParticipar?: (accion: string | null) => void;
+  onPip: () => void;
+  onVolver: () => void;
+  onCerrar: () => void;
+  onParticipar: (accion: string | null) => void;
 }) {
   const t = useT();
   const i = getInteraccion(sesion.id)!;
@@ -248,7 +316,7 @@ function SesionVista({
     if (!terminadas.includes(i)) return;
     const sigue = todas.find((x) => !terminadas.includes(x));
     if (sigue) onCambiar(sigue.id);
-    else onCerrar?.();
+    else onCerrar();
   }
   function cambiarSolas(v: boolean) {
     // Las que ya se cerraron solas no vuelven a aparecer al apagarlo.
@@ -258,17 +326,18 @@ function SesionVista({
   const otras = todas.filter((x) => x.id !== i.id).map((x) => novedades(x, seg, sesion.fotos[x.id]));
   const participando = accionActual ?? otras.find((x) => x.accion)?.accion ?? null;
   useEffect(() => {
-    onParticipar?.(participando);
-    return () => onParticipar?.(null);
+    onParticipar(participando);
+    return () => onParticipar(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia con qué participa
   }, [participando]);
-  const cerrar = () => (participando ? setCerrando(true) : onCerrar?.());
+  const cerrar = () => (participando ? setCerrando(true) : onCerrar());
 
+  if (modo === "espera") return null;
   const contenido = (
     <Contenido
-      key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)}
+      key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={otras.find((x) => x.accion)?.accion ?? null}
       viva={viva} agenteEn={donde && donde.id !== i.id ? donde : undefined} onIrAlAgente={() => donde && onCambiar(donde.id)}
-      onPip={() => onPip(seg)} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual}
+      onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual}
     />
   );
   // Lo que está pasando se titula con el agente; una terminada, con la interacción (en Contenido).
@@ -278,37 +347,31 @@ function SesionVista({
   );
   const cierre = viva && atendidas.length > 1 && (
         <div className="flex flex-wrap items-center gap-3">
-          {!solas && terminadas.length > 0 && (modo === "ventana" || terminadas.length < todas.length) && (
+          {!solas && terminadas.length > 0 && (
             <Button variant="outline" size="sm" onClick={cerrarTerminadas} data-testid="cerrar-terminadas">{t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}</Button>
           )}
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={solas} onCheckedChange={(v) => cambiarSolas(v === true)} data-testid="cerrar-solas" />{t("reporteria.varias.cerrarSolas")}</label>
         </div>
   );
   const avisoCierre = (
-    <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onSeguir={() => { setCerrando(false); onCerrar?.(); }} />
+    <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onSeguir={() => { setCerrando(false); onCerrar(); }} />
   );
-  if (modo === "pip") return <>{contenido}{avisoCierre}</>;
-  if (modo === "pagina") return <div className="flex flex-col gap-4">{viva && <PageHeader backHref="/reporteria" title={titulo} actions={cierre || undefined} />}{fila}{contenido}</div>;
-  return (
-    // Apoyada arriba y no centrada: así la pantalla del agente no se corre al pasar de una interacción a otra.
-    // No se cierra con un clic afuera: cerrarla corta la escucha, el susurro o la intervención.
-    <Dialog open onOpenChange={(v) => !v && cerrar()}>
-      <DialogContent aria-describedby={undefined} className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-y-auto sm:max-w-[min(90rem,calc(100%-2rem))]" onInteractOutside={(e) => e.preventDefault()} data-testid="ventana-interaccion">
-        {viva && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-            <DialogTitle className="text-lg font-semibold">{titulo}</DialogTitle>
-            <div className="flex flex-wrap items-center gap-3">
-            {cierre}
-            <Button variant="ghost" size="sm" asChild><a href={`/reporteria/interacciones/${i.id}`} target="_blank" rel="noreferrer"><ExternalLink />{t("reporteria.int.otraPestania")}</a></Button>
-            </div>
-          </div>
-        )}
-        {fila}
-        {contenido}
-        {avisoCierre}
-      </DialogContent>
-    </Dialog>
+  if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
+  return createPortal(
+    <div className="@container flex flex-col gap-4">
+      {viva && <PageHeader onBack={cerrar} title={titulo} actions={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end @max-4xl:sm:max-w-76">{cierre}<OtraPestania id={i.id} /></div>} />}
+      {fila}
+      {contenido}
+      {avisoCierre}
+    </div>,
+    hueco
   );
+}
+
+/** Para mirar dos agentes a la vez: en Olimpo hay uno por pestaña. */
+function OtraPestania({ id }: { id: string }) {
+  const t = useT();
+  return <Button variant="ghost" size="sm" asChild><a href={direccion(id)} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} title={t("reporteria.int.otraPestania")}><ExternalLink /><span className="hidden @4xl:inline">{t("reporteria.int.otraPestania")}</span></a></Button>;
 }
 
 /** Todo lo que atiende el agente, con lo que pasa en cada una aunque no se la esté mirando. */
@@ -415,28 +478,29 @@ function FilaDeInteracciones({
 }
 
 function Contenido({
-  i, modo, seg, foto, pantalla, lectorRef, nuevosEnOtras, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar,
+  i, modo, seg, foto, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar,
 }: {
   i: Interaccion;
-  modo: "pagina" | "ventana" | "pip";
+  modo: "pagina" | "pip";
   seg: number;
   /** Cómo estaba la última vez que se la miró. */
   foto?: Foto;
   pantalla?: Encuadre;
   lectorRef: RefObject<Lector | null>;
   nuevosEnOtras: number;
+  /** Con qué participa en otra interacción del mismo agente. */
+  accionEnOtra: string | null;
   /** Es lo que el agente está atendiendo, y no una terminada que se abrió desde el historial. */
   viva: boolean;
   /** En qué otra interacción está parado el agente. */
   agenteEn?: Interaccion;
   onIrAlAgente: () => void;
   onPip: () => void;
-  onVolver?: () => void;
+  onVolver: () => void;
   onCerrar: () => void;
   onParticipar: (accion: string | null) => void;
 }) {
   const t = useT();
-  const enVentana = modo !== "pagina";
   const { avisar, nodo } = useAviso();
   const agente = nombreAgente(i.agenteId);
   const enCursoAlAbrir = i.fase === "curso";
@@ -514,7 +578,7 @@ function Contenido({
   const [marcas, setMarcas] = useState(foto?.marcas ?? i.marcas);
   useEffect(() => {
     lectorRef.current = () => ({
-      accion: participando, pos: rep.pos, andando: rep.andando, atras: curso && !vivo, mudo, vol, solapa, borrador, propios, marcas, visto: ahora,
+      id: i.id, accion: participando, pos: rep.pos, andando: rep.andando, atras: curso && !vivo, mudo, vol, solapa, borrador, propios, marcas, visto: ahora,
       visor: { fijada: visor.fijada, ocultos: visor.ocultos, zoom: visor.zoom, ...visor.lugarRef.current }, enMonitor: visor.principal?.tipo === "monitor",
     });
   });
@@ -535,8 +599,8 @@ function Contenido({
       <>
         <PipInteraccion
           i={i} fase={fase} visor={visor} nombres={nombres} duracion={duracion} momento={momento} sigueVivo={sigueVivo} mando={mando} suena={suena}
-          ultimo={mensajes.at(-1)?.texto} participacion={participando} nuevosEnOtras={nuevosEnOtras}
-          onVolver={() => onVolver?.()} onCerrar={onCerrar}
+          ultimo={mensajes.at(-1)?.texto} participacion={participando} accionEnOtra={accionEnOtra} nuevosEnOtras={nuevosEnOtras}
+          onVolver={onVolver} onCerrar={onCerrar}
         />
         {nodo}
       </>
@@ -555,11 +619,11 @@ function Contenido({
   );
   const estado = (
     <>
-      <FaseBadge fase={fase} />
-      {/* En vivo, el tiempo, el canal y el cliente ya están en la fila de interacciones, y el agente en el título. */}
+      {/* En vivo, el estado, el tiempo, el canal y el cliente ya están en la fila de interacciones, y el agente en el título. */}
+      {!viva && <FaseBadge fase={fase} />}
       {!viva && <span className="tabular-nums">{reloj(duracion)}</span>}
       {!viva && <Rol quien="agente">{agente}</Rol>}
-      <span>{nombreCampania(i.campaniaId)}</span>
+      <span className="min-w-0 truncate">{nombreCampania(i.campaniaId)}</span>
       {(i.clasificacion || fase === "terminada") && <Badge variant="outline" title={t("reporteria.tabla.clasificacion")} data-testid="clasificacion"><Tags />{i.clasificacion ?? t("reporteria.int.sinClasificar")}</Badge>}
     </>
   );
@@ -568,13 +632,13 @@ function Contenido({
       {!conAudio && !chatConPantalla && <Button variant="ghost" size="icon" aria-label={t("reporteria.pip.ir")} title={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Button>}
       {fase === "curso" ? (
         <>
-          <Button variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => participar(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
-          <Button variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? participar(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
-          <Button variant="outline" disabled={participacion === "tomar"} onClick={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</Button>
+          <Button size={viva ? "sm" : "default"} variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => participar(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
+          <Button size={viva ? "sm" : "default"} variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? participar(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
+          <Button size={viva ? "sm" : "default"} variant="outline" disabled={participacion === "tomar"} onClick={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</Button>
         </>
       ) : fase === "terminada" ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline">{t("reporteria.int.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button size={viva ? "sm" : "default"} variant="outline">{t("reporteria.int.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-max">
             {/* MOCK: no hay grabación para bajar. */}
             {conAudio && <DropdownMenuItem disabled>{t("reporteria.int.bajarGrabacion")}</DropdownMenuItem>}
@@ -594,23 +658,21 @@ function Contenido({
   );
   return (
     <div className="flex flex-col gap-4">
-      {!viva && <Encabezado
-        enVentana={enVentana}
+      {!viva && <PageHeader
+        onBack={onCerrar}
         title={<span className="inline-flex items-center gap-2"><IconoCanal aria-hidden className="size-5 shrink-0 text-secondary dark:text-muted-foreground" />{t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}</span>}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{estado}</span>
         }
         actions={
           <>
-          {enVentana && (
-            <Button variant="ghost" asChild><a href={`/reporteria/interacciones/${i.id}`} target="_blank" rel="noreferrer"><ExternalLink />{t("reporteria.int.otraPestania")}</a></Button>
-          )}
+          <OtraPestania id={i.id} />
           {botones}
           </>
         }
       />}
 
-      <div className={cn("grid gap-4", conAudio || chatConPantalla ? "lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-4", "@2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]", conAudio || chatConPantalla ? "@5xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]" : "@5xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
         {conAudio || chatConPantalla ? (
           <section ref={seccion} className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10", fuentes.length > 0 && "self-start", "fullscreen:justify-center fullscreen:overflow-y-auto fullscreen:rounded-none")}>
             {esperando ? (
@@ -639,23 +701,23 @@ function Contenido({
             )}
           </section>
         ) : (
-          <section aria-label={t("reporteria.int.conversacion")} className="flex h-[min(38rem,68dvh)] min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          <section aria-label={t("reporteria.int.conversacion")} className="flex h-[max(26rem,min(44rem,100dvh-17rem))] min-w-0 flex-col rounded-xl bg-card p-4 ring-1 ring-foreground/10">
             {charla}
           </section>
         )}
 
         {/* El aviso va de este lado para no mover la pantalla del agente. */}
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex h-[max(26rem,min(44rem,100dvh-17rem))] min-w-0 flex-col gap-3">
         {viva && (
-          <div className="flex flex-col gap-2" data-testid="detalle-vivo">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">{estado}</div>
-            <div className="flex flex-wrap gap-2">{botones}</div>
+          <div className={cn("flex items-center justify-between gap-2", curso && "flex-wrap")} data-testid="detalle-vivo">
+            <div className="flex min-w-0 items-center gap-x-3 text-sm text-muted-foreground">{estado}</div>
+            <div className="flex shrink-0 flex-wrap gap-2">{botones}</div>
           </div>
         )}
         {fase === "curso" && participacion && (
           <p role="status" className="rounded-lg bg-info-tint px-3 py-2 text-sm">{t(`reporteria.sup.hecho.${participacion}${participacion === "susurrar" && !conAudio ? "Chat" : ""}`, { nombre: agente })}</p>
         )}
-        <Tabs value={solapa} onValueChange={setSolapa} className="h-[min(38rem,68dvh)] min-w-0 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <Tabs value={solapa} onValueChange={setSolapa} className="min-h-0 min-w-0 flex-1 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
           <TabsList className="w-full">
             {conAudio && <TabsTrigger value="texto">{t("reporteria.int.transcripcion")}</TabsTrigger>}
             {chatConPantalla && <TabsTrigger value="chat">{t("reporteria.panel.chat")}</TabsTrigger>}
@@ -753,9 +815,9 @@ function SoloAudio({ canal, curso, tiempo, suena, habla, nombres, momento }: { c
  * REAL: fuera de Olimpo la cubre el Picture in Picture del navegador, como en Hermes.
  */
 function PipInteraccion({
-  i, fase, visor, nombres, duracion, momento, sigueVivo, mando, suena, ultimo, participacion, nuevosEnOtras, onVolver, onCerrar,
+  i, fase, visor, nombres, duracion, momento, sigueVivo, mando, suena, ultimo, participacion, accionEnOtra, nuevosEnOtras, onVolver, onCerrar,
 }: {
-  i: Interaccion; fase: FaseInteraccion; visor: Visor; nombres: Nombres; duracion: number; momento: number; sigueVivo: boolean; mando: Mando; suena: boolean; ultimo?: string; participacion: string | null; nuevosEnOtras: number; onVolver: () => void; onCerrar: () => void;
+  i: Interaccion; fase: FaseInteraccion; visor: Visor; nombres: Nombres; duracion: number; momento: number; sigueVivo: boolean; mando: Mando; suena: boolean; ultimo?: string; participacion: string | null; accionEnOtra: string | null; nuevosEnOtras: number; onVolver: () => void; onCerrar: () => void;
 }) {
   const t = useT();
   const [pos, setPos] = useState({ right: 24, bottom: 24 });
@@ -800,6 +862,7 @@ function PipInteraccion({
       </button>
       {i.canal === "chat" && conVideo && ultimo && <p className="truncate border-b border-border px-3 py-1 text-xs" data-testid="pip-mensaje">{ultimo}</p>}
       {participacion && <p className="bg-warning-tint px-3 py-1 text-xs font-medium">{t(`reporteria.pip.${participacion}`)}</p>}
+      {!participacion && accionEnOtra && <p className="bg-warning-tint px-3 py-1 text-xs font-medium" data-testid="pip-en-otra">{t("reporteria.varias.pipEnOtra", { accion: t(`reporteria.pip.${accionEnOtra}`) })}</p>}
       {nuevosEnOtras > 0 && <p className="border-b border-border px-3 py-1 text-xs" data-testid="pip-nuevos">{t("reporteria.varias.enPip", { n: nuevosEnOtras })}</p>}
       <div className="flex items-center gap-2 px-2 py-1 text-xs">
         {i.canal !== "chat" && fase !== "procesando" && <Button variant="ghost" size="icon-xs" disabled={!!participacion} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar}>{mando.andando ? <Pause /> : <Play />}</Button>}
@@ -807,19 +870,6 @@ function PipInteraccion({
         <FaseBadge fase={fase} />
       </div>
     </div>
-  );
-}
-
-function Encabezado({ enVentana, title, description, actions }: { enVentana?: boolean; title: ReactNode; description: ReactNode; actions: ReactNode }) {
-  if (!enVentana) return <PageHeader backHref="/reporteria" title={title} description={description} actions={actions} />;
-  return (
-    <DialogHeader className="gap-3 pr-8 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
-        <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
-        <div className="text-sm text-muted-foreground">{description}</div>
-      </div>
-      <div className="flex flex-wrap gap-2">{actions}</div>
-    </DialogHeader>
   );
 }
 

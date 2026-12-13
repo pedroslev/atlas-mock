@@ -6,12 +6,10 @@
 // controlar que la persona supervise a ese agente y que la acción siga disponible, y la registra.
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
-import { useState } from "react";
-import { LogOut, MessageSquare, MonitorPlay, Zap } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { LogOut, MessageSquare, MonitorPlay } from "lucide-react";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -35,26 +33,21 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
   const [dialogo, setDialogo] = useState<"notificar" | "verPantalla" | null>(null);
   const [mensaje, setMensaje] = useState("");
   // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
-  const primera = deLaFila ?? agente.enCurso[0]?.id;
-  const [interaccionId, setInteraccionId] = useState(primera);
+  const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
+  const boton = (accion: string, icono: ReactNode, hacer: () => void, className?: string) => (
+    <ActionTooltip label={t(`reporteria.sup.${accion}`)}>
+      <Button variant="ghost" size="icon-sm" disabled={agente.yo} className={className} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} data-testid={`${accion}-${deLaFila ?? agente.id}`} onClick={hacer}>{icono}</Button>
+    </ActionTooltip>
+  );
 
   return (
     <>
-      <DropdownMenu onOpenChange={(v) => v && setInteraccionId(primera)}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
-            <Zap />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          {agente.yo && <p className="px-1.5 py-1 text-xs text-muted-foreground">{t("reporteria.sup.vosMismo")}</p>}
-          <DropdownMenuItem disabled={agente.yo} onSelect={() => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla"))}><MonitorPlay />{t("reporteria.sup.monitorear")}</DropdownMenuItem>
-          <DropdownMenuItem disabled={agente.yo} onSelect={() => setDialogo("notificar")}><MessageSquare />{t("reporteria.sup.notificar")}</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" disabled={agente.yo} onSelect={() => setConfirmar("desloguear")}><LogOut />{t("reporteria.sup.desloguear")}</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <span className="inline-flex items-center gap-0.5" title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
+        {boton("monitorear", <MonitorPlay />, () => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla")))}
+        {boton("notificar", <MessageSquare />, () => setDialogo("notificar"))}
+        {boton("desloguear", <LogOut />, () => setConfirmar("desloguear"), "hover:text-destructive")}
+      </span>
 
       <ConfirmarAccion
         accion={confirmar}

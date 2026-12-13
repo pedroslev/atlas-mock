@@ -10,6 +10,8 @@ type PageHeaderProps = {
   title: ReactNode;
   description?: ReactNode;
   backHref?: string;
+  /** «Volver» hace algo más que navegar (ej. cerrar lo que se está mirando). Reemplaza a backHref. */
+  onBack?: () => void;
   actions?: ReactNode;
 };
 
@@ -17,6 +19,7 @@ export function PageHeader({
   title,
   description,
   backHref,
+  onBack,
   actions,
 }: PageHeaderProps) {
   const t = useT();
@@ -29,7 +32,13 @@ export function PageHeader({
           real y deja ver el fondo scrolleado. Sacando el padding-top del
           <main> y poniéndolo acá, el header se pega justo al borde real. */}
       <div className="flex min-w-0 flex-col gap-1">
-        {backHref && (
+        {onBack && (
+          <button type="button" onClick={onBack} className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground">
+            <ChevronLeft className="size-4" />
+            {t("common.acciones.volver")}
+          </button>
+        )}
+        {!onBack && backHref && (
           <Link
             href={backHref}
             className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

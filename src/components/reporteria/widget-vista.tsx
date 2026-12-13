@@ -179,7 +179,7 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
             <TableHead>{t("reporteria.tabla.tiempo")}</TableHead>
             <TableHead>{t("reporteria.tabla.campania")}</TableHead>
             <TableHead>{t("reporteria.tabla.grupo")}</TableHead>
-            {avisar && abrir && <TableHead className="w-20 text-right">{t("reporteria.tabla.acciones")}</TableHead>}
+            {avisar && abrir && <TableHead className="w-28 text-right">{t("reporteria.tabla.acciones")}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>

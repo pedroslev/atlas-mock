@@ -10,7 +10,7 @@ import { BotonFavorito } from "@/components/reporteria/boton-favorito";
 import { CompartirDialog } from "@/components/reporteria/compartir-dialog";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { FiltrosDeDetalle } from "@/components/reporteria/detalle-interacciones";
-import { useAbrirInteraccion } from "@/components/reporteria/interaccion-vista";
+import { useAbrirInteraccion, useVolverAlPunto } from "@/components/reporteria/interaccion-vista";
 import { NoEsta } from "@/components/reporteria/no-esta";
 import { WallboardDialog } from "@/components/reporteria/wallboard-dialog";
 import { aCsv, CLASE_ANCHO, filasDeWidget, TiempoBadge, WidgetVista } from "@/components/reporteria/widget-vista";
@@ -35,9 +35,17 @@ export function TableroVista({ id }: { id: string }) {
   return <Contenido key={id} tablero={tablero} favorito={favoritos.includes(id)} />;
 }
 
+/** Los filtros de cada tablero mientras dura la visita: al volver de una interacción está como se lo dejó. */
+const RECORDADOS = new Map<string, Filtros>();
+
 function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean }) {
   const t = useT();
-  const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
+  const [filtros, ponerFiltros] = useState<Filtros>(RECORDADOS.get(tablero.id) ?? SIN_FILTROS);
+  function setFiltros(f: Filtros) {
+    RECORDADOS.set(tablero.id, f);
+    ponerFiltros(f);
+  }
+  useVolverAlPunto();
   const [compartir, setCompartir] = useState(false);
   const [wallboard, setWallboard] = useState(false);
   const abrirInteraccion = useAbrirInteraccion();
@@ -96,7 +104,7 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tablero.widgets.map((w) => (
           <WidgetVista
-            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={(id) => abrirInteraccion({ id })} className={CLASE_ANCHO[w.ancho]}
+            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={abrirInteraccion} className={CLASE_ANCHO[w.ancho]}
             onGuardar={({ titulo, indicador, forma, corte, ancho }) => {
               guardarWidget({ titulo, indicador, forma, corte, ancho }, "privado");
               avisar(t("reporteria.widget.guardado", { nombre: titulo }));
