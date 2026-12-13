@@ -30,7 +30,8 @@ const ATAJOS = {
   cerrarTerminadas: letra("Z"),
   cerrarSolas: letra("8"),
   otraPestania: letra("E"),
-  reproducir: letra("4"),
+  // Del 1 al 4 son las solapas.
+  reproducir: letra("5"),
   atras: letra(",", "Comma"),
   adelante: letra(".", "Period"),
   vivo: letra("0"),
