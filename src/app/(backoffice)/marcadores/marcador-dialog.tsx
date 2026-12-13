@@ -14,7 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { Marcador } from "@/lib/mock-data";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { QUIEN_LO_DICE, type Marcador, type QuienLoDice } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 import { MensajeRepetido } from "@/components/layout/campos-unicos";
 import { seRepite } from "@/lib/campos-unicos";
@@ -43,6 +44,8 @@ export function MarcadorDialog({
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [palabras, setPalabras] = useState("");
+  const [quien, setQuien] = useState<QuienLoDice>("agente");
 
   // Reset del form al abrir (patrón "adjust state during render" de React,
   // en vez de un setState dentro de un efecto).
@@ -55,6 +58,8 @@ export function MarcadorDialog({
       setNombre(base?.nombre ?? "");
       setDescripcion(base?.descripcion ?? "");
       setPrompt(base?.prompt ?? "");
+      setPalabras(base?.palabras ?? "");
+      setQuien(base?.quienLoDice ?? "agente");
     }
   }
 
@@ -63,6 +68,8 @@ export function MarcadorDialog({
     pool.filter((m) => m.id !== initial?.id).map((m) => m.nombre)
   );
 
+  const limpias = palabras.split(",").map((p) => p.trim()).filter(Boolean).join(", ");
+
   function guardar() {
     if (!nombre.trim() || nombreRepetido) return;
     onSave({
@@ -70,6 +77,8 @@ export function MarcadorDialog({
       nombre: nombre.trim(),
       descripcion: descripcion.trim() || undefined,
       prompt: prompt.trim() || undefined,
+      palabras: limpias || undefined,
+      quienLoDice: limpias ? quien : undefined,
     });
     onOpenChange(false);
   }
@@ -112,6 +121,32 @@ export function MarcadorDialog({
               rows={2}
               placeholder={t("common.comunes.opcional")}
             />
+          </div>
+          {/* ATLAS-1712: la marca se pone sola en el momento en que se dice. */}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="mk-palabras">{t("marcas.dialogo.palabras")}</Label>
+            <div className="flex gap-2">
+              <Select value={quien} onValueChange={(v) => setQuien(v as QuienLoDice)}>
+                <SelectTrigger aria-label={t("marcas.dialogo.quien")} data-testid="mk-quien">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {QUIEN_LO_DICE.map((q) => (
+                    <SelectItem key={q} value={q}>
+                      {t(`marcas.dialogo.quien.${q}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                id="mk-palabras"
+                value={palabras}
+                onChange={(e) => setPalabras(e.target.value)}
+                placeholder={t("marcas.dialogo.palabras.placeholder")}
+                className="flex-1"
+              />
+            </div>
+            <span className="text-xs text-muted-foreground">{t("marcas.dialogo.palabras.ayuda")}</span>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="mk-prompt">{t("marcas.dialogo.prompt")}</Label>

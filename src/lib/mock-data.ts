@@ -351,7 +351,14 @@ export type Marcador = {
   nombre: string;
   descripcion?: string;
   prompt?: string; // reservado IA
+  // ATLAS-1712: si se dice o se escribe algo de esto, Atlas pone la marca sola,
+  // en ese momento de la interacción. Separadas por comas. REAL: sin definir.
+  palabras?: string;
+  /** Quién lo dice. */
+  quienLoDice?: QuienLoDice;
 };
+export const QUIEN_LO_DICE = ["agente", "cliente", "cualquiera"] as const;
+export type QuienLoDice = (typeof QUIEN_LO_DICE)[number];
 
 export type MarcadorGrupo = {
   id: string;
@@ -1002,10 +1009,17 @@ export const marcadores: Marcador[] = [
   { id: "mk-1", nombre: "Cliente VIP", descripcion: "Requiere atención prioritaria" },
   { id: "mk-2", nombre: "Reclamo activo", descripcion: "Tiene un reclamo abierto en curso" },
   { id: "mk-3", nombre: "Contacto sensible", descripcion: "Requiere manejo cuidadoso" },
+  {
+    id: "mk-4",
+    nombre: "Posible estafa",
+    descripcion: "El agente pide datos que no debe o desvía un pago",
+    palabras: "clave, código de seguridad, mi cuenta, mi número",
+    quienLoDice: "agente",
+  },
 ];
 
 export const marcadorGrupos: MarcadorGrupo[] = [
-  { id: "bg-cobranzas", nombre: "Cobranzas", marcadorIds: ["mk-1", "mk-2"] },
+  { id: "bg-cobranzas", nombre: "Cobranzas", marcadorIds: ["mk-1", "mk-2", "mk-4"] },
   { id: "bg-general", nombre: "General", marcadorIds: ["mk-3"] },
 ];
 

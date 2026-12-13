@@ -33,6 +33,14 @@ export const marcas: NamespaceDict = {
     "dialogo.descripcion":
       "Las marcas son reutilizables: podés asignarlas a varios grupos desde cada grupo.",
     "dialogo.placeholderNombre": "Ej: Cliente VIP",
+    "col.automatica": "Se pone sola",
+    "dialogo.palabras": "Ponerla sola si se dice o se escribe",
+    "dialogo.quien": "Quién lo dice",
+    "dialogo.quien.agente": "El agente",
+    "dialogo.quien.cliente": "El cliente",
+    "dialogo.quien.cualquiera": "Cualquiera de los dos",
+    "dialogo.palabras.placeholder": "clave, mi cuenta",
+    "dialogo.palabras.ayuda": "Palabras o frases separadas por comas. Queda en el momento exacto de la interacción.",
     "dialogo.prompt": "Instrucciones para asistencia con IA",
 
     "detalle.subtitulo": "Grupo de marcas",
@@ -78,6 +86,14 @@ export const marcas: NamespaceDict = {
     "dialogo.descripcion":
       "Bookmarks are reusable: you can assign them to several groups from each group.",
     "dialogo.placeholderNombre": "E.g.: Cliente VIP",
+    "col.automatica": "Added automatically",
+    "dialogo.palabras": "Add it automatically when someone says or writes",
+    "dialogo.quien": "Who says it",
+    "dialogo.quien.agente": "The agent",
+    "dialogo.quien.cliente": "The customer",
+    "dialogo.quien.cualquiera": "Either of them",
+    "dialogo.palabras.placeholder": "password, my account",
+    "dialogo.palabras.ayuda": "Words or phrases separated by commas. It is placed at the exact moment of the interaction.",
     "dialogo.prompt": "Instructions for AI assistance",
 
     "detalle.subtitulo": "Bookmark group",
@@ -123,6 +139,14 @@ export const marcas: NamespaceDict = {
     "dialogo.descripcion":
       "As marcas são reutilizáveis: você pode atribuí-las a vários grupos a partir de cada grupo.",
     "dialogo.placeholderNombre": "Ex.: Cliente VIP",
+    "col.automatica": "Automática",
+    "dialogo.palabras": "Adicionar automaticamente se alguém disser ou escrever",
+    "dialogo.quien": "Quem diz",
+    "dialogo.quien.agente": "O agente",
+    "dialogo.quien.cliente": "O cliente",
+    "dialogo.quien.cualquiera": "Qualquer um dos dois",
+    "dialogo.palabras.placeholder": "senha, minha conta",
+    "dialogo.palabras.ayuda": "Palavras ou frases separadas por vírgulas. Fica no momento exato da interação.",
     "dialogo.prompt": "Instruções para assistência com IA",
 
     "detalle.subtitulo": "Grupo de marcas",
@@ -168,6 +192,14 @@ export const marcas: NamespaceDict = {
     "dialogo.descripcion":
       "Les marques són reutilitzables: pots assignar-les a diversos grups des de cada grup.",
     "dialogo.placeholderNombre": "Ex.: Cliente VIP",
+    "col.automatica": "Es posa sola",
+    "dialogo.palabras": "Posar-la sola si es diu o s'escriu",
+    "dialogo.quien": "Qui ho diu",
+    "dialogo.quien.agente": "L'agent",
+    "dialogo.quien.cliente": "El client",
+    "dialogo.quien.cualquiera": "Qualsevol dels dos",
+    "dialogo.palabras.placeholder": "clau, el meu compte",
+    "dialogo.palabras.ayuda": "Paraules o frases separades per comes. Queda en el moment exacte de la interacció.",
     "dialogo.prompt": "Instruccions per a l'assistència amb IA",
 
     "detalle.subtitulo": "Grup de marques",

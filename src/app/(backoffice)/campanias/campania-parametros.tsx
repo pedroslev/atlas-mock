@@ -1,8 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { BellRing, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -311,12 +310,10 @@ function AlertaRow({
 }
 
 export function VisualizacionTab({
-  campaniaId,
   value,
   onChange,
   holdHabilitado,
 }: {
-  campaniaId: string;
   value: DisplaySettingsParams;
   onChange: (v: DisplaySettingsParams) => void;
   holdHabilitado: boolean;
@@ -399,16 +396,6 @@ export function VisualizacionTab({
           value={value.noReplyAlert}
           onChange={(v) => onChange({ ...value, noReplyAlert: { enabled: v.enabled, valor: v.valor } })}
         />
-        {/* Lo que le avisa al supervisor se configura en un solo lugar (ATLAS-1712). */}
-        <div className="flex flex-wrap items-center gap-3 border-t pt-3 text-sm sm:col-span-2">
-          <span className="min-w-60 flex-1 text-muted-foreground">{t("alertas.ver.campania.ayuda")}</span>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/alertas?campania=${campaniaId}`} data-testid="campania-alertas">
-              <BellRing />
-              {t("alertas.ver.campania")}
-            </Link>
-          </Button>
-        </div>
       </CardContent>
     </Card>
   );

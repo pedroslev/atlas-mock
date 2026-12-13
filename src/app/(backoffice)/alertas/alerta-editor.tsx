@@ -40,7 +40,6 @@ import {
   indicadoresDe,
   nuevaCondicionCliente,
   opcionesDe,
-  palabrasDe,
   useAlertas,
   VIGILA,
   type Alcance,
@@ -196,7 +195,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
     [
       "valor",
       (!avanzado &&
-        (a.condiciones.some((c) => !valido(c.valor, minimoDe(c)) || (indicadorDe(c.indicador).pide === "palabras" && palabrasDe(c).length === 0)) || a.condicionesCliente.some((c) => !c.valor.trim()))) ||
+        (a.condiciones.some((c) => !valido(c.valor, minimoDe(c))) || a.condicionesCliente.some((c) => !c.valor.trim()))) ||
         !valido(a.masDeClientes, 0) ||
         !valido(a.sostiene, 0) ||
         (a.insistencia !== "no" && !valido(a.minutosInsistir, 1)),
@@ -710,18 +709,7 @@ function FilaCondicion({
         etiqueta={t("alertas.condicion.indicador")}
         testid="condicion-indicador"
       />
-      {i.pide === "palabras" && (
-        <Input
-          value={c.opcion ?? ""}
-          onChange={(e) => onCambiar({ opcion: e.target.value })}
-          placeholder={t("alertas.condicion.palabras")}
-          aria-label={t("alertas.condicion.palabras")}
-          aria-invalid={palabrasDe(c).length === 0}
-          className="min-w-60 flex-1"
-          data-testid="condicion-palabras"
-        />
-      )}
-      {i.pide && i.pide !== "estado" && i.pide !== "palabras" && (
+      {i.pide && i.pide !== "estado" && (
         <Elegir
           valor={c.opcion ?? ""}
           onChange={(opcion) => onCambiar({ opcion })}

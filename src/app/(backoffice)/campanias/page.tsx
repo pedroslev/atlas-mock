@@ -180,6 +180,7 @@ export default function CampaniasPage() {
                       label: t("campanias.accion.duplicar"),
                       href: `/campanias/nueva?duplicar=${row.original.id}`,
                     },
+                    { label: t("alertas.ver"), href: `/alertas?campania=${row.original.id}` },
                     {
                       label: t("common.acciones.eliminar"),
                       destructive: true,

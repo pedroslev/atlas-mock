@@ -30,7 +30,8 @@ import {
   useAlertas,
   type Alerta,
 } from "@/lib/alertas";
-import { campanias, marcadores } from "@/lib/mock-data";
+import { useCampanias } from "@/lib/campanias-store";
+import { marcadores } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 
 // Alertas (ATLAS-1712): las reglas que generan notificaciones solas.
@@ -41,14 +42,15 @@ export default function AlertasPage({
   searchParams: Promise<{ campania?: string; marca?: string }>;
 }) {
   const t = useT();
-  const { campania, marca } = use(searchParams);
+  const { campania: campaniaId, marca } = use(searchParams);
+  const campania = useCampanias().campanias.find((c) => c.id === campaniaId);
   const todas = useAlertas();
   const alertas = useMemo(
     () => todas.filter((a) => (!campania || alcanzaCampania(a, campania)) && (!marca || usaMarca(a, marca))),
     [todas, campania, marca]
   );
   const filtro = campania
-    ? t("alertas.filtro.campania", { nombre: campanias.find((c) => c.id === campania)?.nombre ?? "" })
+    ? t("alertas.filtro.campania", { nombre: campania.nombre })
     : marca
       ? t("alertas.filtro.marca", { nombre: marcadores.find((m) => m.id === marca)?.nombre ?? "" })
       : null;

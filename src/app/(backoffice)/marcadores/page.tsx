@@ -117,6 +117,15 @@ export default function MarcadoresPage() {
           </span>
         ),
       },
+      {
+        id: "automatica",
+        header: t("marcas.col.automatica"),
+        accessorFn: (m) => m.palabras ?? "",
+        size: 200,
+        Cell: ({ cell }) => (
+          <span className="whitespace-normal text-muted-foreground">{cell.getValue<string>() || "—"}</span>
+        ),
+      },
       columnaGrupos<Marcador>(t, gruposDeCatalogo),
     ],
     [t, gruposDeCatalogo]
@@ -268,7 +277,7 @@ export default function MarcadoresPage() {
                         setDialogOpen(true);
                       },
                     },
-                    { label: t("alertas.ver.marca"), href: `/alertas?marca=${row.original.id}` },
+                    { label: t("alertas.ver"), href: `/alertas?marca=${row.original.id}` },
                     {
                       label: t("common.acciones.eliminar"),
                       destructive: true,

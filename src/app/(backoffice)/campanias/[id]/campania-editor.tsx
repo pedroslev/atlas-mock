@@ -229,7 +229,6 @@ export function CampaniaEditor({
 
       <TabsContent forceMount value="visualizacion" className="data-[state=inactive]:hidden">
         <VisualizacionTab
-          campaniaId={campania.id}
           value={parametros.displaySettings}
           onChange={(v) => setParametros((p) => ({ ...p, displaySettings: v }))}
           holdHabilitado={parametros.agentControls.allowHold}
