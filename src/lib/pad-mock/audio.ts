@@ -5,7 +5,9 @@ import { createMockStore } from "@/lib/mock-store";
 import { agentePad } from "@/lib/mock-pad";
 
 // Audio del asesor (ATLAS-1713): volumen y dispositivo de las llamadas y de los
-// avisos, y qué micrófono se usa. Se cambia desde el menú del usuario de Hermes.
+// avisos, y volumen y dispositivo del micrófono. Se cambia desde el menú del
+// usuario de Hermes; en Olimpo, solo los avisos. Es un solo ajuste: lo que se
+// cambia en un aplicativo vale en el otro en el momento.
 //
 // MOCK: usa los dispositivos reales de la computadora si el navegador ya dio
 // permiso de micrófono; sin permiso no dice sus nombres, y se muestran unos de
@@ -16,29 +18,41 @@ import { agentePad } from "@/lib/mock-pad";
 
 /** "Según la computadora": lo que tenga elegido el sistema. */
 export const PREDETERMINADO = "default";
-/** Desde acá para abajo se avisa que el volumen está muy bajo. */
-export const VOLUMEN_BAJO = 10;
+/** 100 es el volumen normal; hasta 200 amplifica, para un equipo que suena bajo. */
+export const VOLUMEN_NORMAL = 100;
+export const VOLUMEN_MAXIMO = 200;
+/**
+ * Ninguno llega a cero: un volumen olvidado en cero se reporta como una falla.
+ * `bajo`: desde ahí para abajo se avisa.
+ */
+export const LIMITES = {
+  llamadas: { minimo: 20, bajo: 30 },
+  avisos: { minimo: 20, bajo: 30 },
+  microfono: { minimo: 50, bajo: 60 },
+};
 
 /** El nombre se guarda para poder decir cuál falta cuando está desconectado. */
 export type Dispositivo = { id: string; nombre: string };
 export type Canal = "llamadas" | "avisos";
 export type PreferenciasAudio = Record<Canal, { volumen: number; salida: Dispositivo }> & {
-  microfono: Dispositivo;
+  microfono: { volumen: number; dispositivo: Dispositivo };
 };
 
 const SISTEMA: Dispositivo = { id: PREDETERMINADO, nombre: "" };
 const INICIALES: PreferenciasAudio = {
   llamadas: { volumen: 100, salida: SISTEMA },
   avisos: { volumen: 100, salida: SISTEMA },
-  microfono: SISTEMA,
+  microfono: { volumen: 100, dispositivo: SISTEMA },
 };
 
 // Por persona y por computadora: la clave lleva al usuario y vive en este
 // navegador. Los dispositivos son de cada puesto, y en un puesto compartido
 // nadie hereda el volumen del turno anterior.
-const store = createMockStore<PreferenciasAudio>(`atlas-mock-audio-${agentePad.id}`, INICIALES);
-
-export const leerAudio = store.read;
+// MOCK: Olimpo y Hermes están en la misma dirección, y por eso comparten lo
+// guardado y se enteran del cambio aunque estén en pestañas distintas.
+// REAL: si tienen direcciones distintas, el navegador no comparte ni lo guardado
+// ni los identificadores de los dispositivos: hay que resolver cómo se comparte.
+const store = createMockStore<PreferenciasAudio>(`atlas-mock-audio-v2-${agentePad.id}`, INICIALES);
 
 export function useAudioDelAsesor() {
   const preferencias = useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
@@ -48,8 +62,13 @@ export function useAudioDelAsesor() {
       const actual = store.read();
       store.write({ ...actual, [canal]: { ...actual[canal], ...cambio } });
     },
-    cambiarMicrofono: (microfono: Dispositivo) => store.write({ ...store.read(), microfono }),
-    restablecer: () => store.write(INICIALES),
+    cambiarMicrofono: (cambio: Partial<PreferenciasAudio["microfono"]>) => {
+      const actual = store.read();
+      store.write({ ...actual, microfono: { ...actual.microfono, ...cambio } });
+    },
+    /** En Olimpo solo se ven los avisos, y solo eso se restablece. */
+    restablecer: (soloAvisos: boolean) =>
+      store.write(soloAvisos ? { ...store.read(), avisos: INICIALES.avisos } : INICIALES),
   };
 }
 
@@ -108,11 +127,51 @@ export function resolverDispositivo(elegido: Dispositivo, conectados: Dispositiv
   return { enUso: PREDETERMINADO, falta: true };
 }
 
-/** Pedido de micrófono con el elegido por el asesor (lo usan Probar y las notas de voz). */
-export function pedirMicrofono(id = store.read().microfono.id) {
+// --- Volumen por encima de 100 ----------------------------------------------
+
+// El volumen propio de un audio del navegador llega hasta 100; para pasarlo se
+// amplifica la señal. El limitador evita que los picos se rompan.
+// REAL: el audio de la llamada y el micrófono que se publica pasan por lo mismo.
+function amplificar(ctx: AudioContext, volumen: number) {
+  const ganancia = ctx.createGain();
+  ganancia.gain.value = volumen / 100;
+  const limitador = ctx.createDynamicsCompressor();
+  limitador.threshold.value = -3;
+  limitador.knee.value = 0;
+  limitador.ratio.value = 20;
+  limitador.attack.value = 0.002;
+  limitador.release.value = 0.1;
+  ganancia.connect(limitador);
+  return { ganancia, limitador };
+}
+
+/**
+ * El micrófono elegido por el asesor, ya con su volumen aplicado. Lo usan la
+ * prueba y las notas de voz. `cerrar` lo libera.
+ */
+export async function abrirMicrofono(id = store.read().microfono.dispositivo.id) {
   // `ideal`: si ese micrófono no está, el navegador usa el predeterminado.
   const propio = id !== PREDETERMINADO && !esDeEjemplo(id);
-  return navigator.mediaDevices.getUserMedia({ audio: propio ? { deviceId: { ideal: id } } : true });
+  const original = await navigator.mediaDevices.getUserMedia({ audio: propio ? { deviceId: { ideal: id } } : true });
+  const ctx = new AudioContext();
+  const { ganancia, limitador } = amplificar(ctx, store.read().microfono.volumen);
+  const destino = ctx.createMediaStreamDestination();
+  const analizador = ctx.createAnalyser();
+  ctx.createMediaStreamSource(original).connect(ganancia);
+  limitador.connect(destino);
+  limitador.connect(analizador);
+  const dejarDeSeguir = store.subscribe(() => {
+    ganancia.gain.value = store.read().microfono.volumen / 100;
+  });
+  return {
+    flujo: destino.stream,
+    analizador,
+    cerrar: () => {
+      dejarDeSeguir();
+      original.getTracks().forEach((p) => p.stop());
+      void ctx.close();
+    },
+  };
 }
 
 // --- Muestras de sonido -----------------------------------------------------
@@ -160,89 +219,141 @@ function crearMuestra(canal: Canal): string {
   return URL.createObjectURL(new Blob([v.buffer as ArrayBuffer], { type: "audio/wav" }));
 }
 
-/** Probar un canal: suena con su volumen y por su dispositivo. Uno a la vez. */
-export function useMuestra(volumenes: Record<Canal, number>, salidas: Record<Canal, string>) {
-  const [sonando, setSonando] = useState<Canal | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
+/** Lo que está sonando: la muestra de un canal o lo que el asesor acaba de decir. */
+type Sonido = Canal | "voz";
+
+/** Probar cómo se escucha, con el volumen y el dispositivo elegidos. Uno a la vez. */
+export function useMuestra(salidas: Record<Canal, string>) {
+  const [sonando, setSonando] = useState<Sonido | null>(null);
+  const cortar = useRef<(() => void) | null>(null);
 
   const detener = useCallback(() => {
-    if (audio.current) {
-      audio.current.pause();
-      URL.revokeObjectURL(audio.current.src);
-      audio.current = null;
-    }
+    cortar.current?.();
+    cortar.current = null;
     setSonando(null);
   }, []);
   useEffect(() => detener, [detener]);
 
-  // Mover el volumen mientras suena se escucha en el momento.
-  const volumen = sonando ? volumenes[sonando] : null;
-  useEffect(() => {
-    if (audio.current && volumen !== null) audio.current.volume = volumen / 100;
-  }, [volumen]);
-
-  async function probar(canal: Canal) {
+  async function reproducir(que: Sonido, url: string) {
     detener();
-    const a = new Audio(crearMuestra(canal));
-    audio.current = a;
-    a.volume = leerAudio()[canal].volumen / 100;
-    a.onended = () => {
-      if (audio.current === a) detener();
+    // La propia voz se escucha como una llamada.
+    const canal: Canal = que === "voz" ? "llamadas" : que;
+    const ctx = new AudioContext();
+    const { ganancia, limitador } = amplificar(ctx, store.read()[canal].volumen);
+    const origen = new Audio(url);
+    const destino = ctx.createMediaStreamDestination();
+    ctx.createMediaElementSource(origen).connect(ganancia);
+    limitador.connect(destino);
+    const salida = new Audio();
+    salida.srcObject = destino.stream;
+    // Mover el volumen mientras suena se escucha en el momento.
+    const dejarDeSeguir = store.subscribe(() => {
+      ganancia.gain.value = store.read()[canal].volumen / 100;
+    });
+    const esteCorte = () => {
+      dejarDeSeguir();
+      origen.pause();
+      salida.pause();
+      URL.revokeObjectURL(url);
+      void ctx.close();
     };
-    setSonando(canal);
+    cortar.current = esteCorte;
+    const terminar = () => {
+      if (cortar.current === esteCorte) detener();
+    };
+    origen.onended = terminar;
+    setSonando(que);
     try {
-      if ("setSinkId" in a && !esDeEjemplo(salidas[canal])) {
-        await a.setSinkId(salidas[canal] === PREDETERMINADO ? "" : salidas[canal]);
+      if ("setSinkId" in salida && !esDeEjemplo(salidas[canal])) {
+        await salida.setSinkId(salidas[canal] === PREDETERMINADO ? "" : salidas[canal]);
       }
-      if (audio.current === a) await a.play();
+      if (cortar.current !== esteCorte) return;
+      await Promise.all([salida.play(), origen.play()]);
     } catch {
-      if (audio.current === a) detener();
+      terminar();
     }
   }
 
-  return { sonando, probar, detener };
+  return {
+    sonando,
+    detener,
+    probar: (canal: Canal) => void reproducir(canal, crearMuestra(canal)),
+    escucharVoz: (voz: Blob) => void reproducir("voz", URL.createObjectURL(voz)),
+  };
 }
 
 // --- Prueba del micrófono ---------------------------------------------------
 
 /** Segundos sin sonido antes de sugerir qué revisar. */
 const SEGUNDOS_SIN_VOZ = 4;
+/** La prueba se corta sola y pasa a escucharse. */
+const SEGUNDOS_DE_PRUEBA = 10;
 
-/** Nivel de voz en vivo (0 a 1). No se graba ni lo escucha nadie. */
-export function usePruebaMicrofono(id: string, alTenerPermiso: () => void) {
+/**
+ * Prueba del micrófono: muestra el nivel de voz en vivo (0 a 1) y, al terminar,
+ * entrega lo dicho para que el asesor se escuche como lo escuchan. No se
+ * escucha mientras habla, para que con parlantes no se acople. Lo grabado queda
+ * en la memoria del navegador y se descarta al terminar de escucharlo.
+ */
+export function usePruebaMicrofono(id: string, alTenerPermiso: () => void, alTerminar: (voz: Blob) => void) {
   const [probando, setProbando] = useState(false);
   const [nivel, setNivel] = useState(0);
   const [sinVoz, setSinVoz] = useState(false);
   const [error, setError] = useState<"permiso" | "fallo" | null>(null);
+  const terminar = useRef<(() => void) | null>(null);
+  const alTerminarRef = useRef(alTerminar);
+  useEffect(() => {
+    alTerminarRef.current = alTerminar;
+  }, [alTerminar]);
 
   useEffect(() => {
     if (!probando) return;
     let vigente = true;
-    let cerrar = () => {};
+    let limpiar = () => {};
     (async () => {
       try {
-        const flujo = await pedirMicrofono(id);
-        const soltar = () => flujo.getTracks().forEach((p) => p.stop());
-        if (!vigente) return soltar();
+        const { flujo, analizador, cerrar } = await abrirMicrofono(id);
+        if (!vigente) return cerrar();
         alTenerPermiso();
-        const ctx = new AudioContext();
-        const analizador = ctx.createAnalyser();
-        ctx.createMediaStreamSource(flujo).connect(analizador);
         const datos = new Float32Array(analizador.fftSize);
         let ultimaVoz = Date.now();
+        let huboVoz = false;
+        const grabador = new MediaRecorder(flujo);
+        const trozos: Blob[] = [];
+        grabador.ondataavailable = (e) => trozos.push(e.data);
+        grabador.onstop = () => {
+          cerrar();
+          // Si se cerró el panel o se cambió de micrófono, se descarta.
+          if (!vigente) return;
+          if (huboVoz) alTerminarRef.current(new Blob(trozos, { type: grabador.mimeType }));
+          setProbando(false);
+        };
+        grabador.start();
         const reloj = window.setInterval(() => {
           analizador.getFloatTimeDomainData(datos);
           const rms = Math.sqrt(datos.reduce((s, x) => s + x * x, 0) / datos.length);
           // En decibeles, que es como se percibe: -55 dB es silencio y -15 dB, voz fuerte.
           const n = Math.max(0, Math.min(1, (20 * Math.log10(rms || 1e-6) + 55) / 40));
-          if (n > 0.15) ultimaVoz = Date.now();
+          if (n > 0.15) {
+            ultimaVoz = Date.now();
+            huboVoz = true;
+          }
           setNivel(n);
           setSinVoz(Date.now() - ultimaVoz > SEGUNDOS_SIN_VOZ * 1000);
         }, 80);
-        cerrar = () => {
+        const parar = () => {
+          if (grabador.state === "recording") grabador.stop();
+        };
+        // Sin voz no hay nada para escuchar: la prueba sigue hasta que la detengan.
+        const tope = window.setInterval(() => {
+          if (huboVoz) parar();
+        }, SEGUNDOS_DE_PRUEBA * 1000);
+        terminar.current = parar;
+        limpiar = () => {
           window.clearInterval(reloj);
-          soltar();
-          void ctx.close();
+          window.clearInterval(tope);
+          terminar.current = null;
+          parar();
         };
       } catch (e) {
         if (!vigente) return;
@@ -252,7 +363,7 @@ export function usePruebaMicrofono(id: string, alTenerPermiso: () => void) {
     })();
     return () => {
       vigente = false;
-      cerrar();
+      limpiar();
       setNivel(0);
       setSinVoz(false);
     };
@@ -263,9 +374,11 @@ export function usePruebaMicrofono(id: string, alTenerPermiso: () => void) {
     nivel,
     sinVoz,
     error,
-    alternar: () => {
+    empezar: () => {
       setError(null);
-      setProbando((p) => !p);
+      setProbando(true);
     },
+    // Si todavía no abrió el micrófono, solo cancela.
+    terminar: () => (terminar.current ? terminar.current() : setProbando(false)),
   };
 }

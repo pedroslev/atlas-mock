@@ -11,7 +11,7 @@ import {
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n";
-import { useAudioDelAsesor, VOLUMEN_BAJO } from "@/lib/pad-mock/audio";
+import { LIMITES, useAudioDelAsesor } from "@/lib/pad-mock/audio";
 
 type Submenu = { open: boolean; onOpenChange: (abrir: boolean) => void };
 
@@ -58,11 +58,17 @@ function entrarConTab(e: KeyboardEvent<HTMLDivElement>) {
   e.currentTarget.querySelector<HTMLElement>("[role=slider]")?.focus();
 }
 
-/** La opción Audio del menú del usuario de Hermes (ATLAS-1713): se despliega al costado. */
-export function OpcionAudio(submenu: Submenu) {
+/**
+ * La opción Audio del menú del usuario (ATLAS-1713): se despliega al costado.
+ * En Olimpo va con `soloAvisos`.
+ */
+export function OpcionAudio({ soloAvisos = false, ...submenu }: Submenu & { soloAvisos?: boolean }) {
   const t = useT();
   const { preferencias } = useAudioDelAsesor();
-  const bajo = Math.min(preferencias.llamadas.volumen, preferencias.avisos.volumen) <= VOLUMEN_BAJO;
+  const visibles = soloAvisos ? (["avisos"] as const) : (["llamadas", "avisos", "microfono"] as const);
+  const bajo = visibles.some((de) => preferencias[de].volumen <= LIMITES[de].bajo);
+  // En una ventana angosta no entra al costado: va encima del menú.
+  const encima = submenu.open && window.innerWidth < 640;
   return (
     <DropdownMenuSub {...submenu}>
       <DropdownMenuSubTrigger data-testid="menu-usuario-audio">
@@ -79,6 +85,7 @@ export function OpcionAudio(submenu: Submenu) {
           role="dialog"
           aria-label={t("audio.titulo")}
           collisionPadding={8}
+          sideOffset={encima ? -200 : undefined}
           onKeyDown={entrarConTab}
           // Se cierra al pasar a otra opción, como cualquier submenú, pero no
           // porque el mouse salga del menú sin elegir nada.
@@ -88,7 +95,7 @@ export function OpcionAudio(submenu: Submenu) {
           className="max-h-(--radix-dropdown-menu-content-available-height) w-96 max-w-[calc(100vw-1rem)] overflow-y-auto p-4"
         >
           <div onKeyDown={teclasDeLosControles}>
-            <PanelAudio />
+            <PanelAudio soloAvisos={soloAvisos} />
           </div>
         </DropdownMenuSubContent>
       </DropdownMenuPortal>

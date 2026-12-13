@@ -6,6 +6,7 @@ import { Grid3x3, Search, Phone, SlidersHorizontal } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CommandMenu } from "@/components/layout/command-menu";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { OpcionAudio, useMenuConAudio } from "@/components/pad-mock/menu-audio";
 import { ProductTour } from "@/lib/tour/product-tour";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -50,6 +51,7 @@ const apps = [
 
 export function AppHeader() {
   const t = useT();
+  const { menu, audio } = useMenuConAudio();
 
   return (
     <header className="flex h-14 w-full shrink-0 items-center gap-2 bg-header px-3 text-header-foreground sm:gap-3 sm:px-4">
@@ -172,7 +174,7 @@ export function AppHeader() {
           </PopoverContent>
         </Popover>
 
-        <DropdownMenu>
+        <DropdownMenu {...menu}>
           <ActionTooltip label="Marina Acosta">
             <DropdownMenuTrigger asChild>
               <button
@@ -189,12 +191,14 @@ export function AppHeader() {
               </button>
             </DropdownMenuTrigger>
           </ActionTooltip>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="min-w-52">
             <DropdownMenuLabel>Marina Acosta</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/perfil">{t("common.header.miPerfil")}</Link>
             </DropdownMenuItem>
+            {/* Solo los avisos, compartidos con Hermes (ATLAS-1713). */}
+            <OpcionAudio soloAvisos {...audio} />
             <DropdownMenuItem asChild>
               <Link href="/login">{t("common.header.cerrarSesion")}</Link>
             </DropdownMenuItem>
