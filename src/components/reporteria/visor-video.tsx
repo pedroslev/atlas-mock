@@ -68,7 +68,7 @@ export function useVisor(fuentes: Fuente[], seg: number, inicial?: Encuadre) {
 }
 export type Visor = ReturnType<typeof useVisor>;
 
-export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres }) {
+export function VisorVideo({ visor, nombres, aviso }: { visor: Visor; nombres: Nombres; /** Arriba a la derecha del video en grande. */ aviso?: React.ReactNode }) {
   const t = useT();
   const lienzo = useRef<HTMLDivElement>(null);
   const arrastre = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -110,6 +110,7 @@ export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres 
               <Pin className="size-3.5" />{t("reporteria.visor.auto")}
             </button>
           )}
+          {aviso && <div className="absolute top-2 right-2 max-w-[65%]">{aviso}</div>}
           {zoom !== null && (
             <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/65 px-1 text-xs text-white">
               <BotonVideo etiqueta={t("reporteria.visor.zoomMenos")} disabled={zoom <= 100} onClick={() => setZoom(zoom - 50)}><Minus /></BotonVideo>
