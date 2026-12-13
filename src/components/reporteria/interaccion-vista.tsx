@@ -11,7 +11,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
@@ -19,6 +19,7 @@ import { AccionesAgente, ConfirmarAccion } from "@/components/reporteria/accione
 import { ConAtajo, useAtajosDeMonitoreo, useEtiquetaFicha, useEtiquetaSolapa } from "@/components/reporteria/atajos";
 import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
+import { DescargaDialog } from "@/components/reporteria/descarga-dialog";
 import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
 import { Conversacion } from "@/components/reporteria/conversacion";
 import { ControlesVisor, Imagen, useVisor, VisorVideo, type Encuadre, type Nombres, type Visor } from "@/components/reporteria/visor-video";
@@ -28,7 +29,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -38,7 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 import { enCursoDe, fichaDe, fuentesDe, getInteraccion, nombreAgente, nombreCampania, pantallasDe, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion, type Mensaje } from "@/lib/mock-interacciones";
 import { campanias } from "@/lib/mock-data";
-import { bajarArchivo, reloj, YO } from "@/lib/mock-reporteria";
+import { reloj, YO } from "@/lib/mock-reporteria";
 import { createMockStore } from "@/lib/mock-store";
 import { cn } from "@/lib/utils";
 
@@ -671,6 +671,8 @@ function Contenido({
     });
   });
   const [nota, setNota] = useState("");
+  const [bajando, setBajando] = useState(false);
+  const { avisar, nodo } = useAviso();
   const [confirmar, setConfirmar] = useState<"intervenir" | "tomar" | null>(null);
 
   function agregarMarca() {
@@ -679,9 +681,6 @@ function Contenido({
     setMarcas((m) => [...m, { seg: cuando, texto: nota.trim() }].sort((a, b) => a.seg - b.seg));
     setNota("");
   }
-  const textoChat = () => mensajes.map((m) => `[${reloj(m.seg)}] ${m.quien === "cliente" ? i.cliente : m.quien === "agente" ? agente : m.quien}: ${m.texto}${m.archivo ? ` [${m.archivo.nombre}]` : ""}`).join("\r\n");
-  const texto = () => frases.map((f) => `[${reloj(f.seg)}] ${f.quien === "agente" ? agente : i.cliente}: ${f.texto}`).join("\r\n");
-
   if (modo === "pip") {
     return (
       <>
@@ -741,15 +740,7 @@ function Contenido({
           ))}
         </>
       ) : fase === "terminada" ? (
-        <DropdownMenu>
-          <ConAtajo atajo="descargar" texto={t("reporteria.int.descargar")}><DropdownMenuTrigger asChild><Button size={viva ? "sm" : "default"} variant="outline">{t("reporteria.int.descargar")}<ChevronDown /></Button></DropdownMenuTrigger></ConAtajo>
-          <DropdownMenuContent align="end" className="w-max">
-            {/* MOCK: no hay grabación para bajar. */}
-            {conAudio && <DropdownMenuItem disabled>{t("reporteria.int.bajarGrabacion")}</DropdownMenuItem>}
-            {conAudio && <DropdownMenuItem onSelect={() => bajarArchivo(`${i.id}-transcripcion.txt`, texto(), "text/plain")}>{t("reporteria.int.bajarTexto")}</DropdownMenuItem>}
-            {i.chat && <DropdownMenuItem onSelect={() => bajarArchivo(`${i.id}-chat.txt`, textoChat(), "text/plain")}>{t("reporteria.int.bajarConversacion")}</DropdownMenuItem>}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ConAtajo atajo="descargar" texto={t("reporteria.int.descargar")}><Button size={viva ? "sm" : "default"} variant="outline" onClick={() => setBajando(true)} data-testid="descargar"><Download />{t("reporteria.int.descargar")}</Button></ConAtajo>
       ) : null}
     </>
   );
@@ -887,6 +878,8 @@ function Contenido({
         </div>
       </div>
 
+      <DescargaDialog abierto={bajando} onCerrar={() => setBajando(false)} avisar={avisar} i={i} agente={agente} duracion={duracion} frases={i.frases} mensajes={mensajes} marcas={marcas} />
+      {nodo}
       <ConfirmarAccion
         accion={confirmar && fase === "curso" ? confirmar : null} enChat={!conAudio}
         nombre={agente}

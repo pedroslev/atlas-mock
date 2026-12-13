@@ -8,7 +8,7 @@
 
 import { EtiquetaBadge } from "@/components/clientes/clientes-ui";
 import { Badge } from "@/components/ui/badge";
-import { useT } from "@/lib/i18n";
+import { useT, type TranslateFn } from "@/lib/i18n";
 import { camposAdicionalesSistema, formatFecha, getEtiqueta, permisoCampo, type Cliente } from "@/lib/mock-clientes";
 import { getGruposDeUsuario } from "@/lib/mock-data";
 import { YO } from "@/lib/mock-reporteria";
@@ -34,6 +34,23 @@ export function Filas({ filas }: { filas: [string, React.ReactNode][] }) {
       ))}
     </dl>
   );
+}
+
+/** La ficha como texto, con los mismos campos que se ven en pantalla. */
+export function filasDeFicha(c: Cliente, t: TranslateFn): [string, string][] {
+  const basicos: [string, string, string][] = [
+    ["nombre", t("clientes.ficha.nombre"), c.nombre],
+    ["apellido", t("clientes.ficha.apellido"), c.apellido],
+    ["tipoDoc", t("clientes.ficha.tipoDoc"), c.tipoDoc],
+    ["nroDoc", t("clientes.ficha.nroDoc"), c.nroDoc],
+    ["idExterno", t("clientes.ficha.idExterno"), c.idExterno ?? "—"],
+  ];
+  return [
+    ...basicos.filter(([campo]) => veCampo(campo)).map(([, k, v]): [string, string] => [k, v]),
+    ...(veCampo("etiquetas") && c.etiquetas.length > 0 ? [[t("clientes.ficha.etiquetas"), c.etiquetas.map((id) => getEtiqueta(id)?.nombre ?? "").join(", ")] as [string, string]] : []),
+    ...c.formasContacto.filter((f) => veCampo(CAMPO_DE_FORMA[f.tipo])).map((f): [string, string] => [f.etiqueta, f.valor]),
+    ...camposAdicionalesSistema.filter((a) => veCampo(a.id) && a.nombre in c.infoAdicional).map((a): [string, string] => [a.nombre, a.tipo === "fecha" ? formatFecha(c.infoAdicional[a.nombre]) : c.infoAdicional[a.nombre]]),
+  ];
 }
 
 export function DatosCliente({ cliente: c }: { cliente?: Cliente }) {
