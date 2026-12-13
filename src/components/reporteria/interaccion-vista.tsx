@@ -11,7 +11,7 @@ import { createContext, useContext, useEffect, useRef, useState, useSyncExternal
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Minus, Pause, MessageSquareLock, PhoneForwarded, Play, Rewind, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
@@ -140,7 +140,11 @@ function novedades(i: Interaccion, seg: number, foto?: Foto, respondida = -1) {
 }
 
 /** Antes de cortar un susurro o una intervención, se avisa. */
-function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir }: { accion: string | null; nombre: string; seguir: string; onQuedarme: () => void; onSeguir: () => void }) {
+function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir, onMinimizar }: {
+  accion: string | null; nombre: string; seguir: string; onQuedarme: () => void; onSeguir: () => void;
+  /** Irse sin cortar, si se puede. */
+  onMinimizar?: () => void;
+}) {
   const t = useT();
   return (
     <AlertDialog open={accion !== null} onOpenChange={(v) => !v && onQuedarme()}>
@@ -148,11 +152,12 @@ function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir }: { accion
         <AlertDialogContent data-testid="aviso-corte">
           <AlertDialogHeader>
             <AlertDialogTitle>{t(`reporteria.corte.${accion}.titulo`, { nombre })}</AlertDialogTitle>
-            <AlertDialogDescription>{t(`reporteria.corte.${accion}.desc`)}</AlertDialogDescription>
+            <AlertDialogDescription>{t(`reporteria.corte.${accion}.desc`)}{onMinimizar && ` ${t("reporteria.corte.minimizar")}`}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogAction variant="outline" onClick={onSeguir}>{seguir}</AlertDialogAction>
-            <AlertDialogCancel variant="default">{t("reporteria.corte.quedarme")}</AlertDialogCancel>
+            <AlertDialogCancel variant={onMinimizar ? "outline" : "default"}>{t("reporteria.corte.quedarme")}</AlertDialogCancel>
+            {onMinimizar && <AlertDialogAction onClick={onMinimizar} data-testid="corte-minimizar">{t("reporteria.pip.ir")}</AlertDialogAction>}
           </AlertDialogFooter>
         </AlertDialogContent>
       )}
@@ -413,7 +418,7 @@ function SesionVista({
     </>
   );
   const avisoCierre = (
-    <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onSeguir={() => { setCerrando(false); onCerrar(); }} />
+    <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onMinimizar={modo === "pagina" ? () => { setCerrando(false); onPip(); } : undefined} onSeguir={() => { setCerrando(false); onCerrar(); }} />
   );
   if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
   return createPortal(
@@ -423,7 +428,7 @@ function SesionVista({
           {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
           <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
           <span aria-hidden className="h-5 w-px bg-border" />
-          <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} /></div>
+          <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} /><Minimizar onClick={onPip} /></div>
         </div>
       } />}
       {fila}
@@ -441,6 +446,16 @@ function OtraPestania({ id }: { id: string }) {
   return (
     <ConAtajo atajo="otraPestania" texto={t("reporteria.int.otraPestania")}>
       <a href={direccion(id)} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
+    </ConAtajo>
+  );
+}
+
+/** Lleva a donde lleva Volver, pero la interacción sigue en un cuadro flotante. El mismo ícono que en los chats internos de Hermes. */
+function Minimizar({ onClick }: { onClick: () => void }) {
+  const t = useT();
+  return (
+    <ConAtajo atajo="pip" texto={t("reporteria.pip.ir")}>
+      <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.pip.ir")} onClick={onClick} data-testid="minimizar"><Minus /></Button>
     </ConAtajo>
   );
 }
@@ -730,7 +745,7 @@ function Contenido({
   const IconoCanal = ICONO_CANAL[i.canal];
   // Hasta el borde de abajo. Monitoreando, arriba está además la fila de interacciones.
   const alto = viva ? "h-[max(26rem,min(50rem,100dvh-14.5rem))]" : "h-[max(26rem,min(50rem,100dvh-11rem))]";
-  const controles = <ControlesVisor visor={visor} onPip={onPip} pantallaCompleta={pantallaCompleta} />;
+  const controles = <ControlesVisor visor={visor} pantallaCompleta={pantallaCompleta} />;
   const charla = (
     <Conversacion
       className="flex-1" mensajes={mensajes} marcas={marcas} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={fase === "curso"} duracion={duracion}
@@ -754,7 +769,6 @@ function Contenido({
   );
   const botones = (
     <>
-      {!conAudio && !chatConPantalla && <ConAtajo atajo="pip" texto={t("reporteria.pip.ir")}><Button variant="ghost" size="icon" aria-label={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Button></ConAtajo>}
       {fase === "curso" ? (
         <>
           {([
@@ -798,7 +812,7 @@ function Contenido({
         }
         actions={
           <>
-          <OtraPestania id={i.id} />
+          <div className="flex items-center gap-0.5"><OtraPestania id={i.id} /><Minimizar onClick={onPip} /></div>
           {botones}
           </>
         }

@@ -9,7 +9,7 @@
 // REAL: cada fuente es un video propio y todas se mueven con un solo reloj.
 
 import { useEffect, useRef, useState } from "react";
-import { LayoutPanelLeft, Maximize, Minus, PictureInPicture2, Pin, Plus, ZoomIn } from "lucide-react";
+import { LayoutPanelLeft, Maximize, Minus, Pin, Plus, ZoomIn } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
 import { EnPausa, VaRapido, type Mantener } from "@/components/reporteria/mantener";
@@ -144,14 +144,12 @@ export function VisorVideo({ visor, nombres, aviso, mantener, rapida, pausado }:
 }
 
 /** Los botones del video. Van en la misma fila que los de reproducción. */
-export function ControlesVisor({ visor: v, onPip, pantallaCompleta }: { visor: Visor; onPip: () => void; pantallaCompleta: () => void }) {
+export function ControlesVisor({ visor: v, pantallaCompleta }: { visor: Visor; pantallaCompleta: () => void }) {
   const t = useT();
   return (
     <div className="flex items-center">
       {v.principal && <Control atajo="acercar" etiqueta={t(v.zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={v.zoom !== null} onClick={() => v.setZoom(v.zoom === null ? 200 : null)}><ZoomIn /></Control>}
       {v.demas.length > 0 && <Control atajo="ocultar" etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}><LayoutPanelLeft /></Control>}
-      {(v.principal || v.demas.length > 0) && <span aria-hidden className="mx-1.5 h-4 w-px bg-border" />}
-      <Control atajo="pip" etiqueta={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Control>
       {v.principal && <Control atajo="pantallaCompleta" etiqueta={t("reporteria.visor.completa")} onClick={pantallaCompleta}><Maximize /></Control>}
     </div>
   );

@@ -17,7 +17,7 @@ export default function BackofficeLayout({
   return (
     <CampaniasProvider>
       <AvisoCambiosProvider>
-      {/* La interacción abierta vive acá para seguir en Picture-in-Picture al cambiar de pantalla. */}
+      {/* La interacción abierta vive acá para seguir en un cuadro flotante al cambiar de pantalla. */}
       <InteraccionProvider>
       <SidebarProvider className="h-dvh w-full flex-col">
         <AppHeader />
