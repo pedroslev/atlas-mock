@@ -35,14 +35,21 @@ export function TableroVista({ id }: { id: string }) {
   return <Contenido key={id} tablero={tablero} favorito={favoritos.includes(id)} />;
 }
 
-/** Los filtros de cada tablero mientras dura la visita: al volver de una interacción está como se lo dejó. */
-const RECORDADOS = new Map<string, Filtros>();
+/** Los filtros de cada tablero, en la pestaña: al volver de una interacción está como se lo dejó. */
+const claveFiltros = (id: string) => `atlas-mock-reporteria-filtros-${id}`;
+function filtrosDe(id: string): Filtros {
+  try {
+    return { ...SIN_FILTROS, ...JSON.parse(window.sessionStorage.getItem(claveFiltros(id)) ?? "{}") };
+  } catch {
+    return SIN_FILTROS;
+  }
+}
 
 function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean }) {
   const t = useT();
-  const [filtros, ponerFiltros] = useState<Filtros>(RECORDADOS.get(tablero.id) ?? SIN_FILTROS);
+  const [filtros, ponerFiltros] = useState<Filtros>(() => filtrosDe(tablero.id));
   function setFiltros(f: Filtros) {
-    RECORDADOS.set(tablero.id, f);
+    window.sessionStorage.setItem(claveFiltros(tablero.id), JSON.stringify(f));
     ponerFiltros(f);
   }
   useVolverAlPunto();

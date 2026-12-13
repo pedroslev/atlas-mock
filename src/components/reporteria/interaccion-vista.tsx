@@ -171,15 +171,28 @@ function delMismoAgente(a: string, b: string) {
 }
 
 /** Desde dónde se abrió, para volver igual. */
-const vuelta = { direccion: "/reporteria", scroll: 0 };
+const CLAVE_VUELTA = "atlas-mock-reporteria-vuelta";
+type Vuelta = { direccion: string; scroll: number };
+// En la pestaña y no en memoria: tiene que sobrevivir a una recarga.
+const leerVuelta = (): Vuelta | null => {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(CLAVE_VUELTA) ?? "null");
+  } catch {
+    return null;
+  }
+};
+const anotarVuelta = (v: Vuelta) => window.sessionStorage.setItem(CLAVE_VUELTA, JSON.stringify(v));
+/** Por un link directo no hay de dónde volver: va al tablero donde está ese tipo de interacción. */
+const adondeVolver = (i?: Interaccion) => leerVuelta()?.direccion ?? `/reporteria/tableros/${i?.fase === "curso" ? "supervision-en-vivo" : "interacciones"}`;
 export const ultimoPunto = () => [...document.querySelectorAll("main")].at(-1);
 /** Al volver a la pantalla de origen, queda a la altura en la que estaba. */
 export function useVolverAlPunto() {
   useEffect(() => {
-    if (vuelta.direccion !== window.location.pathname || !vuelta.scroll) return;
+    const v = leerVuelta();
+    if (v?.direccion !== window.location.pathname || !v.scroll) return;
     const id = setTimeout(() => {
-      ultimoPunto()?.scrollTo({ top: vuelta.scroll });
-      vuelta.scroll = 0;
+      ultimoPunto()?.scrollTo({ top: v.scroll });
+      anotarVuelta({ ...v, scroll: 0 });
     }, 50);
     return () => clearTimeout(id);
   }, []);
@@ -214,8 +227,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
   }
   function abrir(id: string) {
     if (!window.location.pathname.startsWith("/reporteria/interacciones/")) {
-      vuelta.direccion = window.location.pathname;
-      vuelta.scroll = ultimoPunto()?.scrollTop ?? 0;
+      anotarVuelta({ direccion: window.location.pathname, scroll: ultimoPunto()?.scrollTop ?? 0 });
     }
     // Otra del mismo agente no reemplaza: se pasa a esa sin cortar nada.
     if (abierta && delMismoAgente(abierta.id, id)) router.push(direccion(id));
@@ -231,7 +243,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
   function cerrar() {
     lectorRef.current = null;
     setAbierta(null);
-    if (hueco) router.push(vuelta.direccion);
+    if (hueco) router.push(adondeVolver(i ?? undefined));
   }
   const lugar: Lugar = {
     entrar: (id, donde) => {
@@ -262,7 +274,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
             onCambiar={cambiar} onVolver={() => router.push(direccion(abierta.id))} onCerrar={cerrar}
             onPip={() => {
               pidioPip.current = true;
-              router.push(vuelta.direccion);
+              router.push(adondeVolver(i));
             }}
             onParticipar={(x) => { participando.current = x; }}
           />
