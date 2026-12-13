@@ -17,6 +17,7 @@ import { IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccionesAgente, ConfirmarAccion } from "@/components/reporteria/acciones-agente";
 import { ConAtajo, useAtajosDeMonitoreo, useEtiquetaAtajo, useEtiquetaFicha, useEtiquetaSolapa } from "@/components/reporteria/atajos";
+import { preferencias, recordar } from "@/components/reporteria/preferencias";
 import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { DescargaDialog } from "@/components/reporteria/descarga-dialog";
@@ -663,7 +664,7 @@ function Contenido({
   const [propios, setPropios] = useState<Mensaje[]>(foto?.propios ?? []);
   const desdeToma = propios.find((m) => m.toma)?.seg ?? Infinity;
   const mensajes = [...(i.chat ?? []).filter((m) => (fase !== "curso" || m.seg <= ahora) && !(m.quien === "agente" && m.seg > desdeToma)), ...propios].sort((a, b) => a.seg - b.seg);
-  const rep = useReproductor(conAudio, duracion, foto ?? { andando: arranca });
+  const rep = useReproductor(conAudio, duracion, { ...(foto ?? { andando: arranca }), velocidad: enCursoAlAbrir ? "1" : preferencias().velocidad });
   // En curso se puede retroceder: `vivo` dice si va con el vivo o atrás.
   const [vivo, setVivo] = useState(enCursoAlAbrir && !foto?.atras);
   const curso = fase === "curso";
@@ -736,7 +737,12 @@ function Contenido({
   // En el vivo no hay nada más adelante, y participando no se mueve.
   const mantener = useMantener(rep.acelerar, conAudio && puedeMover && !sigueVivo, conAudio && puedeMover ? alternar : undefined);
   const pausado = conAudio && !sigueVivo && !rep.andando;
-  const mando = { ir, alternar, andando: sigueVivo || rep.andando, velocidad: rep.velocidad, setVelocidad: rep.setVelocidad, mantener };
+  const mando = { ir, alternar, andando: sigueVivo || rep.andando, velocidad: rep.velocidad, mantener,
+    setVelocidad: (v: string) => {
+      rep.setVelocidad(v);
+      if (!curso) recordar({ velocidad: v });
+    },
+  };
   // Quien venía mirando atrás no pierde lo que le falta ver mientras se prepara la grabación.
   const esperando = fase === "procesando" && vivo;
 
@@ -1108,10 +1114,10 @@ function Sonido({ vol, onChange, mudo, setMudo, nombres }: { vol: Vol; onChange:
 
 // --- Reproductor ------------------------------------------------------------
 
-function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: number; andando?: boolean }) {
+function useReproductor(activo: boolean, duracion: number, inicial?: { pos?: number; andando?: boolean; velocidad?: string }) {
   const [pos, setPos] = useState(inicial?.pos ?? 0);
   const [andando, setAndando] = useState(inicial?.andando ?? false);
-  const [velocidad, setVelocidad] = useState("1");
+  const [velocidad, setVelocidad] = useState(inicial?.velocidad ?? "1");
   // Mientras se mantiene apretado va más rápido, y al soltar queda como estaba.
   const [acelerado, setAcelerado] = useState(false);
   const rapida = Number(velocidad) >= 2 ? 3 : 2;

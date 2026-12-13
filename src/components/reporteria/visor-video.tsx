@@ -13,6 +13,7 @@ import { GalleryThumbnails, Maximize, Minus, Pin, Plus, ZoomIn } from "lucide-re
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
 import { EnPausa, VaRapido, type Mantener } from "@/components/reporteria/mantener";
+import { preferencias, recordar } from "@/components/reporteria/preferencias";
 import { Rol } from "@/components/reporteria/rol";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { Button } from "@/components/ui/button";
@@ -45,23 +46,33 @@ export type Encuadre = { fijada: string | null; ocultos: boolean; zoom: number |
 /** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por el cuadro flotante. */
 export function useVisor(fuentes: Fuente[], seg: number, inicial?: Encuadre) {
   const [fijada, setFijada] = useState<string | null>(inicial?.fijada ?? null);
-  const [ocultos, setOcultos] = useState(inicial?.ocultos ?? false);
+  const [ocultos, setOcultos] = useState(inicial?.ocultos ?? preferencias().ocultos);
+  const [preferida, setPreferida] = useState(preferencias().video);
   const [zoom, setZoom] = useState<number | null>(inicial?.zoom ?? null);
   /** Qué parte se mira con el acercamiento. */
   const lugarRef = useRef({ left: inicial?.left ?? 0, top: inicial?.top ?? 0 });
   const visibles = fuentes.filter((f) => activa(f, seg));
   // Sin nada fijado: la pantalla que se comparte, después la cámara del cliente y después el monitor 1.
-  const principal: Fuente | undefined = visibles.find((f) => f.id === fijada) ?? [...visibles].sort((a, b) => PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo])[0];
+  // Lo elegido acá; si ya no está, lo que la persona prefiere; y si prefiere un monitor que este agente no tiene, el primero.
+  const elegida = visibles.find((f) => f.id === fijada) ?? visibles.find((f) => f.id === preferida) ?? (preferida?.startsWith("monitor") ? visibles.find((f) => f.tipo === "monitor") : undefined);
+  const principal: Fuente | undefined = elegida ?? [...visibles].sort((a, b) => PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo])[0];
   return {
     principal,
     demas: visibles.filter((f) => f.id !== principal?.id),
-    fijada: visibles.some((f) => f.id === fijada) ? fijada : null,
+    fijada: elegida?.id ?? null,
     elegir: (id: string | null) => {
       setFijada(id);
       setZoom(null);
+      // Una pantalla compartida es de este momento: elegirla no cambia lo que prefiere.
+      if (fuentes.find((f) => f.id === id)?.tipo === "compartida") return;
+      setPreferida(id);
+      recordar({ video: id });
     },
     ocultos,
-    setOcultos,
+    setOcultos: (v: boolean) => {
+      setOcultos(v);
+      recordar({ ocultos: v });
+    },
     zoom,
     setZoom,
     lugarRef,
