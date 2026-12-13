@@ -5,7 +5,7 @@ import { infoCanal } from "@/components/cuentas/tipos";
 import { cn } from "@/lib/utils";
 
 /** Los mismos íconos que el tipo de cuenta. */
-export const ICONO_CANAL = { llamada: infoCanal("sipcall").icon, chat: infoCanal("chat").icon, videollamada: infoCanal("videocall").icon };
+export const ICONO_CANAL = { llamada: infoCanal("sipcall").icon, webcall: infoCanal("webcall").icon, chat: infoCanal("chat").icon, videollamada: infoCanal("videocall").icon };
 
 const nada = () => () => {};
 /** false en el servidor y al hidratar: lo que depende de la fecha o del navegador se dibuja después. */

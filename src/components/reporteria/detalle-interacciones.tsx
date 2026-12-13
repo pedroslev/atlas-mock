@@ -95,7 +95,7 @@ export function FiltrosDeDetalle({ valor: d, onChange }: { valor: FiltrosDetalle
   const poner = (clave: keyof FiltrosDetalle) => (v: string) => onChange({ ...d, [clave]: v });
   const enPanel = [d.sentido, d.pantalla, d.id, d.desde, d.hasta].filter(Boolean).length;
   const hay = Object.values(d).some(Boolean);
-  const canales = ["llamada", "chat", "videollamada"].map((c) => ({ id: c, nombre: t(`reporteria.int.canal.${c}`) }));
+  const canales = ["llamada", "webcall", "videollamada", "chat"].map((c) => ({ id: c, nombre: t(`reporteria.int.canal.${c}`) }));
   const sentidos = ["entrante", "saliente"].map((c) => ({ id: c, nombre: t(`reporteria.int.sentido.${c}`) }));
 
   return (

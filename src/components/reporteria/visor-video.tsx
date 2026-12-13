@@ -8,7 +8,7 @@
 // MOCK: las imágenes son dibujos.
 // REAL: cada fuente es un video propio y todas se mueven con un solo reloj.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Columns2, Maximize, Minus, PictureInPicture2, Pin, Plus, Square, ZoomIn } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
@@ -38,11 +38,16 @@ export function Imagen({ fuente: f, nombres, chica }: { fuente: Fuente; nombres:
   );
 }
 
+/** Qué video se eligió y cómo se lo mira, para dejarlo igual al volver. */
+export type Encuadre = { fijada: string | null; ocultos: boolean; zoom: number | null; left: number; top: number };
+
 /** Qué se ve y cómo. Vive fuera del visor para que siga igual al pasar por el Picture-in-Picture. */
-export function useVisor(fuentes: Fuente[], seg: number, fijadaInicial: string | null = null) {
-  const [fijada, setFijada] = useState<string | null>(fijadaInicial);
-  const [ocultos, setOcultos] = useState(false);
-  const [zoom, setZoom] = useState<number | null>(null);
+export function useVisor(fuentes: Fuente[], seg: number, inicial?: Encuadre) {
+  const [fijada, setFijada] = useState<string | null>(inicial?.fijada ?? null);
+  const [ocultos, setOcultos] = useState(inicial?.ocultos ?? false);
+  const [zoom, setZoom] = useState<number | null>(inicial?.zoom ?? null);
+  /** Qué parte se mira con el acercamiento. */
+  const lugarRef = useRef({ left: inicial?.left ?? 0, top: inicial?.top ?? 0 });
   const visibles = fuentes.filter((f) => activa(f, seg));
   // Sin nada fijado: la pantalla que se comparte, después la cámara del cliente y después el monitor 1.
   const principal: Fuente | undefined = visibles.find((f) => f.id === fijada) ?? [...visibles].sort((a, b) => PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo])[0];
@@ -58,6 +63,7 @@ export function useVisor(fuentes: Fuente[], seg: number, fijadaInicial: string |
     setOcultos,
     zoom,
     setZoom,
+    lugarRef,
   };
 }
 export type Visor = ReturnType<typeof useVisor>;
@@ -66,7 +72,10 @@ export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres 
   const t = useT();
   const lienzo = useRef<HTMLDivElement>(null);
   const arrastre = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const { principal, demas, fijada, elegir, ocultos, zoom, setZoom } = visor;
+  const { principal, demas, fijada, elegir, ocultos, zoom, setZoom, lugarRef } = visor;
+  useEffect(() => {
+    lienzo.current?.scrollTo(lugarRef.current);
+  }, [lugarRef]);
   if (!principal) return null;
   const nombre = (f: Fuente) => nombreFuente(t, f, nombres);
 
@@ -77,6 +86,9 @@ export function VisorVideo({ visor, nombres }: { visor: Visor; nombres: Nombres 
           <div
             ref={lienzo}
             className={cn("absolute inset-0 overflow-hidden", zoom && zoom > 100 && "cursor-grab active:cursor-grabbing")}
+            onScroll={(e) => {
+              lugarRef.current = { left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop };
+            }}
             onPointerDown={(e) => {
               if (!zoom) return;
               e.currentTarget.setPointerCapture(e.pointerId);

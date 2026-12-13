@@ -7,7 +7,7 @@
 import { agentes, campanias } from "@/lib/mock-data";
 import type { Cliente } from "@/lib/mock-clientes";
 
-export type CanalInteraccion = "llamada" | "chat" | "videollamada";
+export type CanalInteraccion = "llamada" | "webcall" | "videollamada" | "chat";
 export type FaseInteraccion = "curso" | "procesando" | "terminada";
 export type Frase = { seg: number; quien: "agente" | "cliente"; texto: string };
 
@@ -54,7 +54,7 @@ export type Interaccion = {
   /** Cuántos monitores del agente se graban. */
   monitores?: number;
   compartidas?: Fuente[];
-  /** El chat de una videollamada. En un chat, la conversación. */
+  /** El chat de una webcall o una videollamada, si la cuenta lo tiene. En un chat, la conversación. */
   chat?: Mensaje[];
 };
 
@@ -148,6 +148,8 @@ const base: Interaccion[] = [
     ...chatVivo([[3, "cliente", "Buenas, quiero cambiar mi dirección."], [28, "agente", "Hola, Delfina. Pasame la dirección nueva, por favor."], [60, "cliente", "Mitre 1450, Rosario."], [87, "cliente", "Código postal 2000."], [100, "agente", "Listo, quedó actualizada."], [118, "cliente", "¿Me llega algún comprobante?"], [140, "agente", "Sí, por mail, en unos minutos."], [200, "cliente", "Genial, gracias."]]) },
   { id: "int-1007", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Ignacio Vera", contacto: "ignacio.vera@example.com", agenteId: "ag-2", campaniaId: "camp-2", inicio: haceSegundos(96), duracion: 96, conPantalla: false, marcas: [], esperas: [],
     ...chatVivo([[5, "cliente", "Hola, ¿me pasan el saldo de mi tarjeta?"], [40, "agente", "Hola, Ignacio. Estoy en una llamada, ya te respondo."], [52, "cliente", "Dale, espero."], [108, "cliente", "Es para pagarlo hoy."], [165, "agente", "Son $ 42.300. ¿Te mando el link de pago?"], [180, "cliente", "Sí, por favor."]]) },
+  { id: "int-1008", monitores: 1, canal: "webcall", sentido: "entrante", fase: "curso", cliente: "Julieta Ferro", contacto: "julieta.ferro@example.com", agenteId: "ag-8", campaniaId: "camp-4", inicio: haceSegundos(130), duracion: 130, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(SOPORTE.map((x) => x.replace("Rocío", "Federico")), 130, 14),
+    chat: [{ seg: 70, quien: "cliente", texto: "Este es el mail que uso: julieta.ferro@example.com" }, { seg: 84, quien: "agente", texto: "Gracias, lo veo." }, { seg: 150, quien: "agente", texto: "Le dejo el link para renovar la clave: https://www.example.com/clave" }] },
   { id: "int-0990", monitores: 2, canal: "llamada", sentido: "saliente", fase: "terminada", cliente: "Silvina Paredes", contacto: "+54 11 5555-0178", agenteId: "ag-7", campaniaId: "camp-1", inicio: haceDias(1, 11, 20), duracion: 168, clasificacion: "Promesa de pago", conPantalla: true, marcas: [{ seg: 56, texto: "Ofrece cuotas" }, { seg: 121, texto: "Compromiso de pago" }], esperas: [{ desde: 76, hasta: 92 }], frases: guion(COBRANZA.map((x) => x.replace("Julián", "Valentina").replace("Esteban Roldán", "Silvina Paredes").replace("él habla", "ella habla")), 13) },
   { id: "int-0987", canal: "chat", sentido: "entrante", fase: "terminada", cliente: "Óscar Villalba", contacto: "oscar.villalba@example.com", agenteId: "ag-3", campaniaId: "camp-4", inicio: haceDias(1, 10, 5), duracion: 340, clasificacion: "Resuelto", conPantalla: false, marcas: [{ seg: 130, texto: "Mail en no deseado" }], esperas: [], frases: guion(SOPORTE, 40), chat: conversacion(guion(SOPORTE, 40), "Rocío Benítez") },
   { id: "int-0981", canal: "videollamada", sentido: "entrante", fase: "terminada", cliente: "Noelia Franco", contacto: "noelia.franco@example.com", agenteId: "ag-5", campaniaId: "camp-4", inicio: haceDias(2, 17, 42), duracion: 132, clasificacion: "Identidad validada", conPantalla: true, marcas: [], esperas: [], frases: guion(VIDEO, 15), monitores: 2,
@@ -161,7 +163,7 @@ const CLIENTES = ["Carmen Ledesma", "Iván Bustos", "Teresa Molina", "Leandro Or
 const AGENTES = ["ag-2", "ag-7", "ag-3", "ag-5", "ag-8", "ag-9", "ag-10"];
 const CIERRES = ["Promesa de pago", "Pide refinanciación", "Pagó", "Resuelto", "Número equivocado"];
 const extra: Interaccion[] = Array.from({ length: 38 }, (_, n) => {
-  const canal = (["llamada", "llamada", "chat", "llamada", "videollamada"] as const)[n % 5];
+  const canal = (["llamada", "llamada", "chat", "webcall", "videollamada"] as const)[n % 5];
   const cliente = CLIENTES[(n * 4) % CLIENTES.length];
   const agenteId = AGENTES[(n * 3) % AGENTES.length];
   const nombre = agentes.find((a) => a.id === agenteId)?.nombre.split(" ")[0] ?? "";
@@ -185,15 +187,24 @@ export const CLASIFICACIONES_USADAS = [...new Set(interacciones.flatMap((i) => i
 /** Todas las fuentes de video de una interacción, en el orden en que se ofrecen. */
 export function fuentesDe(i: Interaccion): Fuente[] {
   const monitores = i.conPantalla ? Array.from({ length: i.monitores ?? 1 }, (_, n): Fuente => ({ id: `monitor-${n + 1}`, tipo: "monitor", de: "agente", n: n + 1 })) : [];
-  if (i.canal !== "videollamada") return monitores;
+  if (i.canal !== "videollamada") return [...(i.compartidas ?? []), ...monitores];
   return [{ id: "cam-cliente", tipo: "camara", de: "cliente" }, { id: "cam-agente", tipo: "camara", de: "agente" }, ...(i.compartidas ?? []), ...monitores];
 }
 
-/** Lo que está atendiendo un agente: primero la llamada o videollamada, y después los chats, del más viejo al más nuevo. */
+/** Lo que está atendiendo un agente: primero la llamada, webcall o videollamada, y después los chats, del más viejo al más nuevo. */
 export const enCursoDe = (agenteId: string) =>
   interacciones
     .filter((i) => i.fase === "curso" && i.agenteId === agenteId)
     .sort((a, b) => Number(a.canal === "chat") - Number(b.canal === "chat") || b.duracion - a.duracion);
+
+/**
+ * Los monitores del agente, en vivo. Son del agente y no de una interacción: se ven también
+ * mientras atiende chats, que no se graban.
+ * MOCK: Valentina Ríos (ag-7) no comparte pantalla. REAL: los que declara Hermes; pide el permiso Ver pantalla.
+ */
+const MONITORES: Record<string, number> = { "ag-2": 2, "ag-3": 2, "ag-6": 1, "ag-8": 1 };
+export const pantallasDe = (agenteId: string): Fuente[] =>
+  Array.from({ length: MONITORES[agenteId] ?? 0 }, (_, n): Fuente => ({ id: `monitor-${n + 1}`, tipo: "monitor", de: "agente", n: n + 1 }));
 
 export const getInteraccion = (id: string) => interacciones.find((i) => i.id === id);
 export const nombreAgente = (id: string) => agentes.find((a) => a.id === id)?.nombre ?? id;
