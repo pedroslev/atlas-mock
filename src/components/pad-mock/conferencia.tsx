@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
-  ArrowRightLeft,
   Forward,
   Headset,
   Hash,
   LogOut,
-  MessageSquare,
   Search,
   Send,
   ShieldCheck,
@@ -82,8 +80,6 @@ type Consulta = {
   destino: DestinoConferencia;
   estado: "llamando" | "hablando" | "noAtendio";
   desde: number;
-  /** Voz: el asesor volvió a hablar con el cliente (el tercero queda en espera). */
-  conCliente: boolean;
   mensajes: MensajeConsulta[];
   /** Para qué se abrió: la salida que queda resaltada. */
   objetivo: ModoModal;
@@ -140,7 +136,7 @@ export function useConferencia({
     setDialogAbierto(false);
     setAviso(null);
     if (forma === "consulta") {
-      setConsulta({ destino, estado: "llamando", desde: Date.now(), conCliente: false, mensajes: [], objetivo: modo });
+      setConsulta({ destino, estado: "llamando", desde: Date.now(), mensajes: [], objetivo: modo });
       ponerEnEspera(true);
       return;
     }
@@ -198,11 +194,12 @@ export function useConferencia({
     setConsulta({ ...consulta, mensajes: [...consulta.mensajes, { de: "vos", texto: texto.trim() }] });
   }
 
+  // Voz: cambia con quién se habla sin terminar la consulta. Es la misma espera
+  // de la barra: en espera el cliente, se habla con el consultado; sin espera,
+  // con el cliente (y el consultado espera).
   function alternar() {
     if (!consulta || consulta.estado !== "hablando") return;
-    const conCliente = !consulta.conCliente;
-    setConsulta({ ...consulta, conCliente });
-    ponerEnEspera(!conCliente);
+    onToggleEspera();
   }
 
   function unir() {
@@ -255,6 +252,7 @@ export function useConferencia({
 
   return {
     medio,
+    enEspera,
     permiteConferencia,
     permiteTransferencia,
     modo,
@@ -523,48 +521,20 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
 // Panel de consulta y conferencia (arriba de la barra de controles)
 // ---------------------------------------------------------------------------
 
-function Fila({
-  icono: Icono,
-  nombre,
-  estado,
-  desde,
-  now,
-  tono = "neutral",
-  accion,
-}: {
-  icono: typeof UserRound;
-  nombre: string;
-  estado: string;
-  desde?: number;
-  now: number;
-  tono?: "neutral" | "warning" | "success" | "destructive" | "info";
-  accion?: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <Icono className="size-4 shrink-0 text-muted-foreground" />
-      <span className="truncate font-medium">{nombre}</span>
-      <Badge variant={tono} className="shrink-0">
-        {estado}
-      </Badge>
-      {desde !== undefined && (
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">
-          {formatDuration(Math.max(0, Math.floor((now - desde) / 1000)))}
-        </span>
-      )}
-      {accion && <span className="ml-auto">{accion}</span>}
-    </div>
-  );
-}
-
+// Franja fija arriba de la barra de controles: qué está pasando y qué se puede
+// hacer, visible en cualquier solapa. Los participantes de voz se ven en sus
+// recuadros (ConferenciaRecuadros): en el centro en la solapa de la llamada, o
+// acá, compactos (children), en las demás.
 export function ConferenciaPanel({
   conf,
   nombreCliente,
   finalizada,
+  children,
 }: {
   conf: ConferenciaState;
   nombreCliente: string;
   finalizada: boolean;
+  children?: ReactNode;
 }) {
   const t = useT();
   const { consulta, terceros, medio } = conf;
@@ -575,7 +545,22 @@ export function ConferenciaPanel({
   if (!activo && !conf.aviso) return null;
 
   const pendienteDirecto = terceros.some((x) => x.estado === "llamando");
-  const IconoCliente = medio === "voz" ? UserRound : MessageSquare;
+  const nombreConsultado = consulta?.destino.nombre.split(" · ")[0] ?? "";
+  const hablando = consulta?.estado === "hablando";
+
+  // Salidas de la consulta: la del botón con el que se abrió va primero y
+  // resaltada.
+  const salidas = (consulta?.objetivo === "transferir" ? ["transferir", "unir"] : ["unir", "transferir"]).filter((x) =>
+    x === "unir" ? conf.permiteConferencia : conf.permiteTransferencia
+  );
+  const terminar =
+    medio === "digital"
+      ? t("conferencia.hermes.cerrarConsulta")
+      : consulta?.estado === "llamando"
+        ? t("conferencia.hermes.cancelarConsulta")
+        : hablando
+          ? t("conferencia.hermes.terminarConsulta")
+          : t("conferencia.hermes.volverCliente");
 
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/30 px-4 py-2.5">
@@ -584,7 +569,7 @@ export function ConferenciaPanel({
           <span className="flex-1">{conf.aviso}</span>
           <button
             type="button"
-            aria-label={t("conferencia.hermes.cancelar")}
+            aria-label={t("conferencia.hermes.cerrarAviso")}
             onClick={() => conf.setAviso(null)}
             className="rounded p-0.5 hover:bg-muted hover:text-foreground"
           >
@@ -593,161 +578,71 @@ export function ConferenciaPanel({
         </div>
       )}
 
-      {activo && consulta && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-muted-foreground">
-            {consulta.objetivo === "transferir"
-              ? t("conferencia.hermes.consultaTransferirTitulo", { nombre: consulta.destino.nombre })
-              : t("conferencia.hermes.consultaTitulo", { nombre: consulta.destino.nombre })}
-          </p>
-          <Fila
-            icono={IconoCliente}
-            nombre={nombreCliente}
-            estado={
-              medio === "digital"
-                ? t("conferencia.hermes.clienteSigue")
-                : consulta.conCliente
-                  ? t("conferencia.hermes.conVos")
-                  : t("conferencia.hermes.clienteEnEspera")
-            }
-            tono={medio === "voz" && !consulta.conCliente ? "warning" : "neutral"}
-            now={now}
-          />
-          <Fila
-            icono={ICONO_TIPO[consulta.destino.tipo]}
-            nombre={consulta.destino.nombre}
-            estado={
-              consulta.estado === "llamando"
-                ? consulta.destino.tipo === "cola"
-                  ? t("conferencia.hermes.enCola")
-                  : medio === "voz"
-                  ? t("conferencia.hermes.llamando")
-                  : t("conferencia.hermes.esperando")
-                : consulta.estado === "noAtendio"
-                  ? medio === "voz"
-                    ? t("conferencia.hermes.noAtendio")
-                    : t("conferencia.hermes.rechazo")
-                  : medio === "voz"
-                    ? consulta.conCliente
-                      ? t("conferencia.hermes.clienteEnEspera")
-                      : t("conferencia.hermes.hablando")
-                    : t("conferencia.hermes.enLinea")
-            }
-            tono={consulta.estado === "noAtendio" ? "destructive" : consulta.estado === "hablando" ? "success" : "info"}
-            desde={consulta.estado === "hablando" ? consulta.desde : undefined}
-            now={now}
-          />
+      {activo && children}
 
-          {medio === "digital" && consulta.estado === "hablando" && (
-            <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-2">
-              <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
-                {consulta.mensajes.map((m, i) => (
-                  <p
-                    key={i}
-                    className={cn(
-                      "w-fit max-w-[85%] rounded-md px-2 py-1 text-xs",
-                      m.de === "vos" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted"
-                    )}
-                  >
-                    {m.texto}
-                  </p>
-                ))}
-              </div>
-              <form
-                className="flex items-center gap-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  conf.enviarConsulta(texto);
-                  setTexto("");
-                }}
-              >
-                <Input
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  placeholder={t("conferencia.hermes.chatConsultaPlaceholder", { nombre: consulta.destino.nombre })}
-                  className="h-8 text-xs"
-                />
-                <Button type="submit" size="sm" variant="outline" disabled={!texto.trim()} aria-label={t("conferencia.hermes.enviar")}>
-                  <Send className="size-3.5" />
-                </Button>
-              </form>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            {consulta.estado === "hablando" && (
-              <>
-                {medio === "voz" && (
-                  <Button size="sm" variant="outline" onClick={conf.alternar}>
-                    <ArrowRightLeft className="size-3.5" />
-                    {consulta.conCliente ? t("conferencia.hermes.hablarConTercero") : t("conferencia.hermes.hablarConCliente")}
-                  </Button>
-                )}
-                {/* Las tres salidas siempre; la del botón con el que se abrió
-                    queda resaltada y primero. */}
-                {(consulta.objetivo === "transferir" ? ["transferir", "unir"] : ["unir", "transferir"]).map((salida, i) =>
-                  salida === "unir" ? (!conf.permiteConferencia ? null : (
-                    <Button key="unir" size="sm" variant={i === 0 ? "default" : "outline"} onClick={conf.unir}>
-                      <Users className="size-3.5" />
-                      {medio === "voz" ? t("conferencia.hermes.unir") : t("conferencia.hermes.unirDigital")}
-                    </Button>
-                  )) : conf.permiteTransferencia ? (
-                    <Button key="transferir" size="sm" variant={i === 0 ? "default" : "outline"} onClick={conf.transferir}>
-                      <Forward className="size-3.5" />
-                      {t("conferencia.hermes.transferir")}
-                    </Button>
-                  ) : null
-                )}
-              </>
+      {activo && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto flex min-w-0 items-center gap-2 text-sm font-medium">
+            <span className="truncate">
+              {consulta
+                ? consulta.objetivo === "transferir"
+                  ? t("conferencia.hermes.consultaTransferirTitulo", { nombre: consulta.destino.nombre })
+                  : t("conferencia.hermes.consultaTitulo", { nombre: consulta.destino.nombre })
+                : `${t("conferencia.hermes.conferenciaTitulo")} · ${t("conferencia.hermes.participantes", { n: conf.ocupados })}`}
+            </span>
+            {consulta && hablando && (
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                {formatDuration(Math.max(0, Math.floor((now - consulta.desde) / 1000)))}
+              </span>
             )}
-            <Button size="sm" variant="ghost" onClick={conf.volverConCliente}>
-              <Undo2 className="size-3.5" />
-              {medio === "voz" ? t("conferencia.hermes.volverCliente") : t("conferencia.hermes.cerrarConsulta")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {activo && !consulta && terceros.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("conferencia.hermes.conferenciaTitulo")} ·{" "}
-            {t("conferencia.hermes.participantes", { n: conf.ocupados })}
-          </p>
-          <Fila icono={Headset} nombre={t("conferencia.hermes.tu")} estado={t("conferencia.hermes.enLinea")} tono="success" now={now} />
-          <Fila icono={IconoCliente} nombre={nombreCliente} estado={t("conferencia.hermes.cliente")} now={now} />
-          {terceros.map((x) => (
-            <Fila
-              key={x.destino.id}
-              icono={ICONO_TIPO[x.destino.tipo]}
-              nombre={x.destino.nombre}
-              estado={
-                x.estado === "conectado"
-                  ? t("conferencia.hermes.enLinea")
-                  : x.destino.tipo === "cola"
+            {consulta && medio === "digital" && !hablando && (
+              <Badge variant={consulta.estado === "noAtendio" ? "destructive" : "info"}>
+                {consulta.estado === "noAtendio"
+                  ? t("conferencia.hermes.rechazo")
+                  : consulta.destino.tipo === "cola"
                     ? t("conferencia.hermes.enCola")
-                    : t("conferencia.hermes.llamando")
+                    : t("conferencia.hermes.esperando")}
+              </Badge>
+            )}
+          </p>
+
+          {consulta && hablando &&
+            salidas.map((x, i) => (
+              <Button
+                key={x}
+                size="sm"
+                variant={i === 0 ? "default" : "outline"}
+                onClick={x === "unir" ? conf.unir : conf.transferir}
+              >
+                {x === "unir" ? <Users className="size-3.5" /> : <Forward className="size-3.5" />}
+                {x === "transferir"
+                  ? t("conferencia.hermes.transferir")
+                  : medio === "voz"
+                    ? t("conferencia.hermes.unir")
+                    : t("conferencia.hermes.unirDigital")}
+              </Button>
+            ))}
+          {consulta && (
+            <ActionTooltip
+              side="top"
+              label={
+                medio === "voz" && hablando
+                  ? t("conferencia.hermes.terminarConsultaDesc", { nombre: nombreConsultado, cliente: nombreCliente })
+                  : terminar
               }
-              tono={x.estado === "llamando" ? "info" : "success"}
-              desde={x.estado === "conectado" ? x.desde : undefined}
-              now={now}
-              accion={
-                <ActionTooltip label={t("conferencia.hermes.sacar")}>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7"
-                    aria-label={t("conferencia.hermes.sacar")}
-                    onClick={() => conf.sacar(x)}
-                  >
-                    <X className="size-3.5" />
-                  </Button>
-                </ActionTooltip>
-              }
-            />
-          ))}
-          <div className="flex items-center gap-2">
-            <ActionTooltip label={conf.motivoNoRetirarse ?? t("conferencia.hermes.retirarmeDesc")}>
+            >
+              <Button
+                size="sm"
+                variant={consulta.estado === "noAtendio" ? "default" : "outline"}
+                onClick={conf.volverConCliente}
+              >
+                {consulta.estado === "noAtendio" ? <Undo2 className="size-3.5" /> : <X className="size-3.5" />}
+                {terminar}
+              </Button>
+            </ActionTooltip>
+          )}
+          {!consulta && (
+            <ActionTooltip side="top" label={conf.motivoNoRetirarse ?? t("conferencia.hermes.retirarmeDesc")}>
               <span>
                 <Button
                   size="sm"
@@ -760,7 +655,71 @@ export function ConferenciaPanel({
                 </Button>
               </span>
             </ActionTooltip>
+          )}
+        </div>
+      )}
+
+      {/* Digital: no hay audio. Los participantes van en una línea y la
+          consulta es una conversación aparte, que el cliente no ve. */}
+      {activo && medio === "digital" && !consulta && (
+        <ul className="flex flex-wrap gap-1.5">
+          {[
+            { id: "usted", nombre: t("conferencia.hermes.tu"), tercero: undefined },
+            { id: "cliente", nombre: nombreCliente, tercero: undefined },
+            ...terceros.map((x) => ({ id: x.destino.id, nombre: x.destino.nombre, tercero: x })),
+          ].map((p) => (
+            <li key={p.id} className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm">
+              <span className="max-w-44 truncate">{p.nombre}</span>
+              {p.tercero && (
+                <ActionTooltip label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="-mr-1.5 size-6"
+                    aria-label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}
+                    onClick={() => p.tercero && conf.sacar(p.tercero)}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                </ActionTooltip>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {activo && medio === "digital" && consulta && hablando && (
+        <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-2">
+          <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
+            {consulta.mensajes.map((m, i) => (
+              <p
+                key={i}
+                className={cn(
+                  "w-fit max-w-[85%] rounded-md px-2 py-1 text-xs",
+                  m.de === "vos" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted"
+                )}
+              >
+                {m.texto}
+              </p>
+            ))}
           </div>
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              conf.enviarConsulta(texto);
+              setTexto("");
+            }}
+          >
+            <Input
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder={t("conferencia.hermes.chatConsultaPlaceholder", { nombre: nombreConsultado })}
+              className="h-8 text-xs"
+            />
+            <Button type="submit" size="sm" variant="outline" disabled={!texto.trim()} aria-label={t("conferencia.hermes.enviar")}>
+              <Send className="size-3.5" />
+            </Button>
+          </form>
         </div>
       )}
 

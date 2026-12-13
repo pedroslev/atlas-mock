@@ -8,6 +8,7 @@ import { ConversationPanel, formatoTamano, type AdjuntoExterno } from "@/compone
 import { ExternalPagePanel } from "@/components/pad-mock/external-page-panel";
 import { InteractionControls } from "@/components/pad-mock/call-controls";
 import { ConferenciaPanel, SumarAlguienDialog, useConferencia } from "@/components/pad-mock/conferencia";
+import { ConferenciaRecuadros } from "@/components/pad-mock/conferencia-recuadros";
 import { controlesCampaniaMock } from "@/lib/pad-mock/conferencia-data";
 import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
 import { PantallaClientePanel, VideoPanel, capturarCliente, type FuenteVideo } from "@/components/pad-mock/video-panel";
@@ -217,6 +218,12 @@ export function CenterColumn({
   // sonido de cada lado. Silenciar vive acá para mostrarlo al lado.
   const [silenciado, setSilenciado] = useState(false);
   const habla = useQuienHabla((webcall || video) && !enEspera && !finalizada, silenciado);
+  // Recuadros de la consulta o la conferencia de voz: en el centro cuando la
+  // solapa a la vista es la de la llamada; si la ocupa otra cosa (chat, video,
+  // CRM), compactos en la franja de abajo.
+  const conRecuadros = medioConferencia === "voz" && !finalizada && (!!conf.consulta || conf.terceros.length > 0);
+  const recuadrosEnElCentro = conRecuadros && tab === "conversacion" && !conChat && !video && !pantallaEnPrimera;
+  const recuadros = { conf, nombreCliente: nombreOtro, interno, silenciado, holdStartedAt };
   // Si el cliente deja de compartir con su solapa a la vista, vuelve a la
   // primera.
   if (tab === "pantalla" && !solapaPantalla) setTab("conversacion");
@@ -470,6 +477,9 @@ export function CenterColumn({
                 </div>
               )}
               <div className="min-h-0 flex-1">
+                {recuadrosEnElCentro ? (
+                  <ConferenciaRecuadros {...recuadros} />
+                ) : (
                 <ConversationPanel
                   tiempo={formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
                   enEspera={enEspera}
@@ -483,6 +493,7 @@ export function CenterColumn({
                   webcall={webcall}
                   finalizada={finalizada}
                 />
+                )}
               </div>
             </div>
           )}
@@ -539,7 +550,9 @@ export function CenterColumn({
 
       {(conferenciaPermitida || transferenciaPermitida) && (
         <>
-          <ConferenciaPanel conf={conf} nombreCliente={nombreOtro} finalizada={finalizada} />
+          <ConferenciaPanel conf={conf} nombreCliente={nombreOtro} finalizada={finalizada}>
+            {conRecuadros && !recuadrosEnElCentro && <ConferenciaRecuadros {...recuadros} compacto />}
+          </ConferenciaPanel>
           <SumarAlguienDialog conf={conf} />
         </>
       )}
@@ -548,12 +561,13 @@ export function CenterColumn({
         tipificaciones={tipificaciones}
         tipificacionObligatoria={tipificacionObligatoria}
         enEspera={enEspera}
+        enConsulta={!!conf.consulta && medioConferencia === "voz"}
         onToggleEspera={onToggleEspera}
         onCerrarInteraccion={onCerrarInteraccion}
         chat={chat || mail}
         mail={mail}
         llamadaWeb={webcall || video}
-        {...((webcall || video) && { silenciado, onToggleSilenciado: () => setSilenciado((v) => !v) })}
+        {...(medioConferencia === "voz" && { silenciado, onToggleSilenciado: () => setSilenciado((v) => !v) })}
         video={
           webcall || video
             ? {

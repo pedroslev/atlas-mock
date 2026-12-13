@@ -218,6 +218,7 @@ export function InteractionControls({
   tipificaciones,
   tipificacionObligatoria = true,
   enEspera,
+  enConsulta = false,
   onToggleEspera,
   onCerrarInteraccion,
   chat = false,
@@ -238,6 +239,8 @@ export function InteractionControls({
    *  habilita sin tipificación y la barra lo muestra como "Opcional". */
   tipificacionObligatoria?: boolean;
   enEspera: boolean;
+  /** ATLAS-1639: la espera es por una consulta; se muestra y se cuenta aparte. */
+  enConsulta?: boolean;
   onToggleEspera: () => void;
   onCerrarInteraccion: () => void;
   chat?: boolean;
@@ -429,7 +432,7 @@ export function InteractionControls({
         {enEspera && (
           <Badge variant="warning" className="shrink-0 gap-1">
             <Pause className="size-2.5" />
-            {t("padMock.callControls.espera")}
+            {enConsulta ? t("conferencia.hermes.enConsulta") : t("padMock.callControls.espera")}
           </Badge>
         )}
         <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -493,7 +496,7 @@ export function InteractionControls({
       {enEspera && (
         <Badge variant="warning" className="shrink-0 gap-1">
           <Pause className="size-2.5" />
-          {t("padMock.callControls.espera")}
+          {enConsulta ? t("conferencia.hermes.enConsulta") : t("padMock.callControls.espera")}
         </Badge>
       )}
       {marcas.map((m, i) => {
