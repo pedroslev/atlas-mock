@@ -178,7 +178,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
   // Con qué se abrió el avanzado: si no se tocó, volver no pierde nada.
   const [generada, setGenerada] = useState<string | null>(null);
   const [descartando, setDescartando] = useState(false);
-  const ambito = useMemo(() => ambitoDe(a.vigila, t), [a.vigila, t]);
+  const ambito = useMemo(() => ambitoDe(a.vigila), [a.vigila]);
   const deCliente = a.vigila === "cliente";
   const avanzado = a.modo === "avanzado";
   const error = avanzado ? errorConsulta(a.consulta, a.vigila, t) : null;
@@ -210,7 +210,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
   const falta = faltas.find(([, f]) => f)?.[0] ?? null;
 
   function pasarAAvanzado() {
-    const consulta = escribirConsulta(a, t);
+    const consulta = escribirConsulta(a);
     setGenerada(consulta);
     cambiar({ modo: "avanzado", consulta });
   }

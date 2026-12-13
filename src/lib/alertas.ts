@@ -11,6 +11,7 @@
 // indicadores hay y con qué demora lo confirma el Chief Innovation Architect.
 
 import { useSyncExternalStore } from "react";
+import { translate } from "@/lib/i18n/dictionary";
 import { createMockStore } from "@/lib/mock-store";
 import {
   agentes,
@@ -123,7 +124,7 @@ export const CANALES = ["Llamada", "Chat", "Webcall", "Videollamada", "Email"];
 export function opcionesDe(pide: Pide, t: T): { id: string; texto: string }[] {
   if (pide === "marca") return marcadores.map((m) => ({ id: m.id, texto: m.nombre }));
   if (pide === "etiqueta") return etiquetasCatalogo.map((e) => ({ id: e.id, texto: e.nombre }));
-  if (pide === "canal") return CANALES.map((c) => ({ id: c, texto: c }));
+  if (pide === "canal") return CANALES.map((c) => ({ id: c, texto: t(`alertas.canal.${c}`) }));
   return [...ESTADOS_FIJOS, ...estadosAuxiliares.map((e) => e.id)].map((id) => ({ id, texto: nombreEstado(id, t) }));
 }
 const nombreOpcion = (x: Condicion, t: T) =>
@@ -407,8 +408,15 @@ const duracion = (id: string, nombre: string): CampoConsulta => ({ id, nombre, t
 const lista = (id: string, nombre: string, valores: string[]): CampoConsulta => ({ id, nombre, tipo: "lista", valores, valor: () => undefined });
 const siNo = (id: string, nombre: string): CampoConsulta => ({ id, nombre, tipo: "booleano", valores: ["Sí", "No"], valor: () => undefined });
 
+/**
+ * La consulta se escribe igual en todos los idiomas, con los nombres en español:
+ * una alerta la pueden abrir personas con idiomas distintos.
+ */
+const enEspanol: T = (clave, vars) => translate("es", clave, vars);
+
 /** Sobre qué se puede escribir, según lo que se vigila. */
-export function ambitoDe(vigila: Vigila, t: T): Ambito {
+export function ambitoDe(vigila: Vigila): Ambito {
+  const t = enEspanol;
   const textos = (pide: Pide) => opcionesDe(pide, t).map((o) => o.texto);
   const estados = textos("estado");
   const campos: Record<Vigila, CampoConsulta[]> = {
@@ -462,9 +470,10 @@ export function ambitoDe(vigila: Vigila, t: T): Ambito {
 const SIGNO: Record<Operador, string> = { mayor: ">", menor: "<", igual: "=" };
 const entreComillas = (nombre: string) => escribirCampo({ nombre } as CampoConsulta);
 
-function escribirCondicion(x: Condicion, t: T) {
+function escribirCondicion(x: Condicion) {
+  const t = enEspanol;
   const i = indicadorDe(x.indicador);
-  const campo = (id: string) => escribirCampo(ambitoDe(i.vigila, t).campos.find((f) => f.id === id)!);
+  const campo = (id: string) => escribirCampo(ambitoDe(i.vigila).campos.find((f) => f.id === id)!);
   const tiempo = `${x.valor}${(x.unidad ?? "minutos")[0]}`;
   if (x.indicador === "tiempoEnEstado")
     return `${campo("estado")} = ${escribirValor(nombreOpcion(x, t))} Y ${campo("tiempo")} > ${tiempo}`;
@@ -496,9 +505,9 @@ function escribirCondicionCliente(x: CondicionCliente) {
 }
 
 /** Las condiciones armadas, escritas como consulta: con eso abre el avanzado. */
-export function escribirConsulta(a: Pick<Alerta, "vigila" | "union" | "condiciones" | "condicionesCliente">, t: T) {
+export function escribirConsulta(a: Pick<Alerta, "vigila" | "union" | "condiciones" | "condicionesCliente">) {
   const partes = (
-    a.vigila === "cliente" ? a.condicionesCliente.map(escribirCondicionCliente) : a.condiciones.map((x) => escribirCondicion(x, t))
+    a.vigila === "cliente" ? a.condicionesCliente.map(escribirCondicionCliente) : a.condiciones.map((x) => escribirCondicion(x))
   ).filter(Boolean);
   // Con «alguna», una condición que ya lleva Y va entre paréntesis.
   const agrupadas = a.union === "alguna" && partes.length > 1 ? partes.map((p) => (p.includes(" Y ") ? `(${p})` : p)) : partes;
@@ -509,7 +518,7 @@ export function escribirConsulta(a: Pick<Alerta, "vigila" | "union" | "condicion
 export function errorConsulta(consulta: string, vigila: Vigila, t: T): string | null {
   if (!consulta.trim()) return t("alertas.consulta.vacia");
   try {
-    interpretar(consulta, ambitoDe(vigila, t));
+    interpretar(consulta, ambitoDe(vigila));
     return null;
   } catch (e) {
     if (e instanceof ErrorConsulta) return e.message;
@@ -517,9 +526,9 @@ export function errorConsulta(consulta: string, vigila: Vigila, t: T): string | 
   }
 }
 
-function losQueCumplen(a: Alerta, t: T) {
+function losQueCumplen(a: Alerta) {
   if (a.modo === "avanzado") {
-    const { filtro } = interpretar(a.consulta, ambitoDe("cliente", t));
+    const { filtro } = interpretar(a.consulta, ambitoDe("cliente"));
     return clientes.filter((c) => cumple(c, filtro));
   }
   return clientes.filter((c) =>
@@ -531,7 +540,7 @@ function losQueCumplen(a: Alerta, t: T) {
 /** Cuántos clientes de ejemplo la cumplen hoy, para ver si la regla tiene sentido. */
 export function clientesQueCumplen(a: Alerta, t: T): number | null {
   if (a.modo === "avanzado" && errorConsulta(a.consulta, "cliente", t)) return null;
-  return losQueCumplen(a, t).length;
+  return losQueCumplen(a).length;
 }
 
 export function fraseCuando(
@@ -594,7 +603,7 @@ export function simularDisparo(a: Alerta, t: T) {
     agentes.filter((x) => x.habilitado && x.id !== "ag-1" && g.usuarioIds.includes(x.id)).map((x) => ({ sobre: x.nombre, donde: g.nombre }))
   );
   const conducta = a.condiciones.some((x) => indicadorDe(x.indicador).conducta);
-  const deClientes = a.vigila === "cliente" ? losQueCumplen(a, t) : [];
+  const deClientes = a.vigila === "cliente" ? losQueCumplen(a) : [];
   const habilitados = (ids: string[]) => ids.filter((id) => agentes.some((x) => x.id === id && x.habilitado));
   const posibles: { sobre: string; donde?: string; agentes?: string[] }[] = {
     agente: () => gente,
