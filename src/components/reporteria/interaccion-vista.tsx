@@ -11,7 +11,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
+  ChevronLeft, ChevronRight, Download, ExternalLink, FastForward, GripHorizontal, Headset, ListX, Loader2, Maximize2, Mic, Pause, MessageSquare, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
@@ -21,7 +21,7 @@ import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { DescargaDialog } from "@/components/reporteria/descarga-dialog";
 import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
-import { Conversacion } from "@/components/reporteria/conversacion";
+import { Adjunto, Conversacion } from "@/components/reporteria/conversacion";
 import { useMantener, VaRapido, type Mantener } from "@/components/reporteria/mantener";
 import { ControlesVisor, Imagen, useVisor, VisorVideo, type Encuadre, type Nombres, type Visor } from "@/components/reporteria/visor-video";
 import { NoEsta } from "@/components/reporteria/no-esta";
@@ -727,7 +727,7 @@ function Contenido({
     );
   }
 
-  const solapas = [conAudio && "texto", (chatConPantalla || (conAudio && i.chat)) && "chat", "marcas", "datos"].filter(Boolean);
+  const solapas = [conAudio && "texto", chatConPantalla && "chat", "marcas", "datos"].filter(Boolean);
   const solapaN = (cual: string) => etiquetaSolapa(solapas.indexOf(cual) + 1);
   const IconoCanal = ICONO_CANAL[i.canal];
   const controles = <ControlesVisor visor={visor} onPip={onPip} pantallaCompleta={pantallaCompleta} />;
@@ -857,26 +857,17 @@ function Contenido({
           {/* Lleva al campo de la marca desde cualquier solapa. Sin botón a la vista: lo hace la solapa Marcas. */}
           <button type="button" tabIndex={-1} aria-label={t("reporteria.int.irAMarcar")} className="absolute size-px opacity-0" data-atajo-monitoreo="marcar" onClick={() => { setSolapa("marcas"); setTimeout(() => campoMarca.current?.focus(), 50); }} />
           <TabsList className="w-full">
-            {conAudio && <TabsTrigger value="texto" title={solapaN("texto")}>{t("reporteria.int.transcripcion")}</TabsTrigger>}
+            {conAudio && <TabsTrigger value="texto" title={solapaN("texto")}>{t(i.chat ? "reporteria.int.conversacion" : "reporteria.int.transcripcion")}</TabsTrigger>}
             {chatConPantalla && <TabsTrigger value="chat" title={solapaN("chat")}>{t("reporteria.panel.chat")}</TabsTrigger>}
-            {conAudio && i.chat && <TabsTrigger value="chat" title={solapaN("chat")}>{t("reporteria.panel.chat")} ({mensajes.length})</TabsTrigger>}
             <TabsTrigger value="marcas" title={solapaN("marcas")}>{t("reporteria.int.marcasCorto")} ({marcas.length})</TabsTrigger>
             <TabsTrigger value="datos" title={solapaN("datos")}>{t("reporteria.panel.datos")}</TabsTrigger>
           </TabsList>
           {conAudio && (
             <TabsContent value="texto" className="flex min-h-0 flex-col">
-              <Transcripcion i={i} agente={agente} frases={frases} vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir} />
+              <Transcripcion i={i} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir} />
             </TabsContent>
           )}
           {chatConPantalla && <TabsContent value="chat" className="flex min-h-0 flex-col">{charla}</TabsContent>}
-          {conAudio && i.chat && (
-            <TabsContent value="chat" className="flex min-h-0 flex-col">
-              <Conversacion
-                className="flex-1" mensajes={mensajes} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={sigueVivo}
-                hasta={sigueVivo || esperando ? undefined : rep.pos} onIr={esperando || !puedeMover ? undefined : ir}
-              />
-            </TabsContent>
-          )}
           <TabsContent value="marcas" className="flex min-h-0 flex-col gap-3">
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); agregarMarca(); }}>
               <Input ref={campoMarca} value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder={t("reporteria.int.comentario")} aria-label={t("reporteria.int.comentario")} />
@@ -1214,13 +1205,25 @@ function Hora({ seg, onIr }: { seg: number; onIr?: (s: number) => void }) {
   return <button type="button" onClick={() => onIr(seg)} aria-label={t("reporteria.int.irA", { hora: reloj(seg) })} className="text-xs text-chart-1 tabular-nums hover:underline">{reloj(seg)}</button>;
 }
 
-function Transcripcion({ i, agente, frases, vivo, pos, onIr }: { i: Interaccion; agente: string; frases: Frase[]; vivo: boolean; pos: number | null; onIr?: (s: number) => void }) {
+type Dicho = { seg: number; quien: Mensaje["quien"]; texto: string; origen: "voz" | "chat"; archivo?: Mensaje["archivo"] };
+const ORIGEN = { voz: Mic, chat: MessageSquare };
+
+/**
+ * Lo que se dijo. Si además hubo chat, lo escrito va en el mismo hilo, en el momento en que se mandó:
+ * cada mensaje dice de dónde viene y se puede dejar uno solo.
+ */
+function Transcripcion({ i, agente, frases: habladas, mensajes, vivo, pos, onIr }: { i: Interaccion; agente: string; frases: Frase[]; mensajes?: Mensaje[]; vivo: boolean; pos: number | null; onIr?: (s: number) => void }) {
   const t = useT();
+  const [ver, setVer] = useState<"todo" | "voz" | "chat">("todo");
+  const frases = useMemo(() => {
+    const todo: Dicho[] = [...habladas.map((f): Dicho => ({ ...f, origen: "voz" })), ...(mensajes ?? []).map((m): Dicho => ({ ...m, origen: "chat" }))];
+    return todo.filter((d) => ver === "todo" || d.origen === ver).sort((a, b) => a.seg - b.seg);
+  }, [habladas, mensajes, ver]);
   const [buscar, setBuscar] = useState("");
   const [sigue, setSigue] = useState(true);
   const caja = useRef<HTMLOListElement>(null);
   const q = buscar.trim().toLowerCase();
-  const coincide = useMemo(() => frases.filter((f) => q && f.texto.toLowerCase().includes(q)), [frases, q]);
+  const coincide = useMemo(() => frases.filter((f) => q && `${f.texto} ${f.archivo?.nombre ?? ""}`.toLowerCase().includes(q)), [frases, q]);
   // La frase que se está escuchando: la última que ya empezó.
   const actual = pos === null ? -1 : frases.reduce((a, f, n) => (f.seg <= pos ? n : a), -1);
   const foco = vivo ? frases.length - 1 : actual;
@@ -1242,23 +1245,39 @@ function Transcripcion({ i, agente, frases, vivo, pos, onIr }: { i: Interaccion;
         </InputGroup>
         {q && <span className="shrink-0 text-xs text-muted-foreground" role="status">{t("reporteria.int.coincidencias", { n: coincide.length })}</span>}
       </div>
+      {mensajes && (
+        <div role="group" aria-label={t("reporteria.origen.ver")} className="flex gap-1">
+          {(["todo", "voz", "chat"] as const).map((o) => {
+            const Icono = o === "todo" ? null : ORIGEN[o];
+            return <Button key={o} size="xs" variant="ghost" aria-pressed={ver === o} className={cn(ver === o && "bg-accent text-accent-foreground hover:bg-accent")} onClick={() => setVer(o)} data-testid={`ver-${o}`}>{Icono && <Icono />}{t(`reporteria.origen.${o}`)}</Button>;
+          })}
+        </div>
+      )}
       {!sigue && (vivo || pos !== null) && <Button size="xs" variant="outline" className="self-center" onClick={() => setSigue(true)}>{t("reporteria.int.seguir")}</Button>}
       <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="transcripcion">
         {frases.length === 0 && <li className="text-sm text-muted-foreground">{t("reporteria.int.esperandoTexto")}</li>}
         {frases.map((f, n) => (
           <li
-            key={f.seg}
+            key={`${f.origen}-${f.seg}`} data-origen={f.origen}
             aria-current={n === actual || undefined}
-            className={cn("max-w-[88%] rounded-lg px-3 py-2 text-sm", f.quien === "agente" ? "self-end bg-accent text-accent-foreground" : "self-start bg-muted dark:bg-background", n === actual && "ring-2 ring-primary", q && !coincide.includes(f) && "opacity-40")}
+            className={cn("max-w-[88%] rounded-lg px-3 py-2 text-sm", f.quien === "cliente" ? "self-start bg-muted dark:bg-background" : "self-end bg-accent text-accent-foreground", n === actual && "ring-2 ring-primary", q && !coincide.includes(f) && "opacity-40")}
           >
             <span className="flex items-baseline gap-2">
-              <Rol quien={f.quien} className="text-xs font-medium">{f.quien === "agente" ? agente : i.cliente}</Rol>
+              {f.quien === "cliente" || f.quien === "agente" ? <Rol quien={f.quien} className="text-xs font-medium">{f.quien === "agente" ? agente : i.cliente}</Rol> : <span className="text-xs font-medium">{f.quien === "bot" ? t("reporteria.chat.bot") : f.quien === "supervisor" ? t("reporteria.chat.supervisor") : ""}</span>}
               <Hora seg={f.seg} onIr={onIr && ((s) => { setSigue(true); onIr(s); })} />
+              {mensajes && <Origen de={f.origen} />}
             </span>
-            {f.texto}
+            <span className="break-words">{f.texto}</span>
+            {f.archivo && <Adjunto archivo={f.archivo} />}
           </li>
         ))}
       </ol>
     </div>
   );
+}
+
+function Origen({ de }: { de: "voz" | "chat" }) {
+  const t = useT();
+  const Icono = ORIGEN[de];
+  return <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full px-1.5 text-[0.65rem] leading-4", de === "chat" ? "bg-card font-medium text-card-foreground ring-1 ring-foreground/15" : "text-muted-foreground")}><Icono aria-hidden className="size-3" />{t(`reporteria.origen.${de}`)}</span>;
 }

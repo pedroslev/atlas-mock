@@ -77,8 +77,11 @@ function partesDe({ i, agente, duracion, frases, mensajes, marcas }: Contenido, 
       ],
     },
     { id: "cliente", grupo: "documento", datos: ficha ? filasDeFicha(ficha, t) : [] },
-    { id: "transcripcion", grupo: "documento", eventos: conAudio ? frases.map((f) => ({ seg: f.seg, quien: nombres[f.quien], texto: f.texto, clase: "voz", lado: f.quien })) : [] },
-    { id: "chat", grupo: "documento", eventos: publicos.map(evento) },
+    {
+      // Lo hablado y lo escrito van juntos, como en pantalla.
+      id: conAudio ? (i.chat ? "hilo" : "transcripcion") : "chat", grupo: "documento",
+      eventos: [...(conAudio ? frases.map((f): Evento => ({ seg: f.seg, quien: nombres[f.quien], texto: f.texto, clase: "voz", lado: f.quien })) : []), ...publicos.map(evento)],
+    },
     {
       id: "marcas", grupo: "documento", cantidad: marcas.length + esperas.length,
       eventos: [
@@ -110,7 +113,7 @@ async function documento(partes: Parte[], { i }: Contenido, t: TranslateFn) {
       secciones: partes.flatMap((p) => (p.datos?.length ? [{ titulo: t(`reporteria.baja.${p.id}`), datos: p.datos }] : [])),
       conversacion: eventos.length > 0 ? {
         titulo: t("reporteria.baja.conversacion"),
-        lineas: eventos.map((e) => ({ hora: cuando(e.seg), quien: e.quien, texto: e.texto, clase: e.clase, lado: e.lado, rotulo: e.clase === "privado" ? t("reporteria.baja.soloAgente") : conVozYChat && e.clase === "chat" ? t("reporteria.panel.chat") : undefined })),
+        lineas: eventos.map((e) => ({ hora: cuando(e.seg), quien: e.quien, texto: e.texto, clase: e.clase, lado: e.lado, rotulo: e.clase === "privado" ? t("reporteria.baja.soloAgente") : conVozYChat && (e.clase === "voz" || e.clase === "chat") ? t(`reporteria.origen.${e.clase}`) : undefined })),
       } : undefined,
       origen: t("reporteria.baja.origen"),
       exportado: t("reporteria.baja.exportado", { fecha: ahora.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }), hora: hora(ahora), nombre: autor }),

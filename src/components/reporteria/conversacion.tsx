@@ -14,6 +14,17 @@ import { useT } from "@/lib/i18n";
 import type { Mensaje } from "@/lib/mock-interacciones";
 import { cn } from "@/lib/utils";
 
+export function Adjunto({ archivo: a }: { archivo: NonNullable<Mensaje["archivo"]> }) {
+  const t = useT();
+  return (
+    <span className="mt-2 flex items-center gap-2 rounded-md bg-card p-2 text-card-foreground ring-1 ring-foreground/10">
+      {a.imagen ? <ImageIcon className="size-5 shrink-0 text-muted-foreground" /> : <FileText className="size-5 shrink-0 text-muted-foreground" />}
+      <span className="flex min-w-0 flex-1 flex-col"><span className="truncate">{a.nombre}</span><span className="text-xs text-muted-foreground">{a.peso}</span></span>
+      <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.chat.descargar", { nombre: a.nombre })}><Download /></Button>
+    </span>
+  );
+}
+
 export function Conversacion({
   mensajes, inicio, cliente, agente, vivo, hasta, onIr, escribir, onEnviar, borrador: texto = "", setBorrador: setTexto = () => {}, className,
 }: {
@@ -81,13 +92,7 @@ export function Conversacion({
                 {m.privado && <span className="inline-flex items-center gap-1 text-muted-foreground"><EyeOff className="size-3" />{t("reporteria.chat.privado", { nombre: agente })}</span>}
               </span>
               <span className="break-words">{m.texto}</span>
-              {m.archivo && (
-                <span className="mt-2 flex items-center gap-2 rounded-md bg-card p-2 text-card-foreground ring-1 ring-foreground/10">
-                  {m.archivo.imagen ? <ImageIcon className="size-5 shrink-0 text-muted-foreground" /> : <FileText className="size-5 shrink-0 text-muted-foreground" />}
-                  <span className="flex min-w-0 flex-1 flex-col"><span className="truncate">{m.archivo.nombre}</span><span className="text-xs text-muted-foreground">{m.archivo.peso}</span></span>
-                  <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.chat.descargar", { nombre: m.archivo.nombre })}><Download /></Button>
-                </span>
-              )}
+              {m.archivo && <Adjunto archivo={m.archivo} />}
             </li>
           )
         )}
