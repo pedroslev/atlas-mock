@@ -380,16 +380,26 @@ function SesionVista({
   const fila = viva && (
       <FilaDeInteracciones todas={todas} actual={i.id} donde={donde?.id} accionActual={accionActual} seg={seg} fotos={sesion.fotos} respondidas={respondidas} agente={agente} onCambiar={onCambiar} />
   );
+  // Siempre en el mismo lugar: sin nada para cerrar, deshabilitado. Los dos llevan el mismo ícono,
+  // y el automático se distingue por la A.
+  const hayParaCerrar = !solas && terminadas.length > 0;
+  const textoCerrar = hayParaCerrar ? t("reporteria.varias.cerrarTerminadas", { n: terminadas.length }) : t("reporteria.varias.sinTerminadas");
   const cierre = viva && atendidas.length > 1 && (
-        <div className="flex flex-wrap items-center gap-3">
-          {!solas && terminadas.length > 0 && (
-            <ConAtajo atajo="cerrarTerminadas" texto={t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}><Button variant="outline" size="sm" onClick={cerrarTerminadas} data-testid="cerrar-terminadas">{t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}</Button></ConAtajo>
-          )}
-          {/* Se elige una vez y se recuerda: alcanza con un ícono, marcado cuando está activo. */}
-          <ConAtajo atajo="cerrarSolas" texto={t(solas ? "reporteria.varias.cerrarSolasSi" : "reporteria.varias.cerrarSolas")}>
-            <Button variant="ghost" size="icon-sm" aria-pressed={solas} aria-label={t("reporteria.varias.cerrarSolas")} onClick={() => cambiarSolas(!solas)} data-testid="cerrar-solas" className={cn(solas && "bg-accent text-primary ring-1 ring-primary hover:bg-accent hover:text-primary")}><ListX /></Button>
-          </ConAtajo>
-        </div>
+    <>
+      <ConAtajo atajo="cerrarTerminadas" texto={textoCerrar}>
+        <Button variant="ghost" size="icon-sm" className="relative" disabled={!hayParaCerrar} aria-label={textoCerrar} onClick={cerrarTerminadas} data-testid="cerrar-terminadas">
+          <ListX />
+          {hayParaCerrar && <span aria-hidden className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[0.6rem] leading-none font-medium text-background tabular-nums">{terminadas.length}</span>}
+        </Button>
+      </ConAtajo>
+      {/* Se elige una vez y se recuerda: alcanza con un ícono, marcado cuando está activo. */}
+      <ConAtajo atajo="cerrarSolas" texto={t(solas ? "reporteria.varias.cerrarSolasSi" : "reporteria.varias.cerrarSolas")}>
+        <Button variant="ghost" size="icon-sm" aria-pressed={solas} aria-label={t("reporteria.varias.cerrarSolas")} onClick={() => cambiarSolas(!solas)} data-testid="cerrar-solas" className={cn("relative", solas && "bg-accent text-primary ring-1 ring-primary hover:bg-accent hover:text-primary")}>
+          <ListX />
+          <span aria-hidden className="absolute right-0.5 bottom-0.5 rounded-[2px] bg-background px-px text-[0.5rem] leading-none font-bold in-aria-pressed:bg-accent">A</span>
+        </Button>
+      </ConAtajo>
+    </>
   );
   const avisoCierre = (
     <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onSeguir={() => { setCerrando(false); onCerrar(); }} />
@@ -397,7 +407,14 @@ function SesionVista({
   if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
   return createPortal(
     <div className="@container flex flex-col gap-4">
-      {viva && <PageHeader onBack={cerrar} title={titulo} actions={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end @max-4xl:sm:max-w-76">{cierre}<AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} /><OtraPestania id={i.id} /></div>} />}
+      {viva && <PageHeader onBack={cerrar} title={titulo} actions={
+        <div className="flex items-center gap-2">
+          {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
+          <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
+          <span aria-hidden className="h-5 w-px bg-border" />
+          <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} /></div>
+        </div>
+      } />}
       {fila}
       {contenido}
       {avisoCierre}
