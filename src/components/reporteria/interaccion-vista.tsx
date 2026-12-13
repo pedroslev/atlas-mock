@@ -694,7 +694,8 @@ function Contenido({
 
   function agregarMarca() {
     if (!nota.trim()) return;
-    const cuando = conAudio || curso ? Math.floor(momento) : 0;
+    // En un chat ya terminado queda al final.
+    const cuando = conAudio || curso ? Math.floor(momento) : Math.floor(duracion);
     setMarcas((m) => [...m, { seg: cuando, texto: nota.trim() }].sort((a, b) => a.seg - b.seg));
     setNota("");
   }
