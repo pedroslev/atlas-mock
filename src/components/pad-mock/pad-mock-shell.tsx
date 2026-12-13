@@ -584,6 +584,7 @@ export function PadMockShell() {
               interno={filaActiva?.interno}
               sonando={filaActiva?.sonando}
               nombreInterno={filaActiva?.interno ? filaActiva.numeroCliente : undefined}
+              nombreCliente={filaActiva?.numeroCliente}
               onSimularForzada={filaActiva?.interno ? simularAtencionForzada : undefined}
               onSimularRechazo={
                 filaActiva?.sonando ? () => rechazarSaliente(filaActiva.id) : undefined

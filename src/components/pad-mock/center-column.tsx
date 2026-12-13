@@ -7,6 +7,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { ConversationPanel, formatoTamano, type AdjuntoExterno } from "@/components/pad-mock/conversation-panel";
 import { ExternalPagePanel } from "@/components/pad-mock/external-page-panel";
 import { InteractionControls } from "@/components/pad-mock/call-controls";
+import { ConferenciaPanel, SumarAlguienDialog, useConferencia } from "@/components/pad-mock/conferencia";
+import { conferenciaCampaniaMock, transferenciaCampaniaMock } from "@/lib/pad-mock/conferencia-data";
 import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
 import { PantallaClientePanel, VideoPanel, capturarCliente, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import { paginasExternas, type InteraccionEntrante, type PaginaExterna, type Tipificacion } from "@/lib/pad-mock/data";
@@ -83,6 +85,7 @@ export function CenterColumn({
   onFijar,
   finalizada = false,
   onFinalizar,
+  nombreCliente,
 }: {
   tipificaciones: Tipificacion[];
   /** La campaña exige tipificar antes de cerrar (badge Obligatoria/Opcional). */
@@ -121,6 +124,9 @@ export function CenterColumn({
    *  apaga la ventanita, el Picture-in-Picture y lo compartido). */
   finalizada?: boolean;
   onFinalizar?: () => void;
+  /** Número o nombre del cliente de una llamada (en chat, webcall y
+   *  videollamada sale de entrante). Lo usa la conferencia (ATLAS-1639). */
+  nombreCliente?: string;
 }) {
   const t = useT();
   const isMac = useIsMac();
@@ -138,6 +144,34 @@ export function CenterColumn({
   // ocupa la primera solapa en lugar del cuerpo de la llamada. El chat solo
   // no comparte pantalla: no tiene Room.
   const solapaPantalla = webcall && clienteComparte && conChat;
+
+  // ATLAS-1639: conferencia. Llamadas, internas, webcall y videollamada son
+  // voz; el chat es digital. Si la campaña no la permite en este tipo de
+  // contacto, no aparece "Sumar a alguien". El estado vive acá: como esta
+  // columna se monta de nuevo al cambiar de interacción, en el mock una
+  // consulta no sobrevive a cambiar de interacción.
+  const medioConferencia = chat ? "digital" : "voz";
+  const cfgConferencia = conferenciaCampaniaMock;
+  const conferenciaPermitida =
+    cfgConferencia.enabled &&
+    (chat
+      ? cfgConferencia.medios.chat
+      : webcall || video
+        ? cfgConferencia.medios.videoWebcall
+        : cfgConferencia.medios.voz);
+  // Transferencia (entra junto con la conferencia): no aplica a la llamada
+  // interna, que no tiene cliente.
+  const cfgTransferencia = transferenciaCampaniaMock;
+  const transferenciaPermitida = cfgTransferencia.enabled && !interno;
+  const conf = useConferencia({
+    cfg: cfgConferencia,
+    tcfg: cfgTransferencia,
+    medio: medioConferencia,
+    enEspera,
+    onToggleEspera,
+    onFinalizar: interno ? onCerrarInteraccion : onFinalizar,
+  });
+  const nombreOtro = (interno ? nombreInterno : entrante?.nombre ?? nombreCliente) ?? "";
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
   const fijas = solapaChat || solapaPantalla ? 2 : 1;
   // Captura de imagen (solo videollamada con chat): destella el video, queda
@@ -474,6 +508,13 @@ export function CenterColumn({
         </div>
       )}
 
+      {(conferenciaPermitida || transferenciaPermitida) && (
+        <>
+          <ConferenciaPanel conf={conf} nombreCliente={nombreOtro} finalizada={finalizada} />
+          <SumarAlguienDialog conf={conf} />
+        </>
+      )}
+
       <InteractionControls
         tipificaciones={tipificaciones}
         tipificacionObligatoria={tipificacionObligatoria}
@@ -499,6 +540,14 @@ export function CenterColumn({
         }
         interno={interno}
         sonando={sonando}
+        {...(conferenciaPermitida &&
+          !sonando && {
+            sumar: { onClick: () => conf.abrir("agregar"), disabledReason: conf.motivoNoSumar },
+          })}
+        {...(transferenciaPermitida &&
+          !sonando && {
+            transferir: { onClick: () => conf.abrir("transferir"), disabledReason: conf.motivoNoTransferirBoton },
+          })}
         {...(!interno && onFinalizar && { cortada: finalizada, onCortar: onFinalizar })}
       />
 
