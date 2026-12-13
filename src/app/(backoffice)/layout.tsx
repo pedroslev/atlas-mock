@@ -2,6 +2,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
 import { AvisoCambiosProvider } from "@/components/layout/aviso-cambios";
+import { InteraccionProvider } from "@/components/reporteria/interaccion-vista";
 import { CampaniasProvider } from "@/lib/campanias-store";
 
 // SidebarProvider ahora envuelve todo (header incluido) para que AppHeader
@@ -16,6 +17,8 @@ export default function BackofficeLayout({
   return (
     <CampaniasProvider>
       <AvisoCambiosProvider>
+      {/* La interacción abierta vive acá para seguir en un cuadro flotante al cambiar de pantalla. */}
+      <InteraccionProvider>
       <SidebarProvider className="h-dvh w-full flex-col">
         <AppHeader />
         <div className="flex min-h-0 flex-1">
@@ -34,6 +37,7 @@ export default function BackofficeLayout({
           </SidebarInset>
         </div>
       </SidebarProvider>
+      </InteraccionProvider>
       </AvisoCambiosProvider>
     </CampaniasProvider>
   );

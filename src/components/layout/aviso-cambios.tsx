@@ -47,6 +47,8 @@ const PANTALLAS_CON_AVISO = [
   /^\/clientes\/importar$/,
   // Alta de flujo. El espacio de trabajo (/flujos/<id>) no entra: se guarda solo.
   /^\/flujos\/nuevo$/,
+  // Alta y edición de tableros de Reportería. Ver un tablero no entra.
+  /^\/reporteria\/tableros\/(nuevo|[^/]+\/editar)$/,
 ];
 
 const CONTROLES =
