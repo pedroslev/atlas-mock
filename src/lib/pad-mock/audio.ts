@@ -66,6 +66,8 @@ const INICIALES: PreferenciasAudio = {
 // ni los identificadores de los dispositivos: hay que resolver cómo se comparte.
 const store = createMockStore<PreferenciasAudio>(`atlas-mock-audio-v2-${agentePad.id}`, INICIALES);
 
+export const leerAudio = store.read;
+
 export function useAudioDelAsesor() {
   const preferencias = useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
   return {
@@ -204,6 +206,14 @@ export async function abrirMicrofono(id = store.read().microfono.dispositivo.id)
   };
 }
 
+/**
+ * El volumen que se aplica de verdad. Si el dispositivo elegido se desconectó y
+ * suena por el de la computadora, no pasa de 100: un auricular amplificado
+ * aturdiría por los parlantes. Lo guardado no cambia.
+ */
+export const volumenAplicado = (volumen: number, enReemplazo: boolean) =>
+  enReemplazo ? Math.min(volumen, VOLUMEN_NORMAL) : volumen;
+
 // --- Muestras de sonido -----------------------------------------------------
 
 // REAL: en Llamadas, una voz grabada; en Avisos, el timbre Clásico.
@@ -254,9 +264,10 @@ type Sonido = Canal | "voz";
 
 /**
  * Probar cómo se escucha, con el volumen y el dispositivo elegidos. Uno a la
- * vez. Un canal puede sonar por más de un dispositivo (el timbre).
+ * vez. Un canal puede sonar por más de un dispositivo (el timbre). `sinAmplificar`:
+ * el canal está en un reemplazo, que no pasa de 100 (ver volumenAplicado).
  */
-export function useMuestra(salidas: Record<Canal, string[]>) {
+export function useMuestra(salidas: Record<Canal, string[]>, sinAmplificar: Record<Canal, boolean>) {
   const [sonando, setSonando] = useState<Sonido | null>(null);
   const cortar = useRef<(() => void) | null>(null);
 
@@ -272,7 +283,7 @@ export function useMuestra(salidas: Record<Canal, string[]>) {
     // La propia voz se escucha como una llamada.
     const canal: Canal = que === "voz" ? "llamadas" : que;
     const ctx = new AudioContext();
-    const { ganancia, limitador } = amplificar(ctx, store.read()[canal].volumen);
+    const { ganancia, limitador } = amplificar(ctx, volumenAplicado(store.read()[canal].volumen, sinAmplificar[canal]));
     const origen = new Audio(url);
     const destino = ctx.createMediaStreamDestination();
     ctx.createMediaElementSource(origen).connect(ganancia);
@@ -288,7 +299,7 @@ export function useMuestra(salidas: Record<Canal, string[]>) {
       });
     // Mover el volumen mientras suena se escucha en el momento.
     const dejarDeSeguir = store.subscribe(() => {
-      ganancia.gain.value = store.read()[canal].volumen / 100;
+      ganancia.gain.value = volumenAplicado(store.read()[canal].volumen, sinAmplificar[canal]) / 100;
     });
     const esteCorte = () => {
       dejarDeSeguir();

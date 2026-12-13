@@ -9,6 +9,9 @@ import { InicioPanel } from "@/components/pad-mock/inicio-panel";
 import { LlamadaInternaEntrante } from "@/components/pad-mock/llamada-interna-entrante";
 import { ChatEntranteAviso, ChatEntrantePanel } from "@/components/pad-mock/chat-entrante";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
+import { AvisoConexionAudio, BloqueoSinAudio, FranjaSinAudio, type Falta } from "@/components/pad-mock/conexion-audio";
+import { useConexionAudio, useVigilarAudio } from "@/lib/pad-mock/conexion-audio";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { VentanitaVideo, usePipNavegador, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import { formatDuration } from "@/lib/pad-mock/use-now";
@@ -276,11 +279,42 @@ export function PadMockShell() {
     colaRef.current = cola;
   }, [cola]);
 
+  // Sin micrófono o sin parlante (ATLAS-1713): no entra ni sale nada nuevo, y lo
+  // que se estaba ofreciendo vuelve a la cola para otro agente. Lo que está en
+  // curso sigue.
+  useVigilarAudio();
+  const { faltaMicrofono, faltaParlante } = useConexionAudio();
+  const falta: Falta | null =
+    faltaMicrofono && faltaParlante ? "ambos" : faltaMicrofono ? "microfono" : faltaParlante ? "parlante" : null;
+  const faltaRef = useRef(falta);
+  useEffect(() => {
+    faltaRef.current = falta;
+  }, [falta]);
+  const [faltaVista, setFaltaVista] = useState(falta);
+  if (falta !== faltaVista) {
+    setFaltaVista(falta);
+    if (falta) {
+      setEntrante(null);
+      setAvisoChatFilaId(null);
+      if (cola.some((f) => f.porAceptar)) {
+        const quedan = cola.filter((f) => !f.porAceptar);
+        setCola(quedan);
+        if (!quedan.some((f) => f.id === interaccionActivaId)) {
+          const siguiente = quedan.find((f) => !f.chatInterno);
+          setInteraccionActivaId(siguiente?.id ?? null);
+          setEnEspera(false);
+          setHoldStartedAt(null);
+        }
+      }
+    }
+  }
+
   useEffect(() => {
     if (estadoAgenteId !== "disponible" || estadoAgenteDesde === estadoInicialDesdeRef.current) return;
     const timer = window.setTimeout(() => {
       const entrante = entrantesMock[proximoChatRef.current % entrantesMock.length];
       const cola = colaRef.current;
+      if (faltaRef.current) return;
       // Si no puede llegar (capacidad, ver puedeLlegar), sigue esperando: el
       // próximo paso a Disponible la vuelve a intentar.
       if (!puedeLlegar(entrante, cola)) return;
@@ -297,7 +331,7 @@ export function PadMockShell() {
   const simularEntrante = useCallback(
     (id: string) => {
       const entrante = entrantesMock.find((e) => e.id === id);
-      if (!entrante || !puedeLlegar(entrante, colaRef.current)) return;
+      if (!entrante || faltaRef.current || !puedeLlegar(entrante, colaRef.current)) return;
       derivarEntrante(entrante, colaRef.current.every((f) => f.chatInterno));
     },
     [derivarEntrante]
@@ -522,11 +556,36 @@ export function PadMockShell() {
     return { ...estadosForzados.conectado, desde, eligeDespues };
   })();
 
+  // Un chat interno no retiene: no es una atención.
+  const hayEnCurso = cola.some((f) => !f.chatInterno);
+  const bloqueado = falta !== null && !hayEnCurso;
+  // La llamada que se queda sin audio (en posllamada ya no lo necesita).
+  const filaVoz = cola.find(
+    (f) => !f.chatInterno && f.canal !== "chat" && f.canal !== "mail" && !finalizadas.includes(f.id)
+  );
+  const vozALaVista = !!filaVoz && filaVoz.id === interaccionActivaId;
+
   return (
-    // min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
-    // estire el pad más allá del ancho de la ventana.
-    <div className="flex h-full min-h-0 min-w-0 flex-1">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <AvisoConexionAudio enEspera={enEspera} />
+    {falta && hayEnCurso && (
+      <FranjaSinAudio
+        falta={falta}
+        voz={filaVoz ? (filaVoz.interno ? "interna" : "cliente") : null}
+        enEspera={vozALaVista ? enEspera : filaVoz?.retenidaDesde !== undefined}
+        // MOCK: se ofrece siempre. REAL: solo si la campaña permite la espera.
+        onPonerEnEspera={vozALaVista && !filaVoz.sonando ? toggleEspera : undefined}
+      />
+    )}
+    {bloqueado && <BloqueoSinAudio falta={falta} />}
+    {/* min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
+        estire el pad más allá del ancho de la ventana. */}
+    <div
+      inert={bloqueado}
+      className={cn("flex min-h-0 min-w-0 flex-1", bloqueado && "opacity-60 blur-xs select-none")}
+    >
       <LeftNav
+        sinNuevas={falta !== null}
         modo={modo}
         onModo={cambiarModo}
         cola={colaOrdenada}
@@ -551,6 +610,8 @@ export function PadMockShell() {
       {accesoActivo ? (
         <QuickAccessOverlay pagina={accesoActivo} onClose={() => setAccesoAbiertoId(null)} />
       ) : mostrarInicio ? (
+        // Con algo en curso y sin audio, desde Inicio no se puede iniciar nada.
+        <div inert={falta !== null} className={cn("flex min-h-0 min-w-0 flex-1", falta && "opacity-60")}>
         <InicioPanel
           estadoAgenteId={estadoAgenteId}
           estadoAgenteDesde={estadoAgenteDesde}
@@ -566,6 +627,7 @@ export function PadMockShell() {
           onSimularEntranteCliente={simularEntrante}
           historial={historial}
         />
+        </div>
       ) : (
         <>
           {filaActiva?.porAceptar && entranteActivo ? (
@@ -672,6 +734,7 @@ export function PadMockShell() {
           onRechazar={() => setEntrante(null)}
         />
       )}
+    </div>
     </div>
   );
 }

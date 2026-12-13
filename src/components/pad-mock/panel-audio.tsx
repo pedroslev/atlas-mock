@@ -21,6 +21,7 @@ import {
   type Canal,
   type Dispositivo,
 } from "@/lib/pad-mock/audio";
+import { useConexionAudio } from "@/lib/pad-mock/conexion-audio";
 import { cn } from "@/lib/utils";
 
 const BARRAS_NIVEL = 20;
@@ -34,7 +35,14 @@ const BARRAS_NIVEL = 20;
 export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const t = useT();
   const { preferencias, cambiarCanal, cambiarMicrofono, cambiarSegundoTimbre, restablecer } = useAudioDelAsesor();
-  const { salidas, microfonos, reales, salidaDelSistema, eligeSalida, actualizar } = useDispositivos();
+  const dispositivos = useDispositivos();
+  const { reales, salidaDelSistema, eligeSalida, actualizar } = dispositivos;
+  const { faltaMicrofono, faltaParlante, simulado, simular } = useConexionAudio();
+  // Los de ejemplo también se desconectan al simularlo.
+  const conectados = (lista: Dispositivo[], falta: boolean) =>
+    falta ? [] : simulado === "sinAuricular" ? lista.filter((d) => !d.id.endsWith("auricular")) : lista;
+  const salidas = conectados(dispositivos.salidas, faltaParlante);
+  const microfonos = conectados(dispositivos.microfonos, faltaMicrofono);
 
   const salidaLlamadas = resolverDispositivo(preferencias.llamadas.salida, salidas, reales);
   const salidaAvisos = resolverDispositivo(preferencias.avisos.salida, salidas, reales);
@@ -48,10 +56,13 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const segundoFalta = !!segundo && !salidas.some((d) => d.id === segundo.id);
   const conSegundo = !soloAvisos && eligeSalida && !!segundoEnUso;
 
-  const muestra = useMuestra({
-    llamadas: [salidaLlamadas.enUso],
-    avisos: conSegundo ? [salidaAvisos.enUso, segundoEnUso] : [salidaAvisos.enUso],
-  });
+  const muestra = useMuestra(
+    {
+      llamadas: [salidaLlamadas.enUso],
+      avisos: conSegundo ? [salidaAvisos.enUso, segundoEnUso] : [salidaAvisos.enUso],
+    },
+    { llamadas: salidaLlamadas.falta, avisos: salidaAvisos.falta }
+  );
   const prueba = usePruebaMicrofono(micro.enUso, actualizar, muestra.escucharVoz);
 
   // Una prueba a la vez: si no, la muestra se graba en la del micrófono.
@@ -90,10 +101,21 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
             icono={sonando ? Square : Play}
             texto={t(sonando ? "audio.detener" : "audio.probar")}
             etiqueta={sonando ? undefined : t(`audio.${id}.probar`)}
+            deshabilitado={faltaParlante}
             onClick={() => (sonando ? muestra.detener() : probarCanal(id))}
           />
         </div>
-        {eligeSalida && salida.falta && <Aviso>{t("audio.desconectado", { nombre: elegida.nombre })}</Aviso>}
+        {faltaParlante ? (
+          <Aviso>{t("audio.conexion.falta.parlante")}</Aviso>
+        ) : (
+          eligeSalida &&
+          salida.falta && (
+            <Aviso>
+              {t("audio.desconectado", { nombre: elegida.nombre })}
+              {volumen > VOLUMEN_NORMAL && ` ${t("audio.sinAmplificar")}`}
+            </Aviso>
+          )
+        )}
       </section>
     );
   };
@@ -166,6 +188,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
                   icono={Play}
                   texto={t("audio.probar")}
                   etiqueta={t("audio.microfono.probar")}
+                  deshabilitado={faltaMicrofono}
                   onClick={() => {
                     muestra.detener();
                     prueba.empezar();
@@ -205,9 +228,30 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
               <p role="status" className="text-xs text-muted-foreground">{t("audio.microfono.escuchando")}</p>
             )}
             {prueba.error && <Aviso>{t(`audio.microfono.error.${prueba.error}`)}</Aviso>}
-            {micro.falta && <Aviso>{t("audio.desconectado", { nombre: preferencias.microfono.dispositivo.nombre })}</Aviso>}
+            {faltaMicrofono && <Aviso>{t("audio.conexion.falta.microfono")}</Aviso>}
+            {!faltaMicrofono && micro.falta && <Aviso>{t("audio.desconectado", { nombre: preferencias.microfono.dispositivo.nombre })}</Aviso>}
           </section>
         </>
+      )}
+
+      {/* Solo para probar el mock: qué pasa al desconectar, sin desenchufar nada. */}
+      {!soloAvisos && (
+        <div className="flex flex-col gap-2 rounded-lg border border-dashed p-2.5" data-testid="audio-simular">
+          <span className="text-xs font-medium text-muted-foreground">{t("audio.simular.titulo")}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {([null, "sinAuricular", "sinMicrofono", "sinParlante"] as const).map((que) => (
+              <Button
+                key={que ?? "todo"}
+                variant={simulado === que ? "secondary" : "outline"}
+                size="sm"
+                aria-pressed={simulado === que}
+                onClick={() => simular(que)}
+              >
+                {t(`audio.simular.${que ?? "todo"}`)}
+              </Button>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="flex items-center justify-between gap-3 border-t pt-3">
@@ -286,15 +330,17 @@ function BotonProbar({
   icono: Icono,
   texto,
   etiqueta,
+  deshabilitado,
   onClick,
 }: {
   icono: LucideIcon;
   texto: string;
   etiqueta?: string;
+  deshabilitado?: boolean;
   onClick: () => void;
 }) {
   return (
-    <Button variant="outline" onClick={onClick} aria-label={etiqueta} className="w-30 shrink-0">
+    <Button variant="outline" onClick={onClick} disabled={deshabilitado} aria-label={etiqueta} className="w-30 shrink-0">
       <Icono />
       {texto}
     </Button>
