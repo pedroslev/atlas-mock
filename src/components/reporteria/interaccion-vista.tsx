@@ -1099,13 +1099,12 @@ function Reproductor({
           {vivo?.sigue ? (
             <span className="inline-flex items-center gap-2 text-sm" data-testid="en-vivo"><PuntoEnVivo />{t("reporteria.vivo.enVivo")}<span className="text-muted-foreground tabular-nums">{reloj(duracion)}</span></span>
           ) : (
-            <span className="text-sm text-muted-foreground tabular-nums">{reloj(momento)} / {reloj(duracion)}</span>
+            <span className="text-sm text-muted-foreground tabular-nums">{reloj(momento)}{vivo ? "" : ` / ${reloj(duracion)}`}</span>
           )}
           {vivo && !vivo.sigue && (
-            <>
-              <ConAtajo atajo="vivo" texto={t("reporteria.vivo.volver")}><Button size="sm" variant="outline" onClick={vivo.volver} data-testid="volver-vivo"><PuntoEnVivo />{t("reporteria.vivo.volver")}</Button></ConAtajo>
-              <span className="text-xs text-muted-foreground tabular-nums" data-testid="atraso">{t("reporteria.vivo.atraso", { tiempo: reloj(duracion - momento) })}</span>
-            </>
+            <ConAtajo atajo="vivo" texto={t("reporteria.vivo.atraso", { tiempo: reloj(duracion - momento) })}>
+              <Button size="sm" variant="outline" className="ml-1" onClick={vivo.volver} data-testid="volver-vivo"><PuntoEnVivo />{t("reporteria.vivo.volver")}<span className="text-muted-foreground tabular-nums" data-testid="atraso">−{corto(duracion - momento)}</span></Button>
+            </ConAtajo>
           )}
           <span className="flex-1" />
           {controles}
