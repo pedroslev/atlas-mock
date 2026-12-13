@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PencilRuler } from "lucide-react";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { PageHeader } from "@/components/layout/page-header";
-import { ALERTA_VACIA, condicionesIniciales, fraseCuando, PLANTILLAS, useAlertas, type Alerta } from "@/lib/alertas";
+import { ALERTA_VACIA, condicionesIniciales, fraseCuando, PLANTILLAS, useAlertas, VIGILA, type Alerta } from "@/lib/alertas";
 import { useT } from "@/lib/i18n";
 import { AlertaEditor } from "../alerta-editor";
 
@@ -39,7 +39,19 @@ export default function NuevaAlertaPage({
     <div className="flex flex-col gap-6">
       <PageHeader title={t("alertas.plantilla.titulo")} description={t("alertas.plantilla.ayuda")} backHref="/alertas" />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {PLANTILLAS.map((p) => (
+        <Link href="/alertas/nueva?desde=cero" className={`${TARJETA} border-dashed`} data-testid="plantilla-cero">
+          <PencilRuler className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-medium">{t("alertas.plantilla.cero")}</span>
+            <span className="text-xs text-muted-foreground">{t("alertas.plantilla.cero.ayuda")}</span>
+          </span>
+        </Link>
+      </div>
+      {VIGILA.map((v) => (
+        <section key={v} className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">{t(`alertas.vigila.${v}`)}</h2>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {PLANTILLAS.filter((p) => p.vigila === v).map((p) => (
           <Link key={p.id} href={`/alertas/nueva?desde=${p.id}`} className={TARJETA} data-testid={`plantilla-${p.id}`}>
             <IconoCriticidad criticidad={p.criticidad ?? ALERTA_VACIA.criticidad} className="mt-0.5" />
             <span className="flex flex-col gap-1">
@@ -49,15 +61,10 @@ export default function NuevaAlertaPage({
               </span>
             </span>
           </Link>
-        ))}
-        <Link href="/alertas/nueva?desde=cero" className={`${TARJETA} border-dashed`} data-testid="plantilla-cero">
-          <PencilRuler className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <span className="flex flex-col gap-1">
-            <span className="text-sm font-medium">{t("alertas.plantilla.cero")}</span>
-            <span className="text-xs text-muted-foreground">{t("alertas.plantilla.cero.ayuda")}</span>
-          </span>
-        </Link>
-      </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

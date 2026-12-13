@@ -39,6 +39,7 @@ import {
   indicadorDe,
   indicadoresDe,
   nuevaCondicionCliente,
+  opcionesDe,
   useAlertas,
   VIGILA,
   type Alcance,
@@ -53,15 +54,16 @@ import { seRepite } from "@/lib/campos-unicos";
 import { CAMPOS_FILTRO, campoFiltro, OPERADORES, valoresDeLista, type Condicion as CondicionCliente } from "@/lib/filtro-clientes";
 import { useT } from "@/lib/i18n";
 import { clientes, etiquetasCatalogo } from "@/lib/mock-clientes";
-import { agentes, estadosAuxiliares, gruposTrabajo, proyectos } from "@/lib/mock-data";
+import { agentes, cuentas, estadosAuxiliares, gruposTrabajo, proyectos } from "@/lib/mock-data";
 import { CRITICIDADES, type Criticidad } from "@/lib/notificaciones";
 import { cn } from "@/lib/utils";
 import { BusinessHoursEditor } from "../proyectos/business-hours-editor";
 
-function opcionesDe(tipo: Alcance["tipo"]): Opcion[] {
+function opcionesAlcance(tipo: Alcance["tipo"]): Opcion[] {
   if (tipo === "grupos") return gruposTrabajo.map((g) => ({ id: g.id, nombre: g.nombre }));
   if (tipo === "proyectos") return proyectos.map((p) => ({ id: p.id, nombre: p.nombre }));
   if (tipo === "campanias") return opcionesDeCampanias();
+  if (tipo === "cuentas") return cuentas.map((c) => ({ id: c.id, nombre: c.nombre, detalle: c.tipo }));
   return [];
 }
 
@@ -130,6 +132,8 @@ function Numero({
 }
 const valido = (n: number, minimo: number) => Number.isInteger(n) && n >= minimo;
 const minimoDe = (c: Condicion) => (indicadorDe(c.indicador).tipo === "tiempo" ? 1 : 0);
+/** Tienen campaña, así que pueden usar su horario. */
+const CON_CAMPANIA: Vigila[] = ["campania", "interaccion"];
 
 const EJEMPLOS: Record<Vigila, [string, string][]> = {
   agente: [
@@ -139,6 +143,14 @@ const EJEMPLOS: Record<Vigila, [string, string][]> = {
   grupo: [['"Agentes conectados" < 3 O "Agentes en Almuerzo" > 5', "alertas.ej.grupo.1"]],
   campania: [
     ['("Interacciones en cola" > 0 Y "Agentes disponibles" = 0) O "Espera más larga" > 3m', "alertas.ej.campania.1"],
+  ],
+  interaccion: [
+    ['"Etiqueta del cliente" = VIP Y "Espera en cola" > 1m', "alertas.ej.interaccion.1"],
+    ['Canal EN (Llamada, Videollamada) Y Duración > 30m', "alertas.ej.interaccion.2"],
+  ],
+  cuenta: [
+    ['Funciona = No O "Fallas seguidas" > 4', "alertas.ej.cuenta.1"],
+    ['Tipo = Email Y "Sin recibir nada" > 3h', "alertas.ej.cuenta.2"],
   ],
   cliente: [
     ['etiquetas EN ("MORA +90") Y "Días de mora" >= 60', "clientes.consulta.ej1"],
@@ -166,7 +178,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
     setA((x) => ({ ...x, condiciones: x.condiciones.map((c) => (c.id === id ? { ...c, ...parte } : c)) }));
 
   const repetido = seRepite(a.nombre, otras.map((x) => x.nombre));
-  const claves = a.condiciones.map((c) => [c.indicador, c.estado, c.operador].join());
+  const claves = a.condiciones.map((c) => [c.indicador, c.opcion, c.operador].join());
   // Lo primero que falta, en el orden de la pantalla. El repetido se avisa en su campo.
   const faltas: [string, boolean][] = [
     ["nombre", !a.nombre.trim()],
@@ -282,7 +294,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                           masDeClientes: 0,
                           sostiene: v === "cliente" ? 0 : a.sostiene,
                           alcance: { tipo: "todos", ids: [] },
-                          horario: v !== "campania" && a.horario === "campania" ? "siempre" : a.horario,
+                          horario: !CON_CAMPANIA.includes(v) && a.horario === "campania" ? "siempre" : a.horario,
                         })
                       }
                       testid={`vigila-${v}`}
@@ -465,7 +477,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
               {a.alcance.tipo !== "todos" && (
                 <ListaSeleccionable
                   key={a.alcance.tipo}
-                  opciones={opcionesDe(a.alcance.tipo)}
+                  opciones={opcionesAlcance(a.alcance.tipo)}
                   elegidos={a.alcance.ids}
                   onChange={(ids) => cambiar({ alcance: { ...a.alcance, ids } })}
                   placeholder={t("alertas.alcance.buscar")}
@@ -478,9 +490,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
               )}
             </CardContent>
           </Card>
-        </div>
 
-        <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
               <CardTitle>{t("alertas.parte.cuando")}</CardTitle>
@@ -492,10 +502,10 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                   valor={a.horario}
                   onChange={(horario) => cambiar({ horario })}
                   opciones={(["siempre", "campania", "propio"] as const)
-                    .filter((h) => h !== "campania" || a.vigila === "campania")
+                    .filter((h) => h !== "campania" || CON_CAMPANIA.includes(a.vigila))
                     .map((id) => ({ id, texto: t(`alertas.horario.${id}`) }))}
                   etiqueta={t("alertas.horario")}
-                  className="w-full"
+                  className="w-full max-w-md"
                   testid="alerta-horario"
                 />
                 <span className="text-xs text-muted-foreground">{t(`alertas.horario.${a.horario}.ayuda`)}</span>
@@ -515,7 +525,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                         ...gruposFeriados.map((f) => ({ id: f.id, texto: t("alertas.feriados.grupo", { nombre: f.nombre }) })),
                       ]}
                       etiqueta={t("alertas.feriados")}
-                      className="w-full"
+                      className="w-full max-w-md"
                       testid="alerta-feriados"
                     />
                     <span className="text-xs text-muted-foreground">{t("alertas.feriados.ayuda")}</span>
@@ -524,7 +534,9 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
               )}
             </CardContent>
           </Card>
+        </div>
 
+        <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
               <CardTitle>{t("alertas.parte.quien")}</CardTitle>
@@ -533,8 +545,10 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
               <div className="flex items-start gap-2">
                 <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <span className="flex flex-col">
-                  {t("alertas.quien.supervisan")}
-                  <span className="text-xs text-muted-foreground">{t("alertas.quien.supervisan.ayuda")}</span>
+                  {t(a.vigila === "cuenta" ? "alertas.quien.cuentas" : "alertas.quien.supervisan")}
+                  <span className="text-xs text-muted-foreground">
+                    {t(a.vigila === "cuenta" ? "alertas.quien.cuentas.ayuda" : "alertas.quien.supervisan.ayuda")}
+                  </span>
                 </span>
               </div>
               <label className="flex items-center gap-2">
@@ -651,7 +665,7 @@ function ElegirUnidad({ valor, onChange }: { valor: Unidad; onChange: (u: Unidad
     <Elegir
       valor={valor}
       onChange={onChange}
-      opciones={(["segundos", "minutos"] as Unidad[]).map((id) => ({ id, texto: t(`alertas.unidad.${id}`) }))}
+      opciones={(["segundos", "minutos", "horas"] as Unidad[]).map((id) => ({ id, texto: t(`alertas.unidad.${id}`) }))}
       etiqueta={t("alertas.condicion.unidad")}
     />
   );
@@ -680,8 +694,17 @@ function FilaCondicion({
         etiqueta={t("alertas.condicion.indicador")}
         testid="condicion-indicador"
       />
-      {i.pideEstado && (
-        <Select value={c.estado} onValueChange={(estado) => onCambiar({ estado })}>
+      {i.pide && i.pide !== "estado" && (
+        <Elegir
+          valor={c.opcion ?? ""}
+          onChange={(opcion) => onCambiar({ opcion })}
+          opciones={opcionesDe(i.pide, t)}
+          etiqueta={t(`alertas.ind.${i.id}`)}
+          testid="condicion-opcion"
+        />
+      )}
+      {i.pide === "estado" && (
+        <Select value={c.opcion} onValueChange={(opcion) => onCambiar({ opcion })}>
           <SelectTrigger aria-label={t("alertas.condicion.estado")} data-testid="condicion-estado">
             <SelectValue />
           </SelectTrigger>
@@ -705,9 +728,8 @@ function FilaCondicion({
           </SelectContent>
         </Select>
       )}
-      {i.tipo === "tiempo" ? (
-        <span className="text-sm">{t("alertas.op.mayor")}</span>
-      ) : (
+      {i.tipo === "tiempo" && <span className="text-sm">{t("alertas.op.mayor")}</span>}
+      {i.tipo === "cantidad" && (
         <Elegir
           valor={c.operador}
           onChange={(operador) => onCambiar({ operador })}
@@ -716,13 +738,15 @@ function FilaCondicion({
           testid="condicion-operador"
         />
       )}
-      <Numero
-        valor={c.valor}
-        minimo={minimoDe(c)}
-        onChange={(valor) => onCambiar({ valor })}
-        etiqueta={t("alertas.condicion.valor")}
-        testid="condicion-valor"
-      />
+      {i.tipo !== "hecho" && (
+        <Numero
+          valor={c.valor}
+          minimo={minimoDe(c)}
+          onChange={(valor) => onCambiar({ valor })}
+          etiqueta={t("alertas.condicion.valor")}
+          testid="condicion-valor"
+        />
+      )}
       {i.tipo === "tiempo" && (
         <ElegirUnidad valor={c.unidad ?? "minutos"} onChange={(unidad) => onCambiar({ unidad })} />
       )}

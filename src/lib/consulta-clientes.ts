@@ -125,10 +125,10 @@ export const OPERADORES_POR_TIPO: Record<TipoConsulta, Operador[]> = {
 
 const CLIENTES: Ambito = { campos: CAMPOS_CONSULTA };
 
-/** 20m o 90s, en segundos. */
+/** 2h, 20m o 90s, en segundos. */
 export function aSegundos(v: string): number | undefined {
-  const m = /^(\d+)([ms])$/i.exec(v.trim());
-  return m ? Number(m[1]) * (m[2].toLowerCase() === "m" ? 60 : 1) : undefined;
+  const m = /^(\d+)([hms])$/i.exec(v.trim());
+  return m ? Number(m[1]) * { h: 3600, m: 60, s: 1 }[m[2].toLowerCase() as "h"] : undefined;
 }
 
 function sinAcentos(s: string) {
@@ -343,7 +343,7 @@ export function interpretar(texto: string, { campos, sinOrden }: Ambito = CLIENT
       throw new ErrorConsulta(`«${campo.nombre}» es un número: «${v}» no sirve.`, desde);
     }
     if (campo.tipo === "duracion" && aSegundos(v) === undefined) {
-      throw new ErrorConsulta(`«${v}» no es un tiempo. Usá minutos o segundos: 20m, 90s.`, desde);
+      throw new ErrorConsulta(`«${v}» no es un tiempo. Usá horas, minutos o segundos: 2h, 20m, 90s.`, desde);
     }
     if (campo.valores && !campo.valores.some((x) => sinAcentos(x) === sinAcentos(v))) {
       throw new ErrorConsulta(`«${campo.nombre}» no tiene el valor «${v}».`, desde);

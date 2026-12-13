@@ -53,7 +53,7 @@ export default function AlertasPage() {
       {
         id: "alcance",
         header: t("alertas.col.alcance"),
-        accessorFn: (a) => nombresAlcance(a.alcance).join(", ") || t(`alertas.alcance.${a.vigila}.todos`),
+        accessorFn: (a) => nombresAlcance(a.alcance).join(", ") || t("alertas.alcance.todo"),
         size: 180,
       },
       {
