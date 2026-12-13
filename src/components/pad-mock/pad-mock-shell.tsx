@@ -664,7 +664,10 @@ export function PadMockShell() {
 
       {nombreVideo && sigueALaVista && !solapaVideoVisible && !pip.activo && (
         <VentanitaVideo
-          enEspera={filaVideo?.id === interaccionActivaId ? enEspera : filaVideo?.retenidaDesde !== undefined}
+          enEspera={
+            (filaVideo?.id === interaccionActivaId ? enEspera : filaVideo?.retenidaDesde !== undefined) ||
+            !!(filaVideo && conferencias[filaVideo.id]?.retenidos.some((x) => x.id === "cliente"))
+          }
           nombre={nombreVideo}
           fuente={fuenteALaVista}
           webcall={!filaVideoEsVideo}

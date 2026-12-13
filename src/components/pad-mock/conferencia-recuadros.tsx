@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { MicOff, Pause, PhoneCall, X } from "lucide-react";
+import { MicOff, Pause, PhoneCall, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { IconoRol } from "@/components/pad-mock/icono-rol";
@@ -18,7 +18,8 @@ import type { DestinoConferencia, TipoDestino } from "@/lib/pad-mock/conferencia
 // - "En conversación": el asesor y los que está escuchando.
 // - "En espera": los que no escuchan ni son escuchados. Vúmetro quieto y en
 //   amarillo. Desde ahí se cambia con quién se habla.
-// Sin una consulta en curso hay un solo grupo.
+// Sin una consulta en curso hay un solo grupo, y cada uno se puede poner en
+// espera por separado desde su recuadro, que no cambia de lugar.
 //
 // En una llamada van grandes, en el centro, con las acciones de la consulta
 // debajo. Si el centro lo ocupa el video o un chat, van compactos arriba de la
@@ -36,6 +37,8 @@ export type Participante = {
   silenciado?: boolean;
   desde?: number;
   onSacar?: () => void;
+  /** Ponerlo en espera o retomarlo, solo a él. */
+  onEspera?: () => void;
 };
 
 // Quién habla: en el mock no hay audio, así que los que están en conversación
@@ -177,18 +180,36 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
           ? "border-success"
           : "border-border"
   );
-  const sacar = p.onSacar && (
-    <ActionTooltip label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}>
-      <Button
-        size="icon"
-        variant="ghost"
-        className={compacto ? "-mr-1.5 size-6" : "absolute top-1.5 right-1.5 size-7"}
-        aria-label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}
-        onClick={p.onSacar}
-      >
-        <X className="size-3.5" />
-      </Button>
-    </ActionTooltip>
+  const enEspera = p.estado === "espera";
+  const textoEspera = t(enEspera ? "conferencia.hermes.retomarA" : "conferencia.hermes.esperaA", { nombre: p.nombre });
+  const textoSacar = t("conferencia.hermes.sacarA", { nombre: p.nombre });
+  const acciones = (p.onEspera || p.onSacar) && (
+    <span className={cn("flex", compacto ? "-mr-1.5" : "absolute top-1.5 right-1.5")}>
+      {p.onEspera && (
+        <ActionTooltip label={textoEspera}>
+          <Button
+            size="icon"
+            variant="ghost"
+            className={cn(
+              compacto ? "size-6" : "size-7",
+              enEspera && "bg-warning text-white hover:bg-warning/90 hover:text-white"
+            )}
+            aria-label={textoEspera}
+            aria-pressed={enEspera}
+            onClick={p.onEspera}
+          >
+            {enEspera ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+          </Button>
+        </ActionTooltip>
+      )}
+      {p.onSacar && (
+        <ActionTooltip label={textoSacar}>
+          <Button size="icon" variant="ghost" className={compacto ? "size-6" : "size-7"} aria-label={textoSacar} onClick={p.onSacar}>
+            <X className="size-3.5" />
+          </Button>
+        </ActionTooltip>
+      )}
+    </span>
   );
 
   if (compacto)
@@ -197,13 +218,13 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
         <IconoRol tipo={p.tipo} atendio={p.estado !== "cola"} className="size-3.5 text-primary" />
         <span className="max-w-40 truncate font-medium">{p.nombre}</span>
         {p.estado === "activo" && !p.silenciado ? <VumetroParticipante nivel={nivel} estado={p.estado} chico /> : <TextoEstado p={p} now={now} />}
-        {sacar}
+        {acciones}
       </li>
     );
 
   return (
-    <li className={cn(borde, "flex w-48 flex-col items-center gap-2 rounded-xl px-3 pt-5 pb-3 text-center")}>
-      {sacar}
+    <li className={cn(borde, "flex w-48 flex-col items-center gap-2 rounded-xl px-3 pt-7 pb-3 text-center")}>
+      {acciones}
       <Avatar p={p} hablando={hablando} />
       <span className="flex w-full min-w-0 flex-col">
         <span className="truncate text-sm font-medium" title={p.nombre}>
@@ -239,7 +260,7 @@ export function useParticipantes({
   holdStartedAt: number | null;
 }) {
   const t = useT();
-  const { consulta, terceros, enEspera } = conf;
+  const { consulta, terceros, enEspera, retenidos } = conf;
 
   const rol = (d: DestinoConferencia) =>
     d.cola ? t("conferencia.hermes.rol.agenteDe", { cola: d.cola }) : t(`conferencia.hermes.rol.${d.tipo}`);
@@ -247,6 +268,18 @@ export function useParticipantes({
   // Durante una consulta la espera decide con quién se habla: con la llamada
   // en espera, con el consultado; sin espera, con el cliente.
   const aparte = !!consulta && enEspera;
+
+  // La espera de la barra es para todos. Sin ella, cada uno se puede poner en
+  // espera por separado, solo en una conferencia.
+  const espera = (id: string) => {
+    const propia = retenidos.find((x) => x.id === id);
+    return {
+      retenido: enEspera || !!propia,
+      desde: propia?.desde ?? holdStartedAt ?? undefined,
+      onEspera: !consulta && !enEspera && terceros.length > 0 ? () => conf.alternarEspera(id) : undefined,
+    };
+  };
+  const cliente = espera("cliente");
 
   const usted: Participante = {
     id: "usted",
@@ -262,19 +295,24 @@ export function useParticipantes({
       nombre: nombreCliente,
       rol: interno ? t("conferencia.hermes.rol.agente") : t("conferencia.hermes.cliente"),
       tipo: interno ? "agente" : "cliente",
-      estado: enEspera ? "espera" : "activo",
-      desde: enEspera ? (holdStartedAt ?? undefined) : undefined,
+      estado: cliente.retenido ? "espera" : "activo",
+      desde: cliente.retenido ? cliente.desde : undefined,
+      onEspera: cliente.onEspera,
     },
-    ...terceros.map((x): Participante => ({
+    ...terceros.map((x): Participante => {
+      const e = espera(x.destino.id);
+      return {
       id: x.destino.id,
       nombre: x.destino.nombre,
       rol: rol(x.destino),
       tipo: x.destino.tipo,
       estado:
-        x.estado === "llamando" ? (x.destino.tipo === "cola" ? "cola" : "llamando") : enEspera ? "espera" : "activo",
-      desde: x.estado === "conectado" ? (enEspera ? (holdStartedAt ?? undefined) : x.desde) : undefined,
+        x.estado === "llamando" ? (x.destino.tipo === "cola" ? "cola" : "llamando") : e.retenido ? "espera" : "activo",
+      desde: x.estado === "conectado" ? (e.retenido ? e.desde : x.desde) : undefined,
+      onEspera: x.estado === "conectado" ? e.onEspera : undefined,
       onSacar: consulta ? undefined : () => conf.sacar(x),
-    })),
+      };
+    }),
   ];
   const consultado: Participante[] = consulta
     ? [

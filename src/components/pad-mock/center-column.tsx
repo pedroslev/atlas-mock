@@ -187,7 +187,7 @@ export function CenterColumn({
 
   // ATLAS-1639: conferencia. Llamadas, internas, webcall y videollamada son
   // voz; el chat es digital. Si la campaña no la permite en este tipo de
-  // contacto, no aparece "Agregar participante".
+  // contacto, el botón no ofrece agregar.
   // Mail: no se agrega a nadie; se consulta a otra persona o se transfiere.
   const medioConferencia = chat || mail ? "digital" : "voz";
   const conferenciaPermitida = controlesCampaniaMock.allowConference && !mail;
@@ -196,7 +196,8 @@ export function CenterColumn({
   const conf = useConferencia({
     medio: medioConferencia,
     permiteConferencia: conferenciaPermitida,
-    permiteTransferencia: controlesCampaniaMock.allowTransfer,
+    permiteTransferencia: transferenciaPermitida,
+    permiteRetirarse: controlesCampaniaMock.allowTransfer,
     enEspera,
     onToggleEspera,
     onFinalizar: interno ? onCerrarInteraccion : onFinalizar,
@@ -256,6 +257,7 @@ export function CenterColumn({
         .filter((x) => x.tipo !== "usted" && x.tipo !== "cliente")
         .map((x) => ({ ...x, nivel: turno.id === x.id ? turno.nivel : 0 }))
     : [];
+  const clienteEnLlamada = [...participantes.conversando, ...participantes.enPausa].find((x) => x.id === "cliente");
   const hablaVideo = conRecuadros
     ? {
         cliente: turno.id === "cliente" ? turno.nivel : 0,
@@ -493,7 +495,8 @@ export function CenterColumn({
               habla={hablaVideo}
               asesorSilenciado={silenciado}
               invitados={invitados}
-              clienteEnEspera={enEspera}
+              clienteEnEspera={enEspera || (conRecuadros && clienteEnLlamada?.estado === "espera")}
+              cliente={conRecuadros ? clienteEnLlamada : undefined}
               consultadoId={conRecuadros && participantes.aparte ? conf.consulta?.destino.id : undefined}
             />
           ) : pantallaEnPrimera && entrante ? (
@@ -622,10 +625,12 @@ export function CenterColumn({
         enConsulta={!!conf.consulta && medioConferencia === "voz"}
         etiquetaEspera={
           conf.consulta && conf.consulta.estado !== "llamando"
-            ? t("conferencia.hermes.hablarCon", {
-                nombre: (enEspera ? nombreOtro : conf.consulta.destino.nombre),
-              })
-            : undefined
+            ? enEspera && conf.enConferencia
+              ? t("conferencia.hermes.hablarConTodos")
+              : t("conferencia.hermes.hablarCon", { nombre: enEspera ? nombreOtro : conf.consulta.destino.nombre })
+            : conf.enConferencia && !conf.consulta
+              ? t(enEspera ? "conferencia.hermes.retomarTodos" : "conferencia.hermes.esperaTodos")
+              : undefined
         }
         alSalir={finalizada ? undefined : conf.alSalir}
         onToggleEspera={medioConferencia === "voz" && conf.consulta?.estado === "atendio" ? conf.alternar : onToggleEspera}
@@ -650,13 +655,16 @@ export function CenterColumn({
         }
         interno={interno}
         sonando={sonando}
-        {...(conferenciaPermitida &&
+        {...((conferenciaPermitida || transferenciaPermitida) &&
           !sonando && {
-            sumar: { onClick: () => conf.abrir("agregar"), disabledReason: conf.motivoNoSumar, atajo: conf.atajoUnir },
-          })}
-        {...(transferenciaPermitida &&
-          !sonando && {
-            transferir: { onClick: () => conf.abrir("transferir"), disabledReason: conf.motivoNoTransferirBoton, atajo: conf.atajoTransferir },
+            derivar: {
+              label: conf.etiqueta,
+              soloTransferir: !conferenciaPermitida,
+              onClick: () => conf.setDialogAbierto(true),
+              disabledReason: conf.motivoNoAbrir,
+              atajoUnir: conf.atajoUnir,
+              atajoTransferir: conf.atajoTransferir,
+            },
           })}
         {...(!interno && onFinalizar && { cortada: finalizada, onCortar: onFinalizar })}
       />

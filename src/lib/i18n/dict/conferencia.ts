@@ -1,15 +1,18 @@
 import type { NamespaceDict } from "@/lib/i18n/dict/types";
 
-// ATLAS-1639: conferencia — "Agregar participante" y "Transferir" en
-// Hermes. Por ahora solo en español: los demás idiomas
+// ATLAS-1639: conferencia — "Transferir o agregar" en Hermes. Por ahora solo en español: los demás idiomas
 // caen al español (ver translate en dictionary.ts) hasta que se acuerde el
 // alcance con Pedro.
 export const conferencia: NamespaceDict = {
   es: {
     // Hermes — sumar a alguien
     "hermes.sumar": "Agregar participante",
-    "hermes.sumarDeshabilitadoConsulta": "Hay una consulta en curso. Al terminarla se puede agregar a otra persona.",
-    "hermes.dialogTitulo": "Agregar participante",
+    "hermes.transferirOAgregar": "Transferir o agregar",
+    "hermes.abrirDeshabilitadoConsulta": "Hay una consulta en curso. Al terminarla se puede elegir a otra persona.",
+    "hermes.agregar": "Agregar",
+    "hermes.accion.consultarDesc": "Hablar a solas primero y decidir después.",
+    "hermes.accion.agregarDesc": "Entra directo, con el cliente en línea.",
+    "hermes.accion.transferirDesc": "Le pasa el cliente sin consultar y termina la atención propia.",
     "hermes.dialogDesc": "Elegir a una persona o una cola, o escribir un número externo.",
     "hermes.dialogDescSinNumero": "Buscar por nombre.",
     "hermes.buscar": "Buscar por nombre…",
@@ -22,11 +25,11 @@ export const conferencia: NamespaceDict = {
     "hermes.sinResultados": "Sin resultados.",
     "hermes.atajoElegir": "elegir",
     "hermes.atajoConsultar": "consultar",
-    "hermes.atajoDirecto": "sin consultar",
+    "hermes.atajoAgregar": "agregar",
+    "hermes.atajoTransferir": "transferir",
     "hermes.atajoCerrar": "cerrar",
     "hermes.esperaEnCola": "{n} en espera",
     "hermes.confirmarConsultar": "Consultar",
-    "hermes.confirmarDirecto": "Agregar sin consultar",
 
     // Hermes — consulta en curso
     "hermes.consultaTitulo": "Consulta con {nombre}",
@@ -75,6 +78,12 @@ export const conferencia: NamespaceDict = {
     "hermes.terminarConsulta": "Terminar consulta",
     "hermes.terminarConsultaDesc": "Corta con {nombre} y retoma la llamada con {cliente}.",
     "hermes.cerrarAviso": "Cerrar aviso",
+    "hermes.esperaA": "Poner en espera a {nombre}",
+    "hermes.retomarA": "Retomar con {nombre}",
+    "hermes.esperaTodos": "Poner a todos en espera",
+    "hermes.retomarTodos": "Retomar la conferencia",
+    "hermes.resumenRetenidos": "Conferencia · {n} en espera",
+    "hermes.corto.retenidos": "{n} en espera",
     "hermes.sacarA": "Sacar a {nombre}",
     "hermes.chatConsultaPlaceholder": "Mensaje para {nombre} (el cliente no lo ve)",
     "hermes.enviar": "Enviar",
@@ -93,10 +102,6 @@ export const conferencia: NamespaceDict = {
 
     // Hermes — transferir
     "hermes.transferirBoton": "Transferir",
-    "hermes.transferirDeshabilitadoConsulta": "Hay una consulta en curso. Al terminarla se puede transferir.",
-    "hermes.transferirTitulo": "Transferir",
-    "hermes.transferirDirecto": "Transferir sin consultar",
-    "hermes.atajoTransferirDirecto": "transferir sin consultar",
     "hermes.motivo.enLlamada": "Está en una llamada y solo puede atender una a la vez.",
     "hermes.motivo.sinCapacidad": "Ya atiende todas las interacciones que puede tener a la vez.",
     "hermes.motivo.auxiliarNoAdmite": "{estado} no admite transferencias ni conferencias.",

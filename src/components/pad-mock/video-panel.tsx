@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GripHorizontal, Maximize2, Pause, PhoneCall, PictureInPicture2, Pin, ScreenShare, User, VideoOff, X } from "lucide-react";
+import { GripHorizontal, Maximize2, Pause, PhoneCall, PictureInPicture2, Pin, Play, ScreenShare, User, VideoOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -147,6 +147,29 @@ function EnEsperaEncima({ chica }: { chica: boolean }) {
   );
 }
 
+// Poner en espera o retomar a uno solo, desde su video.
+function BotonEspera({ p, nombre }: { p?: Pick<Participante, "estado" | "onEspera">; nombre: string }) {
+  const t = useT();
+  if (!p?.onEspera) return null;
+  const enEspera = p.estado === "espera";
+  const texto = t(enEspera ? "conferencia.hermes.retomarA" : "conferencia.hermes.esperaA", { nombre });
+  return (
+    <button
+      type="button"
+      onClick={p.onEspera}
+      aria-label={texto}
+      aria-pressed={enEspera}
+      title={texto}
+      className={cn(
+        "flex size-6 items-center justify-center rounded-md text-white",
+        enEspera ? "bg-warning hover:bg-warning/90" : "bg-black/50 hover:bg-black/75"
+      )}
+    >
+      {enEspera ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+    </button>
+  );
+}
+
 // Solapa "Video" de una videollamada: un recuadro grande y, apilados arriba
 // a la derecha, los recuadros chicos del resto — la cámara del asesor (o su pantalla, si
 // la está compartiendo) y, cuando el cliente comparte la suya, su cámara o
@@ -177,6 +200,7 @@ export function VideoPanel({
   asesorSilenciado,
   invitados = [],
   clienteEnEspera = false,
+  cliente,
   consultadoId,
 }: {
   nombre: string;
@@ -196,6 +220,8 @@ export function VideoPanel({
   /** A quién se consulta y quién se sumó, con su nivel de voz. */
   invitados?: (Participante & { nivel: number })[];
   clienteEnEspera?: boolean;
+  /** En una conferencia: para ponerlo en espera solo a él. */
+  cliente?: Participante;
   /** Con quién se habla a solas: va en grande salvo que se fije otro. */
   consultadoId?: string;
 }) {
@@ -259,12 +285,18 @@ export function VideoPanel({
             )}
           </>
         )}
-        <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-black/50 px-2 py-1 text-xs font-medium text-white">
+        <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 rounded-md bg-black/50 px-2 py-1 text-xs font-medium text-white">
           <Pin className="size-3" />
           <IconoRol tipo={invitado ? invitado.tipo : enGrande === "asesor" ? "usted" : "cliente"} atendio />
           {invitado ? invitado.nombre : etiqueta(enGrande as FuenteVideo)}
           {invitado ? <IndicadorHabla nivel={invitado.nivel} claro /> : indicador(enGrande as FuenteVideo)}
         </span>
+          <BotonEspera
+            p={invitado ?? (enGrande === "cliente" ? cliente : undefined)}
+            nombre={invitado ? invitado.nombre : nombre}
+          />
+        </div>
         {/* Los recuadros chicos, apilados arriba a la derecha. */}
         <div className="absolute top-3 right-3 flex max-h-[calc(100%-1.5rem)] flex-col gap-2 overflow-y-auto">
           {fuentes
@@ -284,15 +316,18 @@ export function VideoPanel({
                   <span className="truncate">{etiqueta(f)}</span>
                   {indicador(f)}
                 </span>
+                <div className="absolute top-1 right-1 flex gap-1">
+                {f === "cliente" && <BotonEspera p={cliente} nombre={nombre} />}
                 <button
                   type="button"
                   onClick={() => fijar(f)}
                   aria-label={t("padMock.video.fijar", { fuente: etiqueta(f) })}
                   title={t("padMock.video.fijar", { fuente: etiqueta(f) })}
-                  className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/75"
+                  className="flex size-6 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/75"
                 >
                   <Pin className="size-3.5" />
                 </button>
+                </div>
               </div>
             ))}
           {invitados
@@ -313,6 +348,7 @@ export function VideoPanel({
                   {x.estado === "activo" && <IndicadorHabla nivel={x.nivel} claro />}
                 </span>
                 <div className="absolute top-1 right-1 flex gap-1">
+                  <BotonEspera p={x} nombre={x.nombre} />
                   <button
                     type="button"
                     onClick={() => setEleccion({ fase: consultadoId, id: x.id })}

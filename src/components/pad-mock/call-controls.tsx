@@ -73,9 +73,9 @@ const SHORTCUTS = {
   compartir: "S",
   captura: "I",
   pip: "P",
-  // Con Shift (ATLAS-1639): Agregar participante.
+  // Con Shift (ATLAS-1639): Transferir o agregar. En una consulta, unir.
   participante: "P",
-  // Con Shift (ATLAS-1639): Transferir. No Ctrl+Shift+T: el navegador lo usa
+  // Con Shift (ATLAS-1639): transferir al consultado, solo en una consulta. No Ctrl+Shift+T: el navegador lo usa
   // para reabrir pestañas y no se puede pisar.
   transferir: "X",
 } as const;
@@ -282,8 +282,7 @@ export function InteractionControls({
   onToggleSilenciado,
   cortada: cortadaProp,
   onCortar,
-  sumar,
-  transferir,
+  derivar,
 }: {
   tipificaciones: Tipificacion[];
   /** La campaña exige tipificar para cerrar. Si no, Cerrar interacción se
@@ -293,7 +292,8 @@ export function InteractionControls({
   /** ATLAS-1639: la espera es por una consulta; se muestra y se cuenta aparte. */
   enConsulta?: boolean;
   /** Consulta en curso: la espera cambia con quién se habla, y el botón lo
-   *  dice ("Hablar con …") en lugar de Espera o Retomar. */
+   *  dice ("Hablar con …") en lugar de Espera o Retomar. En una conferencia
+   *  aclara que es para todos. */
   etiquetaEspera?: string;
   /** Consulta o conferencia: el botón rojo abre estas opciones en lugar de
    *  cortar, para no terminar la llamada del cliente queriendo retirarse. */
@@ -326,13 +326,18 @@ export function InteractionControls({
    *  Picture-in-Picture). Sin esto, es local. */
   cortada?: boolean;
   onCortar?: () => void;
-  /** ATLAS-1639: "Agregar participante" (conferencia). Sin esto, la campaña no
-   *  permite conferencia en este tipo de contacto y el botón no aparece.
-   *  Deshabilitado con motivo (consulta en curso). */
-  sumar?: { onClick: () => void; disabledReason?: string; atajo?: () => void };
-  /** ATLAS-1639: "Transferir". Abre el mismo modal que Agregar participante.
-   *  Sin esto, la campaña no permite transferir y el botón no aparece. */
-  transferir?: { onClick: () => void; disabledReason?: string; atajo?: () => void };
+  /** ATLAS-1639: "Transferir o agregar", un solo botón. La etiqueta dice lo
+   *  que permite la campaña; sin ninguno de los dos permisos, no aparece.
+   *  Deshabilitado con motivo (consulta en curso); ahí los atajos terminan la
+   *  consulta. */
+  derivar?: {
+    label: string;
+    soloTransferir: boolean;
+    onClick: () => void;
+    disabledReason?: string;
+    atajoUnir?: () => void;
+    atajoTransferir?: () => void;
+  };
 }) {
   const t = useT();
   const isMac = useIsMac();
@@ -408,12 +413,12 @@ export function InteractionControls({
         if (key === SHORTCUTS.compartir.toLowerCase() && !cortada && video) {
           e.preventDefault();
           video.onToggleCompartir();
-        } else if (key === SHORTCUTS.participante.toLowerCase() && !cortada && sumar && (sumar.atajo || !sumar.disabledReason)) {
+        } else if (key === SHORTCUTS.participante.toLowerCase() && !cortada && derivar && (derivar.atajoUnir || !derivar.disabledReason)) {
           e.preventDefault();
-          (sumar.atajo ?? sumar.onClick)();
-        } else if (key === SHORTCUTS.transferir.toLowerCase() && !cortada && transferir && (transferir.atajo || !transferir.disabledReason)) {
+          (derivar.atajoUnir ?? derivar.onClick)();
+        } else if (key === SHORTCUTS.transferir.toLowerCase() && !cortada && derivar?.atajoTransferir) {
           e.preventDefault();
-          (transferir.atajo ?? transferir.onClick)();
+          derivar.atajoTransferir();
         }
         return;
       }
@@ -488,7 +493,7 @@ export function InteractionControls({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cortada, setCortada, puedeCerrar, onToggleEspera, onCerrarInteraccion, chat, llamadaWeb, video, interno, sonando, alternarSilencio, sumar, transferir, alSalir]);
+  }, [cortada, setCortada, puedeCerrar, onToggleEspera, onCerrarInteraccion, chat, llamadaWeb, video, interno, sonando, alternarSilencio, derivar, alSalir]);
 
   if (interno) {
     return (
@@ -501,7 +506,7 @@ export function InteractionControls({
         )}
         <div className="ml-auto flex min-w-0 items-center gap-2">
           <ControlButton
-            icon={etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
+            icon={enConsulta && etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
             label={etiquetaEspera ?? (enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera"))}
             shortcutKey={SHORTCUTS.espera}
             isMac={isMac}
@@ -520,16 +525,16 @@ export function InteractionControls({
             disabled={sonando}
             onClick={alternarSilencio}
           />
-{sumar && (
+{derivar && (
             <ControlButton
-              icon={UserPlus}
-              label={sumar.disabledReason ?? t("conferencia.hermes.sumar")}
-              shortcutKey={sumar.disabledReason ? undefined : SHORTCUTS.participante}
+              icon={derivar.soloTransferir ? Forward : UserPlus}
+              label={derivar.disabledReason ?? derivar.label}
+              shortcutKey={derivar.disabledReason ? undefined : SHORTCUTS.participante}
               shift
               isMac={isMac}
               tone="neutral"
-              disabled={!!sumar.disabledReason}
-              onClick={sumar.onClick}
+              disabled={!!derivar.disabledReason}
+              onClick={derivar.onClick}
             />
           )}
           <MenuSalir opciones={alSalir} abierto={salirAbierto} onAbierto={setSalirAbierto}>
@@ -585,7 +590,7 @@ export function InteractionControls({
         {!chat && (
           <>
             <ControlButton
-              icon={etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
+              icon={enConsulta && etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
               label={etiquetaEspera ?? (enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera"))}
               shortcutKey={SHORTCUTS.espera}
               isMac={isMac}
@@ -694,28 +699,16 @@ export function InteractionControls({
           />
         )}
 
-{sumar && (
+{derivar && (
           <ControlButton
-            icon={UserPlus}
-            label={sumar.disabledReason ?? t("conferencia.hermes.sumar")}
-            shortcutKey={sumar.disabledReason ? undefined : SHORTCUTS.participante}
+            icon={derivar.soloTransferir ? Forward : UserPlus}
+            label={derivar.disabledReason ?? derivar.label}
+            shortcutKey={derivar.disabledReason ? undefined : SHORTCUTS.participante}
             shift
             isMac={isMac}
             tone="neutral"
-            disabled={cortada || !!sumar.disabledReason}
-            onClick={sumar.onClick}
-          />
-        )}
-{transferir && (
-          <ControlButton
-            icon={Forward}
-            label={transferir.disabledReason ?? t("conferencia.hermes.transferirBoton")}
-            shortcutKey={transferir.disabledReason ? undefined : SHORTCUTS.transferir}
-            shift
-            isMac={isMac}
-            tone="neutral"
-            disabled={cortada || !!transferir.disabledReason}
-            onClick={transferir.onClick}
+            disabled={cortada || !!derivar.disabledReason}
+            onClick={derivar.onClick}
           />
         )}
                 <Popover open={marcarAbierto} onOpenChange={cerrarMarcar}>
