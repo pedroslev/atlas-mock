@@ -35,7 +35,9 @@ export type TipoConsulta =
   | "fecha"
   | "lista"
   | "booleano"
-  | "etiquetas";
+  | "etiquetas"
+  /** Un tiempo con su unidad: 20m, 90s. Lo usan las alertas (ATLAS-1712). */
+  | "duracion";
 
 export type CampoConsulta = {
   /** Mismo id que la columna de la tabla. */
@@ -47,7 +49,12 @@ export type CampoConsulta = {
   /** Fecha sin dato (ej. nunca contactado) cuenta como muy antigua: cumple
    * "<" y "<=" (por ejemplo, "Último contacto" <= -7d). */
   sinDatoEsAntiguo?: boolean;
+  /** Valores que se sugieren, cuando no salen de los clientes. */
+  valores?: string[];
 };
+
+/** Sobre qué se consulta: por defecto, los clientes. */
+export type Ambito = { campos: CampoConsulta[]; sinOrden?: boolean };
 
 function contacto(c: Cliente, tipo: "email" | "whatsapp") {
   return (
@@ -113,15 +120,24 @@ export const OPERADORES_POR_TIPO: Record<TipoConsulta, Operador[]> = {
   lista: ["=", "!=", "EN", "NO EN"],
   booleano: ["="],
   etiquetas: ["EN", "NO EN", "=", "!="],
+  duracion: [">", ">=", "<", "<="],
 };
+
+const CLIENTES: Ambito = { campos: CAMPOS_CONSULTA };
+
+/** 20m o 90s, en segundos. */
+export function aSegundos(v: string): number | undefined {
+  const m = /^(\d+)([ms])$/i.exec(v.trim());
+  return m ? Number(m[1]) * (m[2].toLowerCase() === "m" ? 60 : 1) : undefined;
+}
 
 function sinAcentos(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-export function buscarCampo(nombre: string): CampoConsulta | undefined {
+export function buscarCampo(nombre: string, campos = CAMPOS_CONSULTA): CampoConsulta | undefined {
   const n = sinAcentos(nombre);
-  return CAMPOS_CONSULTA.find(
+  return campos.find(
     (c) =>
       sinAcentos(c.nombre) === n ||
       sinAcentos(c.id) === n ||
@@ -130,12 +146,12 @@ export function buscarCampo(nombre: string): CampoConsulta | undefined {
 }
 
 /** Campo más parecido, para el "¿Quisiste decir…?". */
-function parecido(nombre: string): CampoConsulta | undefined {
+function parecido(nombre: string, campos: CampoConsulta[]): CampoConsulta | undefined {
   const n = sinAcentos(nombre);
   return (
-    CAMPOS_CONSULTA.find((c) => sinAcentos(c.nombre).startsWith(n)) ??
-    CAMPOS_CONSULTA.find((c) => sinAcentos(c.nombre).includes(n)) ??
-    CAMPOS_CONSULTA.find((c) => n.includes(sinAcentos(c.nombre)))
+    campos.find((c) => sinAcentos(c.nombre).startsWith(n)) ??
+    campos.find((c) => sinAcentos(c.nombre).includes(n)) ??
+    campos.find((c) => n.includes(sinAcentos(c.nombre)))
   );
 }
 
@@ -150,6 +166,8 @@ export function escribirValor(v: string) {
 
 /** Valores conocidos de un campo (para sugerir). */
 export function valoresConocidos(campo: CampoConsulta, clientes: Cliente[]): string[] {
+  if (campo.valores) return campo.valores;
+  if (campo.tipo === "duracion") return ["30s", "2m", "20m"];
   if (campo.tipo === "etiquetas") return etiquetasCatalogo.map((e) => e.nombre);
   if (campo.tipo === "booleano") return ["Sí", "No"];
   if (campo.tipo === "fecha") return ["hoy", "-30d", "+2d"];
@@ -261,7 +279,7 @@ export type Nodo =
 export type Orden = { campo: CampoConsulta; desc: boolean };
 export type Consulta = { filtro: Nodo | null; orden: Orden | null };
 
-export function interpretar(texto: string): Consulta {
+export function interpretar(texto: string, { campos, sinOrden }: Ambito = CLIENTES): Consulta {
   const tokens = tokenizar(texto);
   let pos = 0;
   const actual = () => tokens[pos];
@@ -273,9 +291,9 @@ export function interpretar(texto: string): Consulta {
     if (!t || (t.tipo !== "palabra" && t.tipo !== "cadena") || (t.tipo === "palabra" && clave(t))) {
       throw new ErrorConsulta("Falta un campo.", posDe(t));
     }
-    const campo = buscarCampo(t.texto);
+    const campo = buscarCampo(t.texto, campos);
     if (!campo) {
-      const p = parecido(t.texto);
+      const p = parecido(t.texto, campos);
       throw new ErrorConsulta(
         `No existe el campo «${t.texto}».${p ? ` ¿Quisiste decir «${p.nombre}»?` : ""}`,
         t.desde
@@ -323,6 +341,12 @@ export function interpretar(texto: string): Consulta {
   function validarValor(campo: CampoConsulta, v: string, desde: number) {
     if ((campo.tipo === "numero" || campo.tipo === "moneda") && Number.isNaN(Number(v.replace(",", ".")))) {
       throw new ErrorConsulta(`«${campo.nombre}» es un número: «${v}» no sirve.`, desde);
+    }
+    if (campo.tipo === "duracion" && aSegundos(v) === undefined) {
+      throw new ErrorConsulta(`«${v}» no es un tiempo. Usá minutos o segundos: 20m, 90s.`, desde);
+    }
+    if (campo.valores && !campo.valores.some((x) => sinAcentos(x) === sinAcentos(v))) {
+      throw new ErrorConsulta(`«${campo.nombre}» no tiene el valor «${v}».`, desde);
     }
     if (campo.tipo === "fecha" && !aFecha(v)) {
       throw new ErrorConsulta(
@@ -409,6 +433,9 @@ export function interpretar(texto: string): Consulta {
   if (tokens.length > 0 && clave(actual()) !== "ORDENAR") filtro = expresion();
 
   let orden: Orden | null = null;
+  if (sinOrden && clave(actual()) === "ORDENAR") {
+    throw new ErrorConsulta("Acá no se ordena: se mira si algo cumple o no.", posDe(actual()));
+  }
   if (clave(actual()) === "ORDENAR") {
     pos++;
     if (clave(actual()) !== "POR") throw new ErrorConsulta("Después de ORDENAR va POR.", posDe(actual()));
@@ -551,7 +578,8 @@ type Estado =
 export function sugerir(
   texto: string,
   cursor: number,
-  clientes: Cliente[]
+  clientes: Cliente[],
+  { campos: deCampos, sinOrden }: Ambito = CLIENTES
 ): { desde: number; opciones: Sugerencia[] } {
   const antes = texto.slice(0, cursor);
   const tokens = tokenizar(antes, true);
@@ -581,7 +609,7 @@ export function sugerir(
         else if (k === "NO") break;
         else if (k === "ORDENAR") estado = "ordenPor";
         else {
-          campo = buscarCampo(t.texto);
+          campo = buscarCampo(t.texto, deCampos);
           estado = "operador";
         }
         break;
@@ -610,7 +638,7 @@ export function sugerir(
         estado = "ordenCampo";
         break;
       case "ordenCampo":
-        campo = buscarCampo(t.texto);
+        campo = buscarCampo(t.texto, deCampos);
         estado = "ordenDir";
         break;
       case "ordenDir":
@@ -620,7 +648,7 @@ export function sugerir(
   }
 
   const campos = (): Sugerencia[] =>
-    CAMPOS_CONSULTA.map((c) => ({ texto: c.nombre, insertar: escribirCampo(c), detalle: TIPO_TEXTO[c.tipo] }));
+    deCampos.map((c) => ({ texto: c.nombre, insertar: escribirCampo(c), detalle: TIPO_TEXTO[c.tipo] }));
 
   let opciones: Sugerencia[] = [];
   switch (estado) {
@@ -660,7 +688,7 @@ export function sugerir(
         { texto: "Y", insertar: "Y", detalle: "también tiene que cumplir" },
         { texto: "O", insertar: "O", detalle: "alcanza con que cumpla una" },
         ...(profundidad > 0 ? [{ texto: ")", insertar: ")", detalle: "cerrar el paréntesis" }] : []),
-        { texto: "ORDENAR POR", insertar: "ORDENAR POR" },
+        ...(sinOrden ? [] : [{ texto: "ORDENAR POR", insertar: "ORDENAR POR" }]),
       ];
       break;
     case "ordenPor":
@@ -690,6 +718,7 @@ const TIPO_TEXTO: Record<TipoConsulta, string> = {
   lista: "lista",
   booleano: "sí / no",
   etiquetas: "etiquetas",
+  duracion: "tiempo",
 };
 
 const OPERADOR_TEXTO: Record<Operador, string> = {

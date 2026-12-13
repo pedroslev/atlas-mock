@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PencilRuler } from "lucide-react";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { PageHeader } from "@/components/layout/page-header";
-import { ALERTA_VACIA, fraseCuando, nuevaCondicion, PLANTILLAS, useAlertas, type Alerta } from "@/lib/alertas";
+import { ALERTA_VACIA, condicionesIniciales, fraseCuando, PLANTILLAS, useAlertas, type Alerta } from "@/lib/alertas";
 import { useT } from "@/lib/i18n";
 import { AlertaEditor } from "../alerta-editor";
 
@@ -33,7 +33,7 @@ export default function NuevaAlertaPage({
       />
     );
   if (desde === "cero")
-    return <AlertaEditor key="cero" inicial={{ ...ALERTA_VACIA, id: "", condiciones: [nuevaCondicion("agente")] }} />;
+    return <AlertaEditor key="cero" inicial={{ ...ALERTA_VACIA, id: "", ...condicionesIniciales("agente") }} />;
 
   return (
     <div className="flex flex-col gap-6">

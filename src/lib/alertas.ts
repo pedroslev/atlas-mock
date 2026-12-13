@@ -13,10 +13,22 @@
 import { useSyncExternalStore } from "react";
 import { createMockStore } from "@/lib/mock-store";
 import { agentes, campanias, estadosAuxiliares, feriados, gruposTrabajo, proyectos, type BusinessHours } from "@/lib/mock-data";
+import {
+  CAMPOS_CONSULTA,
+  cumple,
+  escribirCampo,
+  escribirValor,
+  ErrorConsulta,
+  interpretar,
+  type Ambito,
+  type CampoConsulta,
+} from "@/lib/consulta-clientes";
+import { campoFiltro, condicionVacia, cumpleFiltro, type Condicion as CondicionCliente } from "@/lib/filtro-clientes";
+import { clientes, etiquetasCatalogo } from "@/lib/mock-clientes";
 import type { Criticidad } from "@/lib/notificaciones";
 
-export type Vigila = "agente" | "grupo" | "campania";
-export const VIGILA: Vigila[] = ["agente", "grupo", "campania"];
+export type Vigila = "agente" | "grupo" | "campania" | "cliente";
+export const VIGILA: Vigila[] = ["agente", "grupo", "campania", "cliente"];
 
 export type Operador = "mayor" | "menor" | "igual";
 export type Unidad = "segundos" | "minutos";
@@ -64,6 +76,7 @@ export const ALCANCES: Record<Vigila, Alcance["tipo"][]> = {
   agente: ["todos", "grupos", "campanias"],
   grupo: ["todos", "grupos"],
   campania: ["todos", "proyectos", "campanias"],
+  cliente: ["todos", "proyectos"],
 };
 
 export type Insistencia = "no" | "repetir" | "subir";
@@ -75,6 +88,13 @@ export type Alerta = {
   vigila: Vigila;
   union: "todas" | "alguna";
   condiciones: Condicion[];
+  /** Al vigilar clientes: las condiciones son sobre sus datos, las mismas del filtro de Clientes. */
+  condicionesCliente: CondicionCliente[];
+  /** Avisa cuando la cumplen más de esta cantidad de clientes. */
+  masDeClientes: number;
+  /** En avanzado vale la consulta escrita y no las condiciones. */
+  modo: "basico" | "avanzado";
+  consulta: string;
   /** Cuánto tiene que mantenerse antes de avisar. 0 = en el momento. */
   sostiene: number;
   unidadSostiene: Unidad;
@@ -92,10 +112,14 @@ export type Alerta = {
   abiertas: number;
 };
 
-export const nuevaCondicion = (vigila: Vigila): Condicion => {
-  const i = indicadoresDe(vigila)[0];
-  return condicionDe(i.id);
-};
+/** Con qué arranca cada opción de «Qué vigilar». Las de un cliente van aparte. */
+export const condicionesIniciales = (vigila: Vigila) => ({
+  condiciones: vigila === "cliente" ? [] : [condicionDe(indicadoresDe(vigila)[0].id)],
+  condicionesCliente: vigila === "cliente" ? [nuevaCondicionCliente()] : [],
+  modo: "basico" as const,
+  consulta: "",
+});
+export const nuevaCondicionCliente = () => condicionVacia(crypto.randomUUID());
 export function condicionDe(indicador: string): Condicion {
   const i = indicadorDe(indicador);
   return {
@@ -110,6 +134,10 @@ export function condicionDe(indicador: string): Condicion {
 
 export const ALERTA_VACIA: Omit<Alerta, "id" | "condiciones"> = {
   nombre: "",
+  condicionesCliente: [],
+  masDeClientes: 0,
+  modo: "basico",
+  consulta: "",
   activa: true,
   vigila: "agente",
   union: "todas",
@@ -142,6 +170,17 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
   { id: "esperaLarga", vigila: "campania", condiciones: [c("esperaMayor", "mayor", 2, { unidad: "minutos" })] },
   { id: "colaLarga", vigila: "campania", condiciones: [c("enCola", "mayor", 10)] },
   { id: "pocosConectados", vigila: "grupo", sostiene: 5, condiciones: [c("conectados", "menor", 3)] },
+  {
+    id: "deudaSinContactar", vigila: "cliente", condiciones: [], insistencia: "no",
+    condicionesCliente: [
+      { id: "d1", campo: "campo-deuda", operador: "mayorIgual", valor: "500000" },
+      { id: "d2", campo: "act-ultimo-contacto", operador: "haceMasDias", valor: "7" },
+    ],
+  },
+  {
+    id: "vencimientos", vigila: "cliente", condiciones: [], criticidad: "informativa", insistencia: "no", masDeClientes: 10,
+    condicionesCliente: [{ id: "v1", campo: "campo-vto", operador: "proximosDias", valor: "3" }],
+  },
 ];
 
 const SEED: Alerta[] = [
@@ -163,9 +202,14 @@ const SEED: Alerta[] = [
     ...ALERTA_VACIA, id: "al-4", nombre: "Grupo con poca gente", activa: false, vigila: "grupo",
     sostiene: 5, condiciones: PLANTILLAS[6].condiciones,
   },
+  {
+    ...ALERTA_VACIA, id: "al-5", nombre: "Deuda alta sin contactar", vigila: "cliente", insistencia: "no",
+    alcance: { tipo: "proyectos", ids: ["proj-1"] }, condiciones: [],
+    condicionesCliente: PLANTILLAS[7].condicionesCliente!,
+  },
 ];
 
-const store = createMockStore<Alerta[]>("atlas-mock-alertas", SEED);
+const store = createMockStore<Alerta[]>("atlas-mock-alertas-2", SEED);
 export function useAlertas() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
@@ -212,14 +256,131 @@ export function fraseCondicion(x: Condicion, t: T) {
 }
 
 /** La regla dicha en palabras: arriba de la pantalla y en el listado. */
-export function fraseCuando(a: Pick<Alerta, "vigila" | "union" | "condiciones" | "sostiene" | "unidadSostiene" | "alcance">, t: T) {
+export function fraseCondicionCliente(x: CondicionCliente, t: T) {
+  const campo = campoFiltro(x.campo);
+  const etiqueta = etiquetasCatalogo.find((e) => e.id === x.valor)?.nombre;
+  const dias = x.operador === "proximosDias" || x.operador === "haceMasDias";
+  return `${campo.nombre} ${t(`filtro.op.${x.operador}`)} ${(campo.tipo === "etiqueta" ? etiqueta : x.valor) || "…"}${dias ? ` ${t("filtro.dias")}` : ""}`;
+}
+
+// --- Modo avanzado: el mismo lenguaje que la consulta de Clientes -----------
+
+const numero = (id: string, nombre: string): CampoConsulta => ({ id, nombre, tipo: "numero", valor: () => undefined });
+
+/** Sobre qué se puede escribir, según lo que se vigila. */
+export function ambitoDe(vigila: Vigila, t: T): Ambito {
+  const estados = [...ESTADOS_FIJOS, ...estadosAuxiliares.map((e) => e.id)].map((e) => nombreEstado(e, t));
+  const campos: Record<Vigila, CampoConsulta[]> = {
+    agente: [
+      { id: "estado", nombre: "Estado", tipo: "lista", valores: estados, valor: () => undefined },
+      { id: "tiempo", nombre: "Tiempo en el estado", tipo: "duracion", valor: () => undefined },
+      numero("interaccionesAbiertas", t("alertas.ind.interaccionesAbiertas")),
+    ],
+    grupo: [
+      numero("conectados", t("alertas.ind.conectados")),
+      numero("disponibles", t("alertas.ind.disponibles")),
+      ...estados.map((e) => numero(`en-${e}`, `Agentes en ${e}`)),
+    ],
+    campania: [
+      numero("enCola", t("alertas.ind.enCola")),
+      { id: "esperaMayor", nombre: "Espera más larga", tipo: "duracion", valor: () => undefined },
+      numero("disponiblesCampania", t("alertas.ind.disponiblesCampania")),
+      numero("conectadosCampania", t("alertas.ind.conectadosCampania")),
+    ],
+    cliente: CAMPOS_CONSULTA,
+  };
+  return { campos: campos[vigila], sinOrden: true };
+}
+
+const SIGNO: Record<Operador, string> = { mayor: ">", menor: "<", igual: "=" };
+const entreComillas = (nombre: string) => escribirCampo({ nombre } as CampoConsulta);
+
+function escribirCondicion(x: Condicion, t: T) {
+  const i = indicadorDe(x.indicador);
+  const tiempo = `${x.valor}${x.unidad === "segundos" ? "s" : "m"}`;
+  if (x.indicador === "tiempoEnEstado")
+    return `Estado = ${escribirValor(nombreEstado(x.estado!, t))} Y "Tiempo en el estado" > ${tiempo}`;
+  if (x.indicador === "esperaMayor") return `"Espera más larga" > ${tiempo}`;
+  const nombre = i.pideEstado ? `Agentes en ${nombreEstado(x.estado!, t)}` : t(`alertas.ind.${x.indicador}`);
+  return `${entreComillas(nombre)} ${SIGNO[x.operador]} ${x.valor}`;
+}
+
+function escribirCondicionCliente(x: CondicionCliente) {
+  if (!x.valor.trim()) return "";
+  if (x.campo === "etiqueta") {
+    const nombre = etiquetasCatalogo.find((e) => e.id === x.valor)?.nombre ?? x.valor;
+    return `Etiquetas ${x.operador === "tiene" ? "EN" : "NO EN"} (${escribirValor(nombre)})`;
+  }
+  const campo = entreComillas(campoFiltro(x.campo).nombre);
+  const valor = escribirValor(x.valor);
+  switch (x.operador) {
+    case "proximosDias":
+      return `${campo} >= hoy Y ${campo} <= +${x.valor}d`;
+    case "haceMasDias":
+      return `${campo} <= -${x.valor}d`;
+    case "contiene":
+      return `${campo} CONTIENE ${valor}`;
+    default:
+      return `${campo} ${{ es: "=", noEs: "!=", mayorIgual: ">=", menorIgual: "<=", antesDe: "<", despuesDe: ">" }[x.operador as "es"]} ${valor}`;
+  }
+}
+
+/** Las condiciones armadas, escritas como consulta: con eso abre el avanzado. */
+export function escribirConsulta(a: Pick<Alerta, "vigila" | "union" | "condiciones" | "condicionesCliente">, t: T) {
+  const partes = (
+    a.vigila === "cliente" ? a.condicionesCliente.map(escribirCondicionCliente) : a.condiciones.map((x) => escribirCondicion(x, t))
+  ).filter(Boolean);
+  // Con «alguna», una condición que ya lleva Y va entre paréntesis.
+  const agrupadas = a.union === "alguna" && partes.length > 1 ? partes.map((p) => (p.includes(" Y ") ? `(${p})` : p)) : partes;
+  return agrupadas.join(a.union === "todas" ? " Y " : " O ");
+}
+
+/** Qué tiene de malo la consulta, en palabras, o null. */
+export function errorConsulta(consulta: string, vigila: Vigila, t: T): string | null {
+  if (!consulta.trim()) return t("alertas.consulta.vacia");
+  try {
+    interpretar(consulta, ambitoDe(vigila, t));
+    return null;
+  } catch (e) {
+    if (e instanceof ErrorConsulta) return e.message;
+    throw e;
+  }
+}
+
+/** Cuántos clientes de ejemplo la cumplen hoy, para ver si la regla tiene sentido. */
+export function clientesQueCumplen(a: Alerta, t: T): number | null {
+  if (a.modo === "avanzado") {
+    if (errorConsulta(a.consulta, "cliente", t)) return null;
+    const { filtro } = interpretar(a.consulta, ambitoDe("cliente", t));
+    return clientes.filter((c) => cumple(c, filtro)).length;
+  }
+  return clientes.filter((c) =>
+    a.union === "todas"
+      ? cumpleFiltro(c, a.condicionesCliente)
+      : a.condicionesCliente.some((x) => cumpleFiltro(c, [x]))
+  ).length;
+}
+
+export function fraseCuando(
+  a: Pick<
+    Alerta,
+    "vigila" | "union" | "condiciones" | "condicionesCliente" | "masDeClientes" | "modo" | "consulta" | "sostiene" | "unidadSostiene" | "alcance"
+  >,
+  t: T
+) {
   const nombres = nombresAlcance(a.alcance);
-  const sujeto = t(`alertas.frase.sujeto.${a.vigila}.${nombres.length === 0 ? "todos" : a.alcance.tipo}`, {
+  const varios = a.vigila === "cliente" && a.masDeClientes > 0;
+  const sujeto = t(`alertas.frase.sujeto.${a.vigila}.${nombres.length === 0 ? "todos" : a.alcance.tipo}${varios ? ".varios" : ""}`, {
     nombres: unir(nombres, t("alertas.frase.o")),
+    n: a.masDeClientes,
   });
+  const partes = a.vigila === "cliente" ? a.condicionesCliente.map((x) => fraseCondicionCliente(x, t)) : a.condiciones.map((x) => fraseCondicion(x, t));
+  const condiciones = unir(partes, t(a.union === "todas" ? "alertas.frase.y" : "alertas.frase.o"));
+  const verbo = t(varios ? "alertas.frase.cumplan" : "alertas.frase.cumpla");
   return t("alertas.frase.cuando", {
     sujeto,
-    condiciones: unir(a.condiciones.map((x) => fraseCondicion(x, t)), t(a.union === "todas" ? "alertas.frase.y" : "alertas.frase.o")),
+    condiciones:
+      a.modo === "avanzado" ? `${verbo} «${a.consulta.trim()}»` : a.vigila === "cliente" ? `${verbo}: ${condiciones}` : condiciones,
     sostiene: a.sostiene > 0 ? t("alertas.frase.sostiene", { cuanto: cantidadDe(a.sostiene, a.unidadSostiene, t) }) : "",
   });
 }

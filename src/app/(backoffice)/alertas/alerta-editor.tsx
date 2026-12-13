@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { ListaSeleccionable, opcionesDeCampanias, type Opcion } from "@/components/asignacion/lista-seleccionable";
+import { ConsultaAvanzada } from "@/components/clientes/consulta-avanzada";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { MensajeRepetido } from "@/components/layout/campos-unicos";
 import { PageHeader } from "@/components/layout/page-header";
@@ -24,7 +25,12 @@ import {
 } from "@/components/ui/select";
 import {
   ALCANCES,
+  ambitoDe,
+  clientesQueCumplen,
   condicionDe,
+  condicionesIniciales,
+  errorConsulta,
+  escribirConsulta,
   ESTADOS_FIJOS,
   fraseAviso,
   fraseCuando,
@@ -32,7 +38,7 @@ import {
   guardarAlerta,
   indicadorDe,
   indicadoresDe,
-  nuevaCondicion,
+  nuevaCondicionCliente,
   useAlertas,
   VIGILA,
   type Alcance,
@@ -44,7 +50,9 @@ import {
   type Vigila,
 } from "@/lib/alertas";
 import { seRepite } from "@/lib/campos-unicos";
+import { CAMPOS_FILTRO, campoFiltro, OPERADORES, valoresDeLista, type Condicion as CondicionCliente } from "@/lib/filtro-clientes";
 import { useT } from "@/lib/i18n";
+import { clientes, etiquetasCatalogo } from "@/lib/mock-clientes";
 import { agentes, estadosAuxiliares, gruposTrabajo, proyectos } from "@/lib/mock-data";
 import { CRITICIDADES, type Criticidad } from "@/lib/notificaciones";
 import { cn } from "@/lib/utils";
@@ -123,32 +131,76 @@ function Numero({
 const valido = (n: number, minimo: number) => Number.isInteger(n) && n >= minimo;
 const minimoDe = (c: Condicion) => (indicadorDe(c.indicador).tipo === "tiempo" ? 1 : 0);
 
+const EJEMPLOS: Record<Vigila, [string, string][]> = {
+  agente: [
+    ['Estado EN (Almuerzo, Descanso) Y "Tiempo en el estado" > 20m', "alertas.ej.agente.1"],
+    ['(Estado = ACW Y "Tiempo en el estado" > 2m) O (Estado = Disponible Y "Tiempo en el estado" > 15m)', "alertas.ej.agente.2"],
+  ],
+  grupo: [['"Agentes conectados" < 3 O "Agentes en Almuerzo" > 5', "alertas.ej.grupo.1"]],
+  campania: [
+    ['("Interacciones en cola" > 0 Y "Agentes disponibles" = 0) O "Espera más larga" > 3m', "alertas.ej.campania.1"],
+  ],
+  cliente: [
+    ['etiquetas EN ("MORA +90") Y "Días de mora" >= 60', "clientes.consulta.ej1"],
+    ['Vencimiento >= hoy Y Vencimiento <= +7d', "clientes.consulta.ej2"],
+    ['(Producto = "Tarjeta Visa" O Deuda > 500000) Y NO etiquetas EN (REFINANCIADO)', "clientes.consulta.ej3"],
+  ],
+};
+
 export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; existente?: boolean }) {
   const t = useT();
   const router = useRouter();
   const otras = useAlertas().filter((a) => a.id !== inicial.id || !existente);
   const [a, setA] = useState(inicial);
   const [conOtras, setConOtras] = useState(inicial.otrasPersonas.length > 0);
+  // Con qué se abrió el avanzado: si no se tocó, volver no pierde nada.
+  const [generada, setGenerada] = useState<string | null>(null);
+  const [descartando, setDescartando] = useState(false);
+  const ambito = useMemo(() => ambitoDe(a.vigila, t), [a.vigila, t]);
+  const deCliente = a.vigila === "cliente";
+  const avanzado = a.modo === "avanzado";
+  const error = avanzado ? errorConsulta(a.consulta, a.vigila, t) : null;
+  const cumplen = deCliente ? clientesQueCumplen(a, t) : null;
   const cambiar = (parte: Partial<Alerta>) => setA((x) => ({ ...x, ...parte }));
   const cambiarCondicion = (id: string, parte: Partial<Condicion>) =>
     setA((x) => ({ ...x, condiciones: x.condiciones.map((c) => (c.id === id ? { ...c, ...parte } : c)) }));
 
   const repetido = seRepite(a.nombre, otras.map((x) => x.nombre));
   const claves = a.condiciones.map((c) => [c.indicador, c.estado, c.operador].join());
-  const falta =
-    !a.nombre.trim()
-      ? "nombre"
-      : a.condiciones.some((c) => !valido(c.valor, minimoDe(c))) ||
-          !valido(a.sostiene, 0) ||
-          (a.insistencia !== "no" && !valido(a.minutosInsistir, 1))
-        ? "valor"
-        : new Set(claves).size < claves.length
-          ? "repetida"
-          : a.alcance.tipo !== "todos" && a.alcance.ids.length === 0
-            ? "alcance"
-            : conOtras && a.otrasPersonas.length === 0
-              ? "personas"
-              : null;
+  // Lo primero que falta, en el orden de la pantalla. El repetido se avisa en su campo.
+  const faltas: [string, boolean][] = [
+    ["nombre", !a.nombre.trim()],
+    ["consulta", error !== null],
+    [
+      "valor",
+      (!avanzado &&
+        (a.condiciones.some((c) => !valido(c.valor, minimoDe(c))) || a.condicionesCliente.some((c) => !c.valor.trim()))) ||
+        !valido(a.masDeClientes, 0) ||
+        !valido(a.sostiene, 0) ||
+        (a.insistencia !== "no" && !valido(a.minutosInsistir, 1)),
+    ],
+    ["repetida", !avanzado && new Set(claves).size < claves.length],
+    ["alcance", a.alcance.tipo !== "todos" && a.alcance.ids.length === 0],
+    ["horario", a.horario === "propio" && !Object.values(a.horas ?? {}).some((d) => d && d.length > 0)],
+    ["personas", conOtras && a.otrasPersonas.length === 0],
+  ];
+  const falta = faltas.find(([, f]) => f)?.[0] ?? null;
+
+  function pasarAAvanzado() {
+    const consulta = escribirConsulta(a, t);
+    setGenerada(consulta);
+    cambiar({ modo: "avanzado", consulta });
+  }
+  function pasarABasico(descartar = false) {
+    if (!descartar && a.consulta !== generada && a.consulta.trim()) return setDescartando(true);
+    setDescartando(false);
+    cambiar({
+      modo: "basico",
+      consulta: "",
+      // Una que se guardó en avanzado puede no tener condiciones armadas.
+      ...(a.condiciones.length + a.condicionesCliente.length === 0 ? condicionesIniciales(a.vigila) : {}),
+    });
+  }
 
   function confirmar() {
     guardarAlerta({
@@ -225,7 +277,9 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                         a.vigila !== v &&
                         cambiar({
                           vigila: v as Vigila,
-                          condiciones: [nuevaCondicion(v)],
+                          ...condicionesIniciales(v),
+                          masDeClientes: 0,
+                          sostiene: v === "cliente" ? 0 : a.sostiene,
                           alcance: { tipo: "todos", ids: [] },
                           horario: v !== "campania" && a.horario === "campania" ? "siempre" : a.horario,
                         })
@@ -239,72 +293,158 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                 <span className="text-xs text-muted-foreground">{t(`alertas.vigila.${a.vigila}.ayuda`)}</span>
               </div>
 
-              <div className="flex flex-col gap-2 border-t pt-4">
-                {a.condiciones.length > 1 ? (
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    {t(a.union === "todas" ? "alertas.union.antesVarias" : "alertas.union.antes")}
-                    <Elegir
-                      valor={a.union}
-                      onChange={(union) => cambiar({ union })}
-                      opciones={(["todas", "alguna"] as const).map((id) => ({ id, texto: t(`alertas.union.${id}`) }))}
-                      etiqueta={t("alertas.union.antes")}
-                      testid="alerta-union"
-                    />
-                    {t("alertas.union.despues")}
-                  </div>
-                ) : (
-                  <span className="text-sm">{t("alertas.union.una")}</span>
-                )}
-
-                <ul className="flex flex-col gap-2">
-                  {a.condiciones.map((c) => (
-                    <FilaCondicion
-                      key={c.id}
-                      c={c}
-                      vigila={a.vigila}
-                      onCambiar={(parte) => cambiarCondicion(c.id, parte)}
-                      onQuitar={
-                        a.condiciones.length > 1
-                          ? () => cambiar({ condiciones: a.condiciones.filter((x) => x.id !== c.id) })
-                          : undefined
-                      }
-                    />
+              <div className="flex flex-col gap-3 border-t pt-4">
+                {/* Igual que en Clientes: básico o la misma consulta escrita. */}
+                <div className="flex items-center gap-1 self-start rounded-md bg-muted p-0.5">
+                  {(["basico", "avanzado"] as const).map((m) => (
+                    <Button
+                      key={m}
+                      size="sm"
+                      variant={a.modo === m ? "default" : "ghost"}
+                      onClick={() => a.modo !== m && (m === "avanzado" ? pasarAAvanzado() : pasarABasico())}
+                      data-testid={`modo-${m}`}
+                    >
+                      {t(`alertas.modo.${m}`)}
+                    </Button>
                   ))}
-                </ul>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-fit"
-                  onClick={() => cambiar({ condiciones: [...a.condiciones, nuevaCondicion(a.vigila)] })}
-                  data-testid="condicion-agregar"
-                >
-                  <Plus />
-                  {t("alertas.condicion.agregar")}
-                </Button>
-              </div>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
-                <span>{t("alertas.sostiene.titulo")}</span>
-                <Elegir
-                  valor={a.sostiene === 0 ? "momento" : "tiempo"}
-                  onChange={(v) => cambiar({ sostiene: v === "momento" ? 0 : 1 })}
-                  opciones={(["momento", "tiempo"] as const).map((id) => ({ id, texto: t(`alertas.sostiene.${id}`) }))}
-                  etiqueta={t("alertas.sostiene.titulo")}
-                  testid="alerta-sostiene"
-                />
-                {a.sostiene !== 0 && (
-                  <>
-                    <Numero
-                      valor={a.sostiene}
-                      minimo={1}
-                      // El 0 es «apenas se cumple»: acá se toma como vacío.
-                      onChange={(n) => cambiar({ sostiene: n === 0 ? NaN : n })}
-                      etiqueta={t("alertas.sostiene.tiempo")}
-                    />
-                    <ElegirUnidad valor={a.unidadSostiene} onChange={(unidadSostiene) => cambiar({ unidadSostiene })} />
-                  </>
+                {descartando && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-2 text-sm">
+                    <span className="min-w-60 flex-1">{t("alertas.modo.volver")}</span>
+                    <Button size="sm" variant="ghost" onClick={() => setDescartando(false)}>
+                      {t("alertas.modo.quedarme")}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => pasarABasico(true)} data-testid="modo-descartar">
+                      {t("alertas.modo.descartar")}
+                    </Button>
+                  </div>
+                )}
+
+                {avanzado ? (
+                  <ConsultaAvanzada
+                    key={a.vigila}
+                    valor={a.consulta}
+                    onChange={(consulta) => {
+                      setDescartando(false);
+                      cambiar({ consulta });
+                    }}
+                    error={error}
+                    resultados={null}
+                    ambito={ambito}
+                    placeholder={t(`alertas.consulta.placeholder.${a.vigila}`)}
+                    ejemplos={EJEMPLOS[a.vigila]}
+                    ayuda={deCliente ? undefined : t("alertas.consulta.ayuda")}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {a.condiciones.length + a.condicionesCliente.length > 1 ? (
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        {t(a.union === "todas" ? "alertas.union.antesVarias" : "alertas.union.antes")}
+                        <Elegir
+                          valor={a.union}
+                          onChange={(union) => cambiar({ union })}
+                          opciones={(["todas", "alguna"] as const).map((id) => ({ id, texto: t(`alertas.union.${id}`) }))}
+                          etiqueta={t("alertas.union.antes")}
+                          testid="alerta-union"
+                        />
+                        {t("alertas.union.despues")}
+                      </div>
+                    ) : (
+                      <span className="text-sm">{t("alertas.union.una")}</span>
+                    )}
+                    <ul className="flex flex-col gap-2">
+                      {a.condiciones.map((c) => (
+                        <FilaCondicion
+                          key={c.id}
+                          c={c}
+                          vigila={a.vigila}
+                          onCambiar={(parte) => cambiarCondicion(c.id, parte)}
+                          onQuitar={
+                            a.condiciones.length > 1
+                              ? () => cambiar({ condiciones: a.condiciones.filter((x) => x.id !== c.id) })
+                              : undefined
+                          }
+                        />
+                      ))}
+                      {a.condicionesCliente.map((c) => (
+                        <FilaCliente
+                          key={c.id}
+                          c={c}
+                          onCambiar={(parte) =>
+                            cambiar({
+                              condicionesCliente: a.condicionesCliente.map((x) => (x.id === c.id ? { ...x, ...parte } : x)),
+                            })
+                          }
+                          onQuitar={
+                            a.condicionesCliente.length > 1
+                              ? () => cambiar({ condicionesCliente: a.condicionesCliente.filter((x) => x.id !== c.id) })
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </ul>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-fit"
+                      onClick={() =>
+                        cambiar(
+                          deCliente
+                            ? { condicionesCliente: [...a.condicionesCliente, nuevaCondicionCliente()] }
+                            : { condiciones: [...a.condiciones, condicionDe(indicadoresDe(a.vigila)[0].id)] }
+                        )
+                      }
+                      data-testid="condicion-agregar"
+                    >
+                      <Plus />
+                      {t("alertas.condicion.agregar")}
+                    </Button>
+                  </div>
                 )}
               </div>
+
+              {deCliente ? (
+                <div className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
+                  {t("alertas.clientes.cuando")} {t("alertas.clientes.masDe")}
+                  <Numero
+                    valor={a.masDeClientes}
+                    minimo={0}
+                    onChange={(masDeClientes) => cambiar({ masDeClientes })}
+                    etiqueta={t("alertas.clientes.cuando")}
+                    testid="alerta-mas-de"
+                  />
+                  {t("alertas.clientes.clientes")}
+                  {cumplen !== null && falta !== "valor" && (
+                    <span className="text-xs text-muted-foreground" data-testid="alerta-cumplen">
+                      {t("alertas.clientes.hoy", { n: cumplen, total: clientes.length })}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 border-t pt-4 text-sm">
+                  <span>{t("alertas.sostiene.titulo")}</span>
+                  <Elegir
+                    valor={a.sostiene === 0 ? "momento" : "tiempo"}
+                    onChange={(v) => cambiar({ sostiene: v === "momento" ? 0 : 1 })}
+                    opciones={(["momento", "tiempo"] as const).map((id) => ({ id, texto: t(`alertas.sostiene.${id}`) }))}
+                    etiqueta={t("alertas.sostiene.titulo")}
+                    testid="alerta-sostiene"
+                  />
+                  {a.sostiene !== 0 && (
+                    <>
+                      <Numero
+                        valor={a.sostiene}
+                        minimo={1}
+                        // El 0 es «apenas se cumple»: acá se toma como vacío.
+                        onChange={(n) => cambiar({ sostiene: n === 0 ? NaN : n })}
+                        etiqueta={t("alertas.sostiene.tiempo")}
+                      />
+                      <ElegirUnidad valor={a.unidadSostiene} onChange={(unidadSostiene) => cambiar({ unidadSostiene })} />
+                    </>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -585,6 +725,83 @@ function FilaCondicion({
       {i.tipo === "tiempo" && (
         <ElegirUnidad valor={c.unidad ?? "minutos"} onChange={(unidad) => onCambiar({ unidad })} />
       )}
+      {onQuitar && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="ml-auto"
+          onClick={onQuitar}
+          aria-label={t("alertas.condicion.quitar")}
+          data-testid="condicion-quitar"
+        >
+          <Trash2 />
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** Una condición sobre los datos de un cliente: los campos del filtro de Clientes. */
+function FilaCliente({
+  c,
+  onCambiar,
+  onQuitar,
+}: {
+  c: CondicionCliente;
+  onCambiar: (parte: Partial<CondicionCliente>) => void;
+  onQuitar?: () => void;
+}) {
+  const t = useT();
+  const campo = campoFiltro(c.campo);
+  const deDias = c.operador === "proximosDias" || c.operador === "haceMasDias";
+  const opciones =
+    campo.tipo === "etiqueta"
+      ? etiquetasCatalogo.map((e) => ({ id: e.id, texto: e.nombre }))
+      : campo.tipo === "lista"
+        ? valoresDeLista(campo.id).map((v) => ({ id: v, texto: v }))
+        : null;
+  return (
+    <li className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/30 p-1.5" data-testid="condicion">
+      <Elegir
+        valor={c.campo}
+        onChange={(id) => onCambiar({ campo: id, operador: OPERADORES[campoFiltro(id).tipo][0], valor: "" })}
+        opciones={CAMPOS_FILTRO.map((x) => ({ id: x.id, texto: x.nombre }))}
+        etiqueta={t("filtro.campo")}
+        testid="cliente-campo"
+      />
+      <Elegir
+        valor={c.operador}
+        // Pasar de días a fecha cambia qué se escribe.
+        onChange={(operador) => onCambiar({ operador, valor: campo.tipo === "fecha" ? "" : c.valor })}
+        opciones={OPERADORES[campo.tipo].map((id) => ({ id, texto: t(`filtro.op.${id}`) }))}
+        etiqueta={t("filtro.operador")}
+        testid="cliente-operador"
+      />
+      {opciones ? (
+        <Select value={c.valor} onValueChange={(valor) => onCambiar({ valor })}>
+          <SelectTrigger aria-label={t("filtro.valor")} data-testid="cliente-valor">
+            <SelectValue placeholder={t("filtro.elegir")} />
+          </SelectTrigger>
+          <SelectContent>
+            {opciones.map((o) => (
+              <SelectItem key={o.id} value={o.id}>
+                {o.texto}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <Input
+          type={campo.tipo === "texto" ? "text" : campo.tipo === "fecha" && !deDias ? "date" : "number"}
+          min={0}
+          value={c.valor}
+          onChange={(e) => onCambiar({ valor: e.target.value })}
+          aria-label={t("filtro.valor")}
+          className={deDias ? "w-16" : "w-36"}
+          data-testid="cliente-valor"
+        />
+      )}
+      {deDias && <span className="text-sm">{t("filtro.dias")}</span>}
       {onQuitar && (
         <Button
           variant="ghost"

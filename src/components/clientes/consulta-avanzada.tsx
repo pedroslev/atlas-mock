@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n";
 import { clientes } from "@/lib/mock-clientes";
-import { sugerir } from "@/lib/consulta-clientes";
+import { sugerir, type Ambito } from "@/lib/consulta-clientes";
 import { cn } from "@/lib/utils";
 
 export function ConsultaAvanzada({
@@ -22,15 +22,25 @@ export function ConsultaAvanzada({
   error,
   resultados,
   validar,
+  ambito,
+  placeholder,
+  ejemplos,
+  ayuda,
 }: {
   valor: string;
   onChange: (v: string) => void;
-  onBuscar: () => void;
+  /** Sin esto no hay botón: se revisa mientras se escribe. */
+  onBuscar?: () => void;
   error: string | null;
   /** Cantidad de clientes de la última búsqueda (null si no se buscó). */
   resultados: number | null;
   /** En la estrategia el botón valida en lugar de buscar. */
   validar?: boolean;
+  /** Para usarla fuera de Clientes: sobre qué se consulta y cómo se explica. */
+  ambito?: Ambito;
+  placeholder?: string;
+  ejemplos?: [consulta: string, clave: string][];
+  ayuda?: string;
 }) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -38,7 +48,7 @@ export function ConsultaAvanzada({
   const [abierto, setAbierto] = useState(false);
   const [marcada, setMarcada] = useState(0);
 
-  const { desde, opciones } = useMemo(() => sugerir(valor, cursor, clientes), [valor, cursor]);
+  const { desde, opciones } = useMemo(() => sugerir(valor, cursor, clientes, ambito), [valor, cursor, ambito]);
   const mostrar = abierto && opciones.length > 0;
 
   function elegir(i: number) {
@@ -73,7 +83,7 @@ export function ConsultaAvanzada({
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       setAbierto(false);
-      onBuscar();
+      onBuscar?.();
     }
   }
 
@@ -90,7 +100,7 @@ export function ConsultaAvanzada({
           rows={2}
           spellCheck={false}
           className="min-h-16 font-mono text-sm"
-          placeholder={t("clientes.consulta.placeholder")}
+          placeholder={placeholder ?? t("clientes.consulta.placeholder")}
           aria-label={t("clientes.consulta.titulo")}
           aria-invalid={!!error || undefined}
           value={valor}
@@ -153,7 +163,7 @@ export function ConsultaAvanzada({
             </span>
           ) : (
             <span className="text-muted-foreground">
-              {t(validar ? "estrategias.filtro.teclas" : "clientes.consulta.teclas")}
+              {t(!onBuscar ? "alertas.consulta.teclas" : validar ? "estrategias.filtro.teclas" : "clientes.consulta.teclas")}
             </span>
           )}
         </div>
@@ -166,27 +176,30 @@ export function ConsultaAvanzada({
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-[26rem] max-w-[calc(100vw-2rem)] text-sm">
-              <AyudaConsulta />
+              <AyudaConsulta ejemplos={ejemplos} ayuda={ayuda} />
             </PopoverContent>
           </Popover>
-          <Button size="sm" onClick={onBuscar}>
-            {validar ? <CheckCheck /> : <Search />}
-            {validar ? t("estrategias.filtro.validar") : t("clientes.consulta.buscar")}
-          </Button>
+          {onBuscar && (
+            <Button size="sm" onClick={onBuscar}>
+              {validar ? <CheckCheck /> : <Search />}
+              {validar ? t("estrategias.filtro.validar") : t("clientes.consulta.buscar")}
+            </Button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function AyudaConsulta() {
-  const t = useT();
-  const ejemplos = [
+const EJEMPLOS_CLIENTES: [string, string][] = [
     ['etiquetas EN ("MORA +90") Y "Días de mora" >= 60', "clientes.consulta.ej1"],
     ['Vencimiento >= hoy Y Vencimiento <= +7d', "clientes.consulta.ej2"],
     ['(Producto = "Tarjeta Visa" O Deuda > 500000) Y NO etiquetas EN (REFINANCIADO)', "clientes.consulta.ej3"],
     ['Apellido CONTIENE "fer" ORDENAR POR Deuda DESC', "clientes.consulta.ej4"],
-  ];
+];
+
+function AyudaConsulta({ ejemplos = EJEMPLOS_CLIENTES, ayuda }: { ejemplos?: [string, string][]; ayuda?: string }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground">{t("clientes.consulta.ayudaIntro")}</p>
@@ -198,7 +211,7 @@ function AyudaConsulta() {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("clientes.consulta.ayudaPalabras")}</p>
+      <p className="text-xs text-muted-foreground">{ayuda ?? t("clientes.consulta.ayudaPalabras")}</p>
     </div>
   );
 }
