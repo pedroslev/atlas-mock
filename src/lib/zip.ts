@@ -1,5 +1,5 @@
 // Un ZIP sin comprimir, para que la descarga del mock se pueda abrir y ver cómo queda.
-// MOCK: solo archivos de texto. REAL: el paquete lo arma el servidor.
+// REAL: el paquete lo arma el servidor.
 
 const CRC = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -8,7 +8,7 @@ const CRC = Array.from({ length: 256 }, (_, n) => {
 });
 const crc32 = (d: Uint8Array) => (d.reduce((c, b) => CRC[(c ^ b) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
 
-export function zipDe(archivos: { nombre: string; texto: string }[]): Blob {
+export function zipDe(archivos: { nombre: string; contenido: string | Uint8Array<ArrayBuffer> }[]): Blob {
   const enc = new TextEncoder();
   const partes: BlobPart[] = [];
   const indice: BlobPart[] = [];
@@ -16,7 +16,7 @@ export function zipDe(archivos: { nombre: string; texto: string }[]): Blob {
   let largoIndice = 0;
   for (const a of archivos) {
     const nombre = enc.encode(a.nombre);
-    const datos = enc.encode("﻿" + a.texto);
+    const datos = typeof a.contenido === "string" ? enc.encode(String.fromCharCode(0xfeff) + a.contenido) : a.contenido;
     const campos = (v: DataView, o: number) => {
       v.setUint16(o, 20, true);
       v.setUint16(o + 2, 0x0800, true); // nombres en UTF-8

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { Columns2, Maximize, Minus, PictureInPicture2, Pin, Plus, Square, ZoomIn } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
-import { VaRapido, type Mantener } from "@/components/reporteria/mantener";
+import { EnPausa, VaRapido, type Mantener } from "@/components/reporteria/mantener";
 import { Rol } from "@/components/reporteria/rol";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export function useVisor(fuentes: Fuente[], seg: number, inicial?: Encuadre) {
 }
 export type Visor = ReturnType<typeof useVisor>;
 
-export function VisorVideo({ visor, nombres, aviso, mantener, rapida }: { visor: Visor; nombres: Nombres; /** Arriba a la derecha del video en grande. */ aviso?: React.ReactNode; mantener: Mantener; rapida: number | null }) {
+export function VisorVideo({ visor, nombres, aviso, mantener, rapida, pausado }: { visor: Visor; nombres: Nombres; /** Arriba a la derecha del video en grande. */ aviso?: React.ReactNode; mantener: Mantener; rapida: number | null; pausado: boolean }) {
   const t = useT();
   const lienzo = useRef<HTMLDivElement>(null);
   const arrastre = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -84,7 +84,7 @@ export function VisorVideo({ visor, nombres, aviso, mantener, rapida }: { visor:
     <div role="group" aria-label={t("reporteria.visor.titulo")}>
       <div className={cn("grid gap-2", demas.length > 0 && !ocultos && "grid-cols-[minmax(0,4fr)_minmax(0,1fr)]")}>
         {/* Con acercamiento, arrastrar mueve la imagen: ahí el 2x queda en el botón de adelantar. */}
-        <div {...(zoom ? {} : mantener.eventos)} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-900 select-none" data-testid="video-principal" data-fuente={principal.id}>
+        <div {...(zoom ? {} : { ...mantener.eventos, onClick: mantener.onClick })} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-900 select-none" data-testid="video-principal" data-fuente={principal.id}>
           <div
             ref={lienzo}
             className={cn("absolute inset-0 overflow-hidden", zoom && zoom > 100 && "cursor-grab active:cursor-grabbing")}
@@ -113,6 +113,7 @@ export function VisorVideo({ visor, nombres, aviso, mantener, rapida }: { visor:
             </button>
           )}
           <VaRapido x={rapida} />
+          {pausado && <EnPausa />}
           {aviso && <div className="absolute top-2 right-2 max-w-[65%]">{aviso}</div>}
           {zoom !== null && (
             <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-black/65 px-1 text-xs text-white">

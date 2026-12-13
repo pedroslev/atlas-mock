@@ -674,7 +674,8 @@ function Contenido({
     setVivo(false);
   }
   // En el vivo no hay nada más adelante, y participando no se mueve.
-  const mantener = useMantener(rep.acelerar, conAudio && puedeMover && !sigueVivo);
+  const mantener = useMantener(rep.acelerar, conAudio && puedeMover && !sigueVivo, conAudio && puedeMover ? alternar : undefined);
+  const pausado = conAudio && !sigueVivo && !rep.andando;
   const mando = { ir, alternar, andando: sigueVivo || rep.andando, velocidad: rep.velocidad, setVelocidad: rep.setVelocidad, mantener };
   // Quien venía mirando atrás no pierde lo que le falta ver mientras se prepara la grabación.
   const esperando = fase === "procesando" && vivo;
@@ -800,9 +801,9 @@ function Contenido({
                 <p className="text-sm text-muted-foreground">{t("reporteria.int.procesandoAyuda")}</p>
               </div>
             ) : fuentes.length > 0 ? (
-              <VisorVideo visor={visor} nombres={nombres} aviso={avisoOtra} mantener={mantener} rapida={rep.rapida} />
+              <VisorVideo visor={visor} nombres={nombres} aviso={avisoOtra} mantener={mantener} rapida={rep.rapida} pausado={pausado} />
             ) : (
-              <SoloAudio mantener={mantener} rapida={rep.rapida} canal={i.canal} curso={curso} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
+              <SoloAudio mantener={mantener} rapida={rep.rapida} pausado={pausado} canal={i.canal} curso={curso} tiempo={reloj(momento)} suena={suena} habla={suena ? habla : undefined} nombres={nombres} momento={momento} />
             )}
             {chatConPantalla && (
               <div className="flex items-center justify-between gap-2 text-sm">
@@ -915,11 +916,12 @@ function Contenido({
 }
 
 /** Sin video: el mismo indicador de llamada en curso que usa Hermes, con quién habla. */
-function SoloAudio({ mantener, rapida, canal, curso, tiempo, suena, habla, nombres, momento }: { mantener: Mantener; rapida: number | null; canal: Interaccion["canal"]; curso: boolean; tiempo: string; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
+function SoloAudio({ mantener, rapida, pausado, canal, curso, tiempo, suena, habla, nombres, momento }: { mantener: Mantener; rapida: number | null; pausado: boolean; canal: Interaccion["canal"]; curso: boolean; tiempo: string; suena: boolean; habla?: "cliente" | "agente"; nombres: Nombres; momento: number }) {
   const t = useT();
   return (
-    <div {...mantener.eventos} className="relative flex min-h-64 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-muted/50 text-center select-none" data-testid="solo-audio">
+    <div {...mantener.eventos} onClick={mantener.onClick} className="relative flex min-h-64 flex-1 flex-col items-center justify-center gap-3 rounded-lg bg-muted/50 text-center select-none" data-testid="solo-audio">
       <VaRapido x={rapida} />
+      {pausado && <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-1 text-xs text-white" data-testid="en-pausa"><Pause className="size-3.5" />{t("reporteria.int.pausado")}</span>}
       <IconoEnCurso icono={ICONO_CANAL[canal]} activo={suena} finalizada={!curso && !suena} />
       <p className="text-sm">{t(curso ? "reporteria.audio.curso" : "reporteria.audio.finalizada", { canal: t(`reporteria.int.canal.${canal}`) })}</p>
       <span className="font-mono text-2xl font-bold tabular-nums">{tiempo}</span>
