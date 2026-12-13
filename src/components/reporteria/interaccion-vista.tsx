@@ -16,6 +16,7 @@ import {
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
 import { AccionesAgente, ConfirmarAccion } from "@/components/reporteria/acciones-agente";
+import { ConAtajo, useAtajosDeMonitoreo, useEtiquetaFicha, useEtiquetaSolapa } from "@/components/reporteria/atajos";
 import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
@@ -27,9 +28,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -113,6 +115,9 @@ function dondeEsta(agenteId: string, seg: number, tomadas: string[]): Interaccio
 
 /** Si las terminadas se cierran solas. Se recuerda para cada persona. */
 const cerrarSolasStore = createMockStore("atlas-mock-reporteria-cerrar-solas", false);
+
+/** Minutos y segundos, y las horas solo si hay. */
+const corto = (s: number) => reloj(s).replace(/^00:/, "");
 
 /** Qué pasa en una interacción que no se está mirando. */
 function novedades(i: Interaccion, seg: number, foto?: Foto, respondida = -1) {
@@ -362,6 +367,7 @@ function SesionVista({
   }, [participando]);
   const cerrar = () => (participando ? setCerrando(true) : onCerrar());
 
+  useAtajosDeMonitoreo(modo === "pagina");
   if (modo === "espera") return null;
   const contenido = (
     <Contenido
@@ -378,9 +384,9 @@ function SesionVista({
   const cierre = viva && atendidas.length > 1 && (
         <div className="flex flex-wrap items-center gap-3">
           {!solas && terminadas.length > 0 && (
-            <Button variant="outline" size="sm" onClick={cerrarTerminadas} data-testid="cerrar-terminadas">{t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}</Button>
+            <ConAtajo atajo="cerrarTerminadas" texto={t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}><Button variant="outline" size="sm" onClick={cerrarTerminadas} data-testid="cerrar-terminadas">{t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}</Button></ConAtajo>
           )}
-          <label className="flex items-center gap-2 text-sm"><Checkbox checked={solas} onCheckedChange={(v) => cambiarSolas(v === true)} data-testid="cerrar-solas" />{t("reporteria.varias.cerrarSolas")}</label>
+          <label className="flex items-center gap-2 text-sm"><ConAtajo atajo="cerrarSolas" texto={t("reporteria.varias.cerrarSolas")}><Checkbox checked={solas} onCheckedChange={(v) => cambiarSolas(v === true)} data-testid="cerrar-solas" /></ConAtajo>{t("reporteria.varias.cerrarSolas")}</label>
         </div>
   );
   const avisoCierre = (
@@ -402,7 +408,11 @@ function SesionVista({
 /** Para mirar dos agentes a la vez: en Olimpo hay uno por pestaña. */
 function OtraPestania({ id }: { id: string }) {
   const t = useT();
-  return <Button variant="ghost" size="sm" asChild><a href={direccion(id)} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} title={t("reporteria.int.otraPestania")}><ExternalLink /><span className="hidden @4xl:inline">{t("reporteria.int.otraPestania")}</span></a></Button>;
+  return (
+    <ConAtajo atajo="otraPestania" texto={t("reporteria.int.otraPestania")}>
+      <a href={direccion(id)} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
+    </ConAtajo>
+  );
 }
 
 /** Todo lo que atiende el agente, con lo que pasa en cada una aunque no se la esté mirando. */
@@ -447,6 +457,7 @@ function FilaDeInteracciones({
     todas.some((x) => {
       if (!ids.includes(x.id) || x.id === actual) return false;
       const n = novedades(x, seg, fotos[x.id], respondidas[x.id]);
+      if (n.fase !== "curso") return false;
       return esNueva(x) || n.nuevos > 0 || (n.accion !== "tomar" && (n.sinResponder > 0 || n.pasoEspera));
     });
   const flecha = (lado: "antes" | "despues") => {
@@ -463,14 +474,22 @@ function FilaDeInteracciones({
       </Button>
     );
   };
+  const etiquetaFicha = useEtiquetaFicha();
+  const pos = todas.findIndex((x) => x.id === actual);
+  const saltar = (a: "anterior" | "siguiente") => {
+    const otra = todas[pos + (a === "anterior" ? -1 : 1)];
+    return <button key={a} type="button" tabIndex={-1} aria-hidden className="absolute size-px opacity-0" disabled={!otra} data-atajo-monitoreo={a} onClick={() => otra && onCambiar(otra.id)} />;
+  };
   const ultimaNueva = todas.filter((x) => x.llega).at(-1);
   return (
-    <nav aria-label={titulo} className="flex min-w-0 items-center gap-2" data-testid="varias-interacciones">
+    <nav aria-label={titulo} className="relative flex min-w-0 items-center gap-2" data-testid="varias-interacciones">
       <span className="sr-only" role="status">{ultimaNueva ? t("reporteria.varias.ingreso", { cliente: ultimaNueva.cliente }) : ""}</span>
+      {saltar("anterior")}
+      {saltar("siguiente")}
       {flecha("antes")}
-      <div ref={caja} onScroll={medir} className="relative min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]" data-testid="fila-caja">
+      <div ref={caja} onScroll={medir} className="relative min-w-0 flex-1 overflow-x-auto pt-2 [scrollbar-width:none]" data-testid="fila-caja">
         <div ref={tira} className="flex w-max gap-2">
-        {todas.map((x) => {
+        {todas.map((x, orden) => {
           const Icono = ICONO_CANAL[x.canal];
           const aca = x.id === actual;
           const foto = fotos[x.id];
@@ -478,32 +497,46 @@ function FilaDeInteracciones({
           const accion = aca ? accionActual : n.accion;
           const nuevos = aca ? 0 : n.nuevos;
           const escuchando = !aca && x.canal !== "chat" && n.fase === "curso" && !!foto && !foto.mudo && !foto.atras;
+          // Un círculo: vacío si es nueva, y con la cantidad cuando hay mensajes. En una terminada no hay a qué llegar.
+          const terminada = n.fase !== "curso";
+          const avisoNuevos = [esNueva(x) && t("reporteria.varias.nueva"), nuevos > 0 && t(nuevos === 1 ? "reporteria.varias.nuevos.uno" : "reporteria.varias.nuevos.otros", { n: nuevos })].filter(Boolean).join(" · ");
           return (
+            <ConAtajo key={x.id} texto={<>{nombreCampania(x.campaniaId)} · {x.cliente}{orden < 9 && <Kbd>{etiquetaFicha(orden + 1)}</Kbd>}</>}>
             <button
-              key={x.id} type="button" aria-current={aca || undefined} onClick={() => !aca && onCambiar(x.id)} data-id={x.id} data-testid={`ir-${x.id}`}
-              className={cn("flex min-w-44 shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm", aca ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted", n.fase !== "curso" && !aca && "border-dashed text-muted-foreground")}
+              type="button" aria-current={aca || undefined} onClick={() => !aca && onCambiar(x.id)} data-ficha data-id={x.id} data-testid={`ir-${x.id}`}
+              className={cn("relative flex w-64 shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm", aca ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted", terminada && !aca && "border-dashed text-muted-foreground")}
             >
+              {x.id === donde && todas.length > 1 && (
+                <span title={t("reporteria.varias.acaAyuda")} className="absolute -top-2 right-3 inline-flex items-center gap-1 rounded-full bg-chart-1 px-1.5 text-[0.65rem] leading-4 font-medium text-white" data-testid="agente-aca"><Headset className="size-2.5" />{t("reporteria.varias.aca")}</span>
+              )}
               <Icono aria-label={t(`reporteria.int.canal.${x.canal}`)} className="size-4 shrink-0" />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-2">
-                  <span className="truncate font-medium">{x.cliente}</span>
-                  {esNueva(x) && <Badge variant="secondary" data-testid="nueva">{t("reporteria.varias.nueva")}</Badge>}
-                  {x.id === donde && todas.length > 1 && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-chart-1/10 px-2 py-0.5 text-xs font-medium text-chart-1" data-testid="agente-aca"><Headset className="size-3" />{t("reporteria.varias.aca")}</span>}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {n.fase === "curso" ? (
-                    <span className={cn(n.pasoDuracion && "font-medium text-destructive")} title={n.pasoDuracion ? t("reporteria.varias.pasoDuracion", { n: n.alertas.duracion }) : undefined} data-testid={n.pasoDuracion ? "paso-duracion" : undefined}>{reloj(n.duracion)}</span>
-                  ) : (
+                <span className="truncate font-medium">{nombreCampania(x.campaniaId)}</span>
+                <span className="flex min-w-0 items-baseline text-xs text-muted-foreground tabular-nums">
+                  <span className="truncate">{x.cliente}</span>
+                  <span className="shrink-0 whitespace-pre"> · </span>
+                  <span className="shrink-0">
+                  {/* Entra un solo dato: lo que hace el supervisor, después lo que pide atención y, si no, el tiempo. */}
+                  {accion ? (
+                    <span className="font-medium text-foreground">{t(`reporteria.pip.${accion}`)}</span>
+                  ) : terminada ? (
                     t(`reporteria.int.fase.${n.fase}`)
+                  ) : n.sinResponder > 0 ? (
+                    <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder">{t("reporteria.varias.sinResponder", { tiempo: corto(n.sinResponder) })}</span>
+                  ) : n.enEspera > 0 ? (
+                    <span className={cn("font-medium", n.pasoEspera && "text-destructive")} title={n.pasoEspera ? t("reporteria.varias.pasoEspera", { n: n.alertas.espera }) : undefined} data-testid="en-espera">{t("reporteria.varias.enEspera", { tiempo: corto(n.enEspera) })}</span>
+                  ) : (
+                    <span className={cn(n.pasoDuracion && "font-medium text-destructive")} title={n.pasoDuracion ? t("reporteria.varias.pasoDuracion", { n: n.alertas.duracion }) : undefined} data-testid={n.pasoDuracion ? "paso-duracion" : undefined}>{corto(n.duracion)}</span>
                   )}
-                  {n.enEspera > 0 && <span className={cn("font-medium", n.pasoEspera && "text-destructive")} title={n.pasoEspera ? t("reporteria.varias.pasoEspera", { n: n.alertas.espera }) : undefined} data-testid="en-espera"> · {t("reporteria.varias.enEspera", { tiempo: reloj(n.enEspera) })}</span>}
-                  {accion && <span className="font-medium text-foreground"> · {t(`reporteria.pip.${accion}`)}</span>}
-                  {n.sinResponder > 0 && accion !== "tomar" && <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder"> · {t("reporteria.varias.sinResponder", { tiempo: reloj(n.sinResponder) })}</span>}
+                  </span>
                 </span>
               </span>
               {escuchando && <Volume2 aria-label={t("reporteria.varias.escuchando")} className="size-4 shrink-0 text-muted-foreground" />}
-              {nuevos > 0 && <Badge aria-label={t(nuevos === 1 ? "reporteria.varias.nuevos.uno" : "reporteria.varias.nuevos.otros", { n: nuevos })} data-testid="nuevos">{nuevos}</Badge>}
+              {avisoNuevos && !terminada && (
+                <span role="img" aria-label={avisoNuevos} title={avisoNuevos} data-testid="nuevos" className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary text-[0.7rem] leading-none font-medium text-primary-foreground tabular-nums", nuevos > 0 ? "h-5 min-w-5 px-1" : "size-3")}>{nuevos > 0 ? nuevos : ""}</span>
+              )}
             </button>
+            </ConAtajo>
           );
         })}
         </div>
@@ -575,6 +608,8 @@ function Contenido({
 
   const tomada = participacion === "tomar";
   const participando = curso || tomada ? participacion : null;
+  const etiquetaSolapa = useEtiquetaSolapa();
+  const campoMarca = useRef<HTMLInputElement>(null);
   const corta = loQueCorta(i, participando, borrador);
   useEffect(() => {
     onParticipar(corta);
@@ -657,6 +692,8 @@ function Contenido({
     );
   }
 
+  const solapas = [conAudio && "texto", (chatConPantalla || (conAudio && i.chat)) && "chat", "marcas", "datos"].filter(Boolean);
+  const solapaN = (cual: string) => etiquetaSolapa(solapas.indexOf(cual) + 1);
   const IconoCanal = ICONO_CANAL[i.canal];
   const controles = <ControlesVisor visor={visor} onPip={onPip} pantallaCompleta={pantallaCompleta} />;
   const charla = (
@@ -672,17 +709,17 @@ function Contenido({
   );
   const estado = (
     <>
-      {/* En vivo, el estado, el tiempo, el canal y el cliente ya están en la fila de interacciones, y el agente en el título. */}
+      {/* En vivo, el estado, el tiempo, el canal y el cliente y la campaña ya están en la fila de interacciones, y el agente en el título. */}
       {!viva && <FaseBadge fase={fase} />}
       {!viva && <span className="tabular-nums">{reloj(duracion)}</span>}
       {!viva && <Rol quien="agente">{agente}</Rol>}
-      <span className="min-w-0 truncate">{nombreCampania(i.campaniaId)}</span>
+      {!viva && <span className="min-w-0 truncate">{nombreCampania(i.campaniaId)}</span>}
       {(i.clasificacion || fase === "terminada") && <Badge variant="outline" title={t("reporteria.tabla.clasificacion")} data-testid="clasificacion"><Tags />{i.clasificacion ?? t("reporteria.int.sinClasificar")}</Badge>}
     </>
   );
   const botones = (
     <>
-      {!conAudio && !chatConPantalla && <Button variant="ghost" size="icon" aria-label={t("reporteria.pip.ir")} title={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Button>}
+      {!conAudio && !chatConPantalla && <ConAtajo atajo="pip" texto={t("reporteria.pip.ir")}><Button variant="ghost" size="icon" aria-label={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Button></ConAtajo>}
       {fase === "curso" ? (
         <>
           {([
@@ -691,17 +728,19 @@ function Contenido({
             ["tomar", conAudio ? <PhoneForwarded key="i" /> : <UserCheck key="i" />, () => setConfirmar("tomar")],
           ] as const).map(([a, icono, hacer]) => (
             // Participa un supervisor por vez, y después de tomarla ya no hay a quién susurrarle.
+            <ConAtajo key={a} atajo={a} texto={t(`reporteria.sup.ayuda.${a}${conAudio ? "" : "Chat"}`)}>
             <Button
-              key={a} size={viva ? "sm" : "default"} variant={participacion === a ? "default" : "outline"} aria-pressed={a === "tomar" ? undefined : participacion === a}
-              disabled={!!i.otroSupervisor || participacion === "tomar"} title={t(`reporteria.sup.ayuda.${a}${conAudio ? "" : "Chat"}`)} onClick={hacer}
+              size={viva ? "sm" : "default"} variant={participacion === a ? "default" : "outline"} aria-pressed={a === "tomar" ? undefined : participacion === a}
+              disabled={!!i.otroSupervisor || participacion === "tomar"} onClick={hacer}
             >
               {icono}{t(`reporteria.sup.${a}`)}
             </Button>
+            </ConAtajo>
           ))}
         </>
       ) : fase === "terminada" ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button size={viva ? "sm" : "default"} variant="outline">{t("reporteria.int.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
+          <ConAtajo atajo="descargar" texto={t("reporteria.int.descargar")}><DropdownMenuTrigger asChild><Button size={viva ? "sm" : "default"} variant="outline">{t("reporteria.int.descargar")}<ChevronDown /></Button></DropdownMenuTrigger></ConAtajo>
           <DropdownMenuContent align="end" className="w-max">
             {/* MOCK: no hay grabación para bajar. */}
             {conAudio && <DropdownMenuItem disabled>{t("reporteria.int.bajarGrabacion")}</DropdownMenuItem>}
@@ -715,9 +754,11 @@ function Contenido({
   // La pantalla es una sola: si el agente está en otra interacción, lo que se ve no es de esta.
   const IconoOtra = agenteEn && ICONO_CANAL[agenteEn.canal];
   const avisoOtra = agenteEn && IconoOtra && visor.principal?.tipo === "monitor" && (sigueVivo || chatConPantalla) && (
-    <button type="button" onClick={onIrAlAgente} title={t("reporteria.varias.irAhi")} data-testid="agente-en-otra" className="flex max-w-full items-center gap-1.5 rounded-md bg-warning px-2 py-1 text-xs font-medium text-black hover:brightness-95">
+    <ConAtajo atajo="irAlAgente" texto={t("reporteria.varias.irAhi")}>
+    <button type="button" onClick={onIrAlAgente} data-testid="agente-en-otra" className="flex max-w-full items-center gap-1.5 rounded-md bg-warning px-2 py-1 text-xs font-medium text-black hover:brightness-95">
       <IconoOtra className="size-3.5 shrink-0" /><span className="truncate">{t("reporteria.varias.enOtra", { cliente: agenteEn.cliente })}</span>
     </button>
+    </ConAtajo>
   );
   return (
     <div className="flex flex-col gap-4">
@@ -773,7 +814,7 @@ function Contenido({
         <div className="flex h-[max(26rem,min(44rem,100dvh-17rem))] min-w-0 flex-col gap-3">
         {viva && (
           <div className={cn("flex items-center justify-between gap-2", curso && "flex-wrap")} data-testid="detalle-vivo">
-            <div className="flex min-w-0 items-center gap-x-3 text-sm text-muted-foreground">{estado}</div>
+            <div className="flex min-w-0 items-center gap-x-3 text-sm text-muted-foreground empty:hidden">{estado}</div>
             <div className="flex shrink-0 flex-wrap gap-2">{botones}</div>
           </div>
         )}
@@ -785,13 +826,15 @@ function Contenido({
             {tomada && <Button size="sm" variant="outline" asChild><a href="/pad" target="hermes">{t("reporteria.sup.irHermes")}</a></Button>}
           </div>
         )}
-        <Tabs value={solapa} onValueChange={setSolapa} className="min-h-0 min-w-0 flex-1 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+        <Tabs value={solapa} onValueChange={setSolapa} className="relative min-h-0 min-w-0 flex-1 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+          {/* Lleva al campo de la marca desde cualquier solapa. Sin botón a la vista: lo hace la solapa Marcas. */}
+          <button type="button" tabIndex={-1} aria-label={t("reporteria.int.irAMarcar")} className="absolute size-px opacity-0" data-atajo-monitoreo="marcar" onClick={() => { setSolapa("marcas"); setTimeout(() => campoMarca.current?.focus(), 50); }} />
           <TabsList className="w-full">
-            {conAudio && <TabsTrigger value="texto">{t("reporteria.int.transcripcion")}</TabsTrigger>}
-            {chatConPantalla && <TabsTrigger value="chat">{t("reporteria.panel.chat")}</TabsTrigger>}
-            {conAudio && i.chat && <TabsTrigger value="chat">{t("reporteria.panel.chat")} ({mensajes.length})</TabsTrigger>}
-            <TabsTrigger value="marcas">{t("reporteria.int.marcasCorto")} ({marcas.length})</TabsTrigger>
-            <TabsTrigger value="datos">{t("reporteria.panel.datos")}</TabsTrigger>
+            {conAudio && <TabsTrigger value="texto" title={solapaN("texto")}>{t("reporteria.int.transcripcion")}</TabsTrigger>}
+            {chatConPantalla && <TabsTrigger value="chat" title={solapaN("chat")}>{t("reporteria.panel.chat")}</TabsTrigger>}
+            {conAudio && i.chat && <TabsTrigger value="chat" title={solapaN("chat")}>{t("reporteria.panel.chat")} ({mensajes.length})</TabsTrigger>}
+            <TabsTrigger value="marcas" title={solapaN("marcas")}>{t("reporteria.int.marcasCorto")} ({marcas.length})</TabsTrigger>
+            <TabsTrigger value="datos" title={solapaN("datos")}>{t("reporteria.panel.datos")}</TabsTrigger>
           </TabsList>
           {conAudio && (
             <TabsContent value="texto" className="flex min-h-0 flex-col">
@@ -809,7 +852,7 @@ function Contenido({
           )}
           <TabsContent value="marcas" className="flex min-h-0 flex-col gap-3">
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); agregarMarca(); }}>
-              <Input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder={t("reporteria.int.comentario")} aria-label={t("reporteria.int.comentario")} />
+              <Input ref={campoMarca} value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder={t("reporteria.int.comentario")} aria-label={t("reporteria.int.comentario")} />
               <Button type="submit" variant="outline" disabled={!nota.trim()}>{t("reporteria.int.agregarMarca")}</Button>
             </form>
             {marcas.length === 0 && <p className="text-sm text-muted-foreground">{t("reporteria.int.sinMarcas")}</p>}
@@ -829,13 +872,10 @@ function Contenido({
                 <Filas
                   filas={[
                     ["ID", i.id],
-                    ...(veCampo(i.contacto.startsWith("+") ? "telefono" : "email") ? [[t("reporteria.int.contacto"), i.contacto] as [string, ReactNode]] : []),
-                    [t("reporteria.int.agente"), <Rol key="a" quien="agente">{agente}</Rol>],
-                    [t("reporteria.tabla.campania"), nombreCampania(i.campaniaId)],
-                    [t("reporteria.tabla.canal"), `${t(`reporteria.int.canal.${i.canal}`)} · ${t(`reporteria.int.sentido.${i.sentido}`)}`],
+                    // Solo si no es una de las formas de contacto de la ficha, que ya están arriba.
+                    ...(veCampo(i.contacto.startsWith("+") ? "telefono" : "email") && !fichaDe(i)?.formasContacto.some((f) => f.valor === i.contacto) ? [[t("reporteria.int.contacto"), i.contacto] as [string, ReactNode]] : []),
+                    [t("reporteria.datos.sentido"), t(`reporteria.int.sentido.${i.sentido}`)],
                     [t("reporteria.tabla.inicio"), `${i.inicio.slice(8, 10)}/${i.inicio.slice(5, 7)}/${i.inicio.slice(0, 4)} ${i.inicio.slice(11, 16)}`],
-                    [t("reporteria.tabla.duracion"), reloj(duracion)],
-                    [t("reporteria.tabla.clasificacion"), i.clasificacion ?? t("reporteria.int.sinClasificar")],
                   ]}
                 />
               </Seccion>
@@ -1029,9 +1069,9 @@ function Reproductor({
           />
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} title={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button>
-          <Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button>
-          <Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} title={t("reporteria.int.adelante")} onClick={() => mando.ir(momento + 10)}><FastForward /></Button>
+          <ConAtajo atajo="atras" texto={t("reporteria.int.atras")}><Button variant="ghost" size="icon" disabled={bloqueado} aria-label={t("reporteria.int.atras")} onClick={() => mando.ir(momento - 10)}><Rewind /></Button></ConAtajo>
+          <ConAtajo atajo="reproducir" texto={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")}><Button size="icon" disabled={bloqueado} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar} data-testid="reproducir">{mando.andando ? <Pause /> : <Play />}</Button></ConAtajo>
+          <ConAtajo atajo="adelante" texto={t("reporteria.int.adelante")}><Button variant="ghost" size="icon" disabled={bloqueado || vivo?.sigue} aria-label={t("reporteria.int.adelante")} onClick={() => mando.ir(momento + 10)}><FastForward /></Button></ConAtajo>
           {vivo?.sigue ? (
             <span className="ml-2 inline-flex items-center gap-2 text-sm" data-testid="en-vivo"><PuntoEnVivo />{t("reporteria.vivo.enVivo")}<span className="text-muted-foreground tabular-nums">{reloj(duracion)}</span></span>
           ) : (
@@ -1039,13 +1079,13 @@ function Reproductor({
           )}
           {vivo && !vivo.sigue && (
             <>
-              <Button size="sm" variant="outline" onClick={vivo.volver} data-testid="volver-vivo"><PuntoEnVivo />{t("reporteria.vivo.volver")}</Button>
+              <ConAtajo atajo="vivo" texto={t("reporteria.vivo.volver")}><Button size="sm" variant="outline" onClick={vivo.volver} data-testid="volver-vivo"><PuntoEnVivo />{t("reporteria.vivo.volver")}</Button></ConAtajo>
               <span className="text-xs text-muted-foreground tabular-nums" data-testid="atraso">{t("reporteria.vivo.atraso", { tiempo: reloj(duracion - momento) })}</span>
             </>
           )}
           <span className="flex-1" />
           {controles}
-          <Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} title={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>{mudo ? <VolumeX /> : <Volume2 />}</Button>
+          <ConAtajo atajo="silenciar" texto={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")}><Button variant="ghost" size="icon-sm" aria-pressed={mudo} aria-label={t(mudo ? "reporteria.int.activar" : "reporteria.int.silenciar")} onClick={() => setMudo(!mudo)}>{mudo ? <VolumeX /> : <Volume2 />}</Button></ConAtajo>
           <Volumen vol={vol} onChange={setVol} nombres={nombres} />
           {!vivo?.sigue && (
             <Select value={mando.velocidad} onValueChange={mando.setVelocidad}>

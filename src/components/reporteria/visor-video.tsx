@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Columns2, Maximize, Minus, PictureInPicture2, Pin, Plus, Square, ZoomIn } from "lucide-react";
-import { ActionTooltip } from "@/components/layout/action-tooltip";
+import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { PantallaCliente } from "@/components/pad-mock/video-panel";
 import { Rol } from "@/components/reporteria/rol";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
@@ -144,19 +144,19 @@ export function ControlesVisor({ visor: v, onPip, pantallaCompleta }: { visor: V
   const t = useT();
   return (
     <div className="flex items-center">
-      {v.principal && <Control etiqueta={t(v.zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={v.zoom !== null} onClick={() => v.setZoom(v.zoom === null ? 200 : null)}><ZoomIn /></Control>}
-      {v.demas.length > 0 && <Control etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}>{v.ocultos ? <Columns2 /> : <Square />}</Control>}
-      <Control etiqueta={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Control>
-      {v.principal && <Control etiqueta={t("reporteria.visor.completa")} onClick={pantallaCompleta}><Maximize /></Control>}
+      {v.principal && <Control atajo="acercar" etiqueta={t(v.zoom === null ? "reporteria.visor.zoom" : "reporteria.visor.zoomSalir")} activo={v.zoom !== null} onClick={() => v.setZoom(v.zoom === null ? 200 : null)}><ZoomIn /></Control>}
+      {v.demas.length > 0 && <Control atajo="ocultar" etiqueta={t(v.ocultos ? "reporteria.visor.mostrar" : "reporteria.visor.ocultar")} activo={v.ocultos} onClick={() => v.setOcultos(!v.ocultos)}>{v.ocultos ? <Columns2 /> : <Square />}</Control>}
+      <Control atajo="pip" etiqueta={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Control>
+      {v.principal && <Control atajo="pantallaCompleta" etiqueta={t("reporteria.visor.completa")} onClick={pantallaCompleta}><Maximize /></Control>}
     </div>
   );
 }
 
-function Control({ etiqueta, activo, onClick, children }: { etiqueta: string; activo?: boolean; onClick: () => void; children: React.ReactNode }) {
+function Control({ atajo, etiqueta, activo, onClick, children }: { atajo: AtajoMonitoreo; etiqueta: string; activo?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <ActionTooltip label={etiqueta}>
+    <ConAtajo atajo={atajo} texto={etiqueta}>
       <Button variant={activo ? "secondary" : "ghost"} size="icon-sm" aria-label={etiqueta} aria-pressed={activo} onClick={onClick}>{children}</Button>
-    </ActionTooltip>
+    </ConAtajo>
   );
 }
 

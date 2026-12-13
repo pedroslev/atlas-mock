@@ -8,7 +8,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Info, LogOut, Megaphone, MonitorPlay } from "lucide-react";
-import { ActionTooltip } from "@/components/layout/action-tooltip";
+import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -36,9 +36,10 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
   const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
   const boton = (accion: string, icono: ReactNode, hacer: () => void, className?: string) => (
-    <ActionTooltip label={t(`reporteria.sup.${accion}`)}>
+    // En la tabla hay uno por fila: el atajo es solo del monitoreo, donde el agente es uno.
+    <ConAtajo atajo={abrir ? undefined : (accion as AtajoMonitoreo)} texto={t(`reporteria.sup.${accion}`)}>
       <Button variant="ghost" size="icon-sm" disabled={agente.yo} className={className} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} data-testid={`${accion}-${deLaFila ?? agente.id}`} onClick={hacer}>{icono}</Button>
-    </ActionTooltip>
+    </ConAtajo>
   );
 
   return (

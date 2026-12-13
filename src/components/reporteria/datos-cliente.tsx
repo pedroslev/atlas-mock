@@ -78,7 +78,6 @@ export function DatosCliente({ cliente: c }: { cliente?: Cliente }) {
           <Filas filas={adicionales.map((a) => [a.nombre, a.tipo === "fecha" ? formatFecha(c.infoAdicional[a.nombre]) : c.infoAdicional[a.nombre]])} />
         </Seccion>
       )}
-      <p className="text-xs text-muted-foreground">{t("reporteria.datos.permisos")}</p>
     </div>
   );
 }
