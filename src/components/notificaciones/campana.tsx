@@ -239,7 +239,7 @@ export function CampanaNotificaciones() {
       // postergar, porque le falta la confirmación.
       const sinVer = recibidas(leerNotificaciones()).filter((n) => {
         const propio = estadoPropio(n);
-        return (!propio?.leida || propio.recordar) && !estaFinalizada(n);
+        return (!propio?.leida || propio.recordar) && !dejoDeAvisar(n);
       });
       for (const n of sinVer) {
         const cuando = estadoPropio(n)?.recordar;
