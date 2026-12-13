@@ -90,20 +90,37 @@ function mirandoAtlas() {
   return document.visibilityState === "visible" && document.hasFocus();
 }
 
-function sonar() {
+// Un sonido por criticidad, para reconocerla sin mirar: cuanto más grave, más
+// notas, más fuerte y más agudo.
+type Nota = { hz: number; en: number; dura: number };
+const SONIDOS: Record<Criticidad, { volumen: number; notas: Nota[] }> = {
+  // Una nota suave.
+  informativa: { volumen: 0.07, notas: [{ hz: 523, en: 0, dura: 0.35 }] },
+  // Dos notas que suben.
+  importante: { volumen: 0.12, notas: [{ hz: 587, en: 0, dura: 0.2 }, { hz: 784, en: 0.18, dura: 0.35 }] },
+  // Tres golpes cortos, dos veces.
+  critica: {
+    volumen: 0.2,
+    notas: [0, 0.14, 0.28, 0.7, 0.84, 0.98].map((en) => ({ hz: 988, en, dura: 0.11 })),
+  },
+};
+
+function sonar(criticidad: Criticidad) {
   try {
+    const { volumen: pico, notas } = SONIDOS[criticidad];
     const ctx = new AudioContext();
-    [0, 0.22].forEach((inicio, i) => {
+    for (const { hz, en, dura } of notas) {
+      const inicio = ctx.currentTime + en;
       const tono = ctx.createOscillator();
       const volumen = ctx.createGain();
-      tono.frequency.value = i === 0 ? 740 : 988;
-      volumen.gain.setValueAtTime(0.15, ctx.currentTime + inicio);
-      volumen.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + inicio + 0.2);
+      tono.frequency.value = hz;
+      volumen.gain.setValueAtTime(pico, inicio);
+      volumen.gain.exponentialRampToValueAtTime(0.001, inicio + dura);
       tono.connect(volumen).connect(ctx.destination);
-      tono.start(ctx.currentTime + inicio);
-      tono.stop(ctx.currentTime + inicio + 0.2);
-    });
-    setTimeout(() => void ctx.close(), 800);
+      tono.start(inicio);
+      tono.stop(inicio + dura);
+    }
+    setTimeout(() => void ctx.close(), 1500);
   } catch {
     // Sin audio disponible, el aviso se ve igual.
   }
@@ -181,14 +198,14 @@ export function CampanaNotificaciones() {
     const avisar = (n: Notificacion, clave = n.id) => {
       if (mirandoAtlas()) {
         anotarVista(clave);
-        if (n.criticidad === "critica") sonar();
+        sonar(n.criticidad);
         return;
       }
       // Espera por si la está mirando en la otra pestaña de Atlas.
       setTimeout(() => {
         if (vistas().includes(clave)) return;
         anotarVista(clave);
-        if (n.criticidad === "critica") sonar();
+        sonar(n.criticidad);
         if (!("Notification" in window) || Notification.permission !== "granted") return;
         // El mismo tag en las dos pestañas: el sistema muestra uno solo.
         const aviso = new Notification(n.asunto, {
@@ -196,6 +213,8 @@ export function CampanaNotificaciones() {
           tag: clave,
           // La crítica tampoco se va sola del escritorio.
           requireInteraction: n.criticidad === "critica",
+          // Ya sonó el de su criticidad: que el sistema no sume el suyo.
+          silent: true,
           icon: "/brand/logo-mitrol-aguila-roja.png",
         });
         aviso.onclick = () => {
