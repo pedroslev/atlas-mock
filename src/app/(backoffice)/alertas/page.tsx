@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { use, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { PageHeader } from "@/components/layout/page-header";
 import { RowActions } from "@/components/data-table/row-actions";
@@ -20,13 +20,38 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { activarAlerta, eliminarAlerta, fraseCuando, nombresAlcance, useAlertas, type Alerta } from "@/lib/alertas";
+import {
+  activarAlerta,
+  alcanzaCampania,
+  eliminarAlerta,
+  fraseCuando,
+  nombresAlcance,
+  usaMarca,
+  useAlertas,
+  type Alerta,
+} from "@/lib/alertas";
+import { campanias, marcadores } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 
 // Alertas (ATLAS-1712): las reglas que generan notificaciones solas.
-export default function AlertasPage() {
+// Desde una campaña o una marca se llega con el listado ya filtrado.
+export default function AlertasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ campania?: string; marca?: string }>;
+}) {
   const t = useT();
-  const alertas = useAlertas();
+  const { campania, marca } = use(searchParams);
+  const todas = useAlertas();
+  const alertas = useMemo(
+    () => todas.filter((a) => (!campania || alcanzaCampania(a, campania)) && (!marca || usaMarca(a, marca))),
+    [todas, campania, marca]
+  );
+  const filtro = campania
+    ? t("alertas.filtro.campania", { nombre: campanias.find((c) => c.id === campania)?.nombre ?? "" })
+    : marca
+      ? t("alertas.filtro.marca", { nombre: marcadores.find((m) => m.id === marca)?.nombre ?? "" })
+      : null;
   const [pausando, setPausando] = useState<Alerta | null>(null);
 
   const columns = useMemo<MRT_ColumnDef<Alerta>[]>(
@@ -112,6 +137,18 @@ export default function AlertasPage() {
           </Button>
         }
       />
+
+      {filtro && (
+        <div className="flex items-center gap-2 text-sm" data-testid="alertas-filtro">
+          <Badge variant="secondary">{filtro}</Badge>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/alertas">
+              <X />
+              {t("alertas.filtro.quitar")}
+            </Link>
+          </Button>
+        </div>
+      )}
 
       <MitrolTable
         columns={columns}

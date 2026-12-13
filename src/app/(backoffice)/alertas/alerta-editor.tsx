@@ -40,6 +40,7 @@ import {
   indicadoresDe,
   nuevaCondicionCliente,
   opcionesDe,
+  palabrasDe,
   useAlertas,
   VIGILA,
   type Alcance,
@@ -82,7 +83,8 @@ function Elegir<T extends string>({
 }: {
   valor: T;
   onChange: (v: T) => void;
-  opciones: { id: T; texto: string }[];
+  /** Con grupo, se muestran separadas bajo su título. */
+  opciones: { id: T; texto: string; grupo?: string }[];
   etiqueta: string;
   className?: string;
   testid?: string;
@@ -93,10 +95,17 @@ function Elegir<T extends string>({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {opciones.map((o) => (
-          <SelectItem key={o.id} value={o.id}>
-            {o.texto}
-          </SelectItem>
+        {[...new Set(opciones.map((o) => o.grupo))].map((grupo) => (
+          <SelectGroup key={grupo ?? ""}>
+            {grupo && <SelectLabel>{grupo}</SelectLabel>}
+            {opciones
+              .filter((o) => o.grupo === grupo)
+              .map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.texto}
+                </SelectItem>
+              ))}
+          </SelectGroup>
         ))}
       </SelectContent>
     </Select>
@@ -147,6 +156,7 @@ const EJEMPLOS: Record<Vigila, [string, string][]> = {
   interaccion: [
     ['"Etiqueta del cliente" = VIP Y "Espera en cola" > 1m', "alertas.ej.interaccion.1"],
     ['Canal EN (Llamada, Videollamada) Y Duración > 30m', "alertas.ej.interaccion.2"],
+    ['"Dejó de compartir pantalla" = Sí O "Cliente en espera" > 3m', "alertas.ej.interaccion.3"],
   ],
   cuenta: [
     ['Funciona = No O "Fallas seguidas" > 4', "alertas.ej.cuenta.1"],
@@ -186,7 +196,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
     [
       "valor",
       (!avanzado &&
-        (a.condiciones.some((c) => !valido(c.valor, minimoDe(c))) || a.condicionesCliente.some((c) => !c.valor.trim()))) ||
+        (a.condiciones.some((c) => !valido(c.valor, minimoDe(c)) || (indicadorDe(c.indicador).pide === "palabras" && palabrasDe(c).length === 0)) || a.condicionesCliente.some((c) => !c.valor.trim()))) ||
         !valido(a.masDeClientes, 0) ||
         !valido(a.sostiene, 0) ||
         (a.insistencia !== "no" && !valido(a.minutosInsistir, 1)),
@@ -690,11 +700,28 @@ function FilaCondicion({
         valor={c.indicador}
         // El id se conserva: es la misma fila con otro indicador.
         onChange={(indicador) => onCambiar({ ...condicionDe(indicador), id: c.id })}
-        opciones={indicadoresDe(vigila).map((x) => ({ id: x.id, texto: t(`alertas.ind.${x.id}`) }))}
+        opciones={indicadoresDe(vigila).map((x) => ({
+          id: x.id,
+          texto: t(`alertas.ind.${x.id}`),
+          grupo: indicadoresDe(vigila).some((y) => y.conducta)
+            ? t(x.conducta ? "alertas.ind.grupoConducta" : `alertas.ind.grupo.${vigila}`)
+            : undefined,
+        }))}
         etiqueta={t("alertas.condicion.indicador")}
         testid="condicion-indicador"
       />
-      {i.pide && i.pide !== "estado" && (
+      {i.pide === "palabras" && (
+        <Input
+          value={c.opcion ?? ""}
+          onChange={(e) => onCambiar({ opcion: e.target.value })}
+          placeholder={t("alertas.condicion.palabras")}
+          aria-label={t("alertas.condicion.palabras")}
+          aria-invalid={palabrasDe(c).length === 0}
+          className="min-w-60 flex-1"
+          data-testid="condicion-palabras"
+        />
+      )}
+      {i.pide && i.pide !== "estado" && i.pide !== "palabras" && (
         <Elegir
           valor={c.opcion ?? ""}
           onChange={(opcion) => onCambiar({ opcion })}
@@ -728,7 +755,7 @@ function FilaCondicion({
           </SelectContent>
         </Select>
       )}
-      {i.tipo === "tiempo" && <span className="text-sm">{t("alertas.op.mayor")}</span>}
+      {i.tipo === "tiempo" && <span className="text-sm">{t(i.antes ? "alertas.op.antes" : "alertas.op.mayor")}</span>}
       {i.tipo === "cantidad" && (
         <Elegir
           valor={c.operador}

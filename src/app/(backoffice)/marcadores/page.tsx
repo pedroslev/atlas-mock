@@ -268,6 +268,7 @@ export default function MarcadoresPage() {
                         setDialogOpen(true);
                       },
                     },
+                    { label: t("alertas.ver.marca"), href: `/alertas?marca=${row.original.id}` },
                     {
                       label: t("common.acciones.eliminar"),
                       destructive: true,

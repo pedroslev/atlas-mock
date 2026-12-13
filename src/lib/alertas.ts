@@ -44,12 +44,12 @@ export const VIGILA: Vigila[] = ["agente", "grupo", "campania", "interaccion", "
 export type Operador = "mayor" | "menor" | "igual";
 export type Unidad = "segundos" | "minutos" | "horas";
 /** De qué lista sale lo que completa a un indicador. */
-export type Pide = "estado" | "marca" | "etiqueta" | "canal";
+export type Pide = "estado" | "marca" | "etiqueta" | "canal" | "palabras";
 
 export type Condicion = {
   id: string;
   indicador: string;
-  /** El estado, la marca, la etiqueta o el canal, en los indicadores que lo piden. */
+  /** El estado, la marca, la etiqueta, el canal o las palabras (separadas por comas), en los que lo piden. */
   opcion?: string;
   operador: Operador;
   valor: number;
@@ -62,6 +62,12 @@ export type Indicador = {
   /** Un tiempo lleva unidad y solo admite «más de». Un hecho pasa o no pasa: no lleva valor. */
   tipo: "tiempo" | "cantidad" | "hecho";
   pide?: Pide;
+  /** Es algo que hace el agente: va en su propio grupo, aparte de los datos de la operación. */
+  conducta?: boolean;
+  /** Un tiempo que avisa si pasó antes, no después. */
+  antes?: boolean;
+  /** Con qué tiempo arranca, si no es 1 minuto. */
+  inicial?: [number, Unidad];
 };
 
 // Solo los que tienen dato en vivo según los contratos. Se suman más con el
@@ -69,7 +75,9 @@ export type Indicador = {
 export const INDICADORES: Indicador[] = [
   { id: "tiempoEnEstado", vigila: "agente", tipo: "tiempo", pide: "estado" },
   { id: "interaccionesAbiertas", vigila: "agente", tipo: "cantidad" },
-  { id: "noAtendidasSeguidas", vigila: "agente", tipo: "cantidad" },
+  { id: "noAtendidasSeguidas", vigila: "agente", tipo: "cantidad", conducta: true },
+  { id: "mismoNumero", vigila: "agente", tipo: "cantidad", conducta: true },
+  { id: "numerosSinCliente", vigila: "agente", tipo: "cantidad", conducta: true },
   { id: "perdioConexion", vigila: "agente", tipo: "hecho" },
   { id: "conectados", vigila: "grupo", tipo: "cantidad" },
   { id: "disponibles", vigila: "grupo", tipo: "cantidad" },
@@ -84,6 +92,18 @@ export const INDICADORES: Indicador[] = [
   { id: "canal", vigila: "interaccion", tipo: "hecho", pide: "canal" },
   { id: "esperaEnCola", vigila: "interaccion", tipo: "tiempo" },
   { id: "duracion", vigila: "interaccion", tipo: "tiempo" },
+  // Lo que hace el agente mientras atiende. Se dice qué pasó, no por qué.
+  // MOCK: solo se configura.
+  // REAL: varios los conoce hoy solo la pantalla del agente; ver la propuesta en
+  // relevamiento/alarmas-y-notificaciones.
+  { id: "dejoCompartir", vigila: "interaccion", tipo: "hecho", conducta: true },
+  { id: "bloqueoPc", vigila: "interaccion", tipo: "hecho", conducta: true },
+  { id: "salioDeHermes", vigila: "interaccion", tipo: "hecho", conducta: true },
+  { id: "cortoAntes", vigila: "interaccion", tipo: "tiempo", conducta: true, antes: true, inicial: [20, "segundos"] },
+  { id: "silenciado", vigila: "interaccion", tipo: "tiempo", conducta: true, inicial: [2, "minutos"] },
+  { id: "enEspera", vigila: "interaccion", tipo: "tiempo", conducta: true, inicial: [3, "minutos"] },
+  { id: "sinRespuesta", vigila: "interaccion", tipo: "tiempo", conducta: true, inicial: [5, "minutos"] },
+  { id: "dijo", vigila: "interaccion", tipo: "hecho", pide: "palabras", conducta: true },
   // Cuentas. MOCK: solo se configura.
   // REAL: hay que decidir cómo se sabe que una cuenta no funciona; ver la
   // propuesta en relevamiento/alarmas-y-notificaciones.
@@ -103,9 +123,11 @@ export const CANALES = ["Llamada", "Chat", "Webcall", "Videollamada", "Email"];
 export function opcionesDe(pide: Pide, t: T): { id: string; texto: string }[] {
   if (pide === "marca") return marcadores.map((m) => ({ id: m.id, texto: m.nombre }));
   if (pide === "etiqueta") return etiquetasCatalogo.map((e) => ({ id: e.id, texto: e.nombre }));
+  if (pide === "palabras") return [];
   if (pide === "canal") return CANALES.map((c) => ({ id: c, texto: c }));
   return [...ESTADOS_FIJOS, ...estadosAuxiliares.map((e) => e.id)].map((id) => ({ id, texto: nombreEstado(id, t) }));
 }
+export const palabrasDe = (x: Condicion) => (x.opcion ?? "").split(",").map((p) => p.trim()).filter(Boolean);
 const nombreOpcion = (x: Condicion, t: T) =>
   opcionesDe(indicadorDe(x.indicador).pide ?? "estado", t).find((o) => o.id === x.opcion)?.texto ?? "";
 
@@ -114,7 +136,7 @@ export const ALCANCES: Record<Vigila, Alcance["tipo"][]> = {
   agente: ["todos", "grupos", "campanias"],
   grupo: ["todos", "grupos"],
   campania: ["todos", "proyectos", "campanias"],
-  interaccion: ["todos", "proyectos", "campanias"],
+  interaccion: ["todos", "proyectos", "campanias", "grupos"],
   cliente: ["todos", "proyectos"],
   cuenta: ["todos", "cuentas"],
 };
@@ -165,10 +187,10 @@ export function condicionDe(indicador: string): Condicion {
   return {
     id: crypto.randomUUID(),
     indicador,
-    opcion: i.pide === "estado" ? "cualquierAuxiliar" : i.pide && { marca: marcadores[0].id, etiqueta: etiquetasCatalogo[0].id, canal: CANALES[0] }[i.pide],
+    opcion: i.pide === "estado" ? "cualquierAuxiliar" : i.pide && { marca: marcadores[0].id, etiqueta: etiquetasCatalogo[0].id, canal: CANALES[0], palabras: "" }[i.pide],
     operador: "mayor",
-    valor: i.tipo === "cantidad" ? 5 : 1,
-    unidad: i.tipo === "tiempo" ? "minutos" : undefined,
+    valor: i.tipo === "cantidad" ? 5 : (i.inicial?.[0] ?? 1),
+    unidad: i.tipo === "tiempo" ? (i.inicial?.[1] ?? "minutos") : undefined,
   };
 }
 
@@ -211,6 +233,19 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
   { id: "colaLarga", vigila: "campania", condiciones: [c("enCola", "mayor", 10)] },
   { id: "pocosConectados", vigila: "grupo", sostiene: 5, condiciones: [c("conectados", "menor", 3)] },
   { id: "noAtiende", vigila: "agente", condiciones: [c("noAtendidasSeguidas", "mayor", 2)] },
+  { id: "dejoCompartir", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("dejoCompartir", "igual", 1)] },
+  { id: "bloqueoPc", vigila: "interaccion", condiciones: [c("bloqueoPc", "igual", 1)] },
+  { id: "salioDeHermes", vigila: "interaccion", condiciones: [c("salioDeHermes", "igual", 1)] },
+  { id: "cortoAntes", vigila: "interaccion", condiciones: [c("cortoAntes", "menor", 20, { unidad: "segundos" })] },
+  { id: "silenciado", vigila: "interaccion", condiciones: [c("silenciado", "mayor", 2, { unidad: "minutos" })] },
+  { id: "enEspera", vigila: "interaccion", condiciones: [c("enEspera", "mayor", 3, { unidad: "minutos" })] },
+  { id: "sinRespuesta", vigila: "interaccion", condiciones: [c("sinRespuesta", "mayor", 5, { unidad: "minutos" })] },
+  {
+    id: "dijo", vigila: "interaccion", criticidad: "critica", insistencia: "repetir",
+    condiciones: [c("dijo", "igual", 1, { opcion: "clave, código de seguridad, mi cuenta, mi número" })],
+  },
+  { id: "mismoNumero", vigila: "agente", condiciones: [c("mismoNumero", "mayor", 5)] },
+  { id: "numerosSinCliente", vigila: "agente", condiciones: [c("numerosSinCliente", "mayor", 5)] },
   { id: "abandonos", vigila: "campania", criticidad: "critica", insistencia: "repetir", condiciones: [c("abandonosSeguidos", "mayor", 4)] },
   { id: "marcaGrave", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("marca", "igual", 1, { opcion: "mk-3" })] },
   {
@@ -236,6 +271,9 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
     condicionesCliente: [{ id: "v1", campo: "campo-vto", operador: "proximosDias", valor: "3" }],
   },
 ];
+
+/** Los casos sobre lo que hace el agente se ofrecen juntos, se vigilen en la interacción o en el día. */
+export const esDeConducta = (p: { condiciones: Condicion[] }) => p.condiciones.some((x) => indicadorDe(x.indicador).conducta);
 
 const plantilla = (id: string) => PLANTILLAS.find((p) => p.id === id)!;
 const SEED: Alerta[] = [
@@ -270,9 +308,13 @@ const SEED: Alerta[] = [
     ...ALERTA_VACIA, id: "al-7", nombre: "Una cuenta dejó de funcionar", vigila: "cuenta", criticidad: "critica",
     insistencia: "repetir", porMail: true, condiciones: plantilla("cuentaCaida").condiciones,
   },
+  {
+    ...ALERTA_VACIA, id: "al-8", nombre: "Dejó de compartir en Cobranzas", vigila: "interaccion", criticidad: "critica",
+    insistencia: "repetir", alcance: { tipo: "grupos", ids: ["wg-cobranzas"] }, condiciones: plantilla("dejoCompartir").condiciones,
+  },
 ];
 
-const store = createMockStore<Alerta[]>("atlas-mock-alertas-3", SEED);
+const store = createMockStore<Alerta[]>("atlas-mock-alertas-4", SEED);
 export function useAlertas() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
@@ -283,6 +325,19 @@ export function guardarAlerta(a: Alerta) {
 /** Pausar termina las que estén abiertas. */
 export function activarAlerta(id: string, activa: boolean) {
   store.write(store.read().map((a) => (a.id === id ? { ...a, activa, abiertas: activa ? a.abiertas : 0 } : a)));
+}
+/** Las que alcanzan a una campaña: las suyas, las de su proyecto y las de todas. */
+export function alcanzaCampania(a: Alerta, campaniaId: string) {
+  const campania = campanias.find((x) => x.id === campaniaId);
+  if (a.alcance.tipo === "campanias") return a.alcance.ids.includes(campaniaId);
+  if (a.vigila !== "campania" && a.vigila !== "interaccion") return false;
+  if (a.alcance.tipo === "proyectos") return a.alcance.ids.includes(campania?.proyectoId ?? "");
+  return a.alcance.tipo === "todos";
+}
+export function usaMarca(a: Alerta, marcaId: string) {
+  if (a.modo === "basico") return a.condiciones.some((x) => x.indicador === "marca" && x.opcion === marcaId);
+  const nombre = marcadores.find((m) => m.id === marcaId)?.nombre;
+  return a.vigila === "interaccion" && !!nombre && a.consulta.toLowerCase().includes(nombre.toLowerCase());
 }
 export function eliminarAlerta(id: string) {
   store.write(store.read().filter((a) => a.id !== id));
@@ -305,7 +360,10 @@ export const cantidadDe = (n: number, unidad: Unidad, t: T) =>
 
 export function fraseCondicion(x: Condicion, t: T) {
   const i = indicadorDe(x.indicador);
-  const opcion = x.opcion ? nombreOpcion(x, t) : "";
+  const opcion =
+    i.pide === "palabras"
+      ? unir(palabrasDe(x).map((p) => `«${p}»`), t("alertas.frase.o")) || "…"
+      : x.opcion ? nombreOpcion(x, t) : "";
   // «más de 0» y «0» se dicen como se hablan.
   if (i.tipo === "cantidad" && x.valor === 0 && x.operador !== "menor")
     return t(`alertas.frase.${x.operador === "igual" ? "ninguno" : "alguno"}.${x.indicador}`, { opcion });
@@ -331,6 +389,7 @@ export function fraseCondicionCliente(x: CondicionCliente, t: T) {
 const numero = (id: string, nombre: string): CampoConsulta => ({ id, nombre, tipo: "numero", valor: () => undefined });
 const duracion = (id: string, nombre: string): CampoConsulta => ({ id, nombre, tipo: "duracion", valor: () => undefined });
 const lista = (id: string, nombre: string, valores: string[]): CampoConsulta => ({ id, nombre, tipo: "lista", valores, valor: () => undefined });
+const texto = (id: string, nombre: string): CampoConsulta => ({ id, nombre, tipo: "texto", valor: () => undefined });
 const siNo = (id: string, nombre: string): CampoConsulta => ({ id, nombre, tipo: "booleano", valores: ["Sí", "No"], valor: () => undefined });
 
 /** Sobre qué se puede escribir, según lo que se vigila. */
@@ -343,6 +402,8 @@ export function ambitoDe(vigila: Vigila, t: T): Ambito {
       duracion("tiempo", "Tiempo en el estado"),
       numero("interaccionesAbiertas", t("alertas.ind.interaccionesAbiertas")),
       numero("noAtendidasSeguidas", t("alertas.ind.noAtendidasSeguidas")),
+      numero("mismoNumero", t("alertas.ind.mismoNumero")),
+      numero("numerosSinCliente", t("alertas.ind.numerosSinCliente")),
       siNo("perdioConexion", "Perdió la conexión"),
     ],
     grupo: [
@@ -363,6 +424,14 @@ export function ambitoDe(vigila: Vigila, t: T): Ambito {
       lista("canal", "Canal", textos("canal")),
       duracion("esperaEnCola", "Espera en cola"),
       duracion("duracion", "Duración"),
+      siNo("dejoCompartir", "Dejó de compartir pantalla"),
+      siNo("bloqueoPc", "Bloqueó la PC"),
+      siNo("salioDeHermes", "Salió de Hermes"),
+      duracion("cortoAntes", "Cortó el agente a los"),
+      duracion("silenciado", "Micrófono silenciado"),
+      duracion("enEspera", "Cliente en espera"),
+      duracion("sinRespuesta", "Cliente sin respuesta"),
+      texto("dijo", "Dijo el agente"),
     ],
     cuenta: [
       siNo("noFunciona", "Funciona"),
@@ -384,7 +453,11 @@ function escribirCondicion(x: Condicion, t: T) {
   const tiempo = `${x.valor}${(x.unidad ?? "minutos")[0]}`;
   if (x.indicador === "tiempoEnEstado")
     return `${campo("estado")} = ${escribirValor(nombreOpcion(x, t))} Y ${campo("tiempo")} > ${tiempo}`;
-  if (i.tipo === "tiempo") return `${campo(x.indicador)} > ${tiempo}`;
+  if (i.tipo === "tiempo") return `${campo(x.indicador)} ${i.antes ? "<" : ">"} ${tiempo}`;
+  if (i.pide === "palabras") {
+    const partes = palabrasDe(x).map((p) => `${campo(x.indicador)} CONTIENE ${escribirValor(p)}`);
+    return partes.length > 1 ? `(${partes.join(" O ")})` : (partes[0] ?? "");
+  }
   if (i.tipo === "hecho")
     return `${campo(x.indicador)} = ${i.pide ? escribirValor(nombreOpcion(x, t)) : x.indicador === "noFunciona" ? "No" : "Sí"}`;
   const nombre = i.pide ? `Agentes en ${nombreOpcion(x, t)}` : t(`alertas.ind.${x.indicador}`);

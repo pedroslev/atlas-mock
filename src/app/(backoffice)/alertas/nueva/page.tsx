@@ -5,12 +5,20 @@ import Link from "next/link";
 import { PencilRuler } from "lucide-react";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
 import { PageHeader } from "@/components/layout/page-header";
-import { ALERTA_VACIA, condicionesIniciales, fraseCuando, PLANTILLAS, useAlertas, VIGILA, type Alerta } from "@/lib/alertas";
+import { ALERTA_VACIA, condicionesIniciales, esDeConducta, fraseCuando, PLANTILLAS, useAlertas, VIGILA, type Alerta } from "@/lib/alertas";
 import { useT } from "@/lib/i18n";
 import { AlertaEditor } from "../alerta-editor";
 
 const TARJETA =
   "flex items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-accent/40";
+
+// Una sección por cosa a vigilar; lo que hace el agente va junto, después de Agente.
+const SECCIONES = VIGILA.flatMap((v) => {
+  const seccion = { id: v as string, titulo: `alertas.vigila.${v}`, casos: PLANTILLAS.filter((p) => p.vigila === v && !esDeConducta(p)) };
+  return v === "agente"
+    ? [seccion, { id: "conducta", titulo: "alertas.conducta", casos: PLANTILLAS.filter(esDeConducta) }]
+    : [seccion];
+});
 
 // Primero se elige un caso armado o desde cero; después se ajusta en la misma
 // pantalla que la edición. Duplicar saltea el primer paso.
@@ -47,20 +55,20 @@ export default function NuevaAlertaPage({
           </span>
         </Link>
       </div>
-      {VIGILA.map((v) => (
-        <section key={v} className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">{t(`alertas.vigila.${v}`)}</h2>
+      {SECCIONES.map(({ id, titulo, casos }) => (
+        <section key={id} className="flex flex-col gap-2" data-testid={`casos-${id}`}>
+          <h2 className="text-sm font-medium text-muted-foreground">{t(titulo)}</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {PLANTILLAS.filter((p) => p.vigila === v).map((p) => (
-          <Link key={p.id} href={`/alertas/nueva?desde=${p.id}`} className={TARJETA} data-testid={`plantilla-${p.id}`}>
-            <IconoCriticidad criticidad={p.criticidad ?? ALERTA_VACIA.criticidad} className="mt-0.5" />
-            <span className="flex flex-col gap-1">
-              <span className="text-sm font-medium">{t(`alertas.plantilla.${p.id}`)}</span>
-              <span className="text-xs text-muted-foreground">
-                {fraseCuando({ ...ALERTA_VACIA, ...p }, t).replace(/,$/, ".")}
-              </span>
-            </span>
-          </Link>
+            {casos.map((p) => (
+              <Link key={p.id} href={`/alertas/nueva?desde=${p.id}`} className={TARJETA} data-testid={`plantilla-${p.id}`}>
+                <IconoCriticidad criticidad={p.criticidad ?? ALERTA_VACIA.criticidad} className="mt-0.5" />
+                <span className="flex flex-col gap-1">
+                  <span className="text-sm font-medium">{t(`alertas.plantilla.${p.id}`)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {fraseCuando({ ...ALERTA_VACIA, ...p }, t).replace(/,$/, ".")}
+                  </span>
+                </span>
+              </Link>
             ))}
           </div>
         </section>
