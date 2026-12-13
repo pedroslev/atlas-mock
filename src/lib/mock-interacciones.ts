@@ -46,6 +46,8 @@ export type Interaccion = {
   inicio: string;
   /** Segundos. En las que están en curso, cuánto llevaba al abrir la pantalla. */
   duracion: number;
+  /** MOCK: le ingresa al agente mientras se lo monitorea, a estos segundos. No figura en las tablas. */
+  llega?: number;
   clasificacion?: string;
   conPantalla: boolean;
   marcas: { seg: number; texto: string }[];
@@ -181,7 +183,21 @@ const extra: Interaccion[] = Array.from({ length: 38 }, (_, n) => {
     chat: canal === "chat" ? conversacion(guion(textos, paso), agentes.find((a) => a.id === agenteId)?.nombre ?? "") : undefined,
   };
 });
-export const interacciones: Interaccion[] = [...base, ...extra];
+// Chats que ingresan mientras se monitorea: uno a Julián y varios a Rocío, para ver crecer la fila.
+const INGRESOS: [cliente: string, agenteId: string, campaniaId: string, llega: number][] = [
+  ["Agustina Peralta", "ag-2", "camp-2", 12],
+  ["Tomás Arce", "ag-3", "camp-3", 10],
+  ["Lucas Medina", "ag-3", "camp-4", 18],
+  ["Sofía Ibarra", "ag-3", "camp-3", 26],
+  ["Ramiro Costa", "ag-3", "camp-4", 34],
+  ["Paula Giménez", "ag-3", "camp-3", 42],
+];
+const ingresos: Interaccion[] = INGRESOS.map(([cliente, agenteId, campaniaId, llega], n) => ({
+  id: `int-10${20 + n}`, canal: "chat", sentido: "entrante", fase: "curso", cliente, contacto: `${cliente.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(" ", ".")}@example.com`,
+  agenteId, campaniaId, inicio: haceSegundos(-llega), duracion: 0, llega, conPantalla: false, marcas: [], esperas: [],
+  ...chatVivo([[0, "cliente", "Hola, ¿hay alguien?"], [4, "cliente", "Necesito ayuda con mi resumen."], [35, "agente", `Hola, ${cliente.split(" ")[0]}. Contame qué pasó.`], [60, "cliente", "No me llegó este mes."], [95, "agente", "Te lo reenvío ahora por mail."], [150, "cliente", "Ya lo recibí, gracias."]]),
+}));
+export const interacciones: Interaccion[] = [...base, ...ingresos, ...extra];
 export const CLASIFICACIONES_USADAS = [...new Set(interacciones.flatMap((i) => i.clasificacion ?? []))].sort();
 
 /** Todas las fuentes de video de una interacción, en el orden en que se ofrecen. */
@@ -191,11 +207,14 @@ export function fuentesDe(i: Interaccion): Fuente[] {
   return [{ id: "cam-cliente", tipo: "camara", de: "cliente" }, { id: "cam-agente", tipo: "camara", de: "agente" }, ...(i.compartidas ?? []), ...monitores];
 }
 
-/** Lo que está atendiendo un agente: primero la llamada, webcall o videollamada, y después los chats, del más viejo al más nuevo. */
-export const enCursoDe = (agenteId: string) =>
+/**
+ * Lo que está atendiendo un agente: primero la llamada, webcall o videollamada, y después los chats,
+ * del más viejo al más nuevo. `seg`: cuánto hace que se lo monitorea, para sumar las que fueron ingresando.
+ */
+export const enCursoDe = (agenteId: string, seg = 0) =>
   interacciones
-    .filter((i) => i.fase === "curso" && i.agenteId === agenteId)
-    .sort((a, b) => Number(a.canal === "chat") - Number(b.canal === "chat") || b.duracion - a.duracion);
+    .filter((i) => i.fase === "curso" && i.agenteId === agenteId && (i.llega ?? 0) <= seg)
+    .sort((a, b) => Number(a.canal === "chat") - Number(b.canal === "chat") || (a.llega ?? -a.duracion) - (b.llega ?? -b.duracion));
 
 /**
  * Los monitores del agente, en vivo. Son del agente y no de una interacción: se ven también

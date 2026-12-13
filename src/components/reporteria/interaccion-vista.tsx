@@ -11,7 +11,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown, ExternalLink, FastForward, GripHorizontal, Headset, Loader2, Maximize2, Mic, Pause, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserPlus, Volume2, VolumeX, X,
+  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, Loader2, Maximize2, Mic, Pause, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
@@ -77,7 +77,7 @@ export const useAbrirInteraccion = () => useContext(AbrirContext);
 function estadoDe(i: Interaccion, seg: number) {
   const viva = i.fase === "curso";
   const fin = viva ? (i.frases.at(-1)?.seg ?? 0) + 4 : i.duracion;
-  const ahora = i.duracion + seg;
+  const ahora = i.duracion + seg - (i.llega ?? 0);
   // Un chat no tiene grabación: al terminar ya está completo.
   const proceso = i.canal === "chat" ? 0 : SEG_PROCESO;
   const fase: FaseInteraccion = !viva ? i.fase : ahora < fin ? "curso" : ahora < fin + proceso ? "procesando" : "terminada";
@@ -93,7 +93,7 @@ const SEG_SIN_RESPONDER = 90;
  * REAL: lo tiene que informar Hermes; hoy Atlas no lo registra.
  */
 function dondeEsta(agenteId: string, seg: number): Interaccion | undefined {
-  const abiertas = enCursoDe(agenteId).filter((x) => estadoDe(x, seg).fase === "curso");
+  const abiertas = enCursoDe(agenteId, seg).filter((x) => estadoDe(x, seg).fase === "curso");
   return abiertas[Math.floor(seg / 20) % abiertas.length];
 }
 
@@ -108,7 +108,7 @@ function novedades(i: Interaccion, seg: number, foto?: Foto) {
   const espera = i.canal === "chat" && fase === "curso" && ultimo?.quien === "cliente" ? ahora - ultimo.seg : 0;
   return {
     fase, duracion,
-    nuevos: mensajes.filter((m) => m.seg > (foto?.visto ?? i.duracion)).length,
+    nuevos: mensajes.filter((m) => m.seg > (foto?.visto ?? (i.llega ? -1 : i.duracion))).length,
     sinResponder: espera >= SEG_SIN_RESPONDER ? espera : 0,
     accion: fase === "curso" ? (foto?.accion ?? null) : null,
   };
@@ -193,7 +193,7 @@ export function InteraccionPagina({ id }: { id: string }) {
   const router = useRouter();
   const abrir = useAbrirInteraccion();
   const lectorRef = useRef<Lector | null>(null);
-  const [sesion, setSesion] = useState<Sesion>({ id, seg: 0, fotos: {} });
+  const [sesion, setSesion] = useState<Sesion>({ id, seg: getInteraccion(id)?.llega ?? 0, fotos: {} });
   if (!montado) return null;
   if (!getInteraccion(id)) return <NoEsta texto={t("reporteria.int.noEsta")} />;
   return (
@@ -215,8 +215,7 @@ export function InteraccionPagina({ id }: { id: string }) {
 
 /**
  * Lo que se está mirando de un agente: una interacción o, si atiende varias a la vez, todas. Pasar
- * de una a otra no corta la escucha ni la participación.
- * REAL: una interacción nueva del agente se suma sola a la fila. El mock no lo muestra.
+ * de una a otra no corta la escucha ni la participación. Las que le ingresan se suman solas.
  */
 function SesionVista({
   sesion, modo, lectorRef, onCambiar, onPip, onVolver, onCerrar, onParticipar,
@@ -239,7 +238,7 @@ function SesionVista({
   const agente = nombreAgente(i.agenteId);
   const solas = useSyncExternalStore(cerrarSolasStore.subscribe, cerrarSolasStore.read, cerrarSolasStore.serverSnapshot);
   const [cerradas, setCerradas] = useState<string[]>([]);
-  const atendidas = viva ? enCursoDe(i.agenteId) : [i];
+  const atendidas = viva ? enCursoDe(i.agenteId, seg) : [i];
   const terminadas = atendidas.filter((x) => estadoDe(x, seg).fase !== "curso" && !cerradas.includes(x.id));
   // La que se está mirando no se cierra sola: se va al pasar a otra.
   const todas = atendidas.filter((x) => x.id === i.id || !(cerradas.includes(x.id) || (solas && terminadas.includes(x))));
@@ -275,23 +274,21 @@ function SesionVista({
   // Lo que está pasando se titula con el agente; una terminada, con la interacción (en Contenido).
   const titulo = <span className="inline-flex items-center gap-2"><Headset aria-hidden className="size-5 shrink-0 text-chart-1" />{t("reporteria.varias.monitoreando", { nombre: agente })}</span>;
   const fila = viva && (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <FilaDeInteracciones todas={todas} actual={i.id} donde={donde?.id} accionActual={accionActual} seg={seg} fotos={sesion.fotos} agente={agente} onCambiar={onCambiar} />
-      {atendidas.length > 1 && (
-        <div className="ml-auto flex flex-wrap items-center gap-3">
+  );
+  const cierre = viva && atendidas.length > 1 && (
+        <div className="flex flex-wrap items-center gap-3">
           {!solas && terminadas.length > 0 && (modo === "ventana" || terminadas.length < todas.length) && (
             <Button variant="outline" size="sm" onClick={cerrarTerminadas} data-testid="cerrar-terminadas">{t("reporteria.varias.cerrarTerminadas", { n: terminadas.length })}</Button>
           )}
           <label className="flex items-center gap-2 text-sm"><Checkbox checked={solas} onCheckedChange={(v) => cambiarSolas(v === true)} data-testid="cerrar-solas" />{t("reporteria.varias.cerrarSolas")}</label>
         </div>
-      )}
-    </div>
   );
   const avisoCierre = (
     <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onSeguir={() => { setCerrando(false); onCerrar?.(); }} />
   );
   if (modo === "pip") return <>{contenido}{avisoCierre}</>;
-  if (modo === "pagina") return <div className="flex flex-col gap-4">{viva && <PageHeader backHref="/reporteria" title={titulo} />}{fila}{contenido}</div>;
+  if (modo === "pagina") return <div className="flex flex-col gap-4">{viva && <PageHeader backHref="/reporteria" title={titulo} actions={cierre || undefined} />}{fila}{contenido}</div>;
   return (
     // Apoyada arriba y no centrada: así la pantalla del agente no se corre al pasar de una interacción a otra.
     // No se cierra con un clic afuera: cerrarla corta la escucha, el susurro o la intervención.
@@ -300,7 +297,10 @@ function SesionVista({
         {viva && (
           <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <DialogTitle className="text-lg font-semibold">{titulo}</DialogTitle>
+            <div className="flex flex-wrap items-center gap-3">
+            {cierre}
             <Button variant="ghost" size="sm" asChild><a href={`/reporteria/interacciones/${i.id}`} target="_blank" rel="noreferrer"><ExternalLink />{t("reporteria.int.otraPestania")}</a></Button>
+            </div>
           </div>
         )}
         {fila}
@@ -320,8 +320,62 @@ function FilaDeInteracciones({
   const t = useT();
   const enCurso = todas.filter((x) => estadoDe(x, seg).fase === "curso").length;
   const titulo = t(`reporteria.varias.titulo.${enCurso === 0 ? "cero" : enCurso === 1 ? "uno" : "otros"}`, { nombre: agente, n: enCurso });
+  const caja = useRef<HTMLDivElement>(null);
+  const tira = useRef<HTMLDivElement>(null);
+  // Las que no entran, de cada lado.
+  const [fuera, setFuera] = useState<{ antes: string[]; despues: string[] }>({ antes: [], despues: [] });
+  function medir() {
+    const c = caja.current;
+    if (!c || !tira.current) return;
+    const fichas = [...tira.current.children] as HTMLElement[];
+    const ids = (f: (x: HTMLElement) => boolean) => fichas.filter(f).map((x) => x.dataset.id ?? "");
+    setFuera({
+      antes: ids((x) => x.offsetLeft < c.scrollLeft - 4),
+      despues: ids((x) => x.offsetLeft + x.offsetWidth > c.scrollLeft + c.clientWidth + 4),
+    });
+  }
+  useEffect(() => {
+    const ro = new ResizeObserver(medir);
+    if (caja.current) ro.observe(caja.current);
+    if (tira.current) ro.observe(tira.current);
+    return () => ro.disconnect();
+  }, []);
+  // La que se está mirando siempre queda a la vista.
+  useEffect(() => {
+    const c = caja.current;
+    const x = tira.current?.querySelector<HTMLElement>(`[data-id="${actual}"]`);
+    if (!c || !x) return;
+    if (x.offsetLeft < c.scrollLeft) c.scrollTo({ left: x.offsetLeft });
+    else if (x.offsetLeft + x.offsetWidth > c.scrollLeft + c.clientWidth) c.scrollTo({ left: x.offsetLeft + x.offsetWidth - c.clientWidth });
+  }, [actual]);
+  const esNueva = (x: Interaccion) => !!x.llega && x.id !== actual && !fotos[x.id];
+  const conNovedades = (ids: string[]) =>
+    todas.some((x) => {
+      if (!ids.includes(x.id) || x.id === actual) return false;
+      const n = novedades(x, seg, fotos[x.id]);
+      return esNueva(x) || n.nuevos > 0 || n.sinResponder > 0;
+    });
+  const flecha = (lado: "antes" | "despues") => {
+    const avisa = conNovedades(fuera[lado]);
+    const texto = `${t(lado === "antes" ? "reporteria.varias.anteriores" : "reporteria.varias.siguientes")}${avisa ? `. ${t("reporteria.varias.conNovedades")}` : ""}`;
+    if (fuera.antes.length + fuera.despues.length === 0) return null;
+    return (
+      <Button
+        variant="outline" size="icon" className="relative shrink-0" disabled={fuera[lado].length === 0} aria-label={texto} title={texto} data-testid={`fila-${lado}`}
+        onClick={() => caja.current?.scrollBy({ left: (lado === "antes" ? -0.8 : 0.8) * caja.current.clientWidth, behavior: "smooth" })}
+      >
+        {lado === "antes" ? <ChevronLeft /> : <ChevronRight />}
+        {avisa && <span aria-hidden className="absolute -top-1 -right-1 size-2.5 rounded-full bg-primary" data-testid={`novedad-${lado}`} />}
+      </Button>
+    );
+  };
+  const ultimaNueva = todas.filter((x) => x.llega).at(-1);
   return (
-    <nav aria-label={titulo} className="flex min-w-0 flex-wrap gap-2" data-testid="varias-interacciones">
+    <nav aria-label={titulo} className="flex min-w-0 items-center gap-2" data-testid="varias-interacciones">
+      <span className="sr-only" role="status">{ultimaNueva ? t("reporteria.varias.ingreso", { cliente: ultimaNueva.cliente }) : ""}</span>
+      {flecha("antes")}
+      <div ref={caja} onScroll={medir} className="relative min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]" data-testid="fila-caja">
+        <div ref={tira} className="flex w-max gap-2">
         {todas.map((x) => {
           const Icono = ICONO_CANAL[x.canal];
           const aca = x.id === actual;
@@ -332,13 +386,14 @@ function FilaDeInteracciones({
           const escuchando = !aca && x.canal !== "chat" && n.fase === "curso" && !!foto && !foto.mudo && !foto.atras;
           return (
             <button
-              key={x.id} type="button" aria-current={aca || undefined} onClick={() => !aca && onCambiar(x.id)} data-testid={`ir-${x.id}`}
-              className={cn("flex min-w-44 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm", aca ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted", n.fase !== "curso" && !aca && "border-dashed text-muted-foreground")}
+              key={x.id} type="button" aria-current={aca || undefined} onClick={() => !aca && onCambiar(x.id)} data-id={x.id} data-testid={`ir-${x.id}`}
+              className={cn("flex min-w-44 shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm", aca ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted", n.fase !== "curso" && !aca && "border-dashed text-muted-foreground")}
             >
               <Icono aria-label={t(`reporteria.int.canal.${x.canal}`)} className="size-4 shrink-0" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-2">
                   <span className="truncate font-medium">{x.cliente}</span>
+                  {esNueva(x) && <Badge variant="secondary" data-testid="nueva">{t("reporteria.varias.nueva")}</Badge>}
                   {x.id === donde && todas.length > 1 && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-chart-1/10 px-2 py-0.5 text-xs font-medium text-chart-1" data-testid="agente-aca"><Headset className="size-3" />{t("reporteria.varias.aca")}</span>}
                 </span>
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -352,6 +407,9 @@ function FilaDeInteracciones({
             </button>
           );
         })}
+        </div>
+      </div>
+      {flecha("despues")}
     </nav>
   );
 }
