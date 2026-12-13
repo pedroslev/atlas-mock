@@ -7,7 +7,7 @@
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
 import { useState, type ReactNode } from "react";
-import { LogOut, MessageSquare, MonitorPlay } from "lucide-react";
+import { Info, LogOut, Megaphone, MonitorPlay } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +27,7 @@ type Confirmable = "intervenir" | "tomar" | "desloguear";
  * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
  * interviene o se toma: antes de participar hay que escuchar.
  */
-export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir }: { agente: FilaAgente; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; abrir: AbrirInteraccion }) {
+export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion }) {
   const t = useT();
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
   const [dialogo, setDialogo] = useState<"notificar" | "verPantalla" | null>(null);
@@ -44,8 +44,8 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
   return (
     <>
       <span className="inline-flex items-center gap-0.5" title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
-        {boton("monitorear", <MonitorPlay />, () => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla")))}
-        {boton("notificar", <MessageSquare />, () => setDialogo("notificar"))}
+        {abrir && boton("monitorear", <MonitorPlay />, () => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla")))}
+        {boton("notificar", <Megaphone />, () => setDialogo("notificar"))}
         {boton("desloguear", <LogOut />, () => setConfirmar("desloguear"), "hover:text-destructive")}
       </span>
 
@@ -75,6 +75,8 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
           <DialogHeader>
             <DialogTitle>{t("reporteria.sup.notificar.titulo", { nombre })}</DialogTitle>
           </DialogHeader>
+          {/* MOCK: un mensaje simple. REAL: el formulario de Notificaciones con este agente ya elegido. */}
+          <p className="flex items-start gap-2 rounded-lg bg-info-tint px-3 py-2 text-sm" data-testid="notificar-spike"><Info className="mt-0.5 size-4 shrink-0" />{t("reporteria.sup.notificar.spike")}</p>
           <div className="flex flex-col gap-2">
             <Label htmlFor={`msj-${agente.id}`}>{t("reporteria.sup.notificar.mensaje")}</Label>
             <Textarea id={`msj-${agente.id}`} value={mensaje} onChange={(e) => setMensaje(e.target.value)} rows={4} />
@@ -99,10 +101,11 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
 }
 
 export function ConfirmarAccion({
-  accion, nombre, onCancelar, onConfirmar,
+  accion, nombre, enChat, onCancelar, onConfirmar,
 }: {
   accion: Confirmable | null;
   nombre: string;
+  enChat?: boolean;
   onCancelar: () => void;
   onConfirmar: (a: Confirmable) => void;
 }) {
@@ -113,7 +116,7 @@ export function ConfirmarAccion({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t(`reporteria.sup.${accion}.titulo`, { nombre })}</AlertDialogTitle>
-            <AlertDialogDescription>{t(`reporteria.sup.${accion}.desc`, { nombre })}</AlertDialogDescription>
+            <AlertDialogDescription>{t(`reporteria.sup.${accion}${enChat && accion !== "desloguear" ? "Chat" : ""}.desc`, { nombre })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.acciones.cancelar")}</AlertDialogCancel>

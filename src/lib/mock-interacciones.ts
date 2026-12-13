@@ -32,6 +32,8 @@ export type Mensaje = {
   archivo?: { nombre: string; peso: string; imagen?: boolean };
   /** Lo ve solo el agente: es un susurro. */
   privado?: boolean;
+  /** El supervisor se quedó con la conversación: desde acá el agente no escribe más. */
+  toma?: boolean;
 };
 
 export type Interaccion = {
@@ -53,6 +55,8 @@ export type Interaccion = {
   marcas: { seg: number; texto: string }[];
   esperas: { desde: number; hasta: number }[];
   frases: Frase[];
+  /** Otro supervisor que está participando: de a uno por vez. */
+  otroSupervisor?: { nombre: string; accion: "susurrar" | "intervenir" | "tomar" };
   /** Cuántos monitores del agente se graban. */
   monitores?: number;
   compartidas?: Fuente[];
@@ -142,11 +146,11 @@ const base: Interaccion[] = [
   { id: "int-1003", canal: "videollamada", sentido: "entrante", fase: "curso", cliente: "Hernán Duarte", contacto: "hernan.duarte@example.com", agenteId: "ag-6", campaniaId: "camp-4", inicio: haceSegundos(201), duracion: 201, conPantalla: true, marcas: [], esperas: [], frases: guionVivo(VIDEO, 201, 10), monitores: 1,
     compartidas: [{ id: "comp-cliente", tipo: "compartida", de: "cliente", desde: 207, hasta: 228 }],
     chat: [{ seg: 40, quien: "cliente", texto: "Les dejo el comprobante de domicilio.", archivo: { nombre: "comprobante.pdf", peso: "210 KB" } }, { seg: 52, quien: "agente", texto: "Recibido, gracias." }, { seg: 209, quien: "cliente", texto: "Ahí comparto la pantalla para que vean el error." }] },
-  { id: "int-1004", canal: "llamada", sentido: "saliente", fase: "curso", cliente: "Patricia Sosa", contacto: "+54 11 5555-0190", agenteId: "ag-7", campaniaId: "camp-1", inicio: haceSegundos(248), duracion: 248, conPantalla: false, marcas: [], esperas: [], frases: guionVivo(COBRANZA.map((x) => x.replace("Julián", "Valentina").replace("Esteban Roldán", "Patricia Sosa").replace("él habla", "ella habla")), 248, 6) },
+  { id: "int-1004", canal: "llamada", sentido: "saliente", fase: "curso", cliente: "Patricia Sosa", contacto: "+54 11 5555-0190", agenteId: "ag-7", campaniaId: "camp-1", inicio: haceSegundos(248), duracion: 248, conPantalla: false, marcas: [], esperas: [{ desde: 218, hasta: 266 }], frases: guionVivo(COBRANZA.map((x) => x.replace("Julián", "Valentina").replace("Esteban Roldán", "Patricia Sosa").replace("él habla", "ella habla")), 248, 6).map((f) => (f.seg > 248 ? { ...f, seg: f.seg + 16 } : f)) },
   // Un agente puede atender una llamada y, a la vez, varios chats.
   { id: "int-1005", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Bruno Acuña", contacto: "bruno.acuna@example.com", agenteId: "ag-3", campaniaId: "camp-3", inicio: haceSegundos(320), duracion: 320, conPantalla: false, marcas: [], esperas: [],
     ...chatVivo([[4, "cliente", "Hola, me figura un cargo que no reconozco."], [31, "agente", "Hola, Bruno. ¿De qué fecha es el cargo?"], [62, "cliente", "Del martes, por $ 18.400."], [110, "agente", "Lo estoy revisando, dame un momento."], [238, "cliente", "¿Seguís ahí?"], [385, "agente", "Sí, perdón la demora. Ya inicié el reclamo."], [400, "cliente", "Gracias. ¿Cuánto tarda?"], [425, "agente", "Hasta 72 horas. Te avisamos por mail."], [480, "cliente", "Perfecto, gracias."]]) },
-  { id: "int-1006", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Delfina Prado", contacto: "delfina.prado@example.com", agenteId: "ag-3", campaniaId: "camp-4", inicio: haceSegundos(75), duracion: 75, conPantalla: false, marcas: [], esperas: [],
+  { id: "int-1006", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Delfina Prado", contacto: "delfina.prado@example.com", agenteId: "ag-3", campaniaId: "camp-4", otroSupervisor: { nombre: "Sofía Romero", accion: "susurrar" }, inicio: haceSegundos(75), duracion: 75, conPantalla: false, marcas: [], esperas: [],
     ...chatVivo([[3, "cliente", "Buenas, quiero cambiar mi dirección."], [28, "agente", "Hola, Delfina. Pasame la dirección nueva, por favor."], [60, "cliente", "Mitre 1450, Rosario."], [87, "cliente", "Código postal 2000."], [100, "agente", "Listo, quedó actualizada."], [118, "cliente", "¿Me llega algún comprobante?"], [140, "agente", "Sí, por mail, en unos minutos."], [200, "cliente", "Genial, gracias."]]) },
   { id: "int-1007", canal: "chat", sentido: "entrante", fase: "curso", cliente: "Ignacio Vera", contacto: "ignacio.vera@example.com", agenteId: "ag-2", campaniaId: "camp-2", inicio: haceSegundos(96), duracion: 96, conPantalla: false, marcas: [], esperas: [],
     ...chatVivo([[5, "cliente", "Hola, ¿me pasan el saldo de mi tarjeta?"], [40, "agente", "Hola, Ignacio. Estoy en una llamada, ya te respondo."], [52, "cliente", "Dale, espero."], [108, "cliente", "Es para pagarlo hoy."], [165, "agente", "Son $ 42.300. ¿Te mando el link de pago?"], [180, "cliente", "Sí, por favor."]]) },

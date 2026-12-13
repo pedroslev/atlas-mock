@@ -11,11 +11,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, Loader2, Maximize2, Mic, Pause, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserPlus, Volume2, VolumeX, X,
+  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FastForward, GripHorizontal, Headset, Loader2, Maximize2, Mic, Pause, MessageSquareLock, PhoneForwarded, PictureInPicture2, Play, Rewind, Search, SlidersHorizontal, Tags, UserCheck, UserPlus, Volume2, VolumeX, X,
 } from "lucide-react";
 import { IconoEnCurso, IndicadorHabla, Vumetro } from "@/components/pad-mock/vumetro";
 import { PageHeader } from "@/components/layout/page-header";
-import { ConfirmarAccion } from "@/components/reporteria/acciones-agente";
+import { AccionesAgente, ConfirmarAccion } from "@/components/reporteria/acciones-agente";
 import { Rol } from "@/components/reporteria/rol";
 import { ICONO_CANAL, PuntoEnVivo, useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { DatosCliente, Filas, Seccion, veCampo } from "@/components/reporteria/datos-cliente";
@@ -36,7 +36,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 import { enCursoDe, fichaDe, fuentesDe, getInteraccion, nombreAgente, nombreCampania, pantallasDe, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion, type Mensaje } from "@/lib/mock-interacciones";
-import { bajarArchivo, reloj } from "@/lib/mock-reporteria";
+import { campanias } from "@/lib/mock-data";
+import { bajarArchivo, reloj, YO } from "@/lib/mock-reporteria";
 import { createMockStore } from "@/lib/mock-store";
 import { cn } from "@/lib/utils";
 
@@ -83,16 +84,30 @@ function estadoDe(i: Interaccion, seg: number) {
   return { ahora, fase, duracion: fase === "curso" ? ahora : fin };
 }
 
-/** MOCK: fijo. REAL: la alerta de cliente sin respuesta de la campaña, la misma que marca la fila en Hermes. */
-const SEG_SIN_RESPONDER = 90;
+/**
+ * Las alertas que la campaña tiene en Visualización: las mismas que ve el agente en Hermes. Apagada,
+ * tampoco se ve acá.
+ */
+function alertasDe(i: Interaccion) {
+  const p = campanias.find((c) => c.id === i.campaniaId)?.parametros;
+  const d = p?.displaySettings;
+  return {
+    duracion: d?.durationAlert.enabled ? d.durationAlert.valor : 0,
+    espera: d?.holdAlert.enabled && p?.agentControls.allowHold ? d.holdAlert.valor : 0,
+    respuesta: d?.noReplyAlert.enabled ? d.noReplyAlert.valor : 0,
+  };
+}
+
+/** Lo que se pierde al irse. En un chat un susurro es un mensaje suelto: solo se pierde lo que falta enviar. */
+const loQueCorta = (i: Interaccion, accion: string | null, borrador: string) => (i.canal === "chat" && accion === "susurrar" ? (borrador.trim() ? "borrador" : null) : accion);
 
 /**
  * En cuál de sus interacciones está parado el agente: la que tiene abierta en Hermes.
  * MOCK: pasa de una a otra cada 20 segundos, y arranca en la primera.
  * REAL: lo tiene que informar Hermes; hoy Atlas no lo registra.
  */
-function dondeEsta(agenteId: string, seg: number): Interaccion | undefined {
-  const abiertas = enCursoDe(agenteId, seg).filter((x) => estadoDe(x, seg).fase === "curso");
+function dondeEsta(agenteId: string, seg: number, tomadas: string[]): Interaccion | undefined {
+  const abiertas = enCursoDe(agenteId, seg).filter((x) => estadoDe(x, seg).fase === "curso" && !tomadas.includes(x.id));
   return abiertas[Math.floor(seg / 20) % abiertas.length];
 }
 
@@ -100,16 +115,24 @@ function dondeEsta(agenteId: string, seg: number): Interaccion | undefined {
 const cerrarSolasStore = createMockStore("atlas-mock-reporteria-cerrar-solas", false);
 
 /** Qué pasa en una interacción que no se está mirando. */
-function novedades(i: Interaccion, seg: number, foto?: Foto) {
+function novedades(i: Interaccion, seg: number, foto?: Foto, respondida = -1) {
   const { ahora, fase, duracion } = estadoDe(i, seg);
   const mensajes = (i.chat ?? []).filter((m) => m.seg <= ahora && m.quien !== "sistema");
   const ultimo = mensajes.at(-1);
-  const espera = i.canal === "chat" && fase === "curso" && ultimo?.quien === "cliente" ? ahora - ultimo.seg : 0;
+  const alertas = alertasDe(i);
+  const curso = fase === "curso";
+  // Si contestó el supervisor, el cliente ya no está esperando.
+  const sinResponder = i.canal === "chat" && curso && ultimo?.quien === "cliente" && ultimo.seg > respondida ? ahora - ultimo.seg : 0;
+  const hold = curso ? i.esperas.find((e) => e.desde <= ahora && ahora < e.hasta) : undefined;
+  const enEspera = hold ? ahora - hold.desde : 0;
   return {
     fase, duracion,
     nuevos: mensajes.filter((m) => m.seg > (foto?.visto ?? (i.llega ? -1 : i.duracion))).length,
-    sinResponder: espera >= SEG_SIN_RESPONDER ? espera : 0,
-    accion: fase === "curso" ? (foto?.accion ?? null) : null,
+    alertas, enEspera,
+    sinResponder: alertas.respuesta && sinResponder >= alertas.respuesta ? sinResponder : 0,
+    pasoDuracion: curso && alertas.duracion > 0 && duracion >= alertas.duracion * 60,
+    pasoEspera: alertas.espera > 0 && enEspera >= alertas.espera,
+    accion: curso ? loQueCorta(i, foto?.accion ?? null, foto?.borrador ?? "") : null,
   };
 }
 
@@ -303,6 +326,9 @@ function SesionVista({
   const seg = useSegundos(viva) + useState(sesion.seg)[0];
   const [accionActual, setAccionActual] = useState<string | null>(null);
   const [cerrando, setCerrando] = useState(false);
+  const { avisar, nodo } = useAviso();
+  // Cuándo le contestó el supervisor al cliente, en cada chat.
+  const [respondidas, setRespondidas] = useState<Record<string, number>>({});
   const agente = nombreAgente(i.agenteId);
   const solas = useSyncExternalStore(cerrarSolasStore.subscribe, cerrarSolasStore.read, cerrarSolasStore.serverSnapshot);
   const [cerradas, setCerradas] = useState<string[]>([]);
@@ -310,7 +336,7 @@ function SesionVista({
   const terminadas = atendidas.filter((x) => estadoDe(x, seg).fase !== "curso" && !cerradas.includes(x.id));
   // La que se está mirando no se cierra sola: se va al pasar a otra.
   const todas = atendidas.filter((x) => x.id === i.id || !(cerradas.includes(x.id) || (solas && terminadas.includes(x))));
-  const donde = viva ? dondeEsta(i.agenteId, seg) : undefined;
+  const donde = viva ? dondeEsta(i.agenteId, seg, atendidas.filter((x) => (x.id === i.id ? accionActual : sesion.fotos[x.id]?.accion) === "tomar").map((x) => x.id)) : undefined;
   function cerrarTerminadas() {
     setCerradas([...cerradas, ...terminadas.map((x) => x.id)]);
     if (!terminadas.includes(i)) return;
@@ -323,7 +349,7 @@ function SesionVista({
     if (!v) setCerradas([...cerradas, ...terminadas.filter((x) => x.id !== i.id).map((x) => x.id)]);
     cerrarSolasStore.write(v);
   }
-  const otras = todas.filter((x) => x.id !== i.id).map((x) => novedades(x, seg, sesion.fotos[x.id]));
+  const otras = todas.filter((x) => x.id !== i.id).map((x) => novedades(x, seg, sesion.fotos[x.id], respondidas[x.id]));
   const participando = accionActual ?? otras.find((x) => x.accion)?.accion ?? null;
   useEffect(() => {
     onParticipar(participando);
@@ -337,13 +363,13 @@ function SesionVista({
     <Contenido
       key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={otras.find((x) => x.accion)?.accion ?? null}
       viva={viva} agenteEn={donde && donde.id !== i.id ? donde : undefined} onIrAlAgente={() => donde && onCambiar(donde.id)}
-      onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual}
+      onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual} onResponder={(s) => setRespondidas((r) => ({ ...r, [i.id]: s }))}
     />
   );
   // Lo que está pasando se titula con el agente; una terminada, con la interacción (en Contenido).
   const titulo = <span className="inline-flex items-center gap-2"><Headset aria-hidden className="size-5 shrink-0 text-chart-1" />{t("reporteria.varias.monitoreando", { nombre: agente })}</span>;
   const fila = viva && (
-      <FilaDeInteracciones todas={todas} actual={i.id} donde={donde?.id} accionActual={accionActual} seg={seg} fotos={sesion.fotos} agente={agente} onCambiar={onCambiar} />
+      <FilaDeInteracciones todas={todas} actual={i.id} donde={donde?.id} accionActual={accionActual} seg={seg} fotos={sesion.fotos} respondidas={respondidas} agente={agente} onCambiar={onCambiar} />
   );
   const cierre = viva && atendidas.length > 1 && (
         <div className="flex flex-wrap items-center gap-3">
@@ -359,10 +385,11 @@ function SesionVista({
   if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
   return createPortal(
     <div className="@container flex flex-col gap-4">
-      {viva && <PageHeader onBack={cerrar} title={titulo} actions={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end @max-4xl:sm:max-w-76">{cierre}<OtraPestania id={i.id} /></div>} />}
+      {viva && <PageHeader onBack={cerrar} title={titulo} actions={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end @max-4xl:sm:max-w-76">{cierre}<AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} /><OtraPestania id={i.id} /></div>} />}
       {fila}
       {contenido}
       {avisoCierre}
+      {nodo}
     </div>,
     hueco
   );
@@ -376,9 +403,9 @@ function OtraPestania({ id }: { id: string }) {
 
 /** Todo lo que atiende el agente, con lo que pasa en cada una aunque no se la esté mirando. */
 function FilaDeInteracciones({
-  todas, actual, donde, accionActual, seg, fotos, agente, onCambiar,
+  todas, actual, donde, accionActual, seg, fotos, respondidas, agente, onCambiar,
 }: {
-  todas: Interaccion[]; actual: string; donde?: string; accionActual: string | null; seg: number; fotos: Record<string, Foto>; agente: string; onCambiar: (id: string) => void;
+  todas: Interaccion[]; actual: string; donde?: string; accionActual: string | null; seg: number; fotos: Record<string, Foto>; respondidas: Record<string, number>; agente: string; onCambiar: (id: string) => void;
 }) {
   const t = useT();
   const enCurso = todas.filter((x) => estadoDe(x, seg).fase === "curso").length;
@@ -415,8 +442,8 @@ function FilaDeInteracciones({
   const conNovedades = (ids: string[]) =>
     todas.some((x) => {
       if (!ids.includes(x.id) || x.id === actual) return false;
-      const n = novedades(x, seg, fotos[x.id]);
-      return esNueva(x) || n.nuevos > 0 || n.sinResponder > 0;
+      const n = novedades(x, seg, fotos[x.id], respondidas[x.id]);
+      return esNueva(x) || n.nuevos > 0 || n.sinResponder > 0 || n.pasoEspera;
     });
   const flecha = (lado: "antes" | "despues") => {
     const avisa = conNovedades(fuera[lado]);
@@ -443,7 +470,7 @@ function FilaDeInteracciones({
           const Icono = ICONO_CANAL[x.canal];
           const aca = x.id === actual;
           const foto = fotos[x.id];
-          const n = novedades(x, seg, foto);
+          const n = novedades(x, seg, foto, respondidas[x.id]);
           const accion = aca ? accionActual : n.accion;
           const nuevos = aca ? 0 : n.nuevos;
           const escuchando = !aca && x.canal !== "chat" && n.fase === "curso" && !!foto && !foto.mudo && !foto.atras;
@@ -460,9 +487,14 @@ function FilaDeInteracciones({
                   {x.id === donde && todas.length > 1 && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-chart-1/10 px-2 py-0.5 text-xs font-medium text-chart-1" data-testid="agente-aca"><Headset className="size-3" />{t("reporteria.varias.aca")}</span>}
                 </span>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {n.fase === "curso" ? reloj(n.duracion) : t(`reporteria.int.fase.${n.fase}`)}
+                  {n.fase === "curso" ? (
+                    <span className={cn(n.pasoDuracion && "font-medium text-destructive")} title={n.pasoDuracion ? t("reporteria.varias.pasoDuracion", { n: n.alertas.duracion }) : undefined} data-testid={n.pasoDuracion ? "paso-duracion" : undefined}>{reloj(n.duracion)}</span>
+                  ) : (
+                    t(`reporteria.int.fase.${n.fase}`)
+                  )}
+                  {n.enEspera > 0 && <span className={cn("font-medium", n.pasoEspera && "text-destructive")} title={n.pasoEspera ? t("reporteria.varias.pasoEspera", { n: n.alertas.espera }) : undefined} data-testid="en-espera"> · {t("reporteria.varias.enEspera", { tiempo: reloj(n.enEspera) })}</span>}
                   {accion && <span className="font-medium text-foreground"> · {t(`reporteria.pip.${accion}`)}</span>}
-                  {n.sinResponder > 0 && <span className="font-medium text-destructive"> · {t("reporteria.varias.sinResponder", { tiempo: reloj(n.sinResponder) })}</span>}
+                  {n.sinResponder > 0 && <span className="font-medium text-destructive" title={t("reporteria.varias.pasoRespuesta", { n: n.alertas.respuesta })} data-testid="sin-responder"> · {t("reporteria.varias.sinResponder", { tiempo: reloj(n.sinResponder) })}</span>}
                 </span>
               </span>
               {escuchando && <Volume2 aria-label={t("reporteria.varias.escuchando")} className="size-4 shrink-0 text-muted-foreground" />}
@@ -478,7 +510,7 @@ function FilaDeInteracciones({
 }
 
 function Contenido({
-  i, modo, seg, foto, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar,
+  i, modo, seg, foto, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar, onResponder,
 }: {
   i: Interaccion;
   modo: "pagina" | "pip";
@@ -499,9 +531,10 @@ function Contenido({
   onVolver: () => void;
   onCerrar: () => void;
   onParticipar: (accion: string | null) => void;
+  /** Le escribió al cliente de un chat, en este segundo. */
+  onResponder: (seg: number) => void;
 }) {
   const t = useT();
-  const { avisar, nodo } = useAviso();
   const agente = nombreAgente(i.agenteId);
   const enCursoAlAbrir = i.fase === "curso";
   const { ahora, fase, duracion } = estadoDe(i, seg);
@@ -513,7 +546,8 @@ function Contenido({
   const fuentes = !conAudio && enCursoAlAbrir ? pantallasDe(i.agenteId) : fuentesDe(i);
   const chatConPantalla = !conAudio && fuentes.length > 0;
   const [propios, setPropios] = useState<Mensaje[]>(foto?.propios ?? []);
-  const mensajes = [...(i.chat ?? []).filter((m) => fase !== "curso" || m.seg <= ahora), ...propios].sort((a, b) => a.seg - b.seg);
+  const desdeToma = propios.find((m) => m.toma)?.seg ?? Infinity;
+  const mensajes = [...(i.chat ?? []).filter((m) => (fase !== "curso" || m.seg <= ahora) && !(m.quien === "agente" && m.seg > desdeToma)), ...propios].sort((a, b) => a.seg - b.seg);
   const rep = useReproductor(conAudio, duracion, foto);
   // En curso se puede retroceder: `vivo` dice si va con el vivo o atrás.
   const [vivo, setVivo] = useState(enCursoAlAbrir && !foto?.atras);
@@ -536,9 +570,10 @@ function Contenido({
   const habla = frases.reduce<Frase | undefined>((a, f) => (f.seg <= momento ? f : a), undefined)?.quien;
 
   const participando = curso ? participacion : null;
+  const corta = loQueCorta(i, participando, borrador);
   useEffect(() => {
-    onParticipar(participando);
-  }, [participando, onParticipar]);
+    onParticipar(corta);
+  }, [corta, onParticipar]);
 
   function volverAlVivo() {
     setVivo(true);
@@ -547,6 +582,15 @@ function Contenido({
   /** Participar es siempre en vivo. */
   function participar(a: string | null) {
     if (a) volverAlVivo();
+    if (!conAudio) {
+      // En un chat el cliente ve quién entra y quién sale de la conversación.
+      const yo = nombreAgente(YO);
+      const aviso = (texto: string, toma?: boolean): Mensaje => ({ seg: ahora, quien: "sistema", texto, toma });
+      const entra = a === "intervenir" || (a === "tomar" && participacion !== "intervenir") ? [aviso(t("reporteria.chat.seSumo", { nombre: yo }))] : [];
+      const sale = a === "tomar" ? [aviso(t("reporteria.chat.salio", { nombre: agente }), true)] : participacion === "intervenir" ? [aviso(t("reporteria.chat.salio", { nombre: yo }))] : [];
+      if (entra.length + sale.length > 0) setPropios((m) => [...m, ...entra, ...sale]);
+      setBorrador("");
+    }
     setParticipacion(a);
   }
   // Mover la reproducción. En curso, moverse hacia atrás se despega del vivo.
@@ -599,10 +643,9 @@ function Contenido({
       <>
         <PipInteraccion
           i={i} fase={fase} visor={visor} nombres={nombres} duracion={duracion} momento={momento} sigueVivo={sigueVivo} mando={mando} suena={suena}
-          ultimo={mensajes.at(-1)?.texto} participacion={participando} accionEnOtra={accionEnOtra} nuevosEnOtras={nuevosEnOtras}
+          ultimo={mensajes.at(-1)?.texto} participacion={corta} accionEnOtra={accionEnOtra} nuevosEnOtras={nuevosEnOtras}
           onVolver={onVolver} onCerrar={onCerrar}
         />
-        {nodo}
       </>
     );
   }
@@ -614,7 +657,10 @@ function Contenido({
       className="flex-1" mensajes={mensajes} inicio={i.inicio} cliente={i.cliente} agente={agente} vivo={fase === "curso"}
       escribir={fase === "curso" ? (participacion as "susurrar" | "intervenir" | "tomar" | null) : null}
       borrador={borrador} setBorrador={setBorrador}
-      onEnviar={(x) => setPropios((m) => [...m, { seg: ahora, quien: "supervisor", texto: x, privado: participacion === "susurrar" }])}
+      onEnviar={(x) => {
+        setPropios((m) => [...m, { seg: ahora, quien: "supervisor", texto: x, privado: participacion === "susurrar" }]);
+        if (participacion !== "susurrar") onResponder(ahora);
+      }}
     />
   );
   const estado = (
@@ -632,9 +678,19 @@ function Contenido({
       {!conAudio && !chatConPantalla && <Button variant="ghost" size="icon" aria-label={t("reporteria.pip.ir")} title={t("reporteria.pip.ir")} onClick={onPip}><PictureInPicture2 /></Button>}
       {fase === "curso" ? (
         <>
-          <Button size={viva ? "sm" : "default"} variant={participacion === "susurrar" ? "default" : "outline"} aria-pressed={participacion === "susurrar"} onClick={() => participar(participacion === "susurrar" ? null : "susurrar")}><Mic />{t("reporteria.sup.susurrar")}</Button>
-          <Button size={viva ? "sm" : "default"} variant={participacion === "intervenir" ? "default" : "outline"} aria-pressed={participacion === "intervenir"} onClick={() => (participacion === "intervenir" ? participar(null) : setConfirmar("intervenir"))}><UserPlus />{t("reporteria.sup.intervenir")}</Button>
-          <Button size={viva ? "sm" : "default"} variant="outline" disabled={participacion === "tomar"} onClick={() => setConfirmar("tomar")}><PhoneForwarded />{t("reporteria.sup.tomar")}</Button>
+          {([
+            ["susurrar", conAudio ? <Mic key="i" /> : <MessageSquareLock key="i" />, () => participar(participacion === "susurrar" ? null : "susurrar")],
+            ["intervenir", <UserPlus key="i" />, () => (participacion === "intervenir" ? participar(null) : setConfirmar("intervenir"))],
+            ["tomar", conAudio ? <PhoneForwarded key="i" /> : <UserCheck key="i" />, () => setConfirmar("tomar")],
+          ] as const).map(([a, icono, hacer]) => (
+            // Participa un supervisor por vez, y después de tomarla ya no hay a quién susurrarle.
+            <Button
+              key={a} size={viva ? "sm" : "default"} variant={participacion === a ? "default" : "outline"} aria-pressed={a === "tomar" ? undefined : participacion === a}
+              disabled={!!i.otroSupervisor || participacion === "tomar"} title={t(`reporteria.sup.ayuda.${a}${conAudio ? "" : "Chat"}`)} onClick={hacer}
+            >
+              {icono}{t(`reporteria.sup.${a}`)}
+            </Button>
+          ))}
         </>
       ) : fase === "terminada" ? (
         <DropdownMenu>
@@ -714,8 +770,9 @@ function Contenido({
             <div className="flex shrink-0 flex-wrap gap-2">{botones}</div>
           </div>
         )}
+        {fase === "curso" && i.otroSupervisor && <p role="status" className="rounded-lg bg-warning-tint px-3 py-2 text-sm" data-testid="otro-supervisor">{t(`reporteria.sup.otro.${i.otroSupervisor.accion}`, { nombre: i.otroSupervisor.nombre })}</p>}
         {fase === "curso" && participacion && (
-          <p role="status" className="rounded-lg bg-info-tint px-3 py-2 text-sm">{t(`reporteria.sup.hecho.${participacion}${participacion === "susurrar" && !conAudio ? "Chat" : ""}`, { nombre: agente })}</p>
+          <p role="status" className="rounded-lg bg-info-tint px-3 py-2 text-sm">{t(`reporteria.sup.hecho.${participacion}${conAudio ? "" : "Chat"}`, { nombre: agente })}</p>
         )}
         <Tabs value={solapa} onValueChange={setSolapa} className="min-h-0 min-w-0 flex-1 gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
           <TabsList className="w-full">
@@ -778,16 +835,14 @@ function Contenido({
       </div>
 
       <ConfirmarAccion
-        accion={confirmar && fase === "curso" ? confirmar : null}
+        accion={confirmar && fase === "curso" ? confirmar : null} enChat={!conAudio}
         nombre={agente}
         onCancelar={() => setConfirmar(null)}
         onConfirmar={(a) => {
           setConfirmar(null);
           participar(a);
-          avisar(t(`reporteria.sup.hecho.${a}`, { nombre: agente }));
         }}
       />
-      {nodo}
     </div>
   );
 }
@@ -865,7 +920,7 @@ function PipInteraccion({
       {!participacion && accionEnOtra && <p className="bg-warning-tint px-3 py-1 text-xs font-medium" data-testid="pip-en-otra">{t("reporteria.varias.pipEnOtra", { accion: t(`reporteria.pip.${accionEnOtra}`) })}</p>}
       {nuevosEnOtras > 0 && <p className="border-b border-border px-3 py-1 text-xs" data-testid="pip-nuevos">{t("reporteria.varias.enPip", { n: nuevosEnOtras })}</p>}
       <div className="flex items-center gap-2 px-2 py-1 text-xs">
-        {i.canal !== "chat" && fase !== "procesando" && <Button variant="ghost" size="icon-xs" disabled={!!participacion} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar}>{mando.andando ? <Pause /> : <Play />}</Button>}
+        {i.canal !== "chat" && fase !== "procesando" && <Button variant="ghost" size="icon-xs" disabled={participacion !== null} aria-label={t(mando.andando ? "reporteria.int.pausar" : "reporteria.int.reproducir")} onClick={mando.alternar}>{mando.andando ? <Pause /> : <Play />}</Button>}
         <span className="flex-1 text-muted-foreground tabular-nums">{i.canal === "chat" || sigueVivo ? reloj(duracion) : `${reloj(momento)} / ${reloj(duracion)}`}</span>
         <FaseBadge fase={fase} />
       </div>
