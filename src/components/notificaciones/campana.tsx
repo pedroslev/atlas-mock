@@ -371,7 +371,7 @@ export function CampanaNotificaciones() {
 
   const etiqueta =
     sinLeer > 0 ? t("notificaciones.campana.conNuevas", { n: sinLeer }) : t("notificaciones.campana.titulo");
-  const detalle = todas.find((n) => n.id === detalleId);
+  const detalle = propias.find((n) => n.id === detalleId) ?? todas.find((n) => n.id === detalleId);
 
   return (
     <>

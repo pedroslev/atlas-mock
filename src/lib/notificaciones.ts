@@ -115,7 +115,11 @@ export type Notificacion = {
   // La lista de personas se resuelve al enviar: quien entra después al grupo o
   // a la campaña no la recibe.
   // `recordar`: cuándo vuelve a aparecer, si la persona pidió que se la recuerden.
-  destinatarios: { usuarioId: string; leida?: string; confirmada?: string; recordar?: string }[];
+  // `casosPropios`: es un agente de la campaña o del grupo. La alerta le llega
+  // para que esté al tanto, solo con los casos de los suyos, y no la atiende.
+  destinatarios: { usuarioId: string; leida?: string; confirmada?: string; recordar?: string; casosPropios?: string[] }[];
+  /** Solo al leerla: así la ve un agente. No se guarda. */
+  soloAviso?: boolean;
 };
 
 export const USUARIO_ACTUAL_ID = "ag-1";
@@ -313,7 +317,7 @@ export function estaFinalizada(n: Notificacion, ahora = Date.now()) {
 }
 
 /** Automática que sigue pasando y de la que nadie se ocupó. */
-export const sinAtender = (n: Notificacion) => !!n.situacion && !n.situacion.atendida && !n.situacion.fin;
+export const sinAtender = (n: Notificacion) => !!n.situacion && !n.soloAviso && !n.situacion.atendida && !n.situacion.fin;
 
 export const minutosDesde = (iso: string, ahora = Date.now()) => Math.max(0, Math.floor((ahora - Date.parse(iso)) / 60_000));
 
@@ -336,9 +340,36 @@ export function calcularVencimiento(vigencia: Vigencia, salida: Date, fecha: str
 
 /** Las que le llegaron al usuario actual. Las programadas todavía no. */
 export function recibidas(todas: Notificacion[], ahora = Date.now()) {
-  return todas.filter(
-    (n) => !estaProgramada(n, ahora) && n.destinatarios.some((d) => d.usuarioId === USUARIO_ACTUAL_ID)
-  );
+  return todas
+    .filter((n) => !estaProgramada(n, ahora) && n.destinatarios.some((d) => d.usuarioId === USUARIO_ACTUAL_ID))
+    .map(comoLaVe);
+}
+
+/**
+ * A un agente la alerta le llega como cualquier notificación: sin quién la
+ * atendió ni si insistió, y termina cuando deja de pasar en lo suyo.
+ */
+function comoLaVe(n: Notificacion): Notificacion {
+  const propios = estadoPropio(n)?.casosPropios;
+  const s = n.situacion;
+  if (!s || !propios) return n;
+  const casos = s.casos.filter((c) => propios.includes(c.sobre));
+  const terminaron = casos.every((c) => c.fin);
+  return {
+    ...n,
+    html: textoDeCasos(casos),
+    criticidad: s.criticidad,
+    pideConfirmacion: s.criticidad === "critica",
+    soloAviso: true,
+    situacion: {
+      ...s,
+      casos,
+      anteriores: [],
+      insistio: undefined,
+      atendida: undefined,
+      fin: s.fin ?? (terminaron ? { cuando: casos.at(-1)?.fin ?? s.inicio, motivo: "resuelta" } : undefined),
+    },
+  };
 }
 
 export function estadoPropio(n: Notificacion) {
@@ -460,11 +491,28 @@ export const activaDe = (alertaId: string) =>
 export function dispararAutomatica(
   n: Pick<Notificacion, "asunto" | "porMail"> & { otrasPersonas: string[] },
   configurada: Pick<Situacion, "alertaId" | "instantanea" | "criticidad" | "insistencia" | "minutosInsistir" | "minutosMail">,
-  nuevos: Omit<Caso, "inicio">[]
+  // `agentes`: a quiénes más les llega ese caso, si la alerta lo pide.
+  nuevos: (Omit<Caso, "inicio"> & { agentes?: string[] })[]
 ) {
   const ahora = new Date().toISOString();
-  const casos = nuevos.map((c) => ({ ...c, inicio: ahora }));
-  const destinatarios = [...new Set([...SUPERVISORES, ...n.otrasPersonas])].map((usuarioId) => ({ usuarioId }));
+  const casos: Caso[] = nuevos.map(({ sobre, donde, hechos }) => ({ sobre, donde, hechos, inicio: ahora }));
+  // MOCK: sin el permiso Notificar, el usuario se prueba como agente y no supervisa.
+  const supervisan = SUPERVISORES.filter((id) => id !== USUARIO_ACTUAL_ID || permisoNotificar.read());
+  const atienden = [...new Set([...supervisan, ...n.otrasPersonas])].map((usuarioId) => ({ usuarioId }));
+  // Quien además supervisa la recibe como supervisor. A los agentes se les avisa
+  // una vez: lo que ya leyeron no vuelve a aparecer porque insista o se sume otro caso.
+  // REAL: solo a los agentes conectados en ese momento, y nunca por mail.
+  const conAgentes = (previos: Notificacion["destinatarios"], base: Notificacion["destinatarios"]) => {
+    const agentes = previos.filter((d) => d.casosPropios && !base.some((b) => b.usuarioId === d.usuarioId));
+    for (const c of nuevos)
+      for (const usuarioId of c.agentes ?? []) {
+        if (base.some((d) => d.usuarioId === usuarioId)) continue;
+        const i = agentes.findIndex((d) => d.usuarioId === usuarioId);
+        if (i < 0) agentes.push({ usuarioId, casosPropios: [c.sobre] });
+        else agentes[i] = { ...agentes[i], casosPropios: [...(agentes[i].casosPropios ?? []), c.sobre] };
+      }
+    return [...base, ...agentes];
+  };
   const vuelta: Vuelta = { inicio: ahora, mailEnviado: n.porMail ? ahora : undefined };
   const activa = activaDe(configurada.alertaId);
   const s = activa?.situacion;
@@ -476,7 +524,7 @@ export function dispararAutomatica(
           ...activa,
           criticidad: s.criticidad,
           enviada: ahora,
-          destinatarios,
+          destinatarios: conAgentes(activa.destinatarios, atienden),
           situacion: {
             ...s,
             insistio: undefined,
@@ -487,7 +535,11 @@ export function dispararAutomatica(
             anteriores: [...s.anteriores, { inicio, insistio, mailEnviado, mailSinAtender, atendida }],
           },
         }
-      : { ...activa, situacion: { ...s, casos: todos } };
+      : {
+          ...activa,
+          destinatarios: conAgentes(activa.destinatarios, activa.destinatarios.filter((d) => !d.casosPropios)),
+          situacion: { ...s, casos: todos },
+        };
     store.write([{ ...sumada, html: textoDeCasos(todos) }, ...store.read().filter((x) => x.id !== activa.id)]);
     return;
   }
@@ -503,7 +555,7 @@ export function dispararAutomatica(
       porMail: n.porMail,
       enviada: ahora,
       destino: { tipo: "personas", nombres: [] },
-      destinatarios,
+      destinatarios: conAgentes([], atienden),
       situacion: { ...configurada, ...vuelta, casos, anteriores: [] },
     },
     ...store.read(),
@@ -615,8 +667,8 @@ export function avanzarAutomaticas() {
     return {
       ...n,
       criticidad: insiste && s.insistencia === "subir" ? ("critica" as const) : n.criticidad,
-      // Al insistir vuelve a contar como sin leer.
-      destinatarios: insiste ? n.destinatarios.map((d) => ({ usuarioId: d.usuarioId })) : n.destinatarios,
+      // Al insistir vuelve a contar como sin leer. A los agentes no les insiste.
+      destinatarios: insiste ? n.destinatarios.map((d) => (d.casosPropios ? d : { usuarioId: d.usuarioId })) : n.destinatarios,
       situacion: { ...s, insistio: insiste ? cuando : s.insistio, mailSinAtender: manda ? cuando : s.mailSinAtender },
     };
   });

@@ -53,6 +53,9 @@ export function EstadoSituacion({ n, ahora }: { n: Notificacion; ahora: number }
   const quien = useQuien();
   const s = n.situacion;
   if (!s) return null;
+  // Un agente no ve cómo se está resolviendo.
+  if (n.soloAviso)
+    return s.fin ? <Badge variant="outline" className="text-muted-foreground">{t("alertas.situacion.terminada")}</Badge> : null;
   const cantidad = s.fin ? s.casos.length : casosActivos(n).length;
   const casos = cantidad > 1 && <span className="font-medium text-foreground">{t("alertas.situacion.casos", { n: cantidad })}</span>;
   if (sinAtender(n))
@@ -87,7 +90,8 @@ export function Recorrido({ n }: { n: Notificacion }) {
   const hora = useHora();
   const quien = useQuien();
   const s = n.situacion;
-  if (!s) return null;
+  if (!s || n.soloAviso) return null;
+  const agentes = n.destinatarios.filter((d) => d.casosPropios).length;
   const pasos: { cuando: string; texto: string; detalle?: string }[] = [];
   const comienzo = (s.anteriores[0] ?? s).inicio;
   const vueltas = [...s.anteriores, s];
@@ -106,7 +110,7 @@ export function Recorrido({ n }: { n: Notificacion }) {
       });
   }
   const deVuelta = (v: Vuelta, i: number) => {
-    pasos.push({ cuando: v.inicio, texto: t(i === 0 ? "alertas.recorrido.aviso" : "alertas.recorrido.volvio", { nombres: n.destinatarios.map((d) => quien(d.usuarioId)).join(", ") }) });
+    pasos.push({ cuando: v.inicio, texto: t(i === 0 ? "alertas.recorrido.aviso" : "alertas.recorrido.volvio", { nombres: n.destinatarios.filter((d) => !d.casosPropios).map((d) => quien(d.usuarioId)).join(", ") }) });
     if (v.insistio) pasos.push({ cuando: v.insistio, texto: t(`alertas.recorrido.insistio.${s.insistencia}`) });
     if (v.mailEnviado) pasos.push({ cuando: v.mailEnviado, texto: t("alertas.recorrido.mail") });
     if (v.mailSinAtender) pasos.push({ cuando: v.mailSinAtender, texto: t("alertas.recorrido.mailSinAtender") });
@@ -119,6 +123,7 @@ export function Recorrido({ n }: { n: Notificacion }) {
       });
   };
   vueltas.forEach(deVuelta);
+  if (agentes > 0) pasos.push({ cuando: comienzo, texto: t("alertas.recorrido.agentes", { n: agentes }) });
   // La que termina al atenderla ya lo dice en el paso anterior.
   if (s.fin && s.fin.motivo !== "atendida")
     pasos.push({
@@ -151,7 +156,7 @@ export function Atender({ n }: { n: Notificacion }) {
   const t = useT();
   const [comentario, setComentario] = useState("");
   const s = n.situacion;
-  if (!s) return null;
+  if (!s || n.soloAviso) return null;
   const pendiente = sinAtender(n);
   const sumar = s.atendida?.usuarioId === USUARIO_ACTUAL_ID && !s.atendida.comentario;
   if (!pendiente && !sumar) return null;

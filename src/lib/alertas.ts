@@ -139,6 +139,9 @@ export const ALCANCES: Record<Vigila, Alcance["tipo"][]> = {
   cuenta: ["todos", "cuentas"],
 };
 
+/** Al vigilar una campaña o un grupo, lo que pasa les sirve a todos sus agentes. */
+export const puedeAvisarAgentes = (vigila: Vigila) => vigila === "campania" || vigila === "grupo";
+
 export type Insistencia = "no" | "repetir" | "subir";
 
 export type Alerta = {
@@ -163,6 +166,8 @@ export type Alerta = {
   horas?: BusinessHours;
   /** En esas fechas no avisa. Solo con horario propio: si no, valen los de la campaña. */
   feriadosId?: string;
+  /** También a los agentes de la campaña o del grupo donde pasa. No la atienden. */
+  aLosAgentes?: boolean;
   /** Además de quienes supervisan eso, que la reciben siempre. */
   otrasPersonas: string[];
   /** Junto con el aviso. */
@@ -232,7 +237,7 @@ export const PLANTILLAS: (Parcial & { id: string })[] = [
   { id: "ocioso", vigila: "agente", criticidad: "informativa", insistencia: "no", condiciones: [c("tiempoEnEstado", "mayor", 10, { opcion: "disponible", unidad: "minutos" })] },
   { id: "colaSinAgentes", vigila: "campania", criticidad: "critica", insistencia: "repetir", sostiene: 1, condiciones: [c("enCola", "mayor", 0), c("disponiblesCampania", "igual", 0)] },
   { id: "esperaLarga", vigila: "campania", condiciones: [c("esperaMayor", "mayor", 2, { unidad: "minutos" })] },
-  { id: "colaLarga", vigila: "campania", condiciones: [c("enCola", "mayor", 10)] },
+  { id: "colaLarga", vigila: "campania", aLosAgentes: true, condiciones: [c("enCola", "mayor", 10)] },
   { id: "pocosConectados", vigila: "grupo", sostiene: 5, condiciones: [c("conectados", "menor", 3)] },
   { id: "noAtiende", vigila: "agente", condiciones: [c("noAtendidasSeguidas", "mayor", 2)] },
   { id: "dejoCompartir", vigila: "interaccion", criticidad: "critica", insistencia: "repetir", condiciones: [c("dejoCompartir", "igual", 1)] },
@@ -556,7 +561,7 @@ export function fraseAviso(a: Alerta, t: T) {
   const otras = agentes.filter((x) => a.otrasPersonas.includes(x.id)).map((x) => x.nombre);
   return [
     t("alertas.frase.avisar", {
-      quienes: unir([t(`alertas.supervisan.${a.vigila}`), ...otras], t("alertas.frase.y")),
+      quienes: unir([t(`alertas.supervisan.${a.vigila}`), ...(a.aLosAgentes ? [t(`alertas.agentes.${a.vigila}`)] : []), ...otras], t("alertas.frase.y")),
       criticidad: t(`notificaciones.criticidad.${a.criticidad}`),
       mail: a.porMail ? t("alertas.frase.mail") : "",
     }),
@@ -590,10 +595,11 @@ export function simularDisparo(a: Alerta, t: T) {
   );
   const conducta = a.condiciones.some((x) => indicadorDe(x.indicador).conducta);
   const deClientes = a.vigila === "cliente" ? losQueCumplen(a, t) : [];
-  const posibles: { sobre: string; donde?: string }[] = {
+  const habilitados = (ids: string[]) => ids.filter((id) => agentes.some((x) => x.id === id && x.habilitado));
+  const posibles: { sobre: string; donde?: string; agentes?: string[] }[] = {
     agente: () => gente,
-    grupo: () => grupos.map((g) => ({ sobre: g.nombre })),
-    campania: () => enCampanias.map((c) => ({ sobre: c.nombre })),
+    grupo: () => grupos.map((g) => ({ sobre: g.nombre, agentes: habilitados(g.usuarioIds) })),
+    campania: () => enCampanias.map((c) => ({ sobre: c.nombre, agentes: habilitados(c.usuariosAsignados) })),
     interaccion: () =>
       clientes.map((c, i) => ({
         sobre: t("alertas.hecho.interaccion", { nombre: `${c.nombre} ${c.apellido}` }),
@@ -624,7 +630,7 @@ export function simularDisparo(a: Alerta, t: T) {
       minutosInsistir: a.minutosInsistir,
       minutosMail: a.mailSinAtender ? a.minutosMail : undefined,
     },
-    libres.slice(0, cuantos).map((c) => ({ ...c, hechos }))
+    libres.slice(0, cuantos).map((c) => ({ ...c, agentes: a.aLosAgentes ? c.agentes : undefined, hechos }))
   );
 }
 

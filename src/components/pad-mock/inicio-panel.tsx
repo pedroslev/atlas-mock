@@ -81,6 +81,8 @@ export function InicioPanel({
   const t = useT();
   const puedeNotificar = usePuedeNotificar();
   const alertas = useAlertas().filter((a) => a.activa);
+  // Al probar como agente, solo las que les llegan a los agentes.
+  const disparables = alertas.filter((a) => puedeNotificar || a.aLosAgentes);
   const estado =
     estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId) ?? estadosAgenteDisponibles[0];
   const disponible = estado.id === "disponible";
@@ -292,10 +294,10 @@ export function InicioPanel({
             />
             {t("notificaciones.simularPermiso")}
           </label>
-          {puedeNotificar && alertas.length > 0 && (
+          {disparables.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
               {t("alertas.simular.hermes")}
-              {alertas.map((a) => (
+              {disparables.map((a) => (
                 <Button key={a.id} size="sm" variant="outline" onClick={() => simularDisparo(a, t)} data-testid={`mock-disparar-${a.id}`}>
                   {a.nombre}
                 </Button>

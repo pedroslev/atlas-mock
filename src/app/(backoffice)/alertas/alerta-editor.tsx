@@ -40,6 +40,7 @@ import {
   indicadoresDe,
   nuevaCondicionCliente,
   opcionesDe,
+  puedeAvisarAgentes,
   useAlertas,
   VIGILA,
   type Alcance,
@@ -321,6 +322,7 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                         cambiar({
                           vigila: v as Vigila,
                           ...condicionesIniciales(v),
+                          aLosAgentes: false,
                           masDeClientes: 0,
                           sostiene: v === "cliente" ? 0 : a.sostiene,
                           alcance: { tipo: "todos", ids: [] },
@@ -568,6 +570,24 @@ export function AlertaEditor({ inicial, existente = false }: { inicial: Alerta; 
                   </span>
                 </span>
               </div>
+              {puedeAvisarAgentes(a.vigila) && (
+                <label className="flex items-start gap-2">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={!!a.aLosAgentes}
+                    onCheckedChange={(v) => cambiar({ aLosAgentes: v === true })}
+                    data-testid="alerta-agentes"
+                  />
+                  <span className="flex flex-col">
+                    {t(`alertas.quien.agentes.${a.vigila}`)}
+                    {a.aLosAgentes && (
+                      <span className="text-xs text-muted-foreground" data-testid="alerta-agentes-ayuda">
+                        {t("alertas.quien.agentes.ayuda")}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              )}
               <label className="flex items-center gap-2">
                 <Checkbox checked={conOtras} onCheckedChange={(v) => setConOtras(v === true)} data-testid="alerta-otras" />
                 {t("alertas.quien.otras")}
