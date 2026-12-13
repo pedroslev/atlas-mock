@@ -169,6 +169,22 @@ export function ControlesAgenteTab({
           onCheckedChange={(v) => set("allowHangup", v)}
         />
         <ToggleRow
+          id="allow-conference"
+          label={t("campanias.parametros.allowConference")}
+          description={t("campanias.parametros.allowConferenceDesc")}
+          alcance={t("campanias.parametros.allowConferenceAlcance")}
+          checked={value.allowConference}
+          onCheckedChange={(v) => set("allowConference", v)}
+        />
+        <ToggleRow
+          id="allow-transfer"
+          label={t("campanias.parametros.allowTransfer")}
+          description={t("campanias.parametros.allowTransferDesc")}
+          alcance={t("campanias.parametros.allowTransferAlcance")}
+          checked={value.allowTransfer}
+          onCheckedChange={(v) => set("allowTransfer", v)}
+        />
+        <ToggleRow
           id="allow-bookmark"
           label={t("campanias.parametros.allowAddBookmark")}
           description={t("campanias.parametros.allowAddBookmarkDesc")}

@@ -73,6 +73,10 @@ export type AgentControlsParams = {
   allowDownloadClientFiles: boolean;
   allowEmojiPicker: boolean;
   allowImageCapture: boolean;
+  // ATLAS-1639 (propuesta, sin acordar con Pedro). Lo demás son reglas fijas:
+  // no hay opciones por tipo de contacto, destino ni forma.
+  allowConference: boolean;
+  allowTransfer: boolean;
 };
 
 // ATLAS-1227: qué suena con el timbre. "propio" es un archivo que sube el
@@ -152,49 +156,8 @@ export type InteractionUrlEntry = {
   sendAgentToken?: boolean;
 };
 
-// ATLAS-1639 (propuesta, sin acordar con Pedro): conferencia. Qué tipos de
-// contacto la permiten, a quién se puede sumar, si además de consultar
-// primero se puede sumar directo, el máximo de participantes (incluido el
-// asesor) y si el asesor puede retirarse dejando a los demás. Mail solo
-// admite consulta. A un número externo siempre se consulta primero (regla
-// fija, no se configura).
-export type ConferenciaFormas = "consulta" | "consultaODirecto";
-export type ConferenceParams = {
-  enabled: boolean;
-  medios: {
-    voz: boolean;
-    videoWebcall: boolean;
-    chat: boolean;
-    mensajeria: boolean;
-    mail: boolean;
-  };
-  destinos: {
-    agentes: boolean;
-    supervisores: boolean;
-    colas: boolean;
-    numeroExterno: boolean;
-  };
-  formas: ConferenciaFormas;
-  maxParticipantes: number;
-  permitirRetirarse: boolean;
-};
-
-// Máximo de participantes que admite la plataforma (a definir con Pedro).
-export const MAX_PARTICIPANTES_PLATAFORMA = 6;
-
-// ATLAS-1639 (propuesta, sin acordar con Pedro): transferencia. Entra junto
-// con la conferencia (decisión del PO, 2026-12-09): comparte el modal, la
-// consulta y las reglas de destino. "formas" igual que en la conferencia:
-// solo consultando primero, o también sin consultar (ciega).
-export type TransferParams = {
-  enabled: boolean;
-  formas: ConferenciaFormas;
-};
-
 export type CampaniaParametros = {
   agentControls: AgentControlsParams;
-  conference: ConferenceParams;
-  transfer: TransferParams;
   displaySettings: DisplaySettingsParams;
   recordingSettings: RecordingSettingsParams;
   agentOperationSettings: AgentOperationSettingsParams;
@@ -219,16 +182,9 @@ export function defaultParametros(): CampaniaParametros {
       allowDownloadClientFiles: true,
       allowEmojiPicker: true,
       allowImageCapture: true,
+      allowConference: true,
+      allowTransfer: true,
     },
-    conference: {
-      enabled: true,
-      medios: { voz: true, videoWebcall: true, chat: true, mensajeria: true, mail: true },
-      destinos: { agentes: true, supervisores: true, colas: true, numeroExterno: false },
-      formas: "consulta",
-      maxParticipantes: 4,
-      permitirRetirarse: true,
-    },
-    transfer: { enabled: true, formas: "consultaODirecto" },
     displaySettings: {
       allowRinging: true,
       ringSound: "clasico",

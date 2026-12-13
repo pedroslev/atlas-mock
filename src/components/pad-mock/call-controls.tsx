@@ -266,9 +266,9 @@ export function InteractionControls({
    *  Picture-in-Picture). Sin esto, es local. */
   cortada?: boolean;
   onCortar?: () => void;
-  /** ATLAS-1639: "Sumar a alguien" (conferencia). Sin esto, la campaña no
+  /** ATLAS-1639: "Agregar participante" (conferencia). Sin esto, la campaña no
    *  permite conferencia en este tipo de contacto y el botón no aparece.
-   *  Deshabilitado con motivo (máximo de participantes, consulta en curso). */
+   *  Deshabilitado con motivo (consulta en curso). */
   sumar?: { onClick: () => void; disabledReason?: string };
   /** ATLAS-1639: "Transferir". Abre el mismo modal que Agregar participante.
    *  Sin esto, la campaña no permite transferir y el botón no aparece. */

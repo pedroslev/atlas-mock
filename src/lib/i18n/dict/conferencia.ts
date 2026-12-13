@@ -1,57 +1,13 @@
 import type { NamespaceDict } from "@/lib/i18n/dict/types";
 
-// ATLAS-1639: conferencia — la solapa "Conferencia" de la campaña en Olimpo y
-// "Sumar a alguien" en Hermes. Por ahora solo en español: los demás idiomas
+// ATLAS-1639: conferencia — "Agregar participante" y "Transferir" en
+// Hermes. Por ahora solo en español: los demás idiomas
 // caen al español (ver translate en dictionary.ts) hasta que se acuerde el
 // alcance con Pedro.
 export const conferencia: NamespaceDict = {
   es: {
-    // Olimpo — solapa de la campaña
-    "olimpo.tab": "Conferencia",
-    "olimpo.titulo": "Conferencia",
-    "olimpo.desc":
-      "Si el asesor puede sumar a otra persona a una interacción en curso: consultarla a solas primero o sumarla directo a la conversación.",
-    "olimpo.enabled": "Permitir conferencia",
-    "olimpo.enabledDesc":
-      "Muestra «Agregar participante» en las interacciones de esta campaña. Apagado, el asesor no ve el botón.",
-    "olimpo.mediosTitulo": "En qué tipos de contacto",
-    "olimpo.medio.voz": "Llamadas",
-    "olimpo.medio.vozDesc": "Entrantes, salientes, del discador e internas.",
-    "olimpo.medio.videoWebcall": "Videollamada y webcall",
-    "olimpo.medio.videoWebcallDesc": "El tercero entra con audio y, si tiene, con cámara.",
-    "olimpo.medio.chat": "Chat web",
-    "olimpo.medio.chatDesc": "El cliente ve que se sumó otra persona a la conversación.",
-    "olimpo.medio.mensajeria": "WhatsApp, SMS y redes",
-    "olimpo.medio.mensajeriaDesc": "El cliente ve que se sumó otra persona a la conversación.",
-    "olimpo.medio.mail": "Mail (solo consulta)",
-    "olimpo.medio.mailDesc": "En un mail no se suma a nadie: el asesor consulta a otra persona a solas.",
-    "olimpo.destinosTitulo": "A quién se puede agregar",
-    "olimpo.destino.agentes": "Otros asesores",
-    "olimpo.destino.supervisores": "Supervisores",
-    "olimpo.destino.colas": "Colas",
-    "olimpo.destino.numeroExterno": "Número externo",
-    "olimpo.destino.numeroExternoDesc":
-      "Cualquier número que escriba el asesor. Tiene costo y le da acceso a los datos del cliente a alguien de afuera. A un número externo siempre se consulta primero.",
-    "olimpo.sinDestinos": "Debe elegir al menos un destino.",
-    "olimpo.sinMedios": "Debe elegir al menos un tipo de contacto.",
-    "olimpo.formasTitulo": "Cómo se agrega",
-    "olimpo.forma.consulta": "Solo consultando primero",
-    "olimpo.forma.consultaDesc":
-      "El asesor siempre habla a solas con el tercero y después decide: unir, transferir o volver con el cliente.",
-    "olimpo.forma.consultaODirecto": "Consultando primero o agregando sin consultar",
-    "olimpo.forma.consultaODirectoDesc":
-      "Además, el asesor puede sumar al tercero directo a la conversación, sin hablar antes con él. A un número externo igual se consulta primero.",
-    "olimpo.maxParticipantes": "Máximo de participantes",
-    "olimpo.maxParticipantesDesc": "Incluye al asesor y al cliente. Máximo de la plataforma: {max}.",
-    "olimpo.personas": "personas",
-    "olimpo.permitirRetirarse": "Permitir que el asesor se retire",
-    "olimpo.permitirRetirarseDesc":
-      "El asesor deja la conferencia y los demás siguen hablando. Nunca queda el cliente solo con un número externo.",
-    "olimpo.deshabilitado": "Deshabilitado porque esta campaña no permite conferencia.",
-
     // Hermes — sumar a alguien
     "hermes.sumar": "Agregar participante",
-    "hermes.sumarDeshabilitadoMax": "Ya está el máximo de participantes que permite la campaña.",
     "hermes.sumarDeshabilitadoConsulta": "Hay una consulta en curso. Al terminarla se puede agregar a otra persona.",
     "hermes.dialogTitulo": "Agregar participante",
     "hermes.dialogDesc": "Buscar por nombre o escribir un número.",
@@ -96,14 +52,13 @@ export const conferencia: NamespaceDict = {
 
     // Hermes — conferencia en curso
     "hermes.conferenciaTitulo": "Conferencia",
-    "hermes.participantes": "{n} participantes de {max}",
+    "hermes.participantes": "{n} participantes",
     "hermes.tu": "Usted",
     "hermes.cliente": "Cliente",
     "hermes.sacar": "Sacar de la conferencia",
     "hermes.retirarme": "Retirarme",
     "hermes.retirarmeDesc": "Al retirarse, los demás siguen hablando.",
     "hermes.retirarmeNoExterno": "No se puede dejar al cliente solo con un número externo.",
-    "hermes.retirarmeNoCampania": "Esta campaña no permite que el asesor se retire.",
     "hermes.retirado": "Se retiró de la conferencia. Falta tipificar para cerrar.",
     "hermes.sumado": "{nombre} se unió a la conversación",
     "hermes.salio": "{nombre} salió de la conversación",

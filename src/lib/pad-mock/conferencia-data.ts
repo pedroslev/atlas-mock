@@ -1,6 +1,6 @@
 // ATLAS-1639 (propuesta, sin acordar con Pedro): datos de ejemplo para
 // "Agregar participante" y "Transferir" en Hermes.
-import { defaultParametros, estadosAuxiliares, type ConferenceParams, type TransferParams } from "@/lib/mock-data";
+import { defaultParametros, estadosAuxiliares, type AgentControlsParams } from "@/lib/mock-data";
 import { ESTADOS_DIRECTORIO, agentesDirectorioMock } from "@/lib/pad-mock/data";
 
 export type TipoDestino = "agente" | "supervisor" | "cola" | "numero";
@@ -20,19 +20,10 @@ export type DestinoConferencia = {
   quedaCapacidad?: boolean;
 };
 
-// La configuración de conferencia de la campaña de la interacción. En el mock
-// todo habilitado (también el número externo y la suma directa) para poder
-// recorrer todos los caminos; los valores por defecto de una campaña nueva
-// son los de defaultParametros().
-export const conferenciaCampaniaMock: ConferenceParams = {
-  ...defaultParametros().conference,
-  destinos: { agentes: true, supervisores: true, colas: true, numeroExterno: true },
-  formas: "consultaODirecto",
-};
-
-export const transferenciaCampaniaMock: TransferParams = {
-  ...defaultParametros().transfer,
-};
+// Controles del agente de la campaña de la interacción: "Permitir conferencia"
+// y "Permitir transferencia".
+export const controlesCampaniaMock: Pick<AgentControlsParams, "allowConference" | "allowTransfer"> =
+  defaultParametros().agentControls;
 
 // Qué atienden los asesores que están en interacción (en el directorio
 // compartido con la llamada interna no está ese dato).
@@ -68,7 +59,7 @@ export function ordenarPorEstado(a: DestinoConferencia, b: DestinoConferencia) {
   return oa - ob || a.nombre.localeCompare(b.nombre);
 }
 
-export function destinosConferencia(cfg: ConferenceParams): DestinoConferencia[] {
+export function destinosConferencia(): DestinoConferencia[] {
   const agentes: DestinoConferencia[] = agentesDirectorioMock
     .filter((a) => a.puedeLlamar !== false)
     .map((a) => ({
@@ -80,9 +71,9 @@ export function destinosConferencia(cfg: ConferenceParams): DestinoConferencia[]
     }));
   agentes.push(...agentesExtraMock);
   return [
-    ...(cfg.destinos.agentes ? agentes.sort(ordenarPorEstado) : []),
-    ...(cfg.destinos.supervisores ? supervisoresMock : []),
-    ...(cfg.destinos.colas ? colasMock : []),
+    ...agentes.sort(ordenarPorEstado),
+    ...supervisoresMock,
+    ...colasMock,
   ];
 }
 

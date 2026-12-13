@@ -8,7 +8,7 @@ import { ConversationPanel, formatoTamano, type AdjuntoExterno } from "@/compone
 import { ExternalPagePanel } from "@/components/pad-mock/external-page-panel";
 import { InteractionControls } from "@/components/pad-mock/call-controls";
 import { ConferenciaPanel, SumarAlguienDialog, useConferencia } from "@/components/pad-mock/conferencia";
-import { conferenciaCampaniaMock, transferenciaCampaniaMock } from "@/lib/pad-mock/conferencia-data";
+import { controlesCampaniaMock } from "@/lib/pad-mock/conferencia-data";
 import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
 import { PantallaClientePanel, VideoPanel, capturarCliente, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import {
@@ -172,29 +172,18 @@ export function CenterColumn({
 
   // ATLAS-1639: conferencia. Llamadas, internas, webcall y videollamada son
   // voz; el chat es digital. Si la campaña no la permite en este tipo de
-  // contacto, no aparece "Sumar a alguien". El estado vive acá: como esta
+  // contacto, no aparece "Agregar participante". El estado vive acá: como esta
   // columna se monta de nuevo al cambiar de interacción, en el mock una
   // consulta no sobrevive a cambiar de interacción.
   // Mail: no se agrega a nadie; se consulta a otra persona o se transfiere.
   const medioConferencia = chat || mail ? "digital" : "voz";
-  const cfgConferencia = conferenciaCampaniaMock;
-  const conferenciaPermitida =
-    cfgConferencia.enabled &&
-    !mail &&
-    (chat
-      ? cfgConferencia.medios.chat
-      : webcall || video
-        ? cfgConferencia.medios.videoWebcall
-        : cfgConferencia.medios.voz);
-  // Transferencia (entra junto con la conferencia): no aplica a la llamada
-  // interna, que no tiene cliente.
-  const cfgTransferencia = transferenciaCampaniaMock;
-  const transferenciaPermitida = cfgTransferencia.enabled && !interno;
+  const conferenciaPermitida = controlesCampaniaMock.allowConference && !mail;
+  // Transferencia: no aplica a la llamada interna, que no tiene cliente.
+  const transferenciaPermitida = controlesCampaniaMock.allowTransfer && !interno;
   const conf = useConferencia({
-    cfg: cfgConferencia,
-    tcfg: cfgTransferencia,
     medio: medioConferencia,
-    permiteUnir: !mail,
+    permiteConferencia: conferenciaPermitida,
+    permiteTransferencia: controlesCampaniaMock.allowTransfer,
     enEspera,
     onToggleEspera,
     onFinalizar: interno ? onCerrarInteraccion : onFinalizar,

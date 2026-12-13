@@ -34,7 +34,6 @@ import { ESTADOS_DIRECTORIO } from "@/lib/pad-mock/data";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
-import type { ConferenceParams, TransferParams } from "@/lib/mock-data";
 import {
   destinosConferencia,
   motivoNoElegible,
@@ -48,7 +47,7 @@ import {
 //
 // Un solo botón, "Agregar participante" (en la barra de controles, Ctrl/Cmd+Shift+P). El asesor elige
 // a quién y cómo: "Consultar" (Enter, por defecto) o "Agregar sin consultar"
-// (Ctrl/Cmd+Enter, si la campaña lo permite y no es un número externo).
+// (Ctrl/Cmd+Enter, si no es un número externo).
 //
 // Voz (llamada, interna, webcall, videollamada):
 // - Consultar: el cliente pasa a espera (la misma espera de la barra) y el
@@ -64,7 +63,7 @@ import {
 // cliente lo ve.
 //
 // Durante la conferencia: lista de participantes con su tiempo, sacar a
-// cualquiera, Retirarme (si la campaña lo permite y no deja al cliente solo
+// cualquiera, Retirarme (si la campaña permite transferir y no deja al cliente solo
 // con un número externo) y, con el botón de siempre, cortar para todos.
 //
 // La barra punteada de abajo ("Simular conferencia") existe solo para probar
@@ -97,19 +96,20 @@ const ICONO_TIPO: Record<TipoDestino, typeof UserRound> = {
 };
 
 export function useConferencia({
-  cfg,
-  tcfg,
   medio,
-  permiteUnir = true,
+  permiteConferencia,
+  permiteTransferencia,
   enEspera,
   onToggleEspera,
   onFinalizar,
 }: {
-  cfg: ConferenceParams;
-  tcfg: TransferParams;
   medio: MedioConferencia;
-  /** Mail: se consulta o se transfiere, pero no se agrega a nadie. */
-  permiteUnir?: boolean;
+  /** "Permitir conferencia" de la campaña. En mail, nunca: se consulta o se
+   *  transfiere, pero no se agrega a nadie. Sin esto, la consulta no ofrece Unir. */
+  permiteConferencia: boolean;
+  /** "Permitir transferencia" de la campaña. También decide si el asesor se
+   *  puede retirar de una conferencia. */
+  permiteTransferencia: boolean;
   enEspera: boolean;
   onToggleEspera: () => void;
   onFinalizar?: () => void;
@@ -238,11 +238,9 @@ export function useConferencia({
 
   const conectados = terceros.filter((x) => x.estado === "conectado");
   const soloExternos = conectados.length > 0 && conectados.every((x) => x.destino.tipo === "numero");
-  const motivoNoRetirarse = !cfg.permitirRetirarse
-    ? t("conferencia.hermes.retirarmeNoCampania")
-    : !tcfg.enabled
-      ? t("conferencia.hermes.retirarmeNoTransferencia")
-      : soloExternos
+  const motivoNoRetirarse = !permiteTransferencia
+    ? t("conferencia.hermes.retirarmeNoTransferencia")
+    : soloExternos
       ? t("conferencia.hermes.retirarmeNoExterno")
       : undefined;
 
@@ -253,18 +251,13 @@ export function useConferencia({
     onFinalizar?.();
   }
 
-  const motivoNoSumar = consulta
-    ? t("conferencia.hermes.sumarDeshabilitadoConsulta")
-    : ocupados >= cfg.maxParticipantes
-      ? t("conferencia.hermes.sumarDeshabilitadoMax")
-      : undefined;
+  const motivoNoSumar = consulta ? t("conferencia.hermes.sumarDeshabilitadoConsulta") : undefined;
   const motivoNoTransferirBoton = consulta ? t("conferencia.hermes.transferirDeshabilitadoConsulta") : undefined;
 
   return {
-    cfg,
-    tcfg,
     medio,
-    permiteUnir,
+    permiteConferencia,
+    permiteTransferencia,
     modo,
     abrir,
     motivoNoTransferirBoton,
@@ -301,8 +294,8 @@ export type ConferenciaState = ReturnType<typeof useConferencia>;
 // - Se abre con Ctrl/Cmd+Shift+P (desde la barra de controles) y el foco
 //   queda en el buscador.
 // - ↑ ↓ eligen; Enter consulta; Ctrl/Cmd+Enter agrega sin consultar (solo si
-//   la campaña lo permite y no es un número externo); Esc cierra.
-// - Si lo escrito es un número (y la campaña permite números externos en
+//   no es un número externo); Esc cierra.
+// - Si lo escrito es un número (solo en
 //   voz), aparece primero "Llamar al <número>".
 //
 // Estados: cada asesor y supervisor muestra su estado en un chip, y la lista
@@ -318,7 +311,7 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
   const t = useT();
   const isMac = useIsMac();
   const mod = isMac ? "⌘" : "Ctrl";
-  const { cfg, medio, modo } = conf;
+  const { medio, modo } = conf;
   const transferir = modo === "transferir";
   const [busqueda, setBusqueda] = useState("");
   const [indice, setIndice] = useState(0);
@@ -326,12 +319,12 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
   const yaEstan = new Set(conf.terceros.map((x) => x.destino.id));
   const q = busqueda.trim().toLowerCase();
   const digitos = busqueda.replace(/\D/g, "");
-  const permiteNumero = cfg.destinos.numeroExterno && medio === "voz";
+  const permiteNumero = medio === "voz";
   const esNumero = permiteNumero && digitos.length >= 6 && /^[\d+\s()-]+$/.test(busqueda.trim());
 
   // Lista plana y en orden, para moverse con las flechas.
   const opciones = useMemo(() => {
-    const lista = destinosConferencia(cfg).filter(
+    const lista = destinosConferencia().filter(
       (d) => !yaEstan.has(d.id) && (!q || d.nombre.toLowerCase().includes(q))
     );
     const numero: DestinoConferencia[] = esNumero
@@ -339,11 +332,11 @@ export function SumarAlguienDialog({ conf }: { conf: ConferenciaState }) {
       : [];
     return [...numero, ...lista];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cfg, q, esNumero, digitos, conf.terceros]);
+  }, [q, esNumero, digitos, conf.terceros]);
 
   const elegido = opciones[Math.min(indice, opciones.length - 1)];
-  const formas = transferir ? conf.tcfg.formas : cfg.formas;
-  const directoPermitido = formas === "consultaODirecto" && elegido?.tipo !== "numero";
+  // A un número externo siempre se lo consulta primero.
+  const directoPermitido = elegido?.tipo !== "numero";
 
   // Regla del destino: la misma para los dos botones y para las dos formas.
   const textoMotivo = (m: MotivoDestino) =>
@@ -568,7 +561,7 @@ export function ConferenciaPanel({
   finalizada: boolean;
 }) {
   const t = useT();
-  const { consulta, terceros, medio, cfg } = conf;
+  const { consulta, terceros, medio } = conf;
   const activo = !finalizada && (!!consulta || terceros.length > 0);
   const now = useNow(activo);
   const [texto, setTexto] = useState("");
@@ -685,12 +678,12 @@ export function ConferenciaPanel({
                 {/* Las tres salidas siempre; la del botón con el que se abrió
                     queda resaltada y primero. */}
                 {(consulta.objetivo === "transferir" ? ["transferir", "unir"] : ["unir", "transferir"]).map((salida, i) =>
-                  salida === "unir" ? (!conf.permiteUnir ? null : (
+                  salida === "unir" ? (!conf.permiteConferencia ? null : (
                     <Button key="unir" size="sm" variant={i === 0 ? "default" : "outline"} onClick={conf.unir}>
                       <Users className="size-3.5" />
                       {medio === "voz" ? t("conferencia.hermes.unir") : t("conferencia.hermes.unirDigital")}
                     </Button>
-                  )) : conf.tcfg.enabled ? (
+                  )) : conf.permiteTransferencia ? (
                     <Button key="transferir" size="sm" variant={i === 0 ? "default" : "outline"} onClick={conf.transferir}>
                       <Forward className="size-3.5" />
                       {t("conferencia.hermes.transferir")}
@@ -711,7 +704,7 @@ export function ConferenciaPanel({
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-medium text-muted-foreground">
             {t("conferencia.hermes.conferenciaTitulo")} ·{" "}
-            {t("conferencia.hermes.participantes", { n: conf.ocupados, max: cfg.maxParticipantes })}
+            {t("conferencia.hermes.participantes", { n: conf.ocupados })}
           </p>
           <Fila icono={Headset} nombre={t("conferencia.hermes.tu")} estado={t("conferencia.hermes.enLinea")} tono="success" now={now} />
           <Fila icono={IconoCliente} nombre={nombreCliente} estado={t("conferencia.hermes.cliente")} now={now} />

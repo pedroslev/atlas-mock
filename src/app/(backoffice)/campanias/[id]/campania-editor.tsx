@@ -72,7 +72,6 @@ import {
   ClienteTab,
 } from "../campania-parametros";
 import { PlantillasDefectoTab } from "../plantillas-defecto";
-import { ConferenciaTab } from "../campania-conferencia";
 
 // Sin campo de estado (campaigns no tiene estado en el DER) y sin solapa de
 // listas de contactos (contact_list queda fuera de fase 0) — feedback de
@@ -111,7 +110,6 @@ export function CampaniaEditor({
         <TabsTrigger value="controles-agente">
           {t("campanias.tab.controlesAgente")}
         </TabsTrigger>
-        <TabsTrigger value="conferencia">{t("conferencia.olimpo.tab")}</TabsTrigger>
         <TabsTrigger value="visualizacion">{t("campanias.tab.visualizacion")}</TabsTrigger>
         {/* Al lado de Visualización: esa es la vista del asesor, esta la del
             cliente (ATLAS-1227). */}
@@ -226,13 +224,6 @@ export function CampaniaEditor({
         <ControlesAgenteTab
           value={parametros.agentControls}
           onChange={(v) => setParametros((p) => ({ ...p, agentControls: v }))}
-        />
-      </TabsContent>
-
-      <TabsContent forceMount value="conferencia" className="data-[state=inactive]:hidden">
-        <ConferenciaTab
-          value={parametros.conference}
-          onChange={(v) => setParametros((p) => ({ ...p, conference: v }))}
         />
       </TabsContent>
 

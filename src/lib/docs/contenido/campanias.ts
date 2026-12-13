@@ -267,6 +267,8 @@ export const contenido: ContenidoPagina = {
             items: [
               "Permitir espera (hold) — Permite poner la interacción en espera. Aplica a Telefonía y Videollamada/Audio. Por defecto: activado.",
               "Permitir cortar llamada — Permite cortar la llamada en curso. Aplica a Telefonía y Videollamada/Audio. Por defecto: activado.",
+              "Permitir conferencia — Permite agregar participantes a la interacción en curso. Aplica a todos los canales, excepto Mail. Por defecto: activado.",
+              "Permitir transferencia — Permite transferir la interacción y retirarse de una conferencia. Aplica a todos los canales. Por defecto: activado.",
               "Permitir agregar marca — Permite agregar una marca durante la llamada. Aplica a todos los canales (llamadas, chat, etc.). Por defecto: activado.",
               "Permitir silenciar (mute) — Permite usar el botón de silenciar durante la llamada. Aplica a Telefonía y Videollamada/Audio. Por defecto: activado.",
               "Permitir clasificar — Permite que el agente cargue un resultado de gestión en la interacción. Aplica a todos los canales. Por defecto: activado.",
@@ -823,6 +825,8 @@ export const contenido: ContenidoPagina = {
             items: [
               "Allow hold — Allows putting the interaction on hold. Applies to Telephony and Video/Audio call. Default: on.",
               "Allow hang up — Allows hanging up the call in progress. Applies to Telephony and Video/Audio call. Default: on.",
+              "Allow conference — Allows adding participants to the ongoing interaction. Applies to all channels except Mail. Default: on.",
+              "Allow transfer — Allows transferring the interaction and leaving a conference. Applies to all channels. Default: on.",
               "Allow adding a bookmark — Allows adding a bookmark during the call. Applies to all channels (calls, chat, etc.). Default: on.",
               "Allow mute — Allows using the mute button during the call. Applies to Telephony and Video/Audio call. Default: on.",
               "Allow classifying — Allows the agent to record an interaction outcome. Applies to all channels. Default: on.",
