@@ -9,6 +9,8 @@ import { QuickAccessOverlay } from "@/components/pad-mock/quick-access-overlay";
 import { InicioPanel } from "@/components/pad-mock/inicio-panel";
 import { LlamadaInternaEntrante } from "@/components/pad-mock/llamada-interna-entrante";
 import { ChatEntranteAviso, ChatEntrantePanel } from "@/components/pad-mock/chat-entrante";
+import { ConsultaRecibida } from "@/components/pad-mock/consulta-recibida";
+import { AvisoFlotante } from "@/components/pad-mock/conferencia";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
 import { useT } from "@/lib/i18n";
 import { VentanitaVideo, usePipNavegador, type FuenteVideo } from "@/components/pad-mock/video-panel";
@@ -16,6 +18,7 @@ import { formatDuration } from "@/lib/pad-mock/use-now";
 import {
   accesosRapidosMock,
   agenteLlamadaEntrante,
+  agenteQueConsulta,
   campaniasSalientesMock,
   entrantesMock,
   clienteMock,
@@ -25,6 +28,7 @@ import {
   ocupaAlAsesorEntero,
   tipificaciones,
   type AgenteDirectorio,
+  type ConsultaDe,
   type CampaniaSaliente,
   type InteraccionEntrante,
   type CuentaSaliente,
@@ -252,9 +256,11 @@ export function PadMockShell() {
   // en otra interacción (solo puede pasar con un chat), no lo saca de ahí:
   // queda la fila y el aviso flotante.
   const derivarEntrante = useCallback(
-    (entrante: InteraccionEntrante, libre: boolean) => {
+    (entrante: InteraccionEntrante, libre: boolean, consultaDe?: ConsultaDe) => {
       const id = `q-${entrante.canal}-${nuevaFilaRef.current++}`;
-      const porAceptar = !entrante.atencionForzada;
+      // Una consulta siempre se acepta: la atención forzada es para lo que deriva
+      // el sistema, no para lo que manda un compañero.
+      const porAceptar = !!consultaDe || !entrante.atencionForzada;
       setCola((cur) => [
         ...cur,
         {
@@ -264,6 +270,7 @@ export function PadMockShell() {
           esperaSeg: 0,
           entranteId: entrante.id,
           porAceptar,
+          consultaDe,
         },
       ]);
       if (!porAceptar || libre) seleccionarInteraccion(id);
@@ -274,7 +281,11 @@ export function PadMockShell() {
 
   const aceptarChat = useCallback(
     (id: string) => {
-      setCola((cur) => cur.map((f) => (f.id === id ? { ...f, porAceptar: false } : f)));
+      setCola((cur) =>
+        cur.map((f) =>
+          f.id === id ? { ...f, porAceptar: false, ...(f.consultaDe && { iniciadaEn: Date.now() }) } : f
+        )
+      );
       setAvisoChatFilaId((cur) => (cur === id ? null : cur));
       seleccionarInteraccion(id);
     },
@@ -324,6 +335,22 @@ export function PadMockShell() {
       const entrante = entrantesMock.find((e) => e.id === id);
       if (!entrante || !puedeLlegar(entrante, colaRef.current)) return;
       derivarEntrante(entrante, colaRef.current.every((f) => f.chatInterno));
+    },
+    [derivarEntrante]
+  );
+
+  // Otro asesor lo consulta (ATLAS-1639). En voz, al atender espera a que le
+  // hable; en un chat o un mail la consulta empieza al aceptar.
+  const [avisoConsulta, setAvisoConsulta] = useState<string | null>(null);
+  const simularConsulta = useCallback(
+    (id: string) => {
+      const e = entrantesMock.find((x) => x.id === id);
+      if (!e || !puedeLlegar(e, colaRef.current)) return;
+      const digital = e.canal === "chat" || e.canal === "mail";
+      derivarEntrante(e, colaRef.current.every((f) => f.chatInterno), {
+        nombre: agenteQueConsulta.nombre,
+        fase: digital ? "consulta" : "esperando",
+      });
     },
     [derivarEntrante]
   );
@@ -486,7 +513,7 @@ export function PadMockShell() {
   const [finalizadas, setFinalizadas] = useState<string[]>([]);
   const filaVideo =
     cola.find(
-      (f) => (f.canal === "videollamada" || f.canal === "webcall") && !f.porAceptar && !finalizadas.includes(f.id)
+      (f) => (f.canal === "videollamada" || f.canal === "webcall") && !f.porAceptar && !f.consultaDe && !finalizadas.includes(f.id)
     );
   const filaVideoEsVideo = filaVideo?.canal === "videollamada";
   const nombreVideo = filaVideo ? (entrantesMock.find((e) => e.id === filaVideo.entranteId)?.nombre ?? null) : null;
@@ -560,7 +587,8 @@ export function PadMockShell() {
   return (
     // min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
     // estire el pad más allá del ancho de la ventana.
-    <div className="flex h-full min-h-0 min-w-0 flex-1">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1">
+      <AvisoFlotante aviso={avisoConsulta} onCerrar={() => setAvisoConsulta(null)} />
       <LeftNav
         modo={modo}
         onModo={cambiarModo}
@@ -601,6 +629,7 @@ export function PadMockShell() {
           onSimularChatEntrante={() => abrirChatInterno(agenteLlamadaEntrante, true)}
           entrantesSimulables={entrantesMock.map((e) => ({ entrante: e, disponible: puedeLlegar(e, cola) }))}
           onSimularEntranteCliente={simularEntrante}
+          onSimularConsulta={simularConsulta}
           historial={historial}
         />
       ) : (
@@ -608,8 +637,44 @@ export function PadMockShell() {
           {filaActiva?.porAceptar && entranteActivo ? (
             <ChatEntrantePanel
               chat={entranteActivo}
+              consultaDe={filaActiva.consultaDe?.nombre}
               onAceptar={() => aceptarChat(filaActiva.id)}
               onRechazar={() => rechazarChat(filaActiva.id)}
+            />
+          ) : filaActiva?.consultaDe && entranteActivo ? (
+            <ConsultaRecibida
+              key={`consulta-${filaActiva.id}`}
+              entrante={entranteActivo}
+              consulta={filaActiva.consultaDe}
+              iniciadaEn={filaActiva.iniciadaEn}
+              onFase={(fase) =>
+                setCola((cur) =>
+                  cur.map((f) => (f.id === filaActiva.id && f.consultaDe ? { ...f, consultaDe: { ...f.consultaDe, fase } } : f))
+                )
+              }
+              onQuedarse={() => {
+                // Pasa a ser una interacción suya, con la pantalla de siempre.
+                setAvisoConsulta(
+                  t("conferencia.recibida.quedoConUsted", {
+                    nombre: filaActiva.consultaDe?.nombre ?? "",
+                    cliente: entranteActivo.nombre,
+                  })
+                );
+                setCola((cur) => cur.map((f) => (f.id === filaActiva.id ? { ...f, consultaDe: undefined } : f)));
+              }}
+              onTermina={() => {
+                setAvisoConsulta(
+                  t(
+                    filaActiva.consultaDe?.fase === "conferencia"
+                      ? "conferencia.recibida.loSacaron"
+                      : "conferencia.recibida.termino",
+                    { nombre: filaActiva.consultaDe?.nombre ?? "" }
+                  )
+                );
+                cerrarInteraccion(filaActiva.id);
+              }}
+              onSalir={() => cerrarInteraccion(filaActiva.id)}
+              onChatear={chatearDesdeLlamada}
             />
           ) : (
             <CenterColumn
@@ -672,6 +737,7 @@ export function PadMockShell() {
       {avisoChat && avisoChatFilaId !== interaccionActivaId && (
         <ChatEntranteAviso
           chat={avisoChat}
+          consultaDe={filaAvisoChat?.consultaDe?.nombre}
           onAceptar={() => aceptarChat(avisoChatFilaId!)}
           onRechazar={() => rechazarChat(avisoChatFilaId!)}
         />

@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { IconoRol } from "@/components/pad-mock/icono-rol";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
-import { ConsultaEscrita, type VistaConsulta } from "@/components/pad-mock/consulta-escrita";
+import { ConsultaEscrita } from "@/components/pad-mock/consulta-escrita";
 import { ConferenciaRecuadros, useParticipantes } from "@/components/pad-mock/conferencia-recuadros";
 import { controlesCampaniaMock } from "@/lib/pad-mock/conferencia-data";
 import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
@@ -215,16 +215,13 @@ export function CenterColumn({
     onChatear: onChatear && ((nombre) => onChatear(nombre, video ? "izquierda" : "derecha")),
   });
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
-  // Consulta en un chat o un mail: la conversación con el consultado, en una
-  // solapa al lado. La ventana queda para comparar en el mock: en pantallas
-  // medianas tapa el botón Enviar del cliente. No le saca el foco a lo
-  // que se está escribiendo: suena y avisa.
-  const [vistaConsulta, setVistaConsulta] = useState<VistaConsulta>("solapa");
+  // Consulta en un chat o un mail: la conversación con el consultado va en la
+  // ventana del chat interno (definición del PO, 2026-12-14). Se abre al
+  // aceptar, sin sacarle el foco a lo que se está escribiendo.
   const [consultaMinimizada, setConsultaMinimizada] = useState(false);
   const consultaEscrita =
     medioConferencia === "digital" && !finalizada && conf.consulta?.estado === "hablando" ? conf.consulta : undefined;
-  const solapaConsulta = !!consultaEscrita && vistaConsulta === "solapa";
-  const fijas = solapaChat || solapaPantalla || solapaConsulta ? 2 : 1;
+  const fijas = solapaChat || solapaPantalla ? 2 : 1;
   // Captura de imagen (solo videollamada con chat): destella el video, queda
   // adjunta en el redactor del chat como "Captura-HH:MM" y lleva a la solapa
   // Chat; el asesor decide si la envía o la quita.
@@ -285,22 +282,13 @@ export function CenterColumn({
   // Si el cliente deja de compartir con su solapa a la vista, vuelve a la
   // primera.
   if (tab === "pantalla" && !solapaPantalla) setTab("conversacion");
-  if (tab === "consulta" && !solapaConsulta) setTab("conversacion");
   if (consultaMinimizada && !consultaEscrita) setConsultaMinimizada(false);
   // Mensajes del consultado que todavía no se vieron.
   const [consultaVistos, setConsultaVistos] = useState(conferencia?.consulta?.mensajes.length ?? 0);
-  const consultaALaVista = solapaConsulta ? tab === "consulta" : !consultaMinimizada;
+  const consultaALaVista = !consultaMinimizada;
   const consultaMensajes = consultaEscrita?.mensajes.length ?? 0;
   if ((consultaALaVista || consultaMensajes === 0) && consultaVistos !== consultaMensajes) setConsultaVistos(consultaMensajes);
   const consultaSinLeer = consultaALaVista ? 0 : consultaMensajes - consultaVistos;
-  const contenidoConsulta = consultaEscrita && (
-    <ConsultaEscrita
-      nombre={consultaEscrita.destino.nombre}
-      nombreCliente={nombreOtro}
-      mensajes={consultaEscrita.mensajes}
-      onEnviar={conf.enviarConsulta}
-    />
-  );
   const sinLeer = consultaSinLeer > 0 && (
     <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">
       {consultaSinLeer}
@@ -357,7 +345,7 @@ export function CenterColumn({
         return;
       }
       if (idx === 1 && fijas === 2) {
-        setTab(solapaConsulta ? "consulta" : solapaPantalla ? "pantalla" : "chat");
+        setTab(solapaPantalla ? "pantalla" : "chat");
         return;
       }
       const p = paginas[idx - fijas];
@@ -370,7 +358,7 @@ export function CenterColumn({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [paginas, fijas, solapaPantalla, solapaConsulta]);
+  }, [paginas, fijas, solapaPantalla]);
 
   const shortcutMod = isMac ? "⌘⌥" : "Ctrl Alt";
 
@@ -473,14 +461,6 @@ export function CenterColumn({
               <Kbd className="ml-1">{shortcutMod} 2</Kbd>
             </TabsTrigger>
           )}
-          {solapaConsulta && (
-            <TabsTrigger value="consulta" className="flex-none gap-2 px-4 py-3 text-sm">
-              <MessagesSquare className="size-5" />
-              {t("conferencia.hermes.consultaSolapa", { nombre: consultaEscrita.destino.nombre })}
-              {sinLeer}
-              <Kbd className="ml-1">{shortcutMod} 2</Kbd>
-            </TabsTrigger>
-          )}
           {paginas.map((p, i) =>
             p.modo === "pestana" ? (
               // Solo externa ("blank"): no es una solapa seleccionable — un
@@ -512,7 +492,7 @@ export function CenterColumn({
           )}
         </TabsList>
 
-        {/* Chat y mail no se desmontan al pasar a la consulta: se conserva lo
+        {/* Chat y mail no se desmontan al pasar a otra solapa: se conserva lo
             que se estaba escribiendo. */}
         <TabsContent
           value="conversacion"
@@ -625,11 +605,6 @@ export function CenterColumn({
             />
           </TabsContent>
         )}
-        {solapaConsulta && (
-          <TabsContent value="consulta" forceMount className="min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden">
-            {contenidoConsulta}
-          </TabsContent>
-        )}
         {solapaPantalla && entrante && (
           <TabsContent value="pantalla" className="min-h-0 flex-1 overflow-hidden">
             <PantallaClientePanel
@@ -675,7 +650,6 @@ export function CenterColumn({
             simulador={!enPaginaExterna}
             verConsulta={
               consultaEscrita &&
-              !solapaConsulta &&
               consultaMinimizada && (
                 <Button size="sm" variant="outline" onClick={() => setConsultaMinimizada(false)}>
                   <MessagesSquare className="size-3.5" />
@@ -684,23 +658,10 @@ export function CenterColumn({
                 </Button>
               )
             }
-            opcionMock={
-              <button
-                type="button"
-                onClick={() => {
-                  setVistaConsulta(solapaConsulta ? "ventana" : "solapa");
-                  setConsultaMinimizada(false);
-                  setTab(solapaConsulta ? "conversacion" : "consulta");
-                }}
-                className="font-medium text-foreground underline underline-offset-2"
-              >
-                {t(solapaConsulta ? "conferencia.simular.verVentana" : "conferencia.simular.verSolapa")}
-              </button>
-            }
           >
             {conRecuadros && !video && <ConferenciaRecuadros {...recuadros} compacto />}
           </ConferenciaPanel>
-          {consultaEscrita && !solapaConsulta && (
+          {consultaEscrita && (
             <ChatInternoVentana
               nombre={consultaEscrita.destino.nombre}
               subtitulo={t("conferencia.hermes.consultaSubtitulo", { cliente: nombreOtro })}
@@ -713,7 +674,12 @@ export function CenterColumn({
               onMinimizar={() => setConsultaMinimizada(true)}
               onFinalizar={() => {}}
             >
-              {contenidoConsulta}
+              <ConsultaEscrita
+                nombre={consultaEscrita.destino.nombre}
+                nombreCliente={nombreOtro}
+                mensajes={consultaEscrita.mensajes}
+                onEnviar={conf.enviarConsulta}
+              />
             </ChatInternoVentana>
           )}
           <SumarAlguienDialog conf={conf} yaEnLlamada={interno ? nombreInterno : undefined} />

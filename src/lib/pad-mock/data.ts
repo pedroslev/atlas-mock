@@ -123,6 +123,10 @@ export const campaniasAgenteMock: CampaniaAgente[] = [
 // falta el ida-y-vuelta "datasetId" que distinguía escenario A (llamada) de
 // B (chat) — sacado el chat, todo mapea al único cliente/guion que queda
 // (clienteMock, tipificaciones), así que se sacó la indirección.
+/** Consulta que otro asesor le hace a este (ATLAS-1639): el cliente sigue siendo
+ *  de quien consulta. */
+export type ConsultaDe = { nombre: string; fase: "esperando" | "consulta" | "conferencia" };
+
 export type FilaCola = {
   id: string;
   numeroCliente: string;
@@ -152,6 +156,9 @@ export type FilaCola = {
   entranteId?: string;
   /** Mail saliente manual: cuenta de email de la campaña desde la que se escribe. */
   cuentaSaliente?: CuentaSaliente;
+  /** Consulta recibida de otro asesor: va entre las interacciones, con su
+   *  etiqueta. Sin esto, el cliente es de este asesor. */
+  consultaDe?: ConsultaDe;
   /** Entrante sin atención forzada que el agente todavía no aceptó/atendió. */
   porAceptar?: boolean;
 };
@@ -860,6 +867,8 @@ export const agentesDirectorioMock: AgenteDirectorio[] = [
 
 // Quién llama cuando se simula una llamada interna entrante.
 export const agenteLlamadaEntrante: AgenteDirectorio = agentesDirectorioMock[2];
+// Quién consulta cuando se simula una consulta recibida (ATLAS-1639).
+export const agenteQueConsulta: AgenteDirectorio = agentesDirectorioMock[1];
 
 export function formatEspera(seg: number) {
   const m = Math.floor(seg / 60);

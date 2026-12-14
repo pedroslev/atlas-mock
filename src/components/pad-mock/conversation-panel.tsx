@@ -368,6 +368,7 @@ export function Redactor({
   adjuntoNuevo,
   datosCliente,
   sinPlantillas = false,
+  sinSaludo = false,
 }: {
   onEnviar: (texto: string, adjuntos: AdjuntoChat[]) => void;
   adjuntoNuevo?: AdjuntoExterno;
@@ -377,6 +378,9 @@ export function Redactor({
    *  la precargada, ni el selector, ni el atajo "/"). El resto es igual:
    *  texto con formato, emojis, archivos y notas de voz. */
   sinPlantillas?: boolean;
+  /** Se suma a una conversación ya empezada (ATLAS-1639): sin la plantilla
+   *  precargada; las demás se pueden elegir igual. */
+  sinSaludo?: boolean;
 }) {
   const t = useT();
   const isMac = useIsMac();
@@ -391,7 +395,7 @@ export function Redactor({
     [datosCliente]
   );
   const precargada = useMemo(() => {
-    if (sinPlantillas) return null;
+    if (sinPlantillas || sinSaludo) return null;
     const p = getPlantilla(PLANTILLA_DEFAULT_CHAT_MOCK);
     return p ? { plantilla: p, ...renderizarParaCanal(p, CANAL_PLANTILLAS, datos) } : null;
     // Solo al abrir el redactor: la plantilla por defecto viene precargada una vez.
@@ -973,7 +977,11 @@ function ChatPanel({
   finalizada = false,
   enElChat,
   nombreCliente = "",
+  soloLectura,
+  sinSaludo,
 }: {
+  soloLectura?: string;
+  sinSaludo?: boolean;
   enElChat?: EnElChat;
   nombreCliente?: string;
   mensajesIniciales: MensajeChat[];
@@ -1033,6 +1041,8 @@ function ChatPanel({
         <p className="shrink-0 border-t border-border px-4 py-3 text-center text-sm text-muted-foreground">
           {t("padMock.conversationPanel.chatFinalizado")}
         </p>
+      ) : soloLectura ? (
+        <p className="shrink-0 border-t border-border px-4 py-3 text-center text-sm text-muted-foreground">{soloLectura}</p>
       ) : (
         <>
           {audiencia && (
@@ -1041,7 +1051,7 @@ function ChatPanel({
               {audiencia}
             </p>
           )}
-          <Redactor onEnviar={enviar} adjuntoNuevo={adjuntoNuevo} datosCliente={datosCliente} />
+          <Redactor onEnviar={enviar} adjuntoNuevo={adjuntoNuevo} datosCliente={datosCliente} sinSaludo={sinSaludo} />
           {sumados.length > 0 && (
             <p className="flex shrink-0 items-center gap-3 border-t border-dashed border-border px-4 py-1.5 text-xs text-muted-foreground">
               {t("conferencia.simular.titulo")}
@@ -1088,7 +1098,12 @@ export function ConversationPanel({
   finalizada = false,
   enElChat,
   nombreCliente,
+  soloLectura,
+  sinSaludo,
 }: {
+  sinSaludo?: boolean;
+  /** Chat: no se puede escribir, y por qué (consulta recibida, ATLAS-1639). */
+  soloLectura?: string;
   /** Chat: compañeros que lo ven, en una consulta o conferencia. */
   enElChat?: EnElChat;
   nombreCliente?: string;
@@ -1122,6 +1137,8 @@ export function ConversationPanel({
         finalizada={finalizada}
         enElChat={enElChat}
         nombreCliente={nombreCliente}
+        soloLectura={soloLectura}
+        sinSaludo={sinSaludo}
       />;
   }
   if (interno) {

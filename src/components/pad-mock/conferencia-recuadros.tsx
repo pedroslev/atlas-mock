@@ -45,7 +45,7 @@ export type Participante = {
 
 // Quién habla: en el mock no hay audio, así que los que están en conversación
 // se turnan, con pausas. Devuelve quién y con qué nivel.
-function useTurnosDeHabla(ids: string[]) {
+export function useTurnosDeHabla(ids: string[]) {
   const clave = ids.join("|");
   const [turno, setTurno] = useState<{ id: string | null; nivel: number }>({ id: null, nivel: 0 });
   useEffect(() => {
@@ -169,7 +169,7 @@ function TextoEstado({ p, now }: { p: Participante; now: number }) {
   return <span className={cn(base, "font-mono text-muted-foreground tabular-nums")}>{tiempo}</span>;
 }
 
-function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number; now: number; compacto: boolean }) {
+export function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number; now: number; compacto: boolean }) {
   const t = useT();
   const hablando = nivel > 0;
   const borde = cn(

@@ -158,7 +158,15 @@ export function LeftNav({
     const Icon = CANAL_ICON[f.canal];
             const activa = esActiva(f);
             const enCurso = finalizadas.includes(f.id) ? undefined : conferencias[f.id];
-            const resumen = enCurso && resumirConferencia(t, enCurso, { digital: f.canal === "chat" || f.canal === "mail", corto: true });
+            // Consulta recibida: a la par de las demás, con su etiqueta.
+            const recibida = f.consultaDe && {
+              texto: t(f.consultaDe.fase === "conferencia" ? "conferencia.hermes.corto.conferencia" : "conferencia.recibida.corto"),
+              tono: f.consultaDe.fase === "conferencia" ? ("success" as const) : ("info" as const),
+            };
+            const resumen =
+              recibida ??
+              (enCurso &&
+                resumirConferencia(t, enCurso, { digital: f.canal === "chat" || f.canal === "mail", corto: true }));
             // En espera: la activa con Hold, o una llamada interna que quedó
             // retenida por una entrante con atención forzada.
             const desdeHold = activa && enEspera ? holdStartedAt : (f.retenidaDesde ?? null);
@@ -192,7 +200,7 @@ export function LeftNav({
                   )}
                   {f.porAceptar && (
                     <span className="truncate text-[0.65rem] font-medium text-primary">
-                      {f.canal !== "chat" ? t("padMock.webcallEntrante.sonando") : t("padMock.chatEntrante.porAceptar")}
+                      {f.canal !== "chat" && f.canal !== "mail" ? t("padMock.webcallEntrante.sonando") : t("padMock.chatEntrante.porAceptar")}
                     </span>
                   )}
                   {f.interno && (

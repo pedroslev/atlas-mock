@@ -7,12 +7,9 @@ import type { AdjuntoChat, MensajeChat } from "@/lib/pad-mock/data";
 
 // ATLAS-1639: la conversación con el consultado en un chat o un mail, donde no
 // hay audio. Es como un chat interno: texto, archivos y notas de voz, sin
-// plantillas. Se prueba en dos lugares, A CONFIRMAR POR EL PO:
-// - solapa: al lado de la conversación con el cliente. Es la que se abre;
-// - ventana: la misma ventana flotante del chat interno, para comparar.
-// Unir, transferir y terminar están en la franja de abajo en los dos casos.
-export type VistaConsulta = "ventana" | "solapa";
-
+// plantillas. Va en la ventana flotante del chat interno, del lado de quien
+// consulta y del de quien recibe la consulta. Unir, transferir y terminar no
+// están acá: las tiene quien está a cargo, en la franja de abajo.
 export function ConsultaEscrita({
   nombre,
   nombreCliente,

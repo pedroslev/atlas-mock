@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRightLeft,
   Forward,
@@ -56,8 +56,8 @@ import {
 // - Directo: el tercero suena y entra cuando atiende; el cliente sigue con el
 //   asesor. Si no atiende, el intento se cancela con un aviso.
 //
-// Digital (chat, mail): la consulta es una conversación aparte, en una ventana
-// o en una solapa (A DECIDIR POR EL PO: ver ConsultaEscrita); el tercero ve el historial y el cliente no se entera. Termina en Sumar a la
+// Digital (chat, mail): la consulta es una conversación aparte, en la
+// ventana del chat interno (ver ConsultaEscrita); el tercero ve el historial y el cliente no se entera. Termina en Sumar a la
 // conversación, Transferir o Cerrar consulta. Directo: el tercero entra y el
 // cliente lo ve.
 //
@@ -852,7 +852,6 @@ export function ConferenciaPanel({
   detalle,
   simulador,
   verConsulta,
-  opcionMock,
   children,
 }: {
   conf: ConferenciaState;
@@ -864,8 +863,6 @@ export function ConferenciaPanel({
   simulador: boolean;
   /** Digital: abre la conversación con el consultado cuando no está a la vista. */
   verConsulta?: ReactNode;
-  /** Solo para probar el mock: cambiar dónde se ve la consulta. */
-  opcionMock?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -896,7 +893,6 @@ export function ConferenciaPanel({
           {t("conferencia.simular.responde")}
         </button>
       )}
-      {medio === "digital" && hablando && opcionMock}
     </div>
   );
 
@@ -974,29 +970,45 @@ export function ConferenciaPanel({
 // Algo que acaba de pasar ("… no atendió"): flota sobre la pantalla y se va
 // solo. No ocupa un lugar fijo. Va arriba: abajo taparía lo que se escribe.
 export function AvisoConferencia({ conf, aLaVista }: { conf: ConferenciaState; aLaVista: boolean }) {
+  // Que atendieron ya se ve en la pantalla de la interacción: el aviso es para
+  // quien está en otra solapa.
+  const oculto = aLaVista && conf.consulta?.estado === "atendio";
+  return <AvisoFlotante aviso={conf.aviso} oculto={oculto} onCerrar={() => conf.setAviso(null)} />;
+}
+
+export function AvisoFlotante({
+  aviso,
+  oculto = false,
+  onCerrar,
+}: {
+  aviso: string | null;
+  oculto?: boolean;
+  onCerrar: () => void;
+}) {
   const t = useT();
-  const { aviso, setAviso } = conf;
+  const cerrarRef = useRef(onCerrar);
+  useEffect(() => {
+    cerrarRef.current = onCerrar;
+  });
   useEffect(() => {
     if (!aviso) return;
-    const id = window.setTimeout(() => setAviso(null), 6000);
+    const id = window.setTimeout(() => cerrarRef.current(), 6000);
     return () => window.clearTimeout(id);
-  }, [aviso, setAviso]);
+  }, [aviso]);
   return (
     <div className="pointer-events-none absolute inset-x-4 top-19 z-20 flex justify-center" role="status">
-      {/* Que atendieron ya se ve en la pantalla de la interacción: el aviso es
-          para quien está en otra solapa. */}
-      {aviso && !(aLaVista && conf.consulta?.estado === "atendio") && (
-          <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-lg border border-border bg-popover py-2 pr-2 pl-3.5 text-sm text-popover-foreground shadow-lg">
-            {aviso}
-            <button
-              type="button"
-              aria-label={t("conferencia.hermes.cerrarAviso")}
-              onClick={() => setAviso(null)}
-              className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
+      {aviso && !oculto && (
+        <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-lg border border-border bg-popover py-2 pr-2 pl-3.5 text-sm text-popover-foreground shadow-lg">
+          {aviso}
+          <button
+            type="button"
+            aria-label={t("conferencia.hermes.cerrarAviso")}
+            onClick={onCerrar}
+            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
       )}
     </div>
   );

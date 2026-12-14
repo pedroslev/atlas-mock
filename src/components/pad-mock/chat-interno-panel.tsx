@@ -16,11 +16,17 @@ const MARGEN = 8;
 // queden una exactamente encima de la otra.
 const CORRIMIENTO = 28;
 
+// Consulta de un chat o un mail: empieza debajo de las solapas y termina antes
+// de donde se le escribe al cliente, para no tapar Enviar.
+const ARRIBA_CONSULTA = 122;
+const LIBRE_ABAJO_CONSULTA = 318;
+const altoConsulta = () => Math.min(ALTO, Math.max(360, window.innerHeight - ARRIBA_CONSULTA - LIBRE_ABAJO_CONSULTA));
+
 /** Deja la ventana entera dentro de la pantalla. */
-function dentroDePantalla(x: number, y: number) {
+function dentroDePantalla(x: number, y: number, alto = ALTO) {
   return {
     x: Math.min(Math.max(MARGEN, x), Math.max(MARGEN, window.innerWidth - ANCHO - MARGEN)),
-    y: Math.min(Math.max(MARGEN, y), Math.max(MARGEN, window.innerHeight - ALTO - MARGEN)),
+    y: Math.min(Math.max(MARGEN, y), Math.max(MARGEN, window.innerHeight - alto - MARGEN)),
   };
 }
 
@@ -92,11 +98,13 @@ export function ChatInternoVentana({
 }) {
   const t = useT();
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
+  const [alto] = useState(() => (children ? altoConsulta() : ALTO));
   // Arranca abajo a la derecha, corrida según cuántas ventanas haya.
   const [pos, setPos] = useState(() =>
     dentroDePantalla(
       junto === "izquierda" ? 240 + orden * CORRIMIENTO : window.innerWidth - ANCHO - 24 - orden * CORRIMIENTO,
-      window.innerHeight - ALTO - (junto ? 150 : 24) - orden * CORRIMIENTO
+      children ? ARRIBA_CONSULTA : window.innerHeight - ALTO - (junto ? 150 : 24) - orden * CORRIMIENTO,
+      alto
     )
   );
   // Distancia entre el puntero y la esquina de la ventana mientras se arrastra.
@@ -120,7 +128,7 @@ export function ChatInternoVentana({
   }
   function arrastrar(e: ReactPointerEvent<HTMLElement>) {
     if (!arrastre.current) return;
-    setPos(dentroDePantalla(e.clientX - arrastre.current.dx, e.clientY - arrastre.current.dy));
+    setPos(dentroDePantalla(e.clientX - arrastre.current.dx, e.clientY - arrastre.current.dy, alto));
   }
   function soltar() {
     arrastre.current = null;
@@ -137,7 +145,7 @@ export function ChatInternoVentana({
         "fixed flex flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl",
         minimizada && "hidden"
       )}
-      style={{ left: pos.x, top: pos.y, width: ANCHO, height: ALTO, zIndex: capa }}
+      style={{ left: pos.x, top: pos.y, width: ANCHO, height: alto, zIndex: capa }}
     >
       <header
         onPointerDown={empezarArrastre}

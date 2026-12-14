@@ -86,7 +86,7 @@ const TECLAS_DIALPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "
 // debajo de cada botón) — mismo patrón que los íconos del header real
 // (ActionTooltip), pensado para una barra que ahora está siempre visible y
 // tiene que ser compacta.
-function ControlButton({
+export function ControlButton({
   icon: Icon,
   label,
   shortcutKey,
