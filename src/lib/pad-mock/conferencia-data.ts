@@ -1,5 +1,12 @@
 // ATLAS-1639 (propuesta, sin acordar con Pedro): datos de ejemplo para
 // "Agregar participante" y "Transferir" en Hermes.
+//
+// MOCK: personas, estados, capacidad y colas fijos. Los permisos salen de los
+// valores por defecto de una campaña nueva, no de la campaña de la interacción.
+// REAL: los permisos son los de la campaña de la interacción. La lista son los
+// asesores y supervisores conectados, con su estado y su capacidad al momento, y
+// se vuelve a validar al confirmar: si el destino dejó de poder recibir, no se
+// envía y se dice por qué.
 import { defaultParametros, estadosAuxiliares, type AgentControlsParams } from "@/lib/mock-data";
 import { ESTADOS_DIRECTORIO, agentesDirectorioMock } from "@/lib/pad-mock/data";
 

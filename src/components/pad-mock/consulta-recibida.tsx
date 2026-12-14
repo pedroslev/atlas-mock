@@ -34,6 +34,8 @@ import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
 // "consulta" (hablan a solas) y "conferencia" (también con el cliente).
 //
 // MOCK: lo que hace el otro asesor se simula con la línea de abajo.
+// REAL: las fases cambian con lo que hace quien está a cargo. Al pasarle el
+// cliente, la interacción cambia de asesor: no se crea una nueva.
 export function ConsultaRecibida({
   entrante,
   consulta,

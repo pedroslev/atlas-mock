@@ -66,8 +66,11 @@ import {
 // la de cada uno sigue hasta que se lo retoma), Retirarme (si la campaña permite transferir: retirarse dejando al
 // cliente con otro es una transferencia) y, con el botón de siempre, cortar para todos.
 //
-// La barra punteada de abajo ("Simular conferencia") existe solo para probar
-// el mock: que el tercero atienda, no atienda o responda.
+// MOCK: no hay audio ni otra persona del otro lado. La línea punteada de abajo
+// hace que el tercero atienda, no atienda o responda; quién habla es al azar.
+// REAL: cada uno es un participante de la misma interacción. El tiempo en
+// consulta se registra aparte de la espera; al transferir o retirarse, la
+// interacción pasa al destino y cada asesor tipifica su tramo.
 
 export type MedioConferencia = "voz" | "digital";
 export type AccionDestino = "consulta" | "agregar" | "transferir";
