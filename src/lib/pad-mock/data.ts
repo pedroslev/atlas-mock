@@ -125,7 +125,14 @@ export const campaniasAgenteMock: CampaniaAgente[] = [
 // (clienteMock, tipificaciones), así que se sacó la indirección.
 /** Consulta que otro asesor le hace a este (ATLAS-1639): el cliente sigue siendo
  *  de quien consulta. */
-export type ConsultaDe = { nombre: string; fase: "esperando" | "consulta" | "conferencia" };
+export type ConsultaDe = {
+  nombre: string;
+  fase: "esperando" | "consulta" | "conferencia";
+  /** Chat y mail: lo escrito con quien consulta ("cliente" es el otro lado) y
+   *  cuántos mensajes ya se vieron. */
+  mensajes: MensajeChat[];
+  vistos: number;
+};
 
 export type FilaCola = {
   id: string;

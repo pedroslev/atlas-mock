@@ -80,18 +80,44 @@ type Consulta = {
   desde: number;
   /** Digital: lo escrito con el consultado. "cliente" es el otro lado. */
   mensajes: MensajeChat[];
+  /** Cuántos de esos mensajes ya se vieron. */
+  vistos?: number;
 };
 /** En espera por separado: "cliente" o el id del participante. */
 type Retenido = { id: string; desde: number };
 
 /** Lo que sobrevive a cambiar de interacción o ir a Inicio. */
-export type ConferenciaGuardada = { terceros: Tercero[]; consulta: Consulta | null; retenidos: Retenido[] };
+export type ConferenciaGuardada = {
+  terceros: Tercero[];
+  consulta: Consulta | null;
+  retenidos: Retenido[];
+  /** Cambios hechos desde afuera (un mensaje que llega sin esta interacción a la
+   *  vista): cada uno suma 1, y la pantalla toma la consulta guardada. */
+  externa?: number;
+};
+
+/** Mensajes del consultado que todavía no se vieron. */
+export function consultaSinLeer(c: ConferenciaGuardada | undefined) {
+  return c?.consulta?.estado === "hablando" ? Math.max(0, c.consulta.mensajes.length - (c.consulta.vistos ?? 0)) : 0;
+}
+
+/** MOCK: suma una respuesta del consultado a una consulta guardada. */
+export function conRespuesta(c: ConferenciaGuardada): ConferenciaGuardada {
+  if (c.consulta?.estado !== "hablando") return c;
+  const { mensajes } = c.consulta;
+  const texto = respuestasConsultaMock[mensajes.length % respuestasConsultaMock.length];
+  return {
+    ...c,
+    externa: (c.externa ?? 0) + 1,
+    consulta: { ...c.consulta, mensajes: [...mensajes, { autor: "cliente", texto, hora: horaActual() }] },
+  };
+}
 
 // Qué está pasando, en pocas palabras: en la solapa de la interacción y en su
 // fila de "Interacciones en curso".
 export function resumirConferencia(
   t: (clave: string, vars?: Record<string, string | number>) => string,
-  { consulta, terceros, retenidos }: ConferenciaGuardada,
+  { consulta, terceros, retenidos }: Pick<ConferenciaGuardada, "consulta" | "terceros" | "retenidos">,
   /** digital: no hay una llamada que suene. corto: sin el nombre, para la lista. */
   { digital = false, corto = false }: { digital?: boolean; corto?: boolean } = {}
 ) {
@@ -178,7 +204,15 @@ export function useConferencia({
   const [terceros, setTerceros] = useState<Tercero[]>(guardada?.terceros ?? []);
   const [consulta, setConsulta] = useState<Consulta | null>(guardada?.consulta ?? null);
   const [retenidos, setRetenidos] = useState<Retenido[]>(guardada?.retenidos ?? []);
-  useEffect(() => onCambio?.({ terceros, consulta, retenidos }), [onCambio, terceros, consulta, retenidos]);
+  const [externa, setExterna] = useState(guardada?.externa ?? 0);
+  if (guardada && (guardada.externa ?? 0) > externa) {
+    setExterna(guardada.externa ?? 0);
+    setConsulta(guardada.consulta);
+  }
+  useEffect(
+    () => onCambio?.({ terceros, consulta, retenidos, externa }),
+    [onCambio, terceros, consulta, retenidos, externa]
+  );
   const [aviso, setAviso] = useState<string | null>(null);
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const enConferencia = terceros.length > 0;
@@ -266,6 +300,10 @@ export function useConferencia({
     const texto = respuestasConsultaMock[respuestas % respuestasConsultaMock.length];
     setRespuestas((n) => n + 1);
     setConsulta({ ...consulta, mensajes: [...consulta.mensajes, { autor: "cliente", texto, hora: horaActual() }] });
+  }
+
+  function marcarConsultaVista() {
+    setConsulta((cur) => cur && { ...cur, vistos: cur.mensajes.length });
   }
 
   function enviarConsulta(texto: string, adjuntos: AdjuntoChat[]) {
@@ -473,6 +511,7 @@ export function useConferencia({
     simularNoAtiende,
     simularResponde,
     enviarConsulta,
+    marcarConsultaVista,
     alternar,
     unir,
     transferir,
@@ -852,6 +891,7 @@ export function ConferenciaPanel({
   detalle,
   simulador,
   verConsulta,
+  onRespondeLuego,
   children,
 }: {
   conf: ConferenciaState;
@@ -863,6 +903,8 @@ export function ConferenciaPanel({
   simulador: boolean;
   /** Digital: abre la conversación con el consultado cuando no está a la vista. */
   verConsulta?: ReactNode;
+  /** Solo para probar el mock: que responda dentro de unos segundos. */
+  onRespondeLuego?: () => void;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -891,6 +933,11 @@ export function ConferenciaPanel({
       {medio === "digital" && hablando && (
         <button type="button" onClick={conf.simularResponde} className="underline-offset-2 hover:text-foreground hover:underline">
           {t("conferencia.simular.responde")}
+        </button>
+      )}
+      {medio === "digital" && hablando && onRespondeLuego && (
+        <button type="button" onClick={onRespondeLuego} className="underline-offset-2 hover:text-foreground hover:underline">
+          {t("conferencia.simular.respondeLuego")}
         </button>
       )}
     </div>

@@ -111,6 +111,7 @@ export function CenterColumn({
   conferencia,
   onConferencia,
   onChatear,
+  onRespondeLuego,
 }: {
   tipificaciones: Tipificacion[];
   /** La campaña exige tipificar antes de cerrar (badge Obligatoria/Opcional). */
@@ -158,6 +159,8 @@ export function CenterColumn({
   onConferencia?: (c: ConferenciaGuardada) => void;
   /** Abre el chat interno con alguien de la llamada, de ese lado. */
   onChatear?: (nombre: string, junto: "izquierda" | "derecha") => void;
+  /** Solo para probar el mock: el consultado responde en unos segundos. */
+  onRespondeLuego?: () => void;
   /** Mail saliente manual: la cuenta de email de la campaña y la dirección del cliente. */
   mailSaliente?: { cuenta: CuentaSaliente; para: string };
 }) {
@@ -283,15 +286,13 @@ export function CenterColumn({
   // primera.
   if (tab === "pantalla" && !solapaPantalla) setTab("conversacion");
   if (consultaMinimizada && !consultaEscrita) setConsultaMinimizada(false);
-  // Mensajes del consultado que todavía no se vieron.
-  const [consultaVistos, setConsultaVistos] = useState(conferencia?.consulta?.mensajes.length ?? 0);
-  const consultaALaVista = !consultaMinimizada;
-  const consultaMensajes = consultaEscrita?.mensajes.length ?? 0;
-  if ((consultaALaVista || consultaMensajes === 0) && consultaVistos !== consultaMensajes) setConsultaVistos(consultaMensajes);
-  const consultaSinLeer = consultaALaVista ? 0 : consultaMensajes - consultaVistos;
-  const sinLeer = consultaSinLeer > 0 && (
+  // Mensajes del consultado que todavía no se vieron: en el botón "Ver consulta"
+  // y en la fila de la interacción (left-nav.tsx).
+  const mensajesSinLeer = consultaEscrita ? consultaEscrita.mensajes.length - (consultaEscrita.vistos ?? 0) : 0;
+  if (mensajesSinLeer > 0 && !consultaMinimizada) conf.marcarConsultaVista();
+  const sinLeer = mensajesSinLeer > 0 && (
     <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">
-      {consultaSinLeer}
+      {mensajesSinLeer}
     </span>
   );
   // Arranca desde el último pedido ya atendido (no desde el actual): si la
@@ -648,6 +649,7 @@ export function CenterColumn({
             finalizada={finalizada}
             detalle={!recuadrosEnElCentro && !enPaginaExterna}
             simulador={!enPaginaExterna}
+            onRespondeLuego={onRespondeLuego}
             verConsulta={
               consultaEscrita &&
               consultaMinimizada && (

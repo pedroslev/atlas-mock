@@ -15,7 +15,6 @@ import { VideoPanel, type FuenteVideo } from "@/components/pad-mock/video-panel"
 import { ALTO_CABECERA_COLUMNA } from "@/lib/pad-mock/layout";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { respuestasConsultaMock } from "@/lib/pad-mock/conferencia-data";
 import type { AdjuntoChat, ConsultaDe, InteraccionEntrante, MensajeChat } from "@/lib/pad-mock/data";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
@@ -25,7 +24,9 @@ import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
 // 2026-12-14): en "Internas" perdería prioridad, y hay un cliente esperando.
 //
 // El cliente sigue siendo de quien consulta: acá no se tipifica, no se transfiere
-// ni se agrega a nadie. Solo hablar, ver el contexto del cliente y salir. Si le
+// ni se agrega a nadie. Las páginas externas de la campaña (CRM) tampoco están:
+// son de quien tiene la interacción a cargo, también en la conferencia
+// (definición del PO, 2026-12-14). Solo hablar, ver el contexto del cliente y salir. Si le
 // pasan el cliente, la fila pasa a ser una interacción suya, con la pantalla de
 // siempre (CenterColumn).
 //
@@ -42,6 +43,9 @@ export function ConsultaRecibida({
   onTermina,
   onSalir,
   onChatear,
+  onEscribir,
+  onVistos,
+  onLeEscribe,
 }: {
   entrante: InteraccionEntrante;
   consulta: ConsultaDe;
@@ -53,11 +57,15 @@ export function ConsultaRecibida({
   onTermina: () => void;
   onSalir: () => void;
   onChatear: (nombre: string, junto: "izquierda" | "derecha") => void;
+  onEscribir: (m: MensajeChat) => void;
+  onVistos: () => void;
+  /** MOCK: el otro asesor escribe, ya o dentro de unos milisegundos. */
+  onLeEscribe: (enMs: number) => void;
 }) {
   const t = useT();
   const isMac = useIsMac();
   const now = useNow(true);
-  const { nombre, fase } = consulta;
+  const { nombre, fase, mensajes } = consulta;
   const { canal } = entrante;
   const video = canal === "videollamada";
   const webcall = canal === "webcall";
@@ -70,19 +78,18 @@ export function ConsultaRecibida({
   const [silenciado, setSilenciado] = useState(false);
   const [fijado, setFijado] = useState<FuenteVideo>("cliente");
   const [minimizada, setMinimizada] = useState(false);
-  const [mensajes, setMensajes] = useState<MensajeChat[]>(() => [
-    { autor: "cliente", texto: t("conferencia.recibida.primerMensaje", { cliente: entrante.nombre }), hora: "" },
-  ]);
-  const [respuestas, setRespuestas] = useState(1);
   const [desdeFase, setDesdeFase] = useState(() => iniciadaEn);
 
   function cambiarFase(f: ConsultaDe["fase"]) {
     setDesdeFase(now);
     onFase(f);
   }
-  function escribir(m: Omit<MensajeChat, "hora">) {
-    setMensajes((cur) => [...cur, { ...m, hora: new Date().toLocaleTimeString("es-AR", { hour12: false }) }]);
-  }
+  // Con la ventana a la vista, lo que llega ya se ve.
+  const sinLeer = mensajes.length - consulta.vistos;
+  const enVentana = digital && !conferencia;
+  useEffect(() => {
+    if (enVentana && !minimizada && sinLeer > 0) onVistos();
+  }, [enVentana, minimizada, sinLeer, onVistos]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -274,10 +281,8 @@ export function ConsultaRecibida({
         ) : (
           <>
             {digital &&
-              simular("escribe", () => {
-                escribir({ autor: "cliente", texto: respuestasConsultaMock[respuestas % respuestasConsultaMock.length] });
-                setRespuestas((n) => n + 1);
-              })}
+              simular("escribe", () => onLeEscribe(0))}
+            {digital && simular("escribeLuego", () => onLeEscribe(5000))}
             {!digital &&
               (fase === "esperando"
                 ? simular("leHabla", () => cambiarFase("consulta"))
@@ -301,7 +306,7 @@ export function ConsultaRecibida({
         </div>
       )}
 
-      {digital && !conferencia && (
+      {enVentana && (
         <ChatInternoVentana
           nombre={nombre}
           subtitulo={t("conferencia.hermes.consultaSubtitulo", { cliente: entrante.nombre })}
@@ -319,7 +324,12 @@ export function ConsultaRecibida({
             nombreCliente={entrante.nombre}
             mensajes={mensajes}
             onEnviar={(texto: string, adjuntos: AdjuntoChat[]) =>
-              escribir({ autor: "agente", texto, adjuntos: adjuntos.length > 0 ? adjuntos : undefined })
+              onEscribir({
+                autor: "agente",
+                texto,
+                adjuntos: adjuntos.length > 0 ? adjuntos : undefined,
+                hora: new Date().toLocaleTimeString("es-AR", { hour12: false }),
+              })
             }
           />
         </ChatInternoVentana>
@@ -336,6 +346,11 @@ export function ConsultaRecibida({
             <Button size="sm" variant="outline" onClick={() => setMinimizada(false)}>
               <MessagesSquare className="size-3.5" />
               {t("conferencia.hermes.consultaVer")}
+              {sinLeer > 0 && (
+                <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">
+                  {sinLeer}
+                </span>
+              )}
             </Button>
           )}
           {digital && conferencia && (

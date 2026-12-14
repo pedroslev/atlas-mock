@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronsLeft, ChevronsRight, ExternalLink, Home, LayoutGrid, Link2, Plus } from "lucide-react";
-import { resumirConferencia, type ConferenciaGuardada } from "@/components/pad-mock/conferencia";
+import { consultaSinLeer, resumirConferencia, type ConferenciaGuardada } from "@/components/pad-mock/conferencia";
 import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { Button } from "@/components/ui/button";
@@ -152,6 +152,15 @@ export function LeftNav({
       ? chatsInternosAbiertos.includes(f.id)
       : accesoActivoId === null && modo === "interaccion" && f.id === interaccionActivaId;
 
+  // Consulta en un chat o un mail: mensajes sin leer, del lado de quien consulta
+  // y del de quien la recibe. La consulta no tiene fila propia: es parte de la
+  // interacción, así que se avisa en la suya.
+  const sinLeer = (f: FilaCola) => {
+    if (f.porAceptar || finalizadas.includes(f.id)) return 0;
+    if (f.consultaDe) return f.consultaDe.fase === "consulta" ? f.consultaDe.mensajes.length - f.consultaDe.vistos : 0;
+    return f.canal === "chat" || f.canal === "mail" ? consultaSinLeer(conferencias[f.id]) : 0;
+  };
+
   // Fila del menú expandido (la misma para las dos secciones).
   const filaExpandida = (f: FilaCola) => {
     const i = cola.indexOf(f);
@@ -194,9 +203,20 @@ export function LeftNav({
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium tabular-nums">{f.numeroCliente}</span>
                   {resumen && (
-                    <Badge variant={resumen.tono} className="mt-0.5 h-4 max-w-full justify-start px-1.5 text-[0.6rem]">
-                      <span className="truncate">{resumen.texto}</span>
-                    </Badge>
+                    <span className="mt-0.5 flex min-w-0 items-center gap-1">
+                      <Badge variant={resumen.tono} className="h-4 min-w-0 justify-start px-1.5 text-[0.6rem]">
+                        <span className="truncate">{resumen.texto}</span>
+                      </Badge>
+                      {sinLeer(f) > 0 && (
+                        <span
+                          aria-label={t("conferencia.hermes.sinLeer", { n: sinLeer(f) })}
+                          title={t("conferencia.hermes.sinLeer", { n: sinLeer(f) })}
+                          className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold text-primary-foreground"
+                        >
+                          {sinLeer(f)}
+                        </span>
+                      )}
+                    </span>
                   )}
                   {f.porAceptar && (
                     <span className="truncate text-[0.65rem] font-medium text-primary">
@@ -239,7 +259,7 @@ export function LeftNav({
         onClick={() => onSeleccionarInteraccion(f.id)}
         aria-current={activa ? "true" : undefined}
         className={cn(
-          "flex size-8 items-center justify-center rounded-lg transition-colors",
+          "relative flex size-8 items-center justify-center rounded-lg transition-colors",
           f.chatSinVer
             ? FILA_SIN_VER
             : activa
@@ -248,6 +268,11 @@ export function LeftNav({
         )}
       >
         <Icon className={cn("size-4", f.porAceptar && "animate-pulse text-primary")} />
+        {sinLeer(f) > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold text-primary-foreground">
+            {sinLeer(f)}
+          </span>
+        )}
       </button>
     );
   };
