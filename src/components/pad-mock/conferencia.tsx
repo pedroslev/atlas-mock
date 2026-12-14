@@ -137,6 +137,18 @@ export function resumirConferencia(
     }
     return { texto: t(`conferencia.hermes.${clave}`, { nombre: consulta.destino.nombre }), tono: tono[consulta.estado] };
   }
+  // Agregado directo que todavía no atendió: aún no es una conferencia.
+  const conectados = terceros.filter((x) => x.estado === "conectado");
+  const pendiente = terceros.find((x) => x.estado === "llamando");
+  if (pendiente && conectados.length === 0) {
+    const enCola = pendiente.destino.tipo === "cola";
+    const clave = enCola
+      ? corto ? "corto.enCola" : "resumenEnCola"
+      : digital
+        ? corto ? "corto.esperando" : "resumenEsperando"
+        : corto ? "corto.llamando" : "resumenLlamando";
+    return { texto: t(`conferencia.hermes.${clave}`, { nombre: pendiente.destino.nombre }), tono: "info" as const };
+  }
   // Que haya alguien esperando se ve también desde otra solapa o interacción.
   if (terceros.length > 0 && retenidos.length > 0)
     return {
@@ -147,7 +159,7 @@ export function resumirConferencia(
     return {
       texto: corto
         ? t("conferencia.hermes.corto.conferencia")
-        : t("conferencia.hermes.resumenConferencia", { n: 2 + terceros.length }),
+        : t("conferencia.hermes.resumenConferencia", { n: 2 + conectados.length }),
       tono: "success" as const,
     };
   return undefined;
@@ -356,8 +368,9 @@ export function useConferencia({
   }
 
   function volverConCliente() {
+    // Si la consulta no había empezado, la espera no es suya: queda como estaba.
+    if (consulta?.estado === "hablando") ponerEnEspera(false);
     setConsulta(null);
-    ponerEnEspera(false);
   }
 
   // Espera de un solo participante. Con él en espera, el asesor habla con los
@@ -377,6 +390,10 @@ export function useConferencia({
       // espera de siempre.
       setRetenidos([]);
       if (clienteRetenido) ponerEnEspera(true);
+    }
+    if (tercero.estado === "llamando") {
+      setAviso(t("conferencia.hermes.agregarCancelado", { nombre: tercero.destino.nombre }));
+      return;
     }
     setAviso(
       medio === "digital"
@@ -422,7 +439,7 @@ export function useConferencia({
                   consulta.estado === "llamando"
                     ? t("conferencia.hermes.cancelarConsulta")
                     : t("conferencia.hermes.terminarConsulta"),
-                desc: t("conferencia.hermes.terminarConsultaMenu", { nombre: consulta.destino.nombre }),
+                desc: t(medio === "voz" ? "conferencia.hermes.terminarConsultaMenu" : "conferencia.hermes.terminarConsultaMenuDigital", { nombre: consulta.destino.nombre }),
                 onClick: volverConCliente,
               }
             : {
@@ -495,6 +512,7 @@ export function useConferencia({
     permiteConferencia,
     puedeTransferir,
     enConferencia,
+    hayConectados: conectados.length > 0,
     hablarCon,
     chatearCon,
     enElChat,

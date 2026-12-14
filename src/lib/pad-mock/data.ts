@@ -166,6 +166,8 @@ export type FilaCola = {
   /** Consulta recibida de otro asesor: va entre las interacciones, con su
    *  etiqueta. Sin esto, el cliente es de este asesor. */
   consultaDe?: ConsultaDe;
+  /** Se la pasó otro asesor: sin saludo precargado en el chat. */
+  recibidaDeOtro?: boolean;
   /** Entrante sin atención forzada que el agente todavía no aceptó/atendió. */
   porAceptar?: boolean;
 };

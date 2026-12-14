@@ -703,7 +703,7 @@ export function PadMockShell() {
                     cliente: entranteActivo.nombre,
                   })
                 );
-                setCola((cur) => cur.map((f) => (f.id === filaActiva.id ? { ...f, consultaDe: undefined } : f)));
+                setCola((cur) => cur.map((f) => (f.id === filaActiva.id ? { ...f, consultaDe: undefined, recibidaDeOtro: true } : f)));
               }}
               onTermina={() => {
                 setAvisoConsulta(
@@ -736,6 +736,7 @@ export function PadMockShell() {
               conferencia={interaccionActivaId ? conferencias[interaccionActivaId] : undefined}
               onConferencia={guardarConferencia}
               onChatear={chatearDesdeLlamada}
+              sinSaludo={filaActiva?.recibidaDeOtro}
               onRespondeLuego={() => interaccionActivaId && respondeLuego(interaccionActivaId)}
               onSimularForzada={filaActiva?.interno ? simularAtencionForzada : undefined}
               onSimularRechazo={

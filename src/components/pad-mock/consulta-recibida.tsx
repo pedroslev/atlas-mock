@@ -15,6 +15,7 @@ import { VideoPanel, type FuenteVideo } from "@/components/pad-mock/video-panel"
 import { ALTO_CABECERA_COLUMNA } from "@/lib/pad-mock/layout";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { puedeChatearCon } from "@/lib/pad-mock/conferencia-data";
 import type { AdjuntoChat, ConsultaDe, InteraccionEntrante, MensajeChat } from "@/lib/pad-mock/data";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
@@ -112,7 +113,9 @@ export function ConsultaRecibida({
   }, [digital, onSalir]);
 
   // Chat interno con quien consulta, para hablar sin que el cliente vea.
-  const chatear = () => onChatear(nombre, video ? "izquierda" : "derecha");
+  const chatear = puedeChatearCon({ id: "otro", nombre, tipo: "agente" })
+    ? () => onChatear(nombre, video ? "izquierda" : "derecha")
+    : undefined;
   const usted: Participante = {
     id: "usted",
     nombre: t("conferencia.hermes.tu"),
@@ -296,7 +299,7 @@ export function ConsultaRecibida({
         )}
       </div>
 
-      {video && fase === "esperando" && (
+      {(video || conChat) && fase === "esperando" && (
         <p className="shrink-0 border-t border-border bg-muted/30 px-4 py-2.5 text-sm">
           {t("conferencia.recibida.esperando", { nombre })}
         </p>
@@ -355,7 +358,7 @@ export function ConsultaRecibida({
               )}
             </Button>
           )}
-          {digital && conferencia && (
+          {digital && conferencia && chatear && (
             <ControlButton
               icon={MessagesSquare}
               label={t("conferencia.hermes.chatearCon", { nombre })}

@@ -59,6 +59,8 @@ export const conferencia: NamespaceDict = {
     "hermes.consultaNoAtendio": "{nombre} no atendió la consulta.",
     "hermes.consultaRechazada": "{nombre} no aceptó la consulta.",
     "hermes.terminarConsultaMenu": "Corta solo con {nombre}. La llamada original sigue.",
+    "hermes.terminarConsultaMenuDigital": "Termina solo con {nombre}. La conversación con el cliente sigue.",
+    "hermes.agregarCancelado": "Se canceló el pedido a {nombre}.",
     "hermes.cortarTodo": "Cortar para todos",
     "hermes.finalizarTodo": "Finalizar para todos",
     "hermes.cortarTodoDesc": "Termina la interacción para todos los participantes.",

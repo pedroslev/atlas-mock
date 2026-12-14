@@ -285,7 +285,7 @@ export function useParticipantes({
     return {
       retenido: enEspera || !!propia,
       desde: propia?.desde ?? holdStartedAt ?? undefined,
-      onEspera: !consulta && !enEspera && terceros.length > 0 ? () => conf.alternarEspera(id) : undefined,
+      onEspera: !consulta && !enEspera && conf.hayConectados ? () => conf.alternarEspera(id) : undefined,
     };
   };
   const cliente = espera("cliente");

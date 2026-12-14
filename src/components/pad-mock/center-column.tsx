@@ -112,6 +112,7 @@ export function CenterColumn({
   onConferencia,
   onChatear,
   onRespondeLuego,
+  sinSaludo,
 }: {
   tipificaciones: Tipificacion[];
   /** La campaña exige tipificar antes de cerrar (badge Obligatoria/Opcional). */
@@ -161,6 +162,8 @@ export function CenterColumn({
   onChatear?: (nombre: string, junto: "izquierda" | "derecha") => void;
   /** Solo para probar el mock: el consultado responde en unos segundos. */
   onRespondeLuego?: () => void;
+  /** Se la pasó otro asesor: la conversación ya venía empezada. */
+  sinSaludo?: boolean;
   /** Mail saliente manual: la cuenta de email de la campaña y la dirección del cliente. */
   mailSaliente?: { cuenta: CuentaSaliente; para: string };
 }) {
@@ -573,6 +576,7 @@ export function CenterColumn({
                   enEspera={enEspera}
                   mensajesChat={conChat ? entrante?.mensajes : undefined}
                   enElChat={conf.enElChat}
+                  sinSaludo={sinSaludo}
                   nombreCliente={nombreOtro}
                   datosCliente={entrante?.datosCliente}
                   interno={interno}
@@ -599,6 +603,7 @@ export function CenterColumn({
               enEspera={enEspera}
               mensajesChat={entrante?.mensajes}
               enElChat={conf.enElChat}
+              sinSaludo={sinSaludo}
               nombreCliente={nombreOtro}
               datosCliente={entrante?.datosCliente}
               adjuntoNuevo={captura}
@@ -696,7 +701,7 @@ export function CenterColumn({
         etiquetaEspera={
           conf.hablarCon
             ? [conf.hablarCon.texto, conf.hablarCon.rol].filter(Boolean).join(" · ")
-            : conf.enConferencia && !conf.consulta
+            : conf.hayConectados && !conf.consulta
               ? t(enEspera ? "conferencia.hermes.retomarTodos" : "conferencia.hermes.esperaTodos")
               : undefined
         }
