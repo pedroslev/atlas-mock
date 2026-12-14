@@ -39,6 +39,7 @@ export const orientationSteps: TourStepDef[] = [
   { id: "clientes", element: '[data-tour="nav-clientes"]', side: "right", align: "start" },
   { id: "agentes", element: '[data-tour="nav-agentes"]', side: "right", align: "start" },
   { id: "gruposTrabajo", element: '[data-tour="nav-grupos-de-trabajo"]', side: "right", align: "start" },
+  { id: "supervision", element: '[data-tour="nav-supervision"]', side: "right", align: "start" },
   { id: "estadosAuxiliares", element: '[data-tour="nav-estados-auxiliares"]', side: "right", align: "start" },
   { id: "campanias", element: '[data-tour="nav-campanias"]', side: "right", align: "start" },
 ];
