@@ -96,9 +96,9 @@ function Opciones({
   );
 }
 
-/** Sin nada limitado todavía: no dice nada y se puede pisar al copiar. */
-const sinDefinir = (b: Bloque) => !b.soloPersonas && !b.soloCampanias;
-const claveDe = (b: Bloque) => JSON.stringify([personasDe(b), campaniasDe(b)]);
+/** Igual para la misma asignación aunque se haya elegido en otro orden. */
+const claveDe = (b: Bloque) =>
+  JSON.stringify([b.soloPersonas && [...b.personas].sort(), b.soloCampanias && [...b.campanias].sort()]);
 
 /** Lo que ya viene elegido al entrar desde un área, grupo, proyecto, campaña o usuario. */
 export type Inicial = { area?: string; grupo?: string; proyecto?: string; campania?: string; usuario?: string };
@@ -125,7 +125,7 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
   const reglas = useReglas();
 
   const [usuarios, setUsuarios] = useState<string[]>(() => {
-    const id = usuarioId ?? inicial?.usuario;
+    const id = usuarioId ?? (usuario(inicial?.usuario ?? "")?.habilitado ? inicial?.usuario : undefined);
     return id ? [id] : [];
   });
   const propias = usuarioId ? reglas.filter((r) => r.usuarioId === usuarioId) : [];
@@ -159,8 +159,11 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
     setAbiertas((a) => [...a, key]);
   };
 
-  const cambiar = (key: number, cambio: Partial<Bloque>) =>
+  const cambiar = (key: number, cambio: Partial<Bloque>) => {
+    // Lo que se está editando no se pliega solo al quedar completo.
+    setAbiertas((a) => (a.includes(key) ? a : [...a, key]));
     setBloques((bs) => bs.map((b) => (b.key === key ? { ...b, ...cambio } : b)));
+  };
 
   const copiables = [...new Set(reglas.map((r) => r.usuarioId))].filter((id) => !usuarios.includes(id));
 
@@ -169,7 +172,7 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
     const suyas = reglas.filter((r) => r.usuarioId === origen);
     if (suyas.some(esGeneral)) return setGeneral(true);
     setBloques((bs) => {
-      const actuales = bs.filter((b) => !sinDefinir(b));
+      const actuales = bs.filter((b) => !incompleto(b));
       const claves = new Set(actuales.map(claveDe));
       let key = Math.max(0, ...bs.map((b) => b.key));
       const nuevos = suyas.map((r) => aBloque(++key, r)).filter((b) => !claves.has(claveDe(b)));
@@ -178,7 +181,7 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
   }
 
   function titulo(b: Bloque) {
-    if (sinDefinir(b)) return t("supervision.form.sinDefinir");
+    if (incompleto(b)) return t("supervision.form.sinDefinir");
     return `${textoPersonas(t, s, { personas: personasDe(b) })} · ${textoCampanias(t, { campanias: campaniasDe(b) })}`;
   }
 
@@ -350,10 +353,12 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
             {!b.soloPersonas && !b.soloCampanias && (
               <p className="text-sm text-muted-foreground">{t("supervision.form.falta")}</p>
             )}
-            {!incompleto(b) && !hayCruce(personasDe(b), campaniasDe(b), s.areaDeGrupo) && (
-              <p role="alert" className="text-sm text-destructive">{t("supervision.form.sinCruce")}</p>
-            )}
           </CardContent>
+          {!incompleto(b) && !hayCruce(personasDe(b), campaniasDe(b), s.areaDeGrupo) && (
+            <CardContent>
+              <p role="alert" className="text-sm text-destructive">{t("supervision.form.sinCruce")}</p>
+            </CardContent>
+          )}
         </Card>
       ))}
 

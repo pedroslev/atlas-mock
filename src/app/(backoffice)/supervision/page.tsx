@@ -22,8 +22,7 @@ import { puedeModulo } from "@/lib/mock-claves-api";
 import { textoAsignacion } from "@/components/supervision/textos";
 import { SinSupervisor } from "@/components/supervision/sin-supervisor";
 import {
-  alcanzaCampania,
-  alcanzaGrupo,
+  alcanza,
   quitarSupervision,
   usuario,
   useReglas,
@@ -46,8 +45,8 @@ export default function SupervisionPage() {
   const filas = useMemo<Fila[]>(() => {
     const porUsuario = new Map<string, Regla[]>();
     for (const r of reglas) {
-      if (campania !== TODAS && !alcanzaCampania(r, campania, s.areaDeGrupo)) continue;
-      if (grupo !== TODAS && !alcanzaGrupo(r, grupo, s.areaDeGrupo)) continue;
+      if (campania !== TODAS && !alcanza(r, "campania", campania, s.areaDeGrupo)) continue;
+      if (grupo !== TODAS && !alcanza(r, "grupo", grupo, s.areaDeGrupo)) continue;
       porUsuario.set(r.usuarioId, [...(porUsuario.get(r.usuarioId) ?? []), r]);
     }
     return [...porUsuario].map(([usuarioId, rs]) => ({ usuarioId, reglas: rs }));
@@ -162,7 +161,7 @@ export default function SupervisionPage() {
         data={filas}
         options={{
           positionToolbarAlertBanner: "none",
-          enableRowActions: puedeModulo("Supervisión", "escritura"),
+          enableRowActions: puedeModulo("Supervisión", "escritura") || puedeModulo("Supervisión", "eliminacion"),
           initialState: { density: "compact" },
           localization: {
             noRecordsToDisplay:
@@ -171,7 +170,9 @@ export default function SupervisionPage() {
           renderRowActions: ({ row }) => (
             <RowActions
               actions={[
-                { label: t("supervision.editar"), href: `/supervision/${row.original.usuarioId}` },
+                ...(puedeModulo("Supervisión", "escritura")
+                  ? [{ label: t("supervision.editar"), href: `/supervision/${row.original.usuarioId}` }]
+                  : []),
                 ...(puedeModulo("Supervisión", "eliminacion") ? [{
                   label: t("supervision.quitar"),
                   destructive: true,

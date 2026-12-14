@@ -122,11 +122,13 @@ export function eliminarArea(id: string) {
   store.write({
     ...s,
     areas: s.areas.filter((a) => a.id !== id),
-    reglas: s.reglas.flatMap((r) => {
-      if (!r.personas?.areaIds.includes(id)) return [r];
-      const areaIds = r.personas.areaIds.filter((x) => x !== id);
-      return areaIds.length + r.personas.grupoIds.length > 0 ? [{ ...r, personas: { ...r.personas, areaIds } }] : [];
-    }),
+    reglas: sinRepetidas(
+      s.reglas.flatMap((r) => {
+        if (!r.personas?.areaIds.includes(id)) return [r];
+        const areaIds = r.personas.areaIds.filter((x) => x !== id);
+        return areaIds.length + r.personas.grupoIds.length > 0 ? [{ ...r, personas: { ...r.personas, areaIds } }] : [];
+      })
+    ),
   });
 }
 
@@ -191,7 +193,7 @@ export function hayCruce(p: Personas, c: Campanias, areaDeGrupo: Record<string, 
 }
 
 /** ¿La asignación alcanza hoy a esa campaña (con alguien que la atienda)? */
-export function alcanzaCampania(r: Regla, campaniaId: string, areaDeGrupo: Record<string, string>) {
+function alcanzaCampania(r: Regla, campaniaId: string, areaDeGrupo: Record<string, string>) {
   const camp = getCampania(campaniaId);
   if (!camp) return false;
   if (r.campanias && !r.campanias.campaniaIds.includes(campaniaId) && !r.campanias.proyectoIds.includes(camp.proyectoId)) {
@@ -203,7 +205,7 @@ export function alcanzaCampania(r: Regla, campaniaId: string, areaDeGrupo: Recor
 }
 
 /** ¿La asignación alcanza a la gente de ese grupo? */
-export function alcanzaGrupo(r: Regla, grupoId: string, areaDeGrupo: Record<string, string>) {
+function alcanzaGrupo(r: Regla, grupoId: string, areaDeGrupo: Record<string, string>) {
   if (!r.personas) return true;
   return r.personas.grupoIds.includes(grupoId) || r.personas.areaIds.includes(areaDeGrupo[grupoId] ?? "");
 }

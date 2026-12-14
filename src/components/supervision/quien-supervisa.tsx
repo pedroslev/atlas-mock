@@ -86,7 +86,7 @@ export function QueSupervisaUsuario({ usuarioId }: { usuarioId: string }) {
         ) : (
           <Lineas reglas={mias} />
         )}
-        {puedeModulo("Supervisión", "escritura") && (
+        {puedeModulo("Supervisión", "escritura") && (mias.length > 0 || usuario(usuarioId)?.habilitado) && (
           <Button variant="outline" asChild>
             <Link href={mias.length > 0 ? `/supervision/${usuarioId}` : `/supervision/nueva?usuario=${usuarioId}`}>
               {t(mias.length > 0 ? "supervision.usuario.editar" : "supervision.ver.asignar")}

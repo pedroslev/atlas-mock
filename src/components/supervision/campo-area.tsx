@@ -9,7 +9,10 @@ import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/i18n";
+import { gruposTrabajo } from "@/lib/mock-data";
 import {
+  alcanza,
+  campaniasDe,
   guardarAreaDeGrupo,
   useAlConfirmar,
   useReglas,
@@ -22,17 +25,23 @@ const SIN_AREA = "ninguna";
 
 /**
  * En qué campañas ve cada supervisor a la gente del grupo si el grupo está en esa
- * área. "todas" gana sobre las puntuales; sin entrada, no lo ve.
+ * área (la misma regla que las consultas). "todas" gana sobre las puntuales; sin
+ * entrada, no lo ve.
  */
-function cobertura(reglas: Regla[], grupoId: string, areaId: string) {
+function cobertura(reglas: Regla[], grupoId: string, areaId: string, areaDeGrupo: Record<string, string>) {
+  const conArea = { ...areaDeGrupo, [grupoId]: areaId };
+  const miembros = gruposTrabajo.find((g) => g.id === grupoId)?.usuarioIds ?? [];
   const porUsuario = new Map<string, Set<string>>();
   for (const r of reglas) {
-    const alGrupo = !r.personas || r.personas.grupoIds.includes(grupoId) || r.personas.areaIds.includes(areaId);
-    if (!alGrupo) continue;
-    const campanias = porUsuario.get(r.usuarioId) ?? new Set<string>();
-    if (!r.campanias) campanias.add("todas");
-    else [...r.campanias.proyectoIds, ...r.campanias.campaniaIds].forEach((id) => campanias.add(id));
-    porUsuario.set(r.usuarioId, campanias);
+    if (!alcanza(r, "grupo", grupoId, conArea)) continue;
+    const vistas = porUsuario.get(r.usuarioId) ?? new Set<string>();
+    if (!r.campanias) vistas.add("todas");
+    else {
+      campaniasDe(r.campanias)
+        .filter((c) => c.usuariosAsignados.some((u) => miembros.includes(u)))
+        .forEach((c) => vistas.add(c.id));
+    }
+    porUsuario.set(r.usuarioId, vistas);
   }
   return new Map([...porUsuario].map(([id, c]) => [id, c.has("todas") ? "todas" : [...c].sort().join()]));
 }
@@ -51,8 +60,8 @@ export function CampoArea({ grupoId, areaInicialDe }: { grupoId?: string; areaIn
 
   const nombres = (ids: string[]) => ids.map((id) => usuario(id)?.nombre ?? id).join(", ");
   const cambia = Boolean(grupoId) && area !== guardada;
-  const antes = cambia ? cobertura(reglas, grupoId!, guardada) : new Map<string, string>();
-  const despues = cambia ? cobertura(reglas, grupoId!, area) : new Map<string, string>();
+  const antes = cambia ? cobertura(reglas, grupoId!, guardada, s.areaDeGrupo) : new Map<string, string>();
+  const despues = cambia ? cobertura(reglas, grupoId!, area, s.areaDeGrupo) : new Map<string, string>();
   const pierden = [...antes.keys()].filter((id) => !despues.has(id));
   const ganan = [...despues.keys()].filter((id) => !antes.has(id));
   const cambian = [...antes.keys()].filter((id) => despues.has(id) && despues.get(id) !== antes.get(id));
