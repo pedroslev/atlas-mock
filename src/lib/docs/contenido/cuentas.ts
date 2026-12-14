@@ -6,7 +6,7 @@ export const contenido: ContenidoPagina = {
   es: {
     titulo: "Cuentas",
     resumen:
-      "Las cuentas son los canales por los que entran y salen las interacciones: telefonía, chat, videollamada y webcall. Acá se crean, se editan y se define cómo se atiende cada una.",
+      "Las cuentas son los canales por los que entran y salen las interacciones: telefonía, chat, videollamada, webcall y email. Acá se crean, se editan y se define cómo se atiende cada una.",
     secciones: [
       {
         id: "que-es",
@@ -36,7 +36,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "El tipo se elige al crear la cuenta y después no se puede cambiar. Son cuatro y cada uno pide cosas distintas:",
+              "El tipo se elige al crear la cuenta y después no se puede cambiar. Son cinco y cada uno pide cosas distintas:",
           },
           {
             tipo: "lista",
@@ -45,17 +45,42 @@ export const contenido: ContenidoPagina = {
               "Chat — Conversación de texto. Pide la «Capacidad del asesor»: cuántos chats a la vez atiende cada asesor y qué parte de su capacidad reserva la cuenta. No tiene línea ni uso. Siempre pide «Flujo», porque el cliente es quien inicia el chat.",
               "Videollamada — No tiene línea, uso ni capacidad: ocupa al asesor completo, igual que una llamada. Siempre pide «Flujo». Con «Chat durante la llamada» activado, además del video, el cliente y el asesor se escriben y se mandan archivos durante la videollamada; apagado (por defecto), es solo video y audio.",
               "Webcall (llamada web) — Llamada de voz desde la web, sin línea telefónica. Tampoco tiene línea, uso ni capacidad, y ocupa al asesor completo. Siempre pide «Flujo». Con «Chat durante la llamada» activado, además del audio, el cliente y el asesor se escriben y se mandan archivos en la misma pantalla de la llamada; apagado (por defecto), es solo audio.",
+              "Email — La casilla de tu empresa (por ejemplo soporte@tuempresa.com): usuario más uno de tus dominios de email (Configuración → Dominios de email). Pide el nombre del remitente, la firma (con formato, links e imágenes, o el HTML de tu firma) y la «Capacidad del asesor», como el chat. Muestra la dirección de entrada a la que reenviás todos los mails de tu casilla. Siempre pide «Flujo» de canal email. Desde una campaña que la tiene como cuenta saliente manual, el asesor escribe mails nuevos.",
             ],
           },
           {
             tipo: "nota",
             texto:
-              "Cada asesor tiene 100 de capacidad. Una llamada, una videollamada o una webcall ocupan los 100: mientras el asesor está en una, no recibe un chat, y al revés. Solo el chat reparte esa capacidad entre varias interacciones.",
+              "Cada asesor tiene 100 de capacidad. Una llamada, una videollamada o una webcall ocupan los 100: mientras el asesor está en una, no recibe un chat, y al revés. Solo el chat y el email reparten esa capacidad entre varias interacciones.",
           },
           {
             tipo: "p",
             texto:
-              "En los flujos de chat, videollamada y webcall, los mensajes son siempre de texto: «Reproducir» pasa a llamarse «Enviar mensaje» y «Capturar dígitos» pasa a ser «Capturar texto». El detalle está en «Flujos».",
+              "En los flujos de chat, videollamada y webcall, los mensajes son siempre de texto: «Reproducir» pasa a llamarse «Enviar mensaje» y «Capturar dígitos» pasa a ser «Capturar texto». En los flujos de email, «Reproducir» es «Responder email» y no hay «Capturar». El detalle está en «Flujos».",
+          },
+        ],
+      },
+      {
+        id: "dominios-email",
+        titulo: "Dominios de email",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Las cuentas de email envían siempre con un dominio de tu empresa. Se cargan en Configuración → «Dominios de email» y lo hacés vos, sin pedirle nada a Mitrol.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Agregá el dominio (por ejemplo tuempresa.com). Aparece «Pendiente» con los registros DNS a cargar: tres de firma (DKIM) y, si tu dominio no tiene, uno de política (DMARC).",
+              "Pedile a quien administra el DNS de tu dominio que cargue esos registros. La plataforma los verifica sola; con «Verificar ahora» lo hace en el momento. Con todos encontrados, el dominio queda «Verificado».",
+              "Creá la cuenta de email con ese dominio y configurá en tu casilla un reenvío de todos los mails a la dirección de entrada de la cuenta. Si usás Gmail, la cuenta te muestra el código de confirmación del reenvío; en Microsoft 365, el administrador tiene que permitir el reenvío a direcciones externas.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Una cuenta no envía mails hasta que su dominio está «Verificado». Si se quita un registro del DNS, el dominio pasa a «Con error» y sus cuentas dejan de enviar. Un dominio con cuentas no se puede eliminar.",
           },
         ],
       },
@@ -66,15 +91,15 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "La pantalla «Cuentas» muestra una tabla con todas las cuentas de telefonía, chat, videollamada y webcall. Otros canales (WhatsApp, SMS, Email) no se administran desde acá.",
+              "La pantalla «Cuentas» muestra una tabla con todas las cuentas de telefonía, chat, videollamada, webcall y email. WhatsApp y SMS no se administran desde acá.",
           },
           { tipo: "sub", texto: "Columnas" },
           {
             tipo: "lista",
             items: [
               "Nombre — El nombre de la cuenta, con el ícono de su tipo. Es un link que abre la cuenta para editarla.",
-              "Tipo — «Telefonía SIP», «Chat», «Videollamada» o «Webcall (llamada web)».",
-              "Línea — El número de la línea en telefonía. En las demás cuentas muestra el nombre de la cuenta; si no hay dato aparece «—».",
+              "Tipo — «Telefonía SIP», «Chat», «Videollamada», «Webcall (llamada web)» o «Email».",
+              "Línea — El número de la línea en telefonía. En email, la dirección de la casilla. En las demás cuentas muestra el nombre de la cuenta; si no hay dato aparece «—».",
               "Uso — Solo telefonía: «Recibe llamadas», «Origina llamadas» o «Recibe y origina». En el resto aparece «—».",
             ],
           },
@@ -131,7 +156,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Nombre — Cómo se llama la cuenta en Olimpo. En el alta, el ejemplo es «Ej: Línea Cobranzas AR». Poné un nombre que se entienda a simple vista, porque es el que ves en el listado.",
-              "Tipo — «Telefonía SIP», «Chat», «Videollamada» o «Webcall (llamada web)». Por defecto el alta arranca en «Telefonía SIP». Se elige solo al crear; al editar aparece bloqueado.",
+              "Tipo — «Telefonía SIP», «Chat», «Videollamada», «Webcall (llamada web)» o «Email». Por defecto el alta arranca en «Telefonía SIP». Se elige solo al crear; al editar aparece bloqueado.",
               "Descripción — Texto libre para recordar para qué se usa la cuenta («Para qué se usa esta cuenta»). Opcional en la práctica: la pantalla no lo exige.",
             ],
           },
@@ -139,12 +164,12 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "capacidad-chat",
-        titulo: "Capacidad del asesor (cuentas de chat)",
+        titulo: "Capacidad del asesor (cuentas de chat y email)",
         bloques: [
           {
             tipo: "p",
             texto:
-              "Solo aparece en cuentas de chat. Define cuántos chats de esta cuenta atiende a la vez un asesor y qué parte de su capacidad reserva la cuenta. Sirve para repartir a un mismo asesor entre varias cuentas sin que una le coma el lugar a la otra.",
+              "Aparece en cuentas de chat y de email. Define cuántos chats (o mails) de esta cuenta atiende a la vez un asesor y qué parte de su capacidad reserva la cuenta. Sirve para repartir a un mismo asesor entre varias cuentas sin que una le coma el lugar a la otra.",
           },
           {
             tipo: "p",
@@ -300,7 +325,7 @@ export const contenido: ContenidoPagina = {
   en: {
     titulo: "Accounts",
     resumen:
-      "Accounts are the channels interactions come in and go out through: telephony, chat, video call and webcall. Here you create and edit them and define how each one is handled.",
+      "Accounts are the channels interactions come in and go out through: telephony, chat, video call, webcall and email. Here you create and edit them and define how each one is handled.",
     secciones: [
       {
         id: "que-es",
@@ -330,7 +355,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "The type is chosen when the account is created and cannot be changed afterwards. There are four, and each asks for different things:",
+              "The type is chosen when the account is created and cannot be changed afterwards. There are five, and each asks for different things:",
           },
           {
             tipo: "lista",
@@ -339,17 +364,42 @@ export const contenido: ContenidoPagina = {
               "Chat — Text conversation. It asks for the «Agent capacity»: how many chats at once each agent handles and what share of their capacity the account reserves. It has no line or usage. It always asks for a «Flow».",
               "Video call — It has no line, usage or capacity: it takes up the whole agent, like a call. It always asks for a «Flow». With «Chat during the call» on, besides video the customer and the agent message each other and send files during the video call; off (the default), it is video and audio only.",
               "Webcall (web call) — Voice call from the web, with no phone line. It also has no line, usage or capacity, and takes up the whole agent. It always asks for a «Flow». With «Chat during the call» on, besides audio the customer and the agent message each other and send files on the same call screen; off (the default), it is audio only.",
+              "Email — Your company mailbox (for example support@yourcompany.com): a user plus one of your email domains (Settings → Email domains). It asks for the sender name, the signature (with formatting, links and images, or your signature HTML) and the «Agent capacity», like chat. It shows the inbound address you forward all the mails of your mailbox to. It always asks for an email «Flow». From a campaign that has it as a manual outbound account, the agent writes new mails.",
             ],
           },
           {
             tipo: "nota",
             texto:
-              "Each agent has 100 capacity. A call, a video call or a webcall takes all 100: while the agent is in one, they do not receive a chat, and the other way around. Only chat splits that capacity across several interactions.",
+              "Each agent has 100 capacity. A call, a video call or a webcall takes all 100: while the agent is in one, they do not receive a chat, and the other way around. Only chat and email split that capacity across several interactions.",
           },
           {
             tipo: "p",
             texto:
-              "In chat, video call and webcall flows, messages are always text: «Play» becomes «Send message» and «Collect digits» becomes «Collect text». The details are in «Flows».",
+              "In chat, video call and webcall flows, messages are always text: «Play» becomes «Send message» and «Collect digits» becomes «Collect text». In email flows, «Play» is «Reply email» and there is no «Collect». The details are in «Flows».",
+          },
+        ],
+      },
+      {
+        id: "dominios-email",
+        titulo: "Email domains",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Email accounts always send with one of your company domains. They are added in Settings → «Email domains», and you do it yourself, without asking Mitrol.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Add the domain (for example yourcompany.com). It shows «Pending» with the DNS records to add: three signature records (DKIM) and, if your domain has none, a policy record (DMARC).",
+              "Ask whoever manages your domain DNS to add those records. The platform checks them on its own; «Verify now» checks right away. With all of them found, the domain becomes «Verified».",
+              "Create the email account with that domain and set up in your mailbox a forward of all mails to the account inbound address. If you use Gmail, the account shows the forwarding confirmation code; in Microsoft 365, the administrator has to allow forwarding to external addresses.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "An account does not send mails until its domain is «Verified». If a record is removed from the DNS, the domain becomes «Error» and its accounts stop sending. A domain with accounts cannot be deleted.",
           },
         ],
       },
@@ -360,15 +410,15 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "The «Accounts» screen shows a table with all the telephony, chat, video call and webcall accounts. Other channels (WhatsApp, SMS, Email) are not managed from here.",
+              "The «Accounts» screen shows a table with all the telephony, chat, video call, webcall and email accounts. WhatsApp and SMS are not managed from here.",
           },
           { tipo: "sub", texto: "Columns" },
           {
             tipo: "lista",
             items: [
               "Name — The account name, with the icon of its type. It is a link that opens the account for editing.",
-              "Type — «SIP telephony», «Chat», «Video call» or «Webcall (web call)».",
-              "Line — The line number in telephony. In the other accounts it shows the account name; if there is no data it shows «—».",
+              "Type — «SIP telephony», «Chat», «Video call», «Webcall (web call)» or «Email».",
+              "Line — The line number in telephony. In email, the mailbox address. In the other accounts it shows the account name; if there is no data it shows «—».",
               "Usage — Telephony only: «Receives calls», «Places calls» or «Receives and places». Everywhere else it shows «—».",
             ],
           },
@@ -424,7 +474,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Name — What the account is called in Olimpo. When creating, the example is «E.g. Collections Line AR». Use a name that is clear at a glance, since it is what you see in the list.",
-              "Type — «SIP telephony», «Chat», «Video call» or «Webcall (web call)». By default the creation form starts on «SIP telephony». It is chosen only on creation; when editing it appears locked.",
+              "Type — «SIP telephony», «Chat», «Video call», «Webcall (web call)» or «Email». By default the creation form starts on «SIP telephony». It is chosen only on creation; when editing it appears locked.",
               "Description — Free text to remember what the account is used for («What this account is used for»). In practice optional: the screen does not require it.",
             ],
           },
@@ -432,12 +482,12 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "capacidad-chat",
-        titulo: "Agent capacity (chat accounts)",
+        titulo: "Agent capacity (chat and email accounts)",
         bloques: [
           {
             tipo: "p",
             texto:
-              "It only appears in chat accounts. It defines how many chats of this account an agent handles at once and what share of their capacity the account reserves. It lets you split one agent across several accounts without one taking the other's room.",
+              "It appears in chat and email accounts. It defines how many chats (or mails) of this account an agent handles at once and what share of their capacity the account reserves. It lets you split one agent across several accounts without one taking the other's room.",
           },
           {
             tipo: "p",

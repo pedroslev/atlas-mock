@@ -42,6 +42,7 @@ import {
   type PlantillaGrupo,
 } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
+import { flujosQueUsanPlantilla, useWorkflows } from "@/lib/mock-workflows";
 import { MensajeRepetido } from "@/components/layout/campos-unicos";
 import { seRepite } from "@/lib/campos-unicos";
 import { CanalBadges } from "@/components/plantillas/mensaje-renderizado";
@@ -60,6 +61,8 @@ function nombreSugerido(base: string, existentes: string[]) {
 // adjuntos y vista previa: no entra en un modal).
 export default function PlantillasPage() {
   const t = useT();
+  // Flujos del tenant: una plantilla que usan no se puede eliminar.
+  const flujos = useWorkflows();
   const [items, setItems] = useState<Plantilla[]>(plantillasIniciales);
   const [grupos, setGrupos] = useState<PlantillaGrupo[]>(plantillaGrupos);
   // Asignación masiva desde el catálogo (ATLAS-1353).
@@ -285,13 +288,25 @@ export default function PlantillasPage() {
                       label: t("common.acciones.duplicar"),
                       href: `/plantillas/catalogo/nueva?duplicar=${row.original.id}`,
                     },
-                    {
-                      label: t("common.acciones.eliminar"),
-                      destructive: true,
-                      separatorBefore: true,
-                      confirmDescription: t("plantillas.eliminarPlantilla"),
-                      onSelect: () => eliminarPlantilla(row.original.id),
-                    },
+                    // Una plantilla que usa un flujo no se elimina: la acción
+                    // queda bloqueada y dice en cuántos flujos está.
+                    (() => {
+                      const enUso = flujosQueUsanPlantilla(flujos, row.original.id).length;
+                      return enUso > 0
+                        ? {
+                            label: t("plantillas.enUsoEnFlujos", { n: enUso }),
+                            destructive: true,
+                            separatorBefore: true,
+                            disabled: true,
+                          }
+                        : {
+                            label: t("common.acciones.eliminar"),
+                            destructive: true,
+                            separatorBefore: true,
+                            confirmDescription: t("plantillas.eliminarPlantilla"),
+                            onSelect: () => eliminarPlantilla(row.original.id),
+                          };
+                    })(),
                   ]}
                 />
               ),

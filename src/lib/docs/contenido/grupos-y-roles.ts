@@ -86,7 +86,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "General — Nombre, descripción y usuarios del grupo.",
-              "Permisos — Tabla de permisos de Olimpo, acceso a Hermes y permisos de las «Claves de acceso API» (las llaves que usan las aplicaciones de tu empresa para conectarse a Atlas).",
+              "Permisos — Tabla de permisos de Olimpo, acceso a Hermes, permisos de las «Claves de acceso API» (las llaves que usan las aplicaciones de tu empresa para conectarse a Atlas) y de los «Dominios de email».",
               "Config. Hermes — Solo aparece si el grupo tiene acceso a Hermes. Estados auxiliares, bloqueo de la computadora, historial, llamadas internas, chats internos, accesos rápidos y grabación.",
               "Ficha del cliente — También solo con acceso a Hermes. Qué datos del cliente ve y modifica el grupo.",
             ],
@@ -166,6 +166,12 @@ export const contenido: ContenidoPagina = {
             tipo: "p",
             texto:
               "Una fila con cuatro casillas: «Ver», «Crear», «Editar» y «Revocar». Definen qué puede hacer el grupo con las claves con las que las aplicaciones propias del cliente se conectan a Atlas. Sin «Ver» no hay ningún otro, y el grupo no ve la opción en el menú. Tildar «Crear», «Editar» o «Revocar» tilda «Ver» sola; destildar «Ver» destilda todas.",
+          },
+          { tipo: "sub", texto: "Dominios de email" },
+          {
+            tipo: "p",
+            texto:
+              "Una fila con tres casillas: «Ver», «Agregar» y «Eliminar». Definen qué puede hacer el grupo con los dominios con los que envían las cuentas de email (Configuración → Dominios de email). Sin «Ver» no hay ningún otro, y el grupo no ve la opción en el menú ni en el buscador. Tildar «Agregar» o «Eliminar» tilda «Ver» sola; destildar «Ver» destilda todas.",
           },
         ],
       },
@@ -419,6 +425,12 @@ export const contenido: ContenidoPagina = {
             tipo: "p",
             texto:
               "One row with four checkboxes: “View”, “Create”, “Edit” and “Revoke”. They define what the group can do with the keys the customer's own applications use to connect to Atlas. Without “View” none of the others apply, and the group doesn't see the option in the menu. Ticking “Create”, “Edit” or “Revoke” ticks “View” automatically; unticking “View” unticks all of them.",
+          },
+          { tipo: "sub", texto: "Email domains" },
+          {
+            tipo: "p",
+            texto:
+              "One row with three checkboxes: “View”, “Add” and “Delete”. They define what the group can do with the domains email accounts send from (Settings → Email domains). Without “View” none of the others apply, and the group doesn't see the option in the menu or in the search. Checking “Add” or “Delete” checks “View” too; unchecking “View” unchecks all.",
           },
         ],
       },
