@@ -76,6 +76,16 @@ function guardarReglas(reglas: Regla[]) {
 
 export const esGeneral = (r: Regla) => !r.personas && !r.campanias;
 
+const ordenados = (ids?: string[]) => [...(ids ?? [])].sort();
+const clave = (r: Regla) =>
+  JSON.stringify([
+    r.usuarioId,
+    r.personas && [ordenados(r.personas.areaIds), ordenados(r.personas.grupoIds)],
+    r.campanias && [ordenados(r.campanias.proyectoIds), ordenados(r.campanias.campaniaIds)],
+  ]);
+/** La misma asignación cargada dos veces cuenta una sola. */
+const sinRepetidas = (reglas: Regla[]) => [...new Map(reglas.map((r) => [clave(r), r])).values()];
+
 /**
  * Agrega asignaciones sin tocar las que ya existen. La supervisión general
  * reemplaza a las demás, y a quien ya la tiene no se le suma nada.
@@ -87,12 +97,12 @@ export function agregarReglas(nuevas: Regla[]) {
     else if (actuales.some((r) => r.usuarioId === n.usuarioId && esGeneral(r))) continue;
     actuales = [...actuales, n];
   }
-  guardarReglas(actuales);
+  guardarReglas(sinRepetidas(actuales));
 }
 
 /** Deja a un supervisor con exactamente estas asignaciones. */
 export function reemplazarReglasDe(usuarioId: string, nuevas: Regla[]) {
-  guardarReglas([...store.read().reglas.filter((r) => r.usuarioId !== usuarioId), ...nuevas]);
+  guardarReglas([...store.read().reglas.filter((r) => r.usuarioId !== usuarioId), ...sinRepetidas(nuevas)]);
 }
 
 /** Quita toda la supervisión de una persona. */
