@@ -828,18 +828,45 @@ export function WorkflowEditor({
   // del CASE, `out_of_hours`…) va a un solo destino: en el documento del
   // workflow, `exits` es un mapa salida → nodo (propuesta-motor-workflows.md
   // §4). Para ir a más de un lugar se usa IF o CASE.
+  // ATLAS-1444: la salida "En lista de exclusión" no puede ir a una Derivación a
+  // la misma campaña: esa Derivación también pediría la salida.
+  const aLaMismaCampania = useCallback(
+    (connection: Connection | Edge) => {
+      if (connection.sourceHandle !== "in_exclusion_list") return false;
+      const origen = nodes.find((n) => n.id === connection.source);
+      const destino = nodes.find((n) => n.id === connection.target);
+      return (
+        destino?.type === "derivacion" &&
+        !!destino.data.campaniaId &&
+        destino.data.campaniaId === origen?.data.campaniaId
+      );
+    },
+    [nodes],
+  );
+  const [rechazoMismaCampania, setRechazoMismaCampania] = useState(false);
+  useEffect(() => {
+    if (!rechazoMismaCampania) return;
+    const id = setTimeout(() => setRechazoMismaCampania(false), 5000);
+    return () => clearTimeout(id);
+  }, [rechazoMismaCampania]);
+
   const isValidConnection = useCallback(
     (connection: Connection | Edge) =>
+      !aLaMismaCampania(connection) &&
       !edges.some(
         (e) =>
           e.source === connection.source &&
           (e.sourceHandle ?? null) === (connection.sourceHandle ?? null),
       ),
-    [edges],
+    [edges, aLaMismaCampania],
   );
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      if (aLaMismaCampania(connection)) {
+        setRechazoMismaCampania(true);
+        return;
+      }
       if (!isValidConnection(connection)) return;
       const extra =
         connection.sourceHandle === "out_of_hours"
@@ -847,7 +874,7 @@ export function WorkflowEditor({
           : {};
       setEdges((eds) => addEdge({ ...connection, ...extra, type: "quitable" }, eds));
     },
-    [isValidConnection, setEdges],
+    [isValidConnection, aLaMismaCampania, setEdges],
   );
 
   // Conectar con clicks, sin mantener apretado: un click en una salida deja la
@@ -1097,12 +1124,11 @@ export function WorkflowEditor({
     [nodes, campanias, admiteListaExclusion],
   );
   useEffect(() => {
-    if (edges.some((e) => e.sourceHandle === "in_exclusion_list" && !conListaExclusion.has(e.source))) {
-      setEdges((eds) =>
-        eds.filter((e) => e.sourceHandle !== "in_exclusion_list" || conListaExclusion.has(e.source)),
-      );
-    }
-  }, [edges, conListaExclusion, setEdges]);
+    // También si después una de las dos Derivaciones pasa a la misma campaña.
+    const sobra = (e: Edge) =>
+      e.sourceHandle === "in_exclusion_list" && (!conListaExclusion.has(e.source) || aLaMismaCampania(e));
+    if (edges.some(sobra)) setEdges((eds) => eds.filter((e) => !sobra(e)));
+  }, [edges, conListaExclusion, aLaMismaCampania, setEdges]);
 
   // Lleva el inicio arriba y al centro, a ZOOM_INICIAL (ver arriba).
   const alinearArriba = useCallback(() => {
@@ -1323,7 +1349,7 @@ export function WorkflowEditor({
       <div
         ref={lienzoRef}
         className={cn(
-          "w-full overflow-hidden rounded-xl ring-1 ring-foreground/10",
+          "relative w-full overflow-hidden rounded-xl ring-1 ring-foreground/10",
           // Sin pantalla completa, el alto lo fija `alto` (ver MARGEN_INFERIOR);
           // h-[28rem] es solo el de la primera pintura.
           fullscreen || llenar ? "min-h-0 flex-1" : "h-[28rem]",
@@ -1336,6 +1362,14 @@ export function WorkflowEditor({
         data-testid={soloLectura ? "workflow-solo-lectura" : "workflow-editor"}
         style={fullscreen || llenar || alto === undefined ? undefined : { height: alto }}
       >
+        {rechazoMismaCampania && (
+          <div
+            role="alert"
+            className="absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive shadow-sm"
+          >
+            {t("cuentas.flujo.enListaExclusionMismaCampania")}
+          </div>
+        )}
         <ReactFlow
           // Ver `alineado`: solo el viewport (nodos y conexiones); el fondo y
           // los controles se ven desde el primer momento.

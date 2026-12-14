@@ -12,7 +12,7 @@ import {
 } from "@/components/data-table/mitrol-table";
 import { Button } from "@/components/ui/button";
 import { listasExclusion, type ListaExclusion } from "@/lib/mock-data";
-import { AVISO_TAREAS, descargarLista } from "@/lib/listas-exclusion";
+import { AVISO_SIN_CONTACTAR, claveSinContactar, descargarLista } from "@/lib/listas-exclusion";
 import { useT } from "@/lib/i18n";
 
 export default function ListasDeExclusionPage() {
@@ -67,7 +67,7 @@ export default function ListasDeExclusionPage() {
         }
       />
 
-      <AvisoTareas />
+      <AvisoSinContactar />
 
       <MitrolTable
         columns={columns}
@@ -103,16 +103,16 @@ export default function ListasDeExclusionPage() {
   );
 }
 
-// Al volver del detalle con Confirmar (ATLAS-1444): si guardar sacó tareas
+// Al volver del detalle con Confirmar (ATLAS-1444): si guardar dejó clientes en curso sin contactar por un contacto
 // pendientes de las campañas que usan la lista, se avisa cuántas.
 // MOCK: lo deja el detalle en sessionStorage. REAL: lo devuelve el servicio al guardar.
-function AvisoTareas() {
+function AvisoSinContactar() {
   const t = useT();
-  const [aviso, setAviso] = useState<{ lista: string; tareas: number; campanias: number } | null>(null);
+  const [aviso, setAviso] = useState<{ lista: string; clientes: number; campanias: number } | null>(null);
   useEffect(() => {
     try {
-      const guardado = sessionStorage.getItem(AVISO_TAREAS);
-      sessionStorage.removeItem(AVISO_TAREAS);
+      const guardado = sessionStorage.getItem(AVISO_SIN_CONTACTAR);
+      sessionStorage.removeItem(AVISO_SIN_CONTACTAR);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee una vez al entrar
       if (guardado) setAviso(JSON.parse(guardado));
     } catch {}
@@ -121,13 +121,13 @@ function AvisoTareas() {
   return (
     <div className="flex items-start gap-2 rounded-lg border border-info/40 bg-info/10 px-3 py-2 text-sm" role="status">
       <span className="flex flex-1 items-center gap-1.5">
-        {t(aviso.campanias === 1 ? "listas.tareas.avisoUna" : "listas.tareas.aviso", {
+        {t(claveSinContactar("listas.sinContactar.aviso", aviso.clientes, aviso.campanias), {
           lista: aviso.lista,
-          n: aviso.tareas,
+          n: aviso.clientes,
           k: aviso.campanias,
         })}
-        <ActionTooltip label={t("listas.tareas.ayuda")}>
-          <button type="button" aria-label={t("listas.tareas.ayuda")} className="flex text-muted-foreground">
+        <ActionTooltip label={t("listas.sinContactar.ayuda")}>
+          <button type="button" aria-label={t("listas.sinContactar.ayuda")} className="flex text-muted-foreground">
             <Info className="size-3.5" />
           </button>
         </ActionTooltip>

@@ -34,12 +34,13 @@ import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-table";
 import type { ContactoExcluido } from "@/lib/mock-data";
 import {
-  AVISO_TAREAS,
+  AVISO_SIN_CONTACTAR,
+  claveSinContactar,
   CANALES,
   SENTIDOS,
   descargarLista,
   formatearFecha,
-  tareasQuitadas,
+  clientesSinContactar,
 } from "@/lib/listas-exclusion";
 import { useT } from "@/lib/i18n";
 import { ContactoDialog } from "./contacto-dialog";
@@ -85,16 +86,16 @@ export function ContactosExcluidos({
   const hayPendientes = contactos !== guardados;
 
   // Confirmar (el botón de la cabecera, que vuelve al listado) guarda lo
-  // pendiente: si eso saca tareas de las campañas, el listado lo avisa.
+  // pendiente: si eso deja clientes en curso sin contactar por un contacto, el listado lo avisa.
   // MOCK: se pasa por sessionStorage. REAL: lo devuelve el servicio al guardar.
   useEffect(() => {
     const alConfirmar = (e: MouseEvent) => {
       const boton = (e.target as HTMLElement).closest("a[data-guarda-cambios]");
       // Bloqueado (nombre vacío o repetido): no guarda, no hay aviso.
       if (!boton || boton.getAttribute("aria-disabled") === "true") return;
-      const tareas = tareasQuitadas(guardados, contactos, campanias);
+      const clientes = clientesSinContactar(guardados, contactos, campanias);
       try {
-        if (tareas > 0) sessionStorage.setItem(AVISO_TAREAS, JSON.stringify({ lista: listaNombre, tareas, campanias }));
+        if (clientes > 0) sessionStorage.setItem(AVISO_SIN_CONTACTAR, JSON.stringify({ lista: listaNombre, clientes, campanias }));
       } catch {}
     };
     document.addEventListener("click", alConfirmar, true);
@@ -360,11 +361,11 @@ export function ContactosExcluidos({
               data-guarda-cambios
               onClick={() => {
                 const accion = pendiente;
-                // Guardar puede sacar tareas de las campañas: se avisa en la tarjeta.
-                const tareas = tareasQuitadas(guardados, contactos, campanias);
-                if (tareas > 0)
+                // Guardar puede dejar clientes en curso sin contactar por un contacto: se avisa en la tarjeta.
+                const clientes = clientesSinContactar(guardados, contactos, campanias);
+                if (clientes > 0)
                   setMensaje(
-                    t(campanias === 1 ? "listas.tareas.mensajeUna" : "listas.tareas.mensaje", { n: tareas, k: campanias })
+                    t(claveSinContactar("listas.sinContactar.mensaje", clientes, campanias), { n: clientes, k: campanias })
                   );
                 setGuardados(contactos);
                 setPendiente(null);

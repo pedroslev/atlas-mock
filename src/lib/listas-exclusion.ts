@@ -71,18 +71,19 @@ export function combinarSentido(
 export const clave = (c: Pick<ContactoExcluido, "contacto" | "canal">) =>
   `${c.canal}|${c.contacto}`;
 
-const excluyeSalientes = (s?: SentidoExclusion) => s === "saliente" || s === "bidireccional";
+export const excluyeSalientes = (s?: SentidoExclusion) => s === "saliente" || s === "bidireccional";
 
 /**
- * Tareas pendientes que se sacan de las campañas que usan la lista al guardar
- * un cambio (ATLAS-1444): las de contactos que quedaron excluidos para salientes
- * (nuevos como Saliente o Bidireccional, o que pasaron de Entrante a uno de esos).
- * Se cierran con la clasificación de sistema «Contacto en lista de exclusión».
- * Quitar un contacto de la lista no vuelve a cargar sus tareas.
+ * Clientes en curso en las campañas que usan la lista que quedan sin contactar
+ * por un contacto al guardar un cambio (ATLAS-1444): los de contactos que
+ * quedaron excluidos para salientes (nuevos como Saliente o Bidireccional, o que
+ * pasaron de Entrante a uno de esos). La campaña los saltea por ese contacto
+ * mientras siga en la lista; si se lo quita y el cliente sigue en curso, se lo
+ * vuelve a intentar.
  * MOCK: inventa la cantidad a partir de los contactos que cambiaron.
  * REAL: la calcula el servicio al guardar.
  */
-export function tareasQuitadas(
+export function clientesSinContactar(
   antes: ContactoExcluido[],
   despues: ContactoExcluido[],
   campanias: number
@@ -95,8 +96,13 @@ export function tareasQuitadas(
   return Math.ceil(nuevos / 2);
 }
 
-// MOCK: clave de sessionStorage con el aviso de tareas quitadas al Confirmar.
-export const AVISO_TAREAS = "listas.tareasQuitadas";
+// MOCK: clave de sessionStorage con el aviso de clientes sin contactar al Confirmar.
+export const AVISO_SIN_CONTACTAR = "listas.clientesSinContactar";
+
+/** Texto del aviso según cuántos clientes (n) y campañas (k): singular si es uno. */
+export function claveSinContactar(base: "listas.sinContactar.mensaje" | "listas.sinContactar.aviso", n: number, k: number) {
+  return n === 1 ? `${base}UnCliente` : k === 1 ? `${base}UnaCampania` : base;
+}
 
 /** Baja un .csv de ejemplo para importar, con los títulos que lee la importación. */
 export function descargarEjemplo() {

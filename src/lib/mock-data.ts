@@ -490,6 +490,9 @@ function contactosRegistro(): ContactoExcluido[] {
     { id: "dnc-1-c3", contacto: "5491160112233", canal: "wsp", sentido: "saliente", fechaAlta: "2026-11-02T10:14:00", usuarioAlta: "Marina Acosta" },
     { id: "dnc-1-c4", contacto: "5491170004455", canal: "calline", sentido: "entrante", fechaAlta: "2026-11-10T16:40:00", usuarioAlta: "Julián Ferreyra" },
     { id: "dnc-1-c5", contacto: "no-contactar@ejemplo.com", canal: "email", sentido: "saliente", fechaAlta: "2026-11-12T09:05:00", usuarioAlta: "Julián Ferreyra" },
+    // Contactos de clientes del mock: los muestra el resumen de Cargar en campaña.
+    { id: "dnc-1-c6", contacto: "541147882210", canal: "calline", sentido: "saliente", fechaAlta: "2026-12-01T12:30:00", usuarioAlta: "Marina Acosta" },
+    { id: "dnc-1-c7", contacto: "5492614447781", canal: "wsp", sentido: "bidireccional", fechaAlta: "2026-12-01T12:30:00", usuarioAlta: "Marina Acosta" },
   ];
   for (let i = 0; i < 40; i++) {
     const n = String(43000000 + i * 7919).padStart(8, "0");

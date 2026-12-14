@@ -20,9 +20,37 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useT } from "@/lib/i18n";
-import { campanias } from "@/lib/mock-data";
+import { campanias, listaExclusionDeCampania, type CanalExclusion } from "@/lib/mock-data";
+import { validarContacto, excluyeSalientes } from "@/lib/listas-exclusion";
 import { enCursoPorCampania, estrategiasPorCampania } from "@/lib/mock-estrategias";
-import type { Cliente } from "@/lib/mock-clientes";
+import type { Cliente, FormaContacto } from "@/lib/mock-clientes";
+
+// ATLAS-1444: canal de la lista de exclusión que corresponde a cada forma de contacto.
+const CANAL_LISTA: Partial<Record<FormaContacto["tipo"], CanalExclusion>> = {
+  telefono: "calline",
+  whatsapp: "wsp",
+  email: "email",
+};
+
+// Contactos de los clientes que están en la lista de exclusión de la campaña
+// (propia o heredada) como Saliente o Bidireccional, con el mismo canal. Se
+// cargan igual: la campaña los saltea mientras sigan en la lista.
+function contactosEnLista(clientes: Cliente[], campaniaId: string) {
+  const c = campanias.find((x) => x.id === campaniaId);
+  const lista = c ? listaExclusionDeCampania(c) : undefined;
+  if (!lista) return 0;
+  const excluidos = new Set(
+    lista.contactos.filter((x) => excluyeSalientes(x.sentido)).map((x) => `${x.canal}|${x.contacto}`)
+  );
+  return clientes
+    .flatMap((cl) => cl.formasContacto)
+    .filter((f) => {
+      const canal = CANAL_LISTA[f.tipo];
+      if (!canal) return false;
+      const v = validarContacto(f.valor, canal);
+      return v.ok && excluidos.has(`${canal}|${v.valor}`);
+    }).length;
+}
 
 export type ResultadoCarga = { campania: string; cargados: number; omitidos: number };
 
@@ -52,10 +80,13 @@ export function CargarEnCampaniaDialog({
   const [siEnCurso, setSiEnCurso] = useState<"dejar" | "reiniciar">("dejar");
 
   const campania = campanias.find((c) => c.id === campaniaId);
-  const enCurso = seleccion.filter((c) =>
-    (enCursoPorCampania[campaniaId] ?? []).includes(c.id)
-  ).length;
+  const estaEnCurso = (c: Cliente) => (enCursoPorCampania[campaniaId] ?? []).includes(c.id);
+  const enCurso = seleccion.filter(estaEnCurso).length;
   const omitidos = siEnCurso === "dejar" ? enCurso : 0;
+  // Solo los que se cargan: con «Dejarlo como está», los que ya estaban en curso no.
+  const enLista = campaniaId
+    ? contactosEnLista(siEnCurso === "dejar" ? seleccion.filter((c) => !estaEnCurso(c)) : seleccion, campaniaId)
+    : 0;
   const hastaInvalido = !!hasta && hasta < hoy;
 
   // Al cerrar se limpia, igual que en Retirar.
@@ -158,6 +189,11 @@ export function CargarEnCampaniaDialog({
                   {siEnCurso === "dejar"
                     ? t("clientes.cargar.resumenDejar", { n: enCurso })
                     : t("clientes.cargar.resumenReiniciar", { n: enCurso })}
+                </p>
+              )}
+              {enLista > 0 && (
+                <p className="text-muted-foreground">
+                  {t(enLista === 1 ? "clientes.cargar.resumenListaUno" : "clientes.cargar.resumenLista", { n: enLista })}
                 </p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">

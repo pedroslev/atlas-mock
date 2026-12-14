@@ -266,6 +266,7 @@ export const cuentas: NamespaceDict = {
     "flujo.salirPantallaCompleta": "Salir de pantalla completa",
     "flujo.outOfHours": "Fuera de horario",
     "flujo.enListaExclusion": "En lista de exclusión",
+    "flujo.enListaExclusionMismaCampania": "La salida «En lista de exclusión» no se puede conectar a una Derivación a la misma campaña: esa Derivación también pide la salida. Conectala a otra campaña o a un mensaje.",
     "flujo.enListaExclusionAyuda":
       "Salida obligatoria: a dónde sigue si quien llama está en la lista de exclusión «{lista}» de la campaña, como Entrante o Bidireccional (por ejemplo, un mensaje y cortar). Aparece porque la campaña tiene lista. Si además está fuera de horario, manda esta salida.",
     "flujo.outOfHoursAyuda":
@@ -686,6 +687,7 @@ export const cuentas: NamespaceDict = {
     "flujo.salirPantallaCompleta": "Exit full screen",
     "flujo.outOfHours": "Out of hours",
     "flujo.enListaExclusion": "In exclusion list",
+    "flujo.enListaExclusionMismaCampania": "The «In exclusion list» exit cannot be connected to a Route to the same campaign: that Route also requires the exit. Connect it to another campaign or to a message.",
     "flujo.enListaExclusionAyuda":
       "Required exit: where it goes if the caller is in the campaign's exclusion list «{lista}» as Inbound or Both ways (for example, a message and hang up). Shown because the campaign has a list. If it is also out of hours, this exit wins.",
     "flujo.outOfHoursAyuda":

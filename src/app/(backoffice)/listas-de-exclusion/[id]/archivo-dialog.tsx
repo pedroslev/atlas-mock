@@ -62,7 +62,7 @@ import {
   descargarCsv,
   descargarEjemplo,
   nuevoId,
-  tareasQuitadas,
+  clientesSinContactar,
   validarContacto,
   type Limpieza,
 } from "@/lib/listas-exclusion";
@@ -79,8 +79,8 @@ import { listas as listasDict } from "@/lib/i18n/dict/listas";
 //   WhatsApp a la vez: queda un contacto por canal).
 // - Vista previa: los no válidos se avisan (no se cargan) y se pueden descargar
 //   con su motivo antes de confirmar.
-// - Resultado: si se sumaron contactos que excluyen salientes, cuántas tareas
-//   pendientes se sacaron de las campañas que usan la lista.
+// - Resultado: si se sumaron contactos que excluyen salientes, cuántos clientes
+//   en curso de las campañas que usan la lista no se contactan por esos contactos.
 // MOCK: el archivo se simula con los botones "Simular archivo"; las reglas de
 // limpieza recordadas son de ejemplo.
 // REAL: lee .txt, .csv, .xlsx y .xls (primera hoja); procesa en el servicio.
@@ -169,7 +169,7 @@ type Resultado = {
   quitados: number;
   noEstaban: number;
   noValidos: number;
-  tareas: number;
+  sinContactar: number;
   cancelado: boolean;
 };
 
@@ -294,7 +294,7 @@ export function ArchivoDialog({
       quitados: 0,
       noEstaban: 0,
       noValidos: cuenta.invalido,
-      tareas: 0,
+      sinContactar: 0,
       cancelado: false,
     };
     const enArchivo = new Set<string>();
@@ -345,8 +345,8 @@ export function ArchivoDialog({
           return !quitar;
         });
       }
-      // Quitar contactos de la lista no vuelve a cargar tareas.
-      if (modo === "importar") r.tareas = tareasQuitadas(contactos, final, campanias);
+      // Quitar contactos no deja a nadie sin contactar: si el cliente sigue en curso, se lo vuelve a intentar.
+      if (modo === "importar") r.sinContactar = clientesSinContactar(contactos, final, campanias);
       onGuardado(final);
       setProgreso(null);
       setResultado({ ...r, cancelado });
@@ -975,18 +975,18 @@ function ResultadoVista({
             <span className="text-xs text-muted-foreground">{t(k as string)}</span>
           </div>
         ))}
-        {r.tareas > 0 && (
+        {r.sinContactar > 0 && (
           <div className="flex flex-col rounded-lg border px-3 py-2">
             <span className="text-lg font-semibold">
-              {r.tareas.toLocaleString("es-AR")}{" "}
+              {r.sinContactar.toLocaleString("es-AR")}{" "}
               <span className="text-xs font-normal text-muted-foreground">
-                ({t(campanias === 1 ? "listas.imp.res.tareasCampaniasUna" : "listas.imp.res.tareasCampanias", { k: campanias })})
+                ({t(campanias === 1 ? "listas.imp.res.sinContactarCampaniasUna" : "listas.imp.res.sinContactarCampanias", { k: campanias })})
               </span>
             </span>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              {t("listas.imp.res.tareas")}
-              <ActionTooltip label={t("listas.tareas.ayuda")}>
-                <button type="button" aria-label={t("listas.tareas.ayuda")} className="flex">
+              {t("listas.imp.res.sinContactar")}
+              <ActionTooltip label={t("listas.sinContactar.ayuda")}>
+                <button type="button" aria-label={t("listas.sinContactar.ayuda")} className="flex">
                   <Info className="size-3.5" />
                 </button>
               </ActionTooltip>
