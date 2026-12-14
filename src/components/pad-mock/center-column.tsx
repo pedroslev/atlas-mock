@@ -107,6 +107,7 @@ export function CenterColumn({
   mailSaliente,
   conferencia,
   onConferencia,
+  onChatear,
 }: {
   tipificaciones: Tipificacion[];
   /** La campaña exige tipificar antes de cerrar (badge Obligatoria/Opcional). */
@@ -152,6 +153,8 @@ export function CenterColumn({
    *  perderse al ir a Inicio o a otra interacción. */
   conferencia?: ConferenciaGuardada;
   onConferencia?: (c: ConferenciaGuardada) => void;
+  /** Abre el chat interno con alguien de la llamada, de ese lado. */
+  onChatear?: (nombre: string, junto: "izquierda" | "derecha") => void;
   /** Mail saliente manual: la cuenta de email de la campaña y la dirección del cliente. */
   mailSaliente?: { cuenta: CuentaSaliente; para: string };
 }) {
@@ -206,6 +209,7 @@ export function CenterColumn({
     onFinalizar: interno ? onCerrarInteraccion : onFinalizar,
     guardada: conferencia,
     onCambio: onConferencia,
+    onChatear: onChatear && ((nombre) => onChatear(nombre, video ? "izquierda" : "derecha")),
   });
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
   const fijas = solapaChat || solapaPantalla ? 2 : 1;
@@ -540,6 +544,8 @@ export function CenterColumn({
                   tiempo={formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
                   enEspera={enEspera}
                   mensajesChat={conChat ? entrante?.mensajes : undefined}
+                  enElChat={conf.enElChat}
+                  nombreCliente={nombreOtro}
                   datosCliente={entrante?.datosCliente}
                   interno={interno}
                   sonando={sonando}
@@ -564,6 +570,8 @@ export function CenterColumn({
               tiempo={formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
               enEspera={enEspera}
               mensajesChat={entrante?.mensajes}
+              enElChat={conf.enElChat}
+              nombreCliente={nombreOtro}
               datosCliente={entrante?.datosCliente}
               adjuntoNuevo={captura}
               finalizada={finalizada}

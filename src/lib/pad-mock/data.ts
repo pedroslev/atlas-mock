@@ -139,6 +139,8 @@ export type FilaCola = {
   /** Chat interno que otro agente le inició y el asesor todavía no abrió: la
    *  fila titila hasta que la toca (no se le abre la ventana sola). */
   chatSinVer?: boolean;
+  /** Chat interno abierto desde una llamada: de qué lado va la ventana. */
+  chatJunto?: "izquierda" | "derecha";
   /** Chat interno que el otro agente ya finalizó: queda de solo lectura. */
   finalizadoPorElOtro?: boolean;
   /** Momento en que la llamada interna quedó en espera sin estar activa
@@ -180,7 +182,10 @@ export type AdjuntoChat = {
 };
 
 export type MensajeChat = {
-  autor: "cliente" | "agente";
+  /** sistema: aviso de quién entró o salió del chat (ATLAS-1639). */
+  autor: "cliente" | "agente" | "sistema";
+  /** Otro asesor sumado a la conversación: quién escribió (ATLAS-1639). */
+  nombreAgente?: string;
   texto: string;
   hora: string;
   adjuntos?: AdjuntoChat[];
@@ -847,10 +852,10 @@ export const agentesDirectorioMock: AgenteDirectorio[] = [
   { id: "ad-4", nombre: "Carla Domínguez", estadoId: "acw" },
   { id: "ad-5", nombre: "Tomás Giménez", estadoId: "almuerzo" },
   { id: "ad-6", nombre: "Florencia Rivas", estadoId: "disponible", puedeLlamar: false },
-  { id: "ad-10", nombre: "Diego Acosta", estadoId: "disponible", puedeChatear: false },
+  { id: "ad-10", nombre: "Diego Acosta", estadoId: "disponible" },
   { id: "ad-7", nombre: "Martín Sosa", estadoId: "no-disponible" },
   { id: "ad-8", nombre: "Agustina López", estadoId: "descanso" },
-  { id: "ad-9", nombre: "Paula Herrera", estadoId: "en-llamada-interna" },
+  { id: "ad-9", nombre: "Paula Herrera", estadoId: "en-llamada-interna", puedeChatear: false },
 ];
 
 // Quién llama cuando se simula una llamada interna entrante.

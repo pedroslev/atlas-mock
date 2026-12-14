@@ -62,6 +62,7 @@ export function ChatInternoVentana({
   onMinimizar,
   onFinalizar,
   onSimularFinDelOtro,
+  junto,
 }: {
   /** Nombre del otro agente. */
   nombre: string;
@@ -79,14 +80,17 @@ export function ChatInternoVentana({
   /** Finalizar (abierto) o cerrar (ya finalizado). */
   onFinalizar: () => void;
   onSimularFinDelOtro?: () => void;
+  /** Abierta desde una llamada (ATLAS-1639): de qué lado, para no tapar los
+   *  controles ni, en la videollamada, los recuadros. */
+  junto?: "izquierda" | "derecha";
 }) {
   const t = useT();
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   // Arranca abajo a la derecha, corrida según cuántas ventanas haya.
   const [pos, setPos] = useState(() =>
     dentroDePantalla(
-      window.innerWidth - ANCHO - 24 - orden * CORRIMIENTO,
-      window.innerHeight - ALTO - 24 - orden * CORRIMIENTO
+      junto === "izquierda" ? 240 + orden * CORRIMIENTO : window.innerWidth - ANCHO - 24 - orden * CORRIMIENTO,
+      window.innerHeight - ALTO - (junto ? 150 : 24) - orden * CORRIMIENTO
     )
   );
   // Distancia entre el puntero y la esquina de la ventana mientras se arrastra.

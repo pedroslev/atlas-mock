@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FileText, MessageCircle, Square, Volume2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { IconoRol } from "@/components/pad-mock/icono-rol";
 import { cn } from "@/lib/utils";
 import type { AdjuntoChat, MensajeChat } from "@/lib/pad-mock/data";
 import { segmentar, tipoDeLinea } from "@/lib/pad-mock/formato-chat";
@@ -160,7 +161,12 @@ export function MensajesChat({
   return (
     <div className="flex flex-col gap-2.5">
       <VisorAdjunto adjunto={visor?.adjunto ?? null} deCliente={visor?.deCliente ?? false} onClose={() => setVisor(null)} />
-      {mensajes.map((m, i) => (
+      {mensajes.map((m, i) =>
+        m.autor === "sistema" ? (
+        <p key={i} className="self-center rounded-full bg-muted px-3 py-1 text-center text-xs text-muted-foreground">
+          {m.texto}
+        </p>
+        ) : (
         <div
           key={i}
           className={cn("group flex items-end gap-1", m.autor === "agente" ? "justify-end" : "justify-start")}
@@ -168,11 +174,19 @@ export function MensajesChat({
           <div
             className={cn(
               "max-w-[75%] rounded-2xl px-3 py-2 text-sm leading-relaxed",
-              m.autor === "agente"
+              m.nombreAgente
+                ? "rounded-br-sm bg-primary/15 text-foreground"
+                : m.autor === "agente"
                 ? "rounded-br-sm bg-primary text-primary-foreground"
                 : "rounded-bl-sm bg-muted text-foreground"
             )}
           >
+            {m.nombreAgente && (
+              <p className="flex items-center gap-1 text-xs font-medium text-primary">
+                <IconoRol tipo="agente" className="size-3" />
+                {m.nombreAgente}
+              </p>
+            )}
             {m.adjuntos && m.adjuntos.length > 0 && (
               <div className={cn("flex flex-col gap-1.5", m.texto && "mb-1.5")}>
                 {m.adjuntos.map((a, j) => (
@@ -190,7 +204,7 @@ export function MensajesChat({
             <p
               className={cn(
                 "mt-0.5 text-right font-mono text-[0.65rem]",
-                m.autor === "agente" ? "text-primary-foreground/70" : "text-muted-foreground"
+                m.autor === "agente" && !m.nombreAgente ? "text-primary-foreground/70" : "text-muted-foreground"
               )}
             >
               {m.hora}
@@ -211,7 +225,8 @@ export function MensajesChat({
             </button>
           )}
         </div>
-      ))}
+        )
+      )}
     </div>
   );
 }

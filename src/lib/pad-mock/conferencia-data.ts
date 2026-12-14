@@ -118,6 +118,14 @@ export function motivoNoElegible(d: DestinoConferencia, medio: "voz" | "digital"
   return { clave: "estadoNoPermite", estado };
 }
 
+/** Chat interno con un compañero de la llamada: con un número externo no hay, y
+ *  tampoco si el grupo del asesor no lo permite (el mismo permiso que "Chatear"
+ *  en Inicio). */
+export function puedeChatearCon(d: DestinoConferencia) {
+  if (d.tipo === "numero" || (d.tipo === "cola" && !d.cola)) return false;
+  return agentesDirectorioMock.find((a) => a.nombre === d.nombre)?.puedeChatear !== false;
+}
+
 // Respuestas de ejemplo del tercero en una consulta de chat.
 export const respuestasConsultaMock = [
   "Hola, ¿qué necesitás?",

@@ -217,7 +217,7 @@ export function PadMockShell() {
   // REAL: POST /api/internal-chats lo abre para los dos. Con un chat ya
   // abierto con ese agente, "Chatear" lleva a ese chat.
   const abrirChatInterno = useCallback(
-    (agente: AgenteDirectorio, entrante = false) => {
+    (agente: Pick<AgenteDirectorio, "nombre">, entrante = false, junto?: "izquierda" | "derecha") => {
       const id = `q-chat-interno-${nuevaFilaRef.current++}`;
       setCola((cur) => [
         ...cur,
@@ -229,6 +229,7 @@ export function PadMockShell() {
           interno: true,
           chatInterno: true,
           chatSinVer: entrante,
+          chatJunto: junto,
           iniciadaEn: Date.now(),
         },
       ]);
@@ -286,6 +287,19 @@ export function PadMockShell() {
   useEffect(() => {
     colaRef.current = cola;
   }, [cola]);
+
+  // "Chatear" desde una consulta o conferencia (ATLAS-1639): es el chat interno
+  // de siempre. Si ya hay uno abierto con esa persona, vuelve a ese.
+  const chatearDesdeLlamada = useCallback(
+    (nombre: string, junto: "izquierda" | "derecha") => {
+      const abierto = colaRef.current.find(
+        (f) => f.chatInterno && f.numeroCliente === nombre && !f.finalizadoPorElOtro
+      );
+      if (abierto) abrirVentanaChat(abierto.id);
+      else abrirChatInterno({ nombre }, false, junto);
+    },
+    [abrirChatInterno, abrirVentanaChat]
+  );
 
   useEffect(() => {
     if (estadoAgenteId !== "disponible" || estadoAgenteDesde === estadoInicialDesdeRef.current) return;
@@ -613,6 +627,7 @@ export function PadMockShell() {
               nombreCliente={filaActiva?.numeroCliente}
               conferencia={interaccionActivaId ? conferencias[interaccionActivaId] : undefined}
               onConferencia={guardarConferencia}
+              onChatear={chatearDesdeLlamada}
               onSimularForzada={filaActiva?.interno ? simularAtencionForzada : undefined}
               onSimularRechazo={
                 filaActiva?.sonando ? () => rechazarSaliente(filaActiva.id) : undefined
@@ -685,6 +700,7 @@ export function PadMockShell() {
           finalizadoPorElOtro={!!f.finalizadoPorElOtro}
           minimizada={!ventanasChat.includes(f.id)}
           orden={i}
+          junto={f.chatJunto}
           capa={30 + ventanasChat.indexOf(f.id)}
           onEnfocar={() => abrirVentanaChat(f.id)}
           onMinimizar={() => minimizarVentanaChat(f.id)}

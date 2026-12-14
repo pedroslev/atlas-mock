@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from
 import {
   ArrowRightLeft,
   Forward,
+  MessagesSquare,
   Search,
   Send,
   Users,
@@ -31,6 +32,7 @@ import {
   destinosConferencia,
   alAtender,
   motivoNoElegible,
+  puedeChatearCon,
   respuestasConsultaMock,
   type MotivoDestino,
   type DestinoConferencia,
@@ -149,6 +151,7 @@ export function useConferencia({
   onFinalizar,
   guardada,
   onCambio,
+  onChatear,
 }: {
   /** Con quién es la interacción: el cliente o, en una interna, otro asesor. */
   nombreOtro: string;
@@ -167,6 +170,8 @@ export function useConferencia({
   /** Con qué arranca: lo que había al salir de esta interacción. */
   guardada?: ConferenciaGuardada;
   onCambio?: (c: ConferenciaGuardada) => void;
+  /** Abre el chat interno con un compañero, sin salir de la interacción. */
+  onChatear?: (nombre: string) => void;
 }) {
   const t = useT();
   const [terceros, setTerceros] = useState<Tercero[]>(guardada?.terceros ?? []);
@@ -411,6 +416,18 @@ export function useConferencia({
               tipo: destinoConsulta.tipo,
             };
 
+  // Hablar por escrito sin que el cliente vea: en la consulta y en la conferencia.
+  const chatearCon = (d: DestinoConferencia) =>
+    onChatear && puedeChatearCon(d) ? () => onChatear(d.nombre) : undefined;
+
+  // El chat del cliente en una consulta o conferencia: quién se sumó (lee y
+  // escribe) y quién solo lo lee. Un número externo tiene solo audio.
+  const enElChat = {
+    escriben: conectados.filter((x) => x.destino.tipo !== "numero").map((x) => x.destino.nombre),
+    lee:
+      consulta && consulta.estado !== "llamando" && consulta.destino.tipo !== "numero" ? consulta.destino.nombre : undefined,
+  };
+
   const motivoNoAbrir = consulta ? t("conferencia.hermes.abrirDeshabilitadoConsulta") : undefined;
   // El botón y el título del modal dicen lo que se puede hacer.
   const etiqueta = t(
@@ -428,6 +445,8 @@ export function useConferencia({
     puedeTransferir,
     enConferencia,
     hablarCon,
+    chatearCon,
+    enElChat,
     etiqueta,
     terceros,
     retenidos,
@@ -897,6 +916,19 @@ export function ConferenciaPanel({
                 <span className="text-xs text-muted-foreground">
                   {t(p.tercero.destino.tipo === "cola" ? "conferencia.hermes.enCola" : "conferencia.hermes.esperando")}
                 </span>
+              )}
+              {p.tercero?.estado === "conectado" && conf.chatearCon(p.tercero.destino) && (
+                <ActionTooltip label={t("conferencia.hermes.chatearCon", { nombre: p.nombre })}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="-mr-1.5 size-6"
+                    aria-label={t("conferencia.hermes.chatearCon", { nombre: p.nombre })}
+                    onClick={conf.chatearCon(p.tercero.destino)}
+                  >
+                    <MessagesSquare className="size-3.5" />
+                  </Button>
+                </ActionTooltip>
               )}
               {p.tercero && (
                 <ActionTooltip label={t("conferencia.hermes.sacarA", { nombre: p.nombre })}>

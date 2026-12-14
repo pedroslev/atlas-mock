@@ -8,6 +8,7 @@ import {
   ArrowDown,
   Bold,
   CaseSensitive,
+  Eye,
   FileText,
   Headset,
   Info,
@@ -959,6 +960,10 @@ export function Redactor({
   );
 }
 
+/** Compañeros en el chat del cliente (ATLAS-1639): quiénes se sumaron, que leen
+ *  y escriben, y quién solo lo lee porque se lo está consultando. */
+export type EnElChat = { escriben: string[]; lee?: string };
+
 // Chat en curso: el hilo arriba y el redactor abajo. Lo que envía el asesor
 // se suma al hilo (con su formato) — en el mock no hay cliente del otro lado.
 function ChatPanel({
@@ -966,7 +971,11 @@ function ChatPanel({
   adjuntoNuevo,
   datosCliente,
   finalizada = false,
+  enElChat,
+  nombreCliente = "",
 }: {
+  enElChat?: EnElChat;
+  nombreCliente?: string;
   mensajesIniciales: MensajeChat[];
   adjuntoNuevo?: AdjuntoExterno;
   datosCliente?: DatosVariables;
@@ -974,6 +983,40 @@ function ChatPanel({
 }) {
   const t = useT();
   const [mensajes, setMensajes] = useState(mensajesIniciales);
+  // Cuando alguien se suma a la conferencia o sale, queda un aviso en la
+  // conversación: lo ve también el cliente. La consulta no deja rastro.
+  const sumados = enElChat?.escriben ?? [];
+  const [sumadosVistos, setSumadosVistos] = useState(sumados);
+  if (!finalizada && sumados.join("|") !== sumadosVistos.join("|")) {
+    const aviso = (clave: string, nombre: string): MensajeChat => ({
+      autor: "sistema",
+      texto: t(`conferencia.hermes.${clave}`, { nombre }),
+      hora: "",
+    });
+    const nuevos = [
+      ...sumados.filter((x) => !sumadosVistos.includes(x)).map((x) => aviso("chatSeSumo", x)),
+      ...sumadosVistos.filter((x) => !sumados.includes(x)).map((x) => aviso("chatSalio", x)),
+    ];
+    setSumadosVistos(sumados);
+    setMensajes((cur) => [...cur, ...nuevos]);
+  }
+  const lee = enElChat?.lee;
+  // Quién lee lo que se escribe, para no mandar ahí algo interno.
+  const audiencia =
+    sumados.length > 0 || lee
+      ? [
+          sumados.length > 0
+            ? t("conferencia.hermes.chatLoVen", { cliente: nombreCliente, nombres: sumados.join(", ") })
+            : t("conferencia.hermes.chatLoVeCliente"),
+          lee && t("conferencia.hermes.chatLoLee", { nombre: lee }),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : undefined;
+  function simularSumado(nombre: string) {
+    const hora = new Date().toLocaleTimeString("es-AR", { hour12: false });
+    setMensajes((cur) => [...cur, { autor: "agente", nombreAgente: nombre, texto: t("conferencia.simular.mensaje"), hora }]);
+  }
   function enviar(texto: string, adjuntos: AdjuntoChat[]) {
     const hora = new Date().toLocaleTimeString("es-AR", { hour12: false });
     setMensajes((cur) => [
@@ -991,7 +1034,27 @@ function ChatPanel({
           {t("padMock.conversationPanel.chatFinalizado")}
         </p>
       ) : (
-        <Redactor onEnviar={enviar} adjuntoNuevo={adjuntoNuevo} datosCliente={datosCliente} />
+        <>
+          {audiencia && (
+            <p className="flex shrink-0 items-center gap-1.5 border-t border-border bg-info/10 px-3 py-1.5 text-xs">
+              <Eye className="size-3.5 shrink-0" />
+              {audiencia}
+            </p>
+          )}
+          <Redactor onEnviar={enviar} adjuntoNuevo={adjuntoNuevo} datosCliente={datosCliente} />
+          {sumados.length > 0 && (
+            <p className="flex shrink-0 items-center gap-3 border-t border-dashed border-border px-4 py-1.5 text-xs text-muted-foreground">
+              {t("conferencia.simular.titulo")}
+              <button
+                type="button"
+                onClick={() => simularSumado(sumados[0])}
+                className="underline-offset-2 hover:text-foreground hover:underline"
+              >
+                {t("conferencia.simular.escribe", { nombre: sumados[0] })}
+              </button>
+            </p>
+          )}
+        </>
       )}
     </div>
   );
@@ -1023,7 +1086,12 @@ export function ConversationPanel({
   webcall = false,
   videollamada = false,
   finalizada = false,
+  enElChat,
+  nombreCliente,
 }: {
+  /** Chat: compañeros que lo ven, en una consulta o conferencia. */
+  enElChat?: EnElChat;
+  nombreCliente?: string;
   tiempo: string;
   enEspera: boolean;
   /** Chat: lo conversado hasta ahora. Sin esto, es una llamada. */
@@ -1052,6 +1120,8 @@ export function ConversationPanel({
         adjuntoNuevo={adjuntoNuevo}
         datosCliente={datosCliente}
         finalizada={finalizada}
+        enElChat={enElChat}
+        nombreCliente={nombreCliente}
       />;
   }
   if (interno) {

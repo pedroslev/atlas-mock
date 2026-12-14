@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { MicOff, Pause, PhoneCall, Play, X } from "lucide-react";
+import { MessagesSquare, MicOff, Pause, PhoneCall, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { IconoRol } from "@/components/pad-mock/icono-rol";
@@ -39,6 +39,8 @@ export type Participante = {
   onSacar?: () => void;
   /** Ponerlo en espera o retomarlo, solo a él. */
   onEspera?: () => void;
+  /** Abre el chat interno con esa persona. */
+  onChatear?: () => void;
 };
 
 // Quién habla: en el mock no hay audio, así que los que están en conversación
@@ -183,8 +185,16 @@ function Recuadro({ p, nivel, now, compacto }: { p: Participante; nivel: number;
   const enEspera = p.estado === "espera";
   const textoEspera = t(enEspera ? "conferencia.hermes.retomarA" : "conferencia.hermes.esperaA", { nombre: p.nombre });
   const textoSacar = t("conferencia.hermes.sacarA", { nombre: p.nombre });
-  const acciones = (p.onEspera || p.onSacar) && (
+  const textoChatear = t("conferencia.hermes.chatearCon", { nombre: p.nombre });
+  const acciones = (p.onChatear || p.onEspera || p.onSacar) && (
     <span className={cn("flex", compacto ? "-mr-1.5" : "absolute top-1.5 right-1.5")}>
+      {p.onChatear && (
+        <ActionTooltip label={textoChatear}>
+          <Button size="icon" variant="ghost" className={compacto ? "size-6" : "size-7"} aria-label={textoChatear} onClick={p.onChatear}>
+            <MessagesSquare className="size-3.5" />
+          </Button>
+        </ActionTooltip>
+      )}
       {p.onEspera && (
         <ActionTooltip label={textoEspera}>
           <Button
@@ -297,6 +307,7 @@ export function useParticipantes({
       estado: cliente.retenido ? "espera" : "activo",
       desde: cliente.retenido ? cliente.desde : undefined,
       onEspera: cliente.onEspera,
+      onChatear: interno ? conf.chatearCon({ id: "cliente", nombre: nombreCliente, tipo: "agente" }) : undefined,
     },
     ...terceros.map((x): Participante => {
       const e = espera(x.destino.id);
@@ -309,6 +320,7 @@ export function useParticipantes({
         x.estado === "llamando" ? (x.destino.tipo === "cola" ? "cola" : "llamando") : e.retenido ? "espera" : "activo",
       desde: x.estado === "conectado" ? (e.retenido ? e.desde : x.desde) : undefined,
       onEspera: x.estado === "conectado" ? e.onEspera : undefined,
+      onChatear: x.estado === "conectado" ? conf.chatearCon(x.destino) : undefined,
       onSacar: consulta ? undefined : () => conf.sacar(x),
       };
     }),
@@ -328,6 +340,7 @@ export function useParticipantes({
               : aparte
                 ? "activo"
                 : "espera",
+          onChatear: consulta.estado === "llamando" ? undefined : conf.chatearCon(consulta.destino),
           desde: atendio || (aparte && consulta.estado === "hablando") ? consulta.desde : undefined,
         },
       ]

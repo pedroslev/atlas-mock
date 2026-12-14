@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GripHorizontal, Maximize2, Pause, PhoneCall, PictureInPicture2, Pin, Play, ScreenShare, User, VideoOff, X } from "lucide-react";
+import { GripHorizontal, Maximize2, MessagesSquare, Pause, PhoneCall, PictureInPicture2, Pin, Play, ScreenShare, User, VideoOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -144,6 +144,29 @@ function EnEsperaEncima({ chica }: { chica: boolean }) {
         {t("conferencia.hermes.enEsperaEstado")}
       </span>
     </div>
+  );
+}
+
+// Chat interno con un compañero de la videollamada, desde su video: el cliente
+// no lo ve. En el recuadro grande va con texto.
+function BotonChatear({ p, grande = false }: { p: Participante; grande?: boolean }) {
+  const t = useT();
+  if (!p.onChatear) return null;
+  const texto = t("conferencia.hermes.chatearCon", { nombre: p.nombre });
+  return (
+    <button
+      type="button"
+      onClick={p.onChatear}
+      aria-label={texto}
+      title={texto}
+      className={cn(
+        "flex items-center justify-center gap-1.5 rounded-md bg-black/50 text-white hover:bg-black/75",
+        grande ? "h-7 px-2.5 text-xs font-medium" : "size-6"
+      )}
+    >
+      <MessagesSquare className="size-3.5" />
+      {grande && t("conferencia.hermes.chatear")}
+    </button>
   );
 }
 
@@ -296,6 +319,7 @@ export function VideoPanel({
             p={invitado ?? (enGrande === "cliente" ? cliente : undefined)}
             nombre={invitado ? invitado.nombre : nombre}
           />
+          {invitado && <BotonChatear p={invitado} grande />}
         </div>
         {/* Los recuadros chicos, apilados arriba a la derecha. */}
         <div className="absolute top-3 right-3 flex max-h-[calc(100%-1.5rem)] flex-col gap-2 overflow-y-auto">
@@ -348,6 +372,7 @@ export function VideoPanel({
                   {x.estado === "activo" && <IndicadorHabla nivel={x.nivel} claro />}
                 </span>
                 <div className="absolute top-1 right-1 flex gap-1">
+                  <BotonChatear p={x} />
                   <BotonEspera p={x} nombre={x.nombre} />
                   <button
                     type="button"
