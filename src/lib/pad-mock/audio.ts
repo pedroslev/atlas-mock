@@ -19,7 +19,7 @@ import { agentePad } from "@/lib/mock-pad";
 // es siempre la real. Cada cambio se aplica en el momento a la llamada, webcall,
 // videollamada o llamada interna en curso, sin cortarla.
 
-/** "Según la computadora": lo que tenga elegido el sistema. */
+/** "Predeterminado": lo que tenga elegido el sistema. */
 export const PREDETERMINADO = "default";
 /** 100 es el volumen normal; hasta 200 amplifica, para un equipo que suena bajo. */
 export const VOLUMEN_NORMAL = 100;

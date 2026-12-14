@@ -289,7 +289,7 @@ function SelectorDispositivo({
   opciones: Dispositivo[];
   /** El elegido, si está desconectado: se ve como tal y se puede cambiar por otro. */
   falta?: Dispositivo;
-  /** Solo dispositivos puntuales, sin «Según la computadora». */
+  /** Solo dispositivos puntuales, sin «Predeterminado». */
   sinPredeterminado?: boolean;
   onElegir: (d: Dispositivo) => void;
 }) {
