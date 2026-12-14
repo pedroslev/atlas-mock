@@ -1265,8 +1265,8 @@ export const modulosPermisos = [
   "Agentes y roles",
   "Grupos de trabajo",
   "Estados auxiliares",
-  // Quién administra la lista de Configuración (ATLAS-1620).
-  "Supervisores generales",
+  // Quién ve y asigna en la pantalla Supervisión (ATLAS-1620).
+  "Supervisión",
 ] as const;
 
 export const gruposTrabajo: GrupoTrabajo[] = [
@@ -1283,7 +1283,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
       { modulo: "Grupos de trabajo", acciones: ["lectura", "escritura", "eliminacion"] },
-      { modulo: "Supervisores generales", acciones: ["lectura", "escritura", "eliminacion"] },
+      { modulo: "Supervisión", acciones: ["lectura", "escritura", "eliminacion"] },
     ],
     accesoHermes: true,
     permisosClavesApi: ["ver", "crear", "editar", "revocar"],

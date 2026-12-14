@@ -72,7 +72,7 @@ import {
   ClienteTab,
 } from "../campania-parametros";
 import { PlantillasDefectoTab } from "../plantillas-defecto";
-import { SupervisoresCard } from "@/components/supervision/supervisores-card";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 
 // Sin campo de estado (campaigns no tiene estado en el DER) y sin solapa de
 // listas de contactos (contact_list queda fuera de fase 0) — feedback de
@@ -275,7 +275,7 @@ export function CampaniaEditor({
       </TabsContent>
 
       <TabsContent forceMount value="supervisores" className="data-[state=inactive]:hidden">
-        <SupervisoresCard tipo="campania" destinoId={campania.id} />
+        <QuienSupervisa tipo="campania" destinoId={campania.id} />
       </TabsContent>
     </Tabs>
   );

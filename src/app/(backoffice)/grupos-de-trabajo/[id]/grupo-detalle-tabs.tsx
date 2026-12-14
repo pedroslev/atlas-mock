@@ -18,7 +18,7 @@ import { GrupoPermisos } from "./grupo-permisos";
 import { GrupoConfigHermesTab } from "../grupo-config-hermes";
 import { GrupoFichaClienteTab } from "../grupo-ficha-cliente";
 import { CampoArea } from "@/components/supervision/campo-area";
-import { SupervisoresCard } from "@/components/supervision/supervisores-card";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 
 // Solapas del detalle de grupo. Componente cliente porque la solapa
 // "Config. Hermes" solo tiene sentido si el grupo tiene acceso a Hermes (ver
@@ -129,7 +129,7 @@ export function GrupoDetalleTabs({
       )}
 
       <TabsContent forceMount value="supervisores" className="data-[state=inactive]:hidden">
-        <SupervisoresCard tipo="grupo" destinoId={grupo.id} />
+        <QuienSupervisa tipo="grupo" destinoId={grupo.id} />
       </TabsContent>
     </Tabs>
   );

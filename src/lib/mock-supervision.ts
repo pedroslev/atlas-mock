@@ -1,40 +1,43 @@
 "use client";
 
-// Áreas y supervisores (ATLAS-1620). El comportamiento está en
+// Áreas y supervisión (ATLAS-1620). El comportamiento está en
 // documentacion/producto/funcionalidades/administracion-de-supervision/.
+//
+// Cada asignación contesta dos preguntas: a quiénes supervisa (todas las
+// personas, o solo ciertas áreas o grupos) y en qué campañas (todas, o solo
+// ciertos proyectos o campañas). Se carga solo en la pantalla Supervisión; en
+// las demás se consulta.
 //
 // MOCK: se guarda en el navegador (localStorage) para que lo asignado en una
 // pantalla se vea en las demás.
-// REAL: las áreas y las asignaciones son datos del tenant; cada pantalla las
-// pide y las guarda en el servidor, que además controla el permiso de quien
-// asigna. Guardar una solapa nunca quita a un supervisor que quien edita no
-// puede ver.
+// REAL: las áreas y las asignaciones son datos del tenant; el servidor controla
+// el permiso de quien asigna.
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createMockStore } from "@/lib/mock-store";
-import { agentes, campanias, gruposTrabajo } from "@/lib/mock-data";
+import { agentes, campanias, getCampania, gruposTrabajo } from "@/lib/mock-data";
 
 export type Area = { id: string; nombre: string; descripcion?: string };
 
-export type TipoDestino = "general" | "area" | "grupo" | "proyecto" | "campania";
+/** null = todas las personas. */
+export type Personas = { areaIds: string[]; grupoIds: string[] } | null;
+/** null = todas las campañas. */
+export type Campanias = { proyectoIds: string[]; campaniaIds: string[] } | null;
 
-/** "Solo estas áreas o grupos". Sin límite = ve a todos los que atienden. */
-export type Limite = { areaIds: string[]; grupoIds: string[] };
-
-export type Asignacion = {
+export type Regla = {
+  id: string;
   usuarioId: string;
-  tipo: TipoDestino;
-  /** Vacío en los supervisores generales. */
-  destinoId: string;
-  /** Solo en proyecto y campaña. */
-  limite?: Limite;
+  personas: Personas;
+  campanias: Campanias;
 };
+
+export type Destino = "area" | "grupo" | "proyecto" | "campania";
 
 export type Supervision = {
   areas: Area[];
   /** Un grupo está en un área como máximo. */
   areaDeGrupo: Record<string, string>;
-  asignaciones: Asignacion[];
+  reglas: Regla[];
 };
 
 const semilla: Supervision = {
@@ -47,29 +50,54 @@ const semilla: Supervision = {
     "wg-supervisores": "area-cordoba",
     "wg-atencion": "area-rosario",
   },
-  asignaciones: [
-    { usuarioId: "ag-21", tipo: "general", destinoId: "" },
-    { usuarioId: "ag-22", tipo: "area", destinoId: "area-cordoba" },
-    { usuarioId: "ag-23", tipo: "grupo", destinoId: "wg-cobranzas" },
-    { usuarioId: "ag-23", tipo: "proyecto", destinoId: "proj-1" },
-    { usuarioId: "ag-22", tipo: "campania", destinoId: "camp-1", limite: { areaIds: ["area-rosario"], grupoIds: [] } },
-    { usuarioId: "ag-2", tipo: "campania", destinoId: "camp-1" },
+  reglas: [
+    { id: "r1", usuarioId: "ag-21", personas: null, campanias: null },
+    { id: "r2", usuarioId: "ag-22", personas: { areaIds: ["area-cordoba"], grupoIds: [] }, campanias: null },
+    { id: "r3", usuarioId: "ag-23", personas: { areaIds: [], grupoIds: ["wg-cobranzas"] }, campanias: null },
+    { id: "r4", usuarioId: "ag-23", personas: null, campanias: { proyectoIds: ["proj-1"], campaniaIds: [] } },
+    { id: "r5", usuarioId: "ag-22", personas: { areaIds: ["area-rosario"], grupoIds: [] }, campanias: { proyectoIds: [], campaniaIds: ["camp-1"] } },
+    { id: "r6", usuarioId: "ag-2", personas: null, campanias: { proyectoIds: [], campaniaIds: ["camp-1"] } },
   ],
 };
 
-const store = createMockStore<Supervision>("atlas-supervision", semilla);
+const store = createMockStore<Supervision>("atlas-supervision-reglas", semilla);
 
 export function useSupervision() {
   return useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
 }
 
-/** Reemplaza las asignaciones de un destino. */
-export function guardarAsignaciones(tipo: TipoDestino, destinoId: string, lista: Asignacion[]) {
-  const s = store.read();
-  store.write({
-    ...s,
-    asignaciones: [...s.asignaciones.filter((a) => !(a.tipo === tipo && a.destinoId === destinoId)), ...lista],
-  });
+export function useReglas() {
+  return useSupervision().reglas;
+}
+
+function guardarReglas(reglas: Regla[]) {
+  store.write({ ...store.read(), reglas });
+}
+
+export const esGeneral = (r: Regla) => !r.personas && !r.campanias;
+
+/**
+ * Agrega asignaciones sin tocar las que ya existen. La supervisión general
+ * reemplaza a las demás, y a quien ya la tiene no se le suma nada.
+ */
+export function agregarReglas(nuevas: Regla[]) {
+  let actuales = store.read().reglas;
+  for (const n of nuevas) {
+    if (esGeneral(n)) actuales = actuales.filter((r) => r.usuarioId !== n.usuarioId);
+    else if (actuales.some((r) => r.usuarioId === n.usuarioId && esGeneral(r))) continue;
+    actuales = [...actuales, n];
+  }
+  guardarReglas(actuales);
+}
+
+/** Deja a un supervisor con exactamente estas asignaciones. */
+export function reemplazarReglasDe(usuarioId: string, nuevas: Regla[]) {
+  guardarReglas([...store.read().reglas.filter((r) => r.usuarioId !== usuarioId), ...nuevas]);
+}
+
+/** Quita toda la supervisión de una persona. */
+export function quitarSupervision(usuarioId: string) {
+  guardarReglas(store.read().reglas.filter((r) => r.usuarioId !== usuarioId));
 }
 
 export function guardarArea(area: Area) {
@@ -78,16 +106,17 @@ export function guardarArea(area: Area) {
   store.write({ ...s, areas: existe ? s.areas.map((a) => (a.id === area.id ? area : a)) : [...s.areas, area] });
 }
 
-// Al eliminar un área se van sus asignaciones. Un límite que la nombraba la
-// pierde y NO se amplía a "Todos": si quedó vacío, esa asignación no ve a nadie.
+/** El área sale de las asignaciones; la que se queda sin personas se va (no pasa a ver a todos). */
 export function eliminarArea(id: string) {
   const s = store.read();
   store.write({
     ...s,
     areas: s.areas.filter((a) => a.id !== id),
-    asignaciones: s.asignaciones
-      .filter((a) => !(a.tipo === "area" && a.destinoId === id))
-      .map((a) => (a.limite ? { ...a, limite: { ...a.limite, areaIds: a.limite.areaIds.filter((x) => x !== id) } } : a)),
+    reglas: s.reglas.flatMap((r) => {
+      if (!r.personas?.areaIds.includes(id)) return [r];
+      const areaIds = r.personas.areaIds.filter((x) => x !== id);
+      return areaIds.length + r.personas.grupoIds.length > 0 ? [{ ...r, personas: { ...r.personas, areaIds } }] : [];
+    }),
   });
 }
 
@@ -101,22 +130,6 @@ export function guardarAreaDeGrupo(grupoId: string, areaId: string) {
 
 export function gruposDeArea(s: Supervision, areaId: string) {
   return gruposTrabajo.filter((g) => s.areaDeGrupo[g.id] === areaId);
-}
-
-export function limiteVacio(s: Supervision, limite: Limite) {
-  return (
-    limite.areaIds.filter((id) => s.areas.some((a) => a.id === id)).length === 0 &&
-    limite.grupoIds.filter((id) => gruposTrabajo.some((g) => g.id === id)).length === 0
-  );
-}
-
-/** Si alguien de lo elegido atiende hoy alguna de esas campañas. */
-export function alguienAtiende(s: Supervision, limite: Limite, campaniaIds: string[]) {
-  const grupos = gruposTrabajo.filter(
-    (g) => limite.grupoIds.includes(g.id) || limite.areaIds.includes(s.areaDeGrupo[g.id] ?? "")
-  );
-  const personas = new Set(grupos.flatMap((g) => g.usuarioIds));
-  return campanias.some((c) => campaniaIds.includes(c.id) && c.usuariosAsignados.some((u) => personas.has(u)));
 }
 
 export function usuario(id: string) {
@@ -148,4 +161,59 @@ export function useAlConfirmar(guardar: () => void) {
     document.addEventListener("click", alClic, true);
     return () => document.removeEventListener("click", alClic, true);
   }, []);
+}
+
+/** Grupos que abarca una selección de personas. */
+export function gruposDe(p: NonNullable<Personas>, areaDeGrupo: Record<string, string>) {
+  return gruposTrabajo.filter((g) => p.grupoIds.includes(g.id) || p.areaIds.includes(areaDeGrupo[g.id] ?? ""));
+}
+
+/** Campañas que abarca una selección. */
+export function campaniasDe(c: NonNullable<Campanias>) {
+  return campanias.filter((x) => c.campaniaIds.includes(x.id) || c.proyectoIds.includes(x.proyectoId));
+}
+
+/** ¿Alguien de las personas elegidas atiende alguna de las campañas elegidas? */
+export function hayCruce(p: Personas, c: Campanias, areaDeGrupo: Record<string, string>) {
+  if (!p || !c) return true;
+  const personas = new Set(gruposDe(p, areaDeGrupo).flatMap((g) => g.usuarioIds));
+  return campaniasDe(c).some((x) => x.usuariosAsignados.some((u) => personas.has(u)));
+}
+
+/** ¿La asignación alcanza hoy a esa campaña (con alguien que la atienda)? */
+export function alcanzaCampania(r: Regla, campaniaId: string, areaDeGrupo: Record<string, string>) {
+  const camp = getCampania(campaniaId);
+  if (!camp) return false;
+  if (r.campanias && !r.campanias.campaniaIds.includes(campaniaId) && !r.campanias.proyectoIds.includes(camp.proyectoId)) {
+    return false;
+  }
+  if (!r.personas) return true;
+  const personas = new Set(gruposDe(r.personas, areaDeGrupo).flatMap((g) => g.usuarioIds));
+  return camp.usuariosAsignados.some((u) => personas.has(u));
+}
+
+/** ¿La asignación alcanza a la gente de ese grupo? */
+export function alcanzaGrupo(r: Regla, grupoId: string, areaDeGrupo: Record<string, string>) {
+  if (!r.personas) return true;
+  return r.personas.grupoIds.includes(grupoId) || r.personas.areaIds.includes(areaDeGrupo[grupoId] ?? "");
+}
+
+/** ¿La asignación alcanza hoy a ese área, grupo, proyecto o campaña? */
+export function alcanza(r: Regla, tipo: Destino, id: string, areaDeGrupo: Record<string, string>): boolean {
+  if (esGeneral(r)) return true;
+  if (tipo === "campania") return alcanzaCampania(r, id, areaDeGrupo);
+  if (tipo === "proyecto") {
+    return (
+      Boolean(r.campanias?.proyectoIds.includes(id)) ||
+      campanias.some((c) => c.proyectoId === id && alcanzaCampania(r, c.id, areaDeGrupo))
+    );
+  }
+  if (tipo === "area") {
+    if (r.personas?.areaIds.includes(id)) return true;
+    return gruposTrabajo.some((g) => areaDeGrupo[g.id] === id && alcanza(r, "grupo", g.id, areaDeGrupo));
+  }
+  if (r.personas && !alcanzaGrupo(r, id, areaDeGrupo)) return false;
+  if (!r.campanias) return true;
+  const miembros = gruposTrabajo.find((g) => g.id === id)?.usuarioIds ?? [];
+  return campaniasDe(r.campanias).some((c) => c.usuariosAsignados.some((u) => miembros.includes(u)));
 }

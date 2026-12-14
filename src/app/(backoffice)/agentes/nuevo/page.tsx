@@ -24,7 +24,7 @@ import { agentes, getGruposDeUsuario, gruposTrabajo, partirNombre } from "@/lib/
 // qué quedó hecho y permite reintentar. Los permisos y estados vienen de los grupos.
 // La copia nace habilitada, como cualquier alta, aunque el original esté deshabilitado.
 // REAL (ATLAS-1620): la copia también queda supervisando lo mismo que el original, incluida la
-// supervisión general y el «Ve a» de proyecto y campaña, con solo el permiso de crear usuarios.
+// supervisión general, con solo el permiso de crear usuarios.
 export default function NuevoAgentePage({
   searchParams,
 }: {

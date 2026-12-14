@@ -12,36 +12,35 @@ import { useT } from "@/lib/i18n";
 import {
   guardarAreaDeGrupo,
   useAlConfirmar,
+  useReglas,
   useSupervision,
   usuario,
-  type Supervision,
+  type Regla,
 } from "@/lib/mock-supervision";
 
 const SIN_AREA = "ninguna";
 
-const delArea = (s: Supervision, areaId: string) =>
-  s.asignaciones.filter((a) => a.tipo === "area" && a.destinoId === areaId).map((a) => a.usuarioId);
-
-/** Quienes ven a todo el grupo sin importar su área: generales y asignados al grupo. */
-const sinImportarArea = (s: Supervision, grupoId: string) =>
-  s.asignaciones
-    .filter((a) => a.tipo === "general" || (a.tipo === "grupo" && a.destinoId === grupoId))
-    .map((a) => a.usuarioId);
-
-/** Límites de proyecto o campaña que, al cambiar de área, pasan a incluir al grupo o dejan de hacerlo. */
-const porLimite = (s: Supervision, grupoId: string, antes: string, despues: string) =>
-  s.asignaciones
-    .filter(
-      (a) =>
-        a.limite &&
-        !a.limite.grupoIds.includes(grupoId) &&
-        a.limite.areaIds.includes(antes) !== a.limite.areaIds.includes(despues)
-    )
-    .map((a) => a.usuarioId);
+/**
+ * En qué campañas ve cada supervisor a la gente del grupo si el grupo está en esa
+ * área. "todas" gana sobre las puntuales; sin entrada, no lo ve.
+ */
+function cobertura(reglas: Regla[], grupoId: string, areaId: string) {
+  const porUsuario = new Map<string, Set<string>>();
+  for (const r of reglas) {
+    const alGrupo = !r.personas || r.personas.grupoIds.includes(grupoId) || r.personas.areaIds.includes(areaId);
+    if (!alGrupo) continue;
+    const campanias = porUsuario.get(r.usuarioId) ?? new Set<string>();
+    if (!r.campanias) campanias.add("todas");
+    else [...r.campanias.proyectoIds, ...r.campanias.campaniaIds].forEach((id) => campanias.add(id));
+    porUsuario.set(r.usuarioId, campanias);
+  }
+  return new Map([...porUsuario].map(([id, c]) => [id, c.has("todas") ? "todas" : [...c].sort().join()]));
+}
 
 export function CampoArea({ grupoId, areaInicialDe }: { grupoId?: string; areaInicialDe?: string }) {
   const t = useT();
   const s = useSupervision();
+  const reglas = useReglas();
   const guardada = s.areaDeGrupo[grupoId ?? areaInicialDe ?? ""] ?? "";
   const [elegida, setElegida] = useState<string | null>(null);
   const area = elegida ?? guardada;
@@ -50,14 +49,13 @@ export function CampoArea({ grupoId, areaInicialDe }: { grupoId?: string; areaIn
     if (grupoId && elegida !== null) guardarAreaDeGrupo(grupoId, elegida);
   });
 
-  const nombres = (ids: string[]) => [...new Set(ids)].map((id) => usuario(id)?.nombre ?? id).join(", ");
+  const nombres = (ids: string[]) => ids.map((id) => usuario(id)?.nombre ?? id).join(", ");
   const cambia = Boolean(grupoId) && area !== guardada;
-  const antes = cambia ? delArea(s, guardada) : [];
-  const despues = cambia ? delArea(s, area) : [];
-  const siempre = cambia ? sinImportarArea(s, grupoId!) : [];
-  const pierden = antes.filter((id) => !despues.includes(id) && !siempre.includes(id));
-  const ganan = despues.filter((id) => !antes.includes(id) && !siempre.includes(id));
-  const limites = cambia ? porLimite(s, grupoId!, guardada, area) : [];
+  const antes = cambia ? cobertura(reglas, grupoId!, guardada) : new Map<string, string>();
+  const despues = cambia ? cobertura(reglas, grupoId!, area) : new Map<string, string>();
+  const pierden = [...antes.keys()].filter((id) => !despues.has(id));
+  const ganan = [...despues.keys()].filter((id) => !antes.has(id));
+  const cambian = [...antes.keys()].filter((id) => despues.has(id) && despues.get(id) !== antes.get(id));
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -73,15 +71,14 @@ export function CampoArea({ grupoId, areaInicialDe }: { grupoId?: string; areaIn
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">{t("supervision.area.ayudaGrupo")}</p>
       {pierden.length > 0 && (
         <p role="alert" className="text-xs text-destructive">{t("supervision.area.pierden", { nombres: nombres(pierden) })}</p>
       )}
       {ganan.length > 0 && (
         <p role="alert" className="text-xs text-destructive">{t("supervision.area.ganan", { nombres: nombres(ganan) })}</p>
       )}
-      {limites.length > 0 && (
-        <p role="alert" className="text-xs text-destructive">{t("supervision.area.limites", { nombres: nombres(limites) })}</p>
+      {cambian.length > 0 && (
+        <p role="alert" className="text-xs text-destructive">{t("supervision.area.cambian", { nombres: nombres(cambian) })}</p>
       )}
     </div>
   );

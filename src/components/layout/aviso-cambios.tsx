@@ -43,7 +43,7 @@ import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 // Pantallas que editan algo y guardan con un botón. Los listados no entran:
 // solo tienen sus modales, y esos usan DialogConAviso.
 const PANTALLAS_CON_AVISO = [
-  /^\/(agentes|campanias|clasificaciones|cuentas|feriados|grupos-de-trabajo|listas-de-exclusion|marcadores|proyectos|configuracion\/claves-api|plantillas\/catalogo|plantillas\/grupos)\/[^/]+$/,
+  /^\/(agentes|campanias|clasificaciones|cuentas|feriados|grupos-de-trabajo|listas-de-exclusion|marcadores|proyectos|supervision|configuracion\/claves-api|plantillas\/catalogo|plantillas\/grupos)\/[^/]+$/,
   /^\/clientes\/importar$/,
   /^\/grupos-de-trabajo\/areas\/[^/]+$/,
   // Alta de flujo. El espacio de trabajo (/flujos/<id>) no entra: se guarda solo.

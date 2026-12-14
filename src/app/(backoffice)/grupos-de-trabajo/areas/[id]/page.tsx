@@ -1,10 +1,9 @@
 "use client";
 
-// Edición de un área (ATLAS-1620): nombre, descripción y supervisores. Qué
-// grupos tiene se ve en el listado y el área se elige en cada grupo. Un área
-// con grupos no se elimina.
-// REAL: Confirmar guarda el área y sus supervisores; eliminar borra también las
-// asignaciones hechas en el área.
+// Edición de un área (ATLAS-1620): nombre y descripción, y la consulta de quién
+// la supervisa. Qué grupos tiene se ve en el listado y el área se elige en cada
+// grupo. Un área con grupos no se elimina.
+// REAL: eliminarla la saca de las asignaciones de supervisión.
 
 import { use, useState } from "react";
 import Link from "next/link";
@@ -28,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { SupervisoresCard } from "@/components/supervision/supervisores-card";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 import { seRepite } from "@/lib/campos-unicos";
 import { useT } from "@/lib/i18n";
 import { eliminarArea, gruposDeArea, guardarArea, useSupervision, type Area } from "@/lib/mock-supervision";
@@ -125,7 +124,7 @@ function Editor({ area }: { area: Area }) {
         </TabsContent>
 
         <TabsContent value="supervisores" forceMount className="data-[state=inactive]:hidden">
-          <SupervisoresCard tipo="area" destinoId={area.id} />
+          <QuienSupervisa tipo="area" destinoId={area.id} />
         </TabsContent>
       </Tabs>
 
@@ -142,7 +141,7 @@ function Editor({ area }: { area: Area }) {
               onClick={() => {
                 router.push("/grupos-de-trabajo");
                 eliminarArea(area.id);
-              }}
+                              }}
             >
               {t("supervision.area.eliminar")}
             </AlertDialogAction>
