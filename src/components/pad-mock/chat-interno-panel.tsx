@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { GripHorizontal, MessagesSquare, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HiloChat, Redactor } from "@/components/pad-mock/conversation-panel";
@@ -63,6 +63,8 @@ export function ChatInternoVentana({
   onFinalizar,
   onSimularFinDelOtro,
   junto,
+  subtitulo,
+  children,
 }: {
   /** Nombre del otro agente. */
   nombre: string;
@@ -83,6 +85,10 @@ export function ChatInternoVentana({
   /** Abierta desde una llamada (ATLAS-1639): de qué lado, para no tapar los
    *  controles ni, en la videollamada, los recuadros. */
   junto?: "izquierda" | "derecha";
+  /** Consulta de un chat o un mail (ATLAS-1639): la misma ventana con su propio
+   *  contenido. Se termina desde la franja de la consulta, no desde acá. */
+  subtitulo?: string;
+  children?: ReactNode;
 }) {
   const t = useT();
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
@@ -123,7 +129,7 @@ export function ChatInternoVentana({
   return (
     <section
       role="dialog"
-      aria-label={`${t("padMock.chatInterno.titulo")}: ${nombre}`}
+      aria-label={`${subtitulo ?? t("padMock.chatInterno.titulo")}: ${nombre}`}
       data-testid="chat-interno-ventana"
       hidden={minimizada}
       onPointerDownCapture={onEnfocar}
@@ -147,7 +153,7 @@ export function ChatInternoVentana({
           <span className="truncate text-sm font-semibold" data-testid="chat-interno-nombre">
             {nombre}
           </span>
-          <span className="text-xs text-muted-foreground">{t("padMock.chatInterno.titulo")}</span>
+          <span className="text-xs text-muted-foreground">{subtitulo ?? t("padMock.chatInterno.titulo")}</span>
         </div>
         <Button
           type="button"
@@ -160,6 +166,7 @@ export function ChatInternoVentana({
         >
           <Minus className="size-4" />
         </Button>
+        {!children && (
         <Button
           type="button"
           size="sm"
@@ -173,8 +180,11 @@ export function ChatInternoVentana({
             ? t("padMock.chatInterno.cerrar")
             : t("padMock.chatInterno.finalizar")}
         </Button>
+        )}
       </header>
 
+      {children ? <div className="min-h-0 flex-1">{children}</div> : (
+      <>
       <div className="min-h-0 flex-1">
         {mensajes.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
@@ -202,6 +212,8 @@ export function ChatInternoVentana({
         >
           {t("padMock.chatInterno.simularFinDelOtro")}
         </button>
+      )}
+      </>
       )}
     </section>
   );

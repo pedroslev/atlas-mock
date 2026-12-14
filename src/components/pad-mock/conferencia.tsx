@@ -6,7 +6,6 @@ import {
   Forward,
   MessagesSquare,
   Search,
-  Send,
   Users,
   X,
 } from "lucide-react";
@@ -25,7 +24,7 @@ import { ICONO_TIPO, IconoRol } from "@/components/pad-mock/icono-rol";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { sonarAviso } from "@/lib/pad-mock/sonido-aviso";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
-import { ESTADOS_DIRECTORIO } from "@/lib/pad-mock/data";
+import { ESTADOS_DIRECTORIO, type AdjuntoChat, type MensajeChat } from "@/lib/pad-mock/data";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -57,8 +56,8 @@ import {
 // - Directo: el tercero suena y entra cuando atiende; el cliente sigue con el
 //   asesor. Si no atiende, el intento se cancela con un aviso.
 //
-// Digital (chat): la consulta es una conversación a solas al costado; el
-// tercero ve el historial y el cliente no se entera. Termina en Sumar a la
+// Digital (chat, mail): la consulta es una conversación aparte, en una ventana
+// o en una solapa (A DECIDIR POR EL PO: ver ConsultaEscrita); el tercero ve el historial y el cliente no se entera. Termina en Sumar a la
 // conversación, Transferir o Cerrar consulta. Directo: el tercero entra y el
 // cliente lo ve.
 //
@@ -74,13 +73,13 @@ export type MedioConferencia = "voz" | "digital";
 export type AccionDestino = "consulta" | "agregar" | "transferir";
 
 type Tercero = { destino: DestinoConferencia; estado: "llamando" | "conectado"; desde: number };
-type MensajeConsulta = { de: "vos" | "tercero"; texto: string };
 type Consulta = {
   destino: DestinoConferencia;
   /** atendio: ya atendió y espera que el asesor le hable (solo voz). */
   estado: "llamando" | "atendio" | "hablando";
   desde: number;
-  mensajes: MensajeConsulta[];
+  /** Digital: lo escrito con el consultado. "cliente" es el otro lado. */
+  mensajes: MensajeChat[];
 };
 /** En espera por separado: "cliente" o el id del participante. */
 type Retenido = { id: string; desde: number };
@@ -138,6 +137,8 @@ export type OpcionSalir = {
 export function rolDestino(t: (clave: string, vars?: Record<string, string | number>) => string, d: DestinoConferencia) {
   return d.cola ? t("conferencia.hermes.rol.agenteDe", { cola: d.cola }) : t(`conferencia.hermes.rol.${d.tipo}`);
 }
+
+const horaActual = () => new Date().toLocaleTimeString("es-AR", { hour12: false });
 
 export function useConferencia({
   nombreOtro,
@@ -224,6 +225,7 @@ export function useConferencia({
       const empieza = medio === "digital" || enEspera;
       setConsulta({ ...consulta, destino, estado: empieza ? "hablando" : "atendio", desde: Date.now() });
       if (!empieza) setAviso(t("conferencia.hermes.avisoAtendio", { nombre: destino.nombre }));
+      if (medio === "digital") setAviso(t("conferencia.hermes.avisoAcepto", { nombre: destino.nombre }));
       sonarAviso();
       return;
     }
@@ -263,12 +265,20 @@ export function useConferencia({
     if (!consulta || consulta.estado !== "hablando") return;
     const texto = respuestasConsultaMock[respuestas % respuestasConsultaMock.length];
     setRespuestas((n) => n + 1);
-    setConsulta({ ...consulta, mensajes: [...consulta.mensajes, { de: "tercero", texto }] });
+    setConsulta({ ...consulta, mensajes: [...consulta.mensajes, { autor: "cliente", texto, hora: horaActual() }] });
   }
 
-  function enviarConsulta(texto: string) {
-    if (!consulta || !texto.trim()) return;
-    setConsulta({ ...consulta, mensajes: [...consulta.mensajes, { de: "vos", texto: texto.trim() }] });
+  function enviarConsulta(texto: string, adjuntos: AdjuntoChat[]) {
+    setConsulta(
+      (cur) =>
+        cur && {
+          ...cur,
+          mensajes: [
+            ...cur.mensajes,
+            { autor: "agente", texto, hora: horaActual(), adjuntos: adjuntos.length > 0 ? adjuntos : undefined },
+          ],
+        }
+    );
   }
 
   // Voz: cambia con quién se habla sin terminar la consulta. Es la misma espera
@@ -841,6 +851,8 @@ export function ConferenciaPanel({
   finalizada,
   detalle,
   simulador,
+  verConsulta,
+  opcionMock,
   children,
 }: {
   conf: ConferenciaState;
@@ -850,15 +862,17 @@ export function ConferenciaPanel({
   detalle: boolean;
   /** Solo para probar el mock: la línea que hace actuar al tercero. */
   simulador: boolean;
+  /** Digital: abre la conversación con el consultado cuando no está a la vista. */
+  verConsulta?: ReactNode;
+  /** Solo para probar el mock: cambiar dónde se ve la consulta. */
+  opcionMock?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
   const { consulta, terceros, medio } = conf;
   const activo = !finalizada && (!!consulta || terceros.length > 0);
-  const [texto, setTexto] = useState("");
 
   const pendienteDirecto = terceros.some((x) => x.estado === "llamando");
-  const nombreConsultado = consulta?.destino.nombre ?? "";
   const hablando = consulta?.estado === "hablando";
   const simula =
     activo && simulador && (consulta?.estado === "llamando" || pendienteDirecto || (medio === "digital" && hablando));
@@ -882,6 +896,7 @@ export function ConferenciaPanel({
           {t("conferencia.simular.responde")}
         </button>
       )}
+      {medio === "digital" && hablando && opcionMock}
     </div>
   );
 
@@ -896,12 +911,15 @@ export function ConferenciaPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* En voz ya lo dice la solapa; en digital encabeza la charla aparte. */}
           {medio === "digital" && <p className="min-w-0 truncate text-sm font-medium">{conf.resumen?.texto}</p>}
-          <AccionesConsulta conf={conf} nombreCliente={nombreCliente} conCambio />
+          <div className="flex flex-wrap items-center gap-2">
+            {verConsulta}
+            <AccionesConsulta conf={conf} nombreCliente={nombreCliente} conCambio />
+          </div>
         </div>
       )}
 
       {/* Digital: no hay audio. Los participantes van en una línea y la
-          consulta es una conversación aparte, que el cliente no ve. */}
+          consulta es una conversación aparte: ver ConsultaEscrita. */}
       {medio === "digital" && !consulta && (
         <ul className="flex flex-wrap gap-1.5">
           {[
@@ -946,41 +964,6 @@ export function ConferenciaPanel({
             </li>
           ))}
         </ul>
-      )}
-      {medio === "digital" && consulta && hablando && (
-        <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-2">
-          <div className="flex max-h-28 flex-col gap-1 overflow-y-auto">
-            {consulta.mensajes.map((m, i) => (
-              <p
-                key={i}
-                className={cn(
-                  "w-fit max-w-[85%] rounded-md px-2 py-1 text-xs",
-                  m.de === "vos" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted"
-                )}
-              >
-                {m.texto}
-              </p>
-            ))}
-          </div>
-          <form
-            className="flex items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              conf.enviarConsulta(texto);
-              setTexto("");
-            }}
-          >
-            <Input
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              placeholder={t("conferencia.hermes.chatConsultaPlaceholder", { nombre: nombreConsultado })}
-              className="h-8 text-xs"
-            />
-            <Button type="submit" size="sm" variant="outline" disabled={!texto.trim()} aria-label={t("conferencia.hermes.enviar")}>
-              <Send className="size-3.5" />
-            </Button>
-          </form>
-        </div>
       )}
     </div>
     {linea}
