@@ -67,6 +67,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
+import { useVariablesHermes } from "@/components/pad-mock/variables-hermes";
 
 // Chat: hilo de mensajes arriba (cliente a la izquierda, asesor a la
 // derecha) con "Volver al vivo", y el redactor abajo. Traído de la branch
@@ -117,7 +118,15 @@ export function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={hiloRef} onScroll={actualizarVivo} className="h-full overflow-y-auto p-4">
-        <MensajesChat mensajes={mensajes} escuchar />
+        <MensajesChat
+          mensajes={mensajes}
+          escuchar
+          onImagenCargada={() => {
+            // Si el asesor estaba en el vivo, una imagen que termina de cargar
+            // no lo saca de ahí: se vuelve a bajar al último mensaje.
+            if (!fueraDelVivo) hiloRef.current?.scrollTo({ top: hiloRef.current.scrollHeight });
+          }}
+        />
       </div>
 
       {fueraDelVivo && (
@@ -139,7 +148,13 @@ export function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
 // Se carga solo al abrir el selector: el listado completo de emojis es
 // pesado. Misma librería y configuración que el editor de plantillas de
 // Olimpo (ATLAS-1191), para que los dos selectores se vean igual.
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
+// Mientras baja el chunk, un hueco del mismo tamaño con que se usa el
+// selector (width/height={300} abajo): el popover no cambia de tamaño al
+// aparecer la grilla de emojis.
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+  ssr: false,
+  loading: () => <div data-testid="emoji-picker-cargando" className="h-[300px] w-[300px]" />,
+});
 
 // Categorías del selector de emojis, en el orden en que se muestran; el
 // nombre visible sale del diccionario (idioma del aplicativo).
@@ -395,6 +410,9 @@ export function Redactor({
   // Una variable sin dato queda como [NOMBRE] en el texto; mientras quede
   // alguna, no se puede enviar: el asesor la completa a mano y el chip desaparece.
   const sinDato = variablesPendientes(texto, datos);
+  // «{{» escribe el dato del cliente (o su marcador si falta). No en el chat
+  // interno, que no tiene cliente.
+  const vars = useVariablesHermes(datos, setTexto);
   // El tooltip del primer chip se abre solo la primera vez que se carga una
   // plantilla con faltantes; después solo con hover o foco.
   const [tooltipAbierto, setTooltipAbierto] = useState<string | null>(precargada?.sinDato[0] ?? null);
@@ -809,14 +827,21 @@ export function Redactor({
           ))}
         </div>
       )}
+      <div className="relative">
       <Textarea
         ref={textareaRef}
         value={texto}
         onChange={(e) => {
           setTexto(e.target.value);
           if (aviso === "precargada") setAviso(null);
+          if (!sinPlantillas) vars.evaluar(e.currentTarget);
         }}
+        onSelect={(e) => !sinPlantillas && vars.evaluar(e.currentTarget)}
+        onBlur={vars.cerrar}
         onKeyDown={(e) => {
+          // Con la lista de variables abierta, las flechas, Enter y Tab son de la lista.
+          vars.onKeyDown(e);
+          if (e.defaultPrevented) return;
           // "/" con el cuadro vacío abre el selector de plantillas.
           if (!sinPlantillas && e.key === "/" && texto.trim() === "") {
             e.preventDefault();
@@ -841,6 +866,8 @@ export function Redactor({
         rows={3}
         className="resize-none"
       />
+      {vars.lista}
+      </div>
 
       {adjuntosPlantilla.length > 0 && (
         <div className="flex flex-col gap-1">
@@ -1048,9 +1075,11 @@ export function ConversationPanel({
           <>
             <IconoEnCurso icono={Phone} activo={!enEspera} />
             <p className="text-sm">{t("padMock.llamadaInterna.enCursoCon", { nombre: nombreInterno ?? "" })}</p>
+            {/* min-w-[5ch]: el cronómetro centrado no cambia de ancho al pasar de
+                "9:59" a "10:00" (con tabular-nums y mono, 5ch alcanza para mm:ss). */}
             <span
               className={cn(
-                "font-mono text-2xl font-bold tabular-nums",
+                "min-w-[5ch] font-mono text-2xl font-bold tabular-nums",
                 enEspera ? "text-warning" : "text-foreground"
               )}
             >
@@ -1087,9 +1116,11 @@ export function ConversationPanel({
               ? t("padMock.conversationPanel.webcallEnCurso")
               : t("padMock.conversationPanel.llamadaEnCurso")}
       </p>
+      {/* min-w-[5ch]: el cronómetro centrado no cambia de ancho al pasar de
+          "9:59" a "10:00" (con tabular-nums y mono, 5ch alcanza para mm:ss). */}
       <span
         className={cn(
-          "font-mono text-2xl font-bold tabular-nums",
+          "min-w-[5ch] font-mono text-2xl font-bold tabular-nums",
           enEspera && !finalizada ? "text-warning" : "text-foreground"
         )}
       >

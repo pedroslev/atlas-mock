@@ -52,7 +52,11 @@ export type OrigenVariable =
   | "clienteContacto"
   | "clienteAdicional"
   | "campania"
-  | "asesor";
+  | "asesor"
+  // Solo URLs de Hermes por interacción (variables-url.ts); las plantillas no la usan.
+  | "interaccion"
+  // Solo flujos del canal email: el mail que entró. Las plantillas no la usan.
+  | "email";
 
 export type VariablePlantilla = {
   clave: string;
@@ -114,6 +118,13 @@ export const variablesPlantilla: VariablePlantilla[] = [
   { clave: "asesor.nombre", origen: "asesor", ejemplo: "Ana" },
 ];
 
+/** Datos del mail que entró, para los flujos del canal email (Responder email, IF, CASE). */
+export const variablesEmail: VariablePlantilla[] = [
+  { clave: "email.asunto", origen: "email", ejemplo: "Consulta sobre mi factura" },
+  { clave: "email.de", origen: "email", ejemplo: "juan@empresa.com" },
+  { clave: "email.cuerpo", origen: "email", ejemplo: "Buen día, escribo para consultar…" },
+];
+
 /** Las variables que puede usar un usuario: lo que su grupo ve en la ficha. */
 export function variablesVisiblesPara(usuarioId: string): VariablePlantilla[] {
   const grupos = gruposTrabajo.filter((g) => g.usuarioIds.includes(usuarioId));
@@ -128,8 +139,12 @@ export const usuarioActualId = agentes[0].id;
 /** Etiqueta visible de una variable: la de la ficha para el cliente, traducida para el resto. */
 export function nombreVariable(clave: string, t: (k: string) => string): string {
   const v = variablesPlantilla.find((x) => x.clave === clave);
-  if (!v) return clave;
-  return v.nombre ?? t(`plantillas.variable.${clave}`);
+  return v ? nombreDeVariable(v, t) : clave;
+}
+
+/** Igual que nombreVariable, para una variable que puede no estar en el catálogo de plantillas (URLs de Hermes). */
+export function nombreDeVariable(v: VariablePlantilla, t: (k: string) => string): string {
+  return v.nombre ?? t(`plantillas.variable.${v.clave}`);
 }
 const RE_ARCHIVO = /^\s*\[\[archivo:([^\]]+)\]\]\s*$/gm;
 

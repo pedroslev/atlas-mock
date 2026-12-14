@@ -147,6 +147,9 @@ export type InteractionUrlEntry = {
   // ATLAS-1227: solo para "blank" — la pestaña se cierra al terminar la
   // interacción.
   closeOnEnd?: boolean;
+  // Hermes agrega el token del asesor al final de la URL (frame y blank) para
+  // que la aplicación opere el PAD con la SDK. Apagado por defecto.
+  sendAgentToken?: boolean;
 };
 
 export type CampaniaParametros = {
@@ -229,7 +232,8 @@ export type Campania = {
   // workflow vive en `accounts`, no en `campaigns`).
 };
 
-// accounts.workflow (JSONB) — fase 0: solo dos macro-estados (inicio de
+// Documento del workflow (versión publicada o borrador del catálogo, ver
+// mock-workflows.ts) — fase 0: solo dos macro-estados (inicio de
 // interacción y derivación a campaña), editado como grafo con react-flow.
 // "play", "collect", "if" y "case" son el primer set de macroestados de la
 // Fase 1; "http" y "calcular" son las herramientas de consulta HTTP y de
@@ -250,6 +254,8 @@ export type WorkflowNode = {
   type: WorkflowNodeType;
   position: { x: number; y: number };
   campaniaId?: string; // solo en nodos "derivacion": a qué campaña deriva
+  // Propiedades del macroestado (lo que edita su formulario en el editor).
+  data?: Record<string, unknown>;
 };
 export type WorkflowEdge = {
   id: string;
@@ -279,10 +285,22 @@ export type Cuenta = {
   uso?: UsoDeLinea;
   modoSalida?: ModoDeSalida;
   lineaSalida?: string;
-  workflow?: Workflow;
+  // Workflow del catálogo que atiende la cuenta (ver mock-workflows.ts). Uno
+  // solo por cuenta; un mismo workflow puede estar en varias cuentas.
+  workflowId?: string;
   // Solo webcall y videollamada: además del audio (o del video), cliente y
   // asesor se escriben por chat durante la llamada.
   chatEnLlamada?: boolean;
+  // Solo email (ADR-IDIGITALES-001 §Email). `identificador` es la casilla del
+  // tenant (ej. soporte@bancosur.com), que es también el remitente.
+  email?: {
+    dominioId: string; // dominio de envío del tenant (mock-dominios-email.ts)
+    remitente: string; // nombre visible del remitente
+    firma?: string; // HTML saneado que se agrega al final de cada respuesta
+    entrada?: string; // dirección de entrada; se genera al crear la cuenta
+    ultimoRecibido?: string; // último mail recibido por la dirección de entrada
+    confirmacionReenvio?: string; // código que mandó Gmail para confirmar el reenvío
+  };
   // Capacidad del asesor: cada uno tiene 100. Voz, webcall y videollamada ocupan los 100
   // (una a la vez) y no lo piden. En chat el tenant define el cupo y el máximo
   // de simultáneas, y el resto se deriva:
@@ -536,7 +554,28 @@ export type ShortcutButtonEntry = {
   nombre: string;
   url: string;
   openAs: ShortcutButtonOpenAs;
+  // Mismo tilde que en las URLs por interacción: Hermes agrega el token del
+  // asesor al final de la URL. Apagado por defecto.
+  sendAgentToken?: boolean;
 };
+
+// Permisos de supervisión (ATLAS-1620): qué puede hacer quien es miembro del
+// grupo sobre lo que supervisa. Ver en vivo no está: viene con la asignación.
+export type PermisoSupervision =
+  | "monitorear"
+  | "susurrar"
+  | "intervenir"
+  | "tomar"
+  | "marcar"
+  | "verPantalla"
+  | "notificar"
+  | "desloguear"
+  | "revisar";
+
+export const todosLosPermisosSupervision: PermisoSupervision[] = [
+  "monitorear", "susurrar", "intervenir", "tomar", "marcar",
+  "verPantalla", "notificar", "desloguear", "revisar",
+];
 
 export type GrupoTrabajo = {
   id: string;
@@ -546,7 +585,9 @@ export type GrupoTrabajo = {
   estadosAuxiliares: string[]; // working_groups.aux_statuses
   permisos: Permiso[]; // working_groups.permissions — Olimpo
   accesoHermes: boolean; // habilita al grupo a entrar al PAD (Hermes)
+  permisosSupervision?: PermisoSupervision[]; // working_groups.permissions — supervisión
   permisosClavesApi: PermisoClaveApi[]; // working_groups.permissions — claves de acceso API
+  accesoIa: boolean; // working_groups.permissions["ia.conectar"] — Conectar con IA (MCP)
   shortcutButtons: ShortcutButtonEntry[]; // working_groups.shortcut_buttons
   historyLookbackDays: number; // working_groups.parameters.agent_operation_settings.history_lookback_days — default 30 (ver parametrizacion-propuesta.md §5)
   // Grabación por grupo: se cruza con la de la campaña y gana lo más
@@ -635,7 +676,7 @@ export const campanias: Campania[] = [
     descripcion: "Discado predictivo sobre cartera en mora temprana",
     objetivo: "Recupero temprano",
     proyectoId: "proj-1",
-    usuariosAsignados: ["ag-1", "ag-2", "ag-3"],
+    usuariosAsignados: ["ag-1", "ag-2", "ag-3", "ag-6", "ag-7"],
     grupoClasificacionId: "cg-cobranzas",
     grupoBookmarksId: "bg-cobranzas",
     grupoPlantillasId: "pg-cobranzas",
@@ -655,7 +696,7 @@ export const campanias: Campania[] = [
         {
           id: "url-camp1-1",
           nombre: "Ficha del cliente",
-          url: "https://olimpo.bancosur.com/ficha-cliente?dni={{userid}}&interaccion={{iditeraccion}}",
+          url: "https://olimpo.bancosur.com/ficha-cliente?dni={{cliente.numero_identificacion}}&interaccion={{interaccion.id}}",
           openAs: "frame",
           mode: "start",
         },
@@ -687,7 +728,7 @@ export const campanias: Campania[] = [
     id: "camp-4",
     nombre: "Soporte técnico Nivel 1",
     proyectoId: "proj-2",
-    usuariosAsignados: ["ag-3", "ag-5"],
+    usuariosAsignados: ["ag-3", "ag-5", "ag-10", "ag-11"],
     grupoClasificacionId: "cg-atencion",
     outboundAccountIds: ["acc-2"],
     // Personalizada: mesa inbound sin ring (agentes con headset todo el
@@ -699,7 +740,7 @@ export const campanias: Campania[] = [
         {
           id: "url-camp4-1",
           nombre: "Ticket relacionado",
-          url: "https://olimpo.bancosur.com/tickets?cliente={{userid}}",
+          url: "https://olimpo.bancosur.com/tickets?cliente={{cliente.id_externo}}",
           openAs: "blank",
           mode: "start",
         },
@@ -718,7 +759,7 @@ export const campanias: Campania[] = [
     id: "camp-6",
     nombre: "Lanzamiento Tarjeta Plus",
     proyectoId: "proj-3",
-    usuariosAsignados: ["ag-1", "ag-2"],
+    usuariosAsignados: ["ag-1", "ag-2", "ag-15", "ag-16"],
     outboundAccountIds: ["acc-3"],
     parametros: defaultParametros(),
   },
@@ -727,6 +768,7 @@ export const campanias: Campania[] = [
 export const cuentas: Cuenta[] = [
   {
     id: "acc-1",
+    workflowId: "wf-cobranzas",
     nombre: "Línea Cobranzas AR",
     descripcion: "Línea saliente principal para las campañas de cobranzas",
     tipo: "Llamada",
@@ -741,6 +783,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-chat-1",
+    workflowId: "wf-chat-soporte",
     nombre: "Chat Web Soporte",
     descripcion: "Chat del sitio para atención al cliente",
     tipo: "Chat",
@@ -752,6 +795,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-chat-2",
+    workflowId: "wf-chat-app",
     nombre: "Chat App Móvil",
     descripcion: "Chat dentro de la app para clientes registrados",
     tipo: "Chat",
@@ -762,6 +806,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-video-1",
+    workflowId: "wf-video-asesoria",
     nombre: "Videollamada Asesoría",
     descripcion: "Videollamada con asesores desde el portal del cliente",
     tipo: "Videollamada",
@@ -772,6 +817,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-video-2",
+    workflowId: "wf-video-ventas",
     nombre: "Videollamada Ventas",
     descripcion: "Videollamada con chat desde la tienda online, para mostrar productos y mandar comprobantes",
     tipo: "Videollamada",
@@ -783,6 +829,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-webcall-1",
+    workflowId: "wf-webcall",
     nombre: "Webcall Soporte",
     descripcion: "Llamada de voz por web (solo audio) desde el portal del cliente, sin carrier",
     tipo: "Webcall",
@@ -793,6 +840,7 @@ export const cuentas: Cuenta[] = [
   },
   {
     id: "acc-webcall-2",
+    workflowId: "wf-webcall",
     nombre: "Webcall Ventas",
     descripcion: "Llamada web con chat desde la tienda online, para mandar links y comprobantes",
     tipo: "Webcall",
@@ -817,9 +865,34 @@ export const cuentas: Cuenta[] = [
     nombre: "Email Ventas",
     tipo: "Email",
     identificador: "ventas@bancosur.com",
+    workflowId: "wf-email-ventas",
+    email: {
+      dominioId: "dom-1",
+      remitente: "Ventas Banco Sur",
+      firma: '<p><strong>Equipo de Ventas</strong><br>Banco Sur · <a href="https://www.bancosur.com">bancosur.com</a></p>',
+      entrada: "c-7f3a9k2m@ar.entrada.dominio-mitrol.invalid",
+      ultimoRecibido: "2026-12-10T09:12:00-03:00",
+    },
     interactionValue: 20,
-    provisioning: 1,
-    provisioningLock: 20,
+    provisioning: 0,
+    provisioningLock: 0,
+  },
+  {
+    // Recién creada: Gmail mandó el código para confirmar el reenvío.
+    id: "acc-3b",
+    nombre: "Email Soporte",
+    tipo: "Email",
+    identificador: "soporte@bancosur.com",
+    workflowId: "wf-email-ventas",
+    email: {
+      dominioId: "dom-1",
+      remitente: "Soporte Banco Sur",
+      entrada: "c-2h8r4n6w@ar.entrada.dominio-mitrol.invalid",
+      confirmacionReenvio: "482913057",
+    },
+    interactionValue: 20,
+    provisioning: 0,
+    provisioningLock: 0,
   },
   {
     id: "acc-4",
@@ -1212,6 +1285,26 @@ export const agentes: Agente[] = [
   { id: "ag-3", nombre: "Rocío Benítez", email: "rocio.benitez@bancosur.com", habilitado: true },
   { id: "ag-4", nombre: "Tomás Ibarra", email: "tomas.ibarra@bancosur.com", habilitado: false },
   { id: "ag-5", nombre: "Lucía Márquez", email: "lucia.marquez@bancosur.com", habilitado: true },
+  // ATLAS-1353: más usuarios para que la asignación masiva tenga volumen.
+  { id: "ag-6", nombre: "Diego Sosa", email: "diego.sosa@bancosur.com", habilitado: true },
+  { id: "ag-7", nombre: "Valentina Ríos", email: "valentina.rios@bancosur.com", habilitado: true },
+  { id: "ag-8", nombre: "Federico Paz", email: "federico.paz@bancosur.com", habilitado: true },
+  { id: "ag-9", nombre: "Camila Herrera", email: "camila.herrera@bancosur.com", habilitado: true },
+  { id: "ag-10", nombre: "Nicolás Vega", email: "nicolas.vega@bancosur.com", habilitado: true },
+  { id: "ag-11", nombre: "Sofía Romero", email: "sofia.romero@bancosur.com", habilitado: true },
+  { id: "ag-12", nombre: "Martín Quiroga", email: "martin.quiroga@bancosur.com", habilitado: false },
+  { id: "ag-13", nombre: "Agustina Luna", email: "agustina.luna@bancosur.com", habilitado: true },
+  { id: "ag-14", nombre: "Pablo Medina", email: "pablo.medina@bancosur.com", habilitado: true },
+  { id: "ag-15", nombre: "Carla Domínguez", email: "carla.dominguez@bancosur.com", habilitado: true },
+  { id: "ag-16", nombre: "Ezequiel Funes", email: "ezequiel.funes@bancosur.com", habilitado: true },
+  { id: "ag-17", nombre: "Florencia Godoy", email: "florencia.godoy@bancosur.com", habilitado: true },
+  { id: "ag-18", nombre: "Ramiro Castro", email: "ramiro.castro@bancosur.com", habilitado: true },
+  { id: "ag-19", nombre: "Paula Navarro", email: "paula.navarro@bancosur.com", habilitado: false },
+  { id: "ag-20", nombre: "Gonzalo Peralta", email: "gonzalo.peralta@bancosur.com", habilitado: true },
+  // ATLAS-1620: una administradora y dos supervisores.
+  { id: "ag-21", nombre: "Ana Gómez", email: "ana.gomez@bancosur.com", habilitado: true },
+  { id: "ag-22", nombre: "Luis Pérez", email: "luis.perez@bancosur.com", habilitado: true },
+  { id: "ag-23", nombre: "Marta Ruiz", email: "marta.ruiz@bancosur.com", habilitado: true },
 ];
 
 // El catálogo de auxiliares puede crecer mucho por tenant (decenas o cientos):
@@ -1236,6 +1329,8 @@ export const modulosPermisos = [
   // Clientes (propuesta 2026-10-14): mismos permisos que el resto.
   "Clientes",
   "Cuentas",
+  // Flujos: catálogo de workflows del menú lateral, mismos permisos que el resto.
+  "Flujos",
   "Clasificaciones",
   "Marcas",
   "Feriados",
@@ -1243,6 +1338,8 @@ export const modulosPermisos = [
   "Agentes y roles",
   "Grupos de trabajo",
   "Estados auxiliares",
+  // Quién ve y asigna en la pantalla Supervisión (ATLAS-1620).
+  "Supervisión",
 ] as const;
 
 export const gruposTrabajo: GrupoTrabajo[] = [
@@ -1250,16 +1347,21 @@ export const gruposTrabajo: GrupoTrabajo[] = [
     id: "wg-cobranzas",
     nombre: "Cobranzas",
     descripcion: "Equipo de gestión de cobranzas",
-    usuarioIds: ["ag-1", "ag-2", "ag-4"],
+    usuarioIds: ["ag-1", "ag-2", "ag-4", "ag-6", "ag-7", "ag-8", "ag-9", "ag-12"],
     estadosAuxiliares: ["aux-almuerzo", "aux-capacitacion"],
     permisos: [
       { modulo: "Campañas", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clientes", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Cuentas", acciones: ["lectura"] },
+      { modulo: "Dominios de email", acciones: ["lectura", "escritura", "eliminacion"] },
+      { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
+      { modulo: "Grupos de trabajo", acciones: ["lectura", "escritura", "eliminacion"] },
+      { modulo: "Supervisión", acciones: ["lectura", "escritura", "eliminacion"] },
     ],
     accesoHermes: true,
     permisosClavesApi: ["ver", "crear", "editar", "revocar"],
+    accesoIa: true,
     shortcutButtons: [
       {
         id: "sb-cobranzas-1",
@@ -1286,16 +1388,19 @@ export const gruposTrabajo: GrupoTrabajo[] = [
     id: "wg-atencion",
     nombre: "Atención al cliente",
     descripcion: "Equipo de soporte N1",
-    usuarioIds: ["ag-3", "ag-5"],
+    usuarioIds: ["ag-3", "ag-5", "ag-10", "ag-11", "ag-13", "ag-14", "ag-19"],
     estadosAuxiliares: ["aux-almuerzo"],
     permisos: [
       { modulo: "Campañas", acciones: ["lectura"] },
       { modulo: "Clientes", acciones: ["lectura"] },
       { modulo: "Cuentas", acciones: ["lectura"] },
+      { modulo: "Dominios de email", acciones: ["lectura"] },
+      { modulo: "Flujos", acciones: ["lectura"] },
       { modulo: "Clasificaciones", acciones: ["lectura"] },
     ],
     accesoHermes: true,
     permisosClavesApi: ["ver"],
+    accesoIa: false,
     shortcutButtons: [
       {
         id: "sb-atencion-1",
@@ -1322,7 +1427,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
     id: "wg-ventas",
     nombre: "Ventas",
     descripcion: "Equipo comercial de ventas salientes",
-    usuarioIds: ["ag-2"],
+    usuarioIds: ["ag-2", "ag-15", "ag-16", "ag-17", "ag-18"],
     estadosAuxiliares: ["aux-almuerzo", "aux-reunion"],
     permisos: [
       { modulo: "Campañas", acciones: ["lectura", "escritura"] },
@@ -1332,6 +1437,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
     ],
     accesoHermes: true,
     permisosClavesApi: [],
+    accesoIa: false,
     shortcutButtons: [
       {
         id: "sb-ventas-1",
@@ -1347,6 +1453,37 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       recordAgentAudioDuringHold: true,
       recordAcw: true,
     },
+  },
+  // ATLAS-1620: grupo inicial Administradores y un grupo de supervisores.
+  {
+    id: "wg-admin",
+    nombre: "Administradores",
+    descripcion: "Administración de la plataforma",
+    usuarioIds: ["ag-20", "ag-21"],
+    estadosAuxiliares: [],
+    permisos: modulosPermisos.map((modulo) => ({ modulo, acciones: ["lectura", "escritura", "eliminacion"] })),
+    permisosSupervision: todosLosPermisosSupervision,
+    accesoHermes: false,
+    permisosClavesApi: ["ver", "crear", "editar", "revocar"],
+    accesoIa: true,
+    shortcutButtons: [],
+    historyLookbackDays: 30,
+    recordingSettings: { recordAudio: true, recordScreen: true, recordAgentAudioDuringHold: true, recordAcw: true },
+  },
+  {
+    id: "wg-supervisores",
+    nombre: "Supervisores",
+    descripcion: "Líderes de equipo",
+    usuarioIds: ["ag-22", "ag-23"],
+    estadosAuxiliares: ["aux-reunion"],
+    permisos: [{ modulo: "Campañas", acciones: ["lectura"] }],
+    permisosSupervision: ["monitorear", "susurrar", "intervenir", "verPantalla", "notificar", "revisar"],
+    accesoHermes: false,
+    permisosClavesApi: [],
+    accesoIa: false,
+    shortcutButtons: [],
+    historyLookbackDays: 30,
+    recordingSettings: { recordAudio: true, recordScreen: true, recordAgentAudioDuringHold: true, recordAcw: true },
   },
 ];
 
@@ -1382,6 +1519,10 @@ export function getGrupoTrabajo(id: string) {
 
 export function getGruposDeUsuario(usuarioId: string) {
   return gruposTrabajo.filter((g) => g.usuarioIds.includes(usuarioId));
+}
+
+export function getCampaniasDeUsuario(usuarioId: string) {
+  return campanias.filter((c) => c.usuariosAsignados.includes(usuarioId));
 }
 
 export function getOverrideDeUsuario(usuarioId: string) {

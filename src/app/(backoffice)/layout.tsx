@@ -16,14 +16,19 @@ export default function BackofficeLayout({
   return (
     <CampaniasProvider>
       <AvisoCambiosProvider>
-      <SidebarProvider className="h-screen w-full flex-col">
+      <SidebarProvider className="h-dvh w-full flex-col">
         <AppHeader />
         <div className="flex min-h-0 flex-1">
           <AppSidebar />
           {/* min-w-0: sin esto una tabla ancha (ej. Objetivos de contacto)
               agranda el inset más allá de la pantalla en vez de scrollear. */}
           <SidebarInset className="min-w-0">
-            <main className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-none px-4 pb-4 sm:gap-6 sm:px-6 sm:pb-6">
+            {/* [scrollbar-gutter:stable]: el lugar de la barra de scroll queda
+              reservado aunque el contenido no scrollee, así el ancho no salta
+              al pasar de una pantalla corta a una larga. h-dvh (arriba): alto
+              real del viewport en mobile, sin el salto de h-screen cuando
+              aparece o se va la barra del navegador. */}
+            <main className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-none [scrollbar-gutter:stable] px-4 pb-4 sm:gap-6 sm:px-6 sm:pb-6">
               {children}
             </main>
           </SidebarInset>

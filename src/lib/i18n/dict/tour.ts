@@ -43,6 +43,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Cuentas",
     "orientacion.cuentas.descripcion":
       "El punto de partida de toda operación: las líneas por las que se reciben y hacen llamadas, WhatsApp, SMS o correo.",
+    "orientacion.flujos.titulo": "Flujos",
+    "orientacion.flujos.descripcion":
+      "Lo que pasa con cada interacción que entra: se arman acá, se publican y cada cuenta elige uno de su canal.",
 
     "orientacion.clasificaciones.titulo": "Clasificaciones",
     "orientacion.clasificaciones.descripcion":
@@ -70,6 +73,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Grupos y roles",
     "orientacion.gruposTrabajo.descripcion":
       "Aquí organizas a esas personas en equipos: qué pueden hacer, qué estados auxiliares tienen disponibles y quiénes lo integran.",
+
+    "orientacion.supervision.titulo": "Supervisión",
+    "orientacion.supervision.descripcion":
+      "Aquí defines quién supervisa a quiénes y en qué campañas.",
 
     "orientacion.estadosAuxiliares.titulo": "Estados auxiliares",
     "orientacion.estadosAuxiliares.descripcion":
@@ -119,6 +126,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Accounts",
     "orientacion.cuentas.descripcion":
       "The starting point of every operation: the lines used to receive and make calls, WhatsApp, SMS, or email.",
+    "orientacion.flujos.titulo": "Flows",
+    "orientacion.flujos.descripcion":
+      "What happens with each incoming interaction: they are built here, published, and each account picks one of its channel.",
 
     "orientacion.clasificaciones.titulo": "Classifications",
     "orientacion.clasificaciones.descripcion":
@@ -146,6 +156,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Groups and roles",
     "orientacion.gruposTrabajo.descripcion":
       "Here you organize those people into teams: what they can do, which auxiliary states are available to them, and who's part of each one.",
+
+    "orientacion.supervision.titulo": "Supervision",
+    "orientacion.supervision.descripcion":
+      "Here you set who supervises whom, and in which campaigns.",
 
     "orientacion.estadosAuxiliares.titulo": "Auxiliary states",
     "orientacion.estadosAuxiliares.descripcion":
@@ -195,6 +209,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Contas",
     "orientacion.cuentas.descripcion":
       "O ponto de partida de toda operação: as linhas usadas para receber e fazer ligações, WhatsApp, SMS ou e-mail.",
+    "orientacion.flujos.titulo": "Fluxos",
+    "orientacion.flujos.descripcion":
+      "O que acontece com cada interação que entra: são montados aqui, publicados, e cada conta escolhe um do seu canal.",
 
     "orientacion.clasificaciones.titulo": "Classificações",
     "orientacion.clasificaciones.descripcion":
@@ -222,6 +239,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Grupos e funções",
     "orientacion.gruposTrabajo.descripcion":
       "Aqui você organiza essas pessoas em equipes: o que podem fazer, quais estados auxiliares têm disponíveis e quem faz parte de cada uma.",
+
+    "orientacion.supervision.titulo": "Supervisão",
+    "orientacion.supervision.descripcion":
+      "Aqui você define quem supervisiona quem e em quais campanhas.",
 
     "orientacion.estadosAuxiliares.titulo": "Estados auxiliares",
     "orientacion.estadosAuxiliares.descripcion":
@@ -271,6 +292,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Comptes",
     "orientacion.cuentas.descripcion":
       "El punt de partida de tota operació: les línies per les quals es reben i es fan trucades, WhatsApp, SMS o correu.",
+    "orientacion.flujos.titulo": "Fluxos",
+    "orientacion.flujos.descripcion":
+      "El que passa amb cada interacció que entra: es munten aquí, es publiquen i cada compte en tria un del seu canal.",
 
     "orientacion.clasificaciones.titulo": "Classificacions",
     "orientacion.clasificaciones.descripcion":
@@ -298,6 +322,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Grups i rols",
     "orientacion.gruposTrabajo.descripcion":
       "Aquí organitzes aquestes persones en equips: què poden fer, quins estats auxiliars tenen disponibles i qui en forma part.",
+
+    "orientacion.supervision.titulo": "Supervisió",
+    "orientacion.supervision.descripcion":
+      "Aquí defineixes qui supervisa qui i en quines campanyes.",
 
     "orientacion.estadosAuxiliares.titulo": "Estats auxiliars",
     "orientacion.estadosAuxiliares.descripcion":

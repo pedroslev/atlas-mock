@@ -40,13 +40,13 @@ function dentroDePantalla(x: number, y: number) {
 // estaba escribiendo y la posición. Se vuelve a abrir desde su fila en
 // "Internas" del menú izquierdo.
 //
-// MOCK: el otro agente acepta siempre a los 3 segundos y nunca contesta; lo
-// que se escribe (y los archivos) se suma al hilo local. "Simular…" existen
-// solo para mostrar el rechazo y el cierre del otro lado. La posición vive en
+// Se abre ya conectado para los dos: no hay aceptación.
+//
+// MOCK: el otro agente nunca contesta; lo que se escribe (y los archivos) se suma al hilo local. "Simular…" existe
+// solo para mostrar el cierre del otro lado. La posición vive en
 // la ventana y se pierde al recargar.
-// REAL: hermes-worker. Iniciar es POST /api/internal-chats; mientras el otro
-// no acepta llega internal_chat.ringing y vence a los 30 s. Aceptado, los
-// mensajes y los archivos viajan por los mismos chat.send / chat.message /
+// REAL: hermes-worker. Iniciar es POST /api/internal-chats, que lo abre para
+// los dos. Los mensajes y los archivos viajan por los mismos chat.send / chat.message /
 // chat.upload_request del chat con clientes, identificados por
 // internal_chat_id, sobre una conversación de atlas-iris con dos
 // participantes de rol asesor. La posición y el minimizado son del navegador:
@@ -54,7 +54,6 @@ function dentroDePantalla(x: number, y: number) {
 // documentacion/producto/funcionalidades/chats-internos/.
 export function ChatInternoVentana({
   nombre,
-  esperando,
   finalizadoPorElOtro,
   minimizada,
   orden,
@@ -62,13 +61,10 @@ export function ChatInternoVentana({
   onEnfocar,
   onMinimizar,
   onFinalizar,
-  onSimularRechazo,
   onSimularFinDelOtro,
 }: {
   /** Nombre del otro agente. */
   nombre: string;
-  /** Todavía no aceptó: no se puede escribir, solo cancelar. */
-  esperando: boolean;
   /** El otro agente finalizó el chat: el hilo queda de solo lectura. */
   finalizadoPorElOtro: boolean;
   /** Oculta (sigue montada); se reabre desde su fila del menú izquierdo. */
@@ -80,9 +76,8 @@ export function ChatInternoVentana({
   /** Trae la ventana al frente. */
   onEnfocar: () => void;
   onMinimizar: () => void;
-  /** Cancelar (mientras espera), finalizar (abierto) o cerrar (ya finalizado). */
+  /** Finalizar (abierto) o cerrar (ya finalizado). */
   onFinalizar: () => void;
-  onSimularRechazo?: () => void;
   onSimularFinDelOtro?: () => void;
 }) {
   const t = useT();
@@ -170,61 +165,39 @@ export function ChatInternoVentana({
           onClick={onFinalizar}
         >
           <X className="size-4" />
-          {esperando
-            ? t("padMock.chatInterno.cancelar")
-            : finalizadoPorElOtro
-              ? t("padMock.chatInterno.cerrar")
-              : t("padMock.chatInterno.finalizar")}
+          {finalizadoPorElOtro
+            ? t("padMock.chatInterno.cerrar")
+            : t("padMock.chatInterno.finalizar")}
         </Button>
       </header>
 
-      {esperando ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
-          <MessagesSquare className="size-6 animate-pulse" />
-          <p className="text-sm" data-testid="chat-interno-esperando">
-            {t("padMock.chatInterno.esperando", { nombre })}
+      <div className="min-h-0 flex-1">
+        {mensajes.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">
+            {t("padMock.chatInterno.vacio", { nombre })}
           </p>
-          {onSimularRechazo && (
-            <button
-              type="button"
-              onClick={onSimularRechazo}
-              className="mt-4 text-xs underline-offset-2 hover:text-foreground hover:underline"
-            >
-              {t("padMock.llamadaInterna.simularRechazo")}
-            </button>
-          )}
-        </div>
+        ) : (
+          <HiloChat mensajes={mensajes} />
+        )}
+      </div>
+      {finalizadoPorElOtro ? (
+        <p
+          className="shrink-0 border-t border-border px-4 py-3 text-center text-sm text-muted-foreground"
+          data-testid="chat-interno-finalizado"
+        >
+          {t("padMock.chatInterno.finalizadoPorElOtro", { nombre })}
+        </p>
       ) : (
-        <>
-          <div className="min-h-0 flex-1">
-            {mensajes.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">
-                {t("padMock.chatInterno.vacio", { nombre })}
-              </p>
-            ) : (
-              <HiloChat mensajes={mensajes} />
-            )}
-          </div>
-          {finalizadoPorElOtro ? (
-            <p
-              className="shrink-0 border-t border-border px-4 py-3 text-center text-sm text-muted-foreground"
-              data-testid="chat-interno-finalizado"
-            >
-              {t("padMock.chatInterno.finalizadoPorElOtro", { nombre })}
-            </p>
-          ) : (
-            <Redactor onEnviar={enviar} sinPlantillas />
-          )}
-          {onSimularFinDelOtro && !finalizadoPorElOtro && (
-            <button
-              type="button"
-              onClick={onSimularFinDelOtro}
-              className="shrink-0 pb-2 text-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-            >
-              {t("padMock.chatInterno.simularFinDelOtro")}
-            </button>
-          )}
-        </>
+        <Redactor onEnviar={enviar} sinPlantillas />
+      )}
+      {onSimularFinDelOtro && !finalizadoPorElOtro && (
+        <button
+          type="button"
+          onClick={onSimularFinDelOtro}
+          className="shrink-0 pb-2 text-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          {t("padMock.chatInterno.simularFinDelOtro")}
+        </button>
       )}
     </section>
   );

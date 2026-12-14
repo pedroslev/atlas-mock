@@ -16,8 +16,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
-import { configuracionItems, configuracionNav, documentacionNav, navItems } from "@/lib/nav";
-import { puedeClaves } from "@/lib/mock-claves-api";
+import { configItemVisible, configuracionItems, configuracionNav, documentacionNav, navItemVisible, navItems } from "@/lib/nav";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n";
 
 export function AppSidebar() {
@@ -44,7 +49,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => {
+              {navItems.filter(navItemVisible).map((item) => {
                 const label = t(item.labelKey);
                 const active =
                   pathname === item.href ||
@@ -91,21 +96,37 @@ export function AppSidebar() {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          {configuracionItems.some((item) => puedeClaves(item.permiso)) && (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith(configuracionNav.href)}
-                tooltip={t(configuracionNav.labelKey)}
-                data-testid="nav-configuracion"
-              >
-                <Link href={configuracionNav.href}>
+          {/* Configuración abre un desplegable con sus pantallas, cada una según su permiso. */}
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton
+                  isActive={pathname.startsWith(configuracionNav.href)}
+                  tooltip={t(configuracionNav.labelKey)}
+                  data-testid="nav-configuracion"
+                >
                   <configuracionNav.icon />
                   <span>{t(configuracionNav.labelKey)}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end">
+                {configuracionItems
+                  .filter(configItemVisible)
+                  .map((item) => (
+                    <DropdownMenuItem key={item.href} asChild>
+                      <Link
+                        href={item.href}
+                        className="whitespace-nowrap"
+                        data-testid={`nav-${item.href.split("/").pop()}`}
+                      >
+                        <item.icon />
+                        {t(item.labelKey)}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>

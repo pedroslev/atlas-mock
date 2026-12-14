@@ -137,23 +137,23 @@ export const contenido: ContenidoPagina = {
     ],
   },
   en: {
-    titulo: "Marks",
+    titulo: "Bookmarks",
     resumen:
-      "How to define the marks agents can leave on an interaction and group them to assign them to your campaigns.",
+      "How to define the bookmarks agents can leave on an interaction and group them to assign them to your campaigns.",
     secciones: [
       {
         id: "que-es",
-        titulo: "What a mark is",
+        titulo: "What a bookmark is",
         bloques: [
           {
             tipo: "p",
             texto:
-              "A mark is a label agents can leave on an interaction to highlight something about the contact or the case: «Cliente VIP», «Reclamo activo», «Contacto sensible».",
+              "A bookmark is a label agents can leave on an interaction to highlight something about the contact or the case: «Cliente VIP», «Reclamo activo», «Contacto sensible».",
           },
           {
             tipo: "p",
             texto:
-              "Marks are created once in the «Catalog» and reused. A mark group is the set you offer to work with, and the group is what gets assigned to a project or a campaign: in «Projects» and in «Campaigns», the «Mark group» field lets you choose it. If the campaign has none, it inherits the project's.",
+              "Bookmarks are created once in the «Catalog» and reused. A bookmark group is the set you offer to work with, and the group is what gets assigned to a project or a campaign: in «Projects» and in «Campaigns», the «Bookmark group» field lets you choose it. If the campaign has none, it inherits the project's.",
           },
           { tipo: "p", texto: "The screen has two tabs: «Groups» and «Catalog»." },
         ],
@@ -167,14 +167,14 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "Group — Name of the group. Click it to open its edit screen.",
-              "Marks — How many marks the group has.",
+              "Bookmarks — How many bookmarks the group has.",
             ],
           },
           { tipo: "sub", texto: "«Catalog» tab" },
           {
             tipo: "lista",
             items: [
-              "Mark — Name.",
+              "Bookmark — Name.",
               "Description — What you wrote when creating it; if it has none, it shows «—».",
             ],
           },
@@ -188,7 +188,7 @@ export const contenido: ContenidoPagina = {
             tipo: "lista",
             items: [
               "«New group» — Button at the top right, in the «Groups» tab.",
-              "«New mark» — Button at the top right, in the «Catalog» tab.",
+              "«New bookmark» — Button at the top right, in the «Catalog» tab.",
               "Row menu (the three dots) — «Edit» and «Delete». «Delete» asks for confirmation.",
             ],
           },
@@ -197,15 +197,15 @@ export const contenido: ContenidoPagina = {
       },
       {
         id: "crear-marca",
-        titulo: "Creating and editing a mark",
+        titulo: "Creating and editing a bookmark",
         bloques: [
           {
             tipo: "pasos",
             items: [
-              "In the «Catalog» tab, click «New mark». To edit, open the row menu and choose «Edit».",
+              "In the «Catalog» tab, click «New bookmark». To edit, open the row menu and choose «Edit».",
               "Type the «Name».",
               "If you want, fill in «Description» and «Instructions for AI assistance».",
-              "Click «Create mark» (or «Save» if you are editing).",
+              "Click «Create bookmark» (or «Save» if you are editing).",
             ],
           },
           {
@@ -213,13 +213,13 @@ export const contenido: ContenidoPagina = {
             items: [
               "Name — Required; it can't be saved without it. E.g. «Cliente VIP».",
               "Description — Optional. To tell the team when to use it (for example, «Requiere atención prioritaria»).",
-              "Instructions for AI assistance — Optional. Free text where you can say how you want the automatic assistance to understand and use this mark.",
+              "Instructions for AI assistance — Optional. Free text where you can say how you want the automatic assistance to understand and use this bookmark.",
             ],
           },
           {
             tipo: "p",
             texto:
-              "The creation window does not ask which group the mark belongs to: that is assigned from each group.",
+              "The creation window does not ask which group the bookmark belongs to: that is assigned from each group.",
           },
         ],
       },
@@ -234,8 +234,8 @@ export const contenido: ContenidoPagina = {
               "Type the «Name». It comes suggested as «New group» (if it already exists, with a number: «New group (2)»).",
               "Click «Create group». It is disabled while the name is empty.",
               "The group starts empty. Open it from its name or from «Edit».",
-              "In «Marks in this group», click «Add from catalog», search with «Search mark…» and pick one. Repeat for each.",
-              "To take a mark out of the group, click the cross «Remove from group». It is not deleted from the catalog.",
+              "In «Bookmarks in this group», click «Add from catalog», search with «Search bookmark…» and pick one. Repeat for each.",
+              "To take a bookmark out of the group, click the cross «Remove from group». It is not deleted from the catalog.",
               "Click «Confirm» (or «Cancel» to leave).",
             ],
           },
@@ -248,7 +248,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "p",
             texto:
-              "In the group's list each mark shows its name and, below it, its description. «Add from catalog» only shows marks that are not in the group yet.",
+              "In the group's list each bookmark shows its name and, below it, its description. «Add from catalog» only shows bookmarks that are not in the group yet.",
           },
         ],
       },
@@ -259,11 +259,11 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "Reuse — A mark can be in several groups; removing it from a group does not delete it from the catalog.",
-              "Deleting a group — The group is deleted; the catalog marks are not removed.",
-              "Deleting a mark — It is removed from the catalog and from every group that uses it.",
+              "Reuse — A bookmark can be in several groups; removing it from a group does not delete it from the catalog.",
+              "Deleting a group — The group is deleted; the catalog bookmarks are not removed.",
+              "Deleting a bookmark — It is removed from the catalog and from every group that uses it.",
               "Names — The screen does not prevent repeating a name.",
-              "Where it is used — The mark group is assigned in «Projects» and in «Campaigns». A campaign can inherit the project's group or choose another one.",
+              "Where it is used — The bookmark group is assigned in «Projects» and in «Campaigns». A campaign can inherit the project's group or choose another one.",
             ],
           },
         ],

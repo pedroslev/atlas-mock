@@ -16,7 +16,7 @@ import {
 } from "@/lib/autocompletar-variables";
 import {
   PREFIJO_CLIENTE,
-  nombreVariable,
+  nombreDeVariable,
   type VariablePlantilla,
 } from "@/lib/plantillas";
 
@@ -25,10 +25,12 @@ type Campo = HTMLTextAreaElement | HTMLInputElement;
 const ANCHO_LISTA = 288;
 
 /**
- * Autocompletado de variables de cliente para un campo de texto (textarea o
- * input). Al escribir el prefijo del cliente al comienzo de una palabra (con
- * "{{" opcional) se despliega la lista de `variables`; al elegir una, lo
- * escrito se reemplaza por el marcador canónico `{{cliente.<clave>}}`.
+ * Autocompletado de variables para un campo de texto (textarea o input).
+ * - El prefijo del cliente al comienzo de una palabra (con "{{" opcional)
+ *   despliega las variables de cliente de `variables`.
+ * - Con `conLlaves` (por defecto), "{{" al comienzo de una palabra despliega
+ *   todas las `variables`, filtradas por clave o nombre mientras se escribe.
+ * Al elegir una, lo escrito se reemplaza por el marcador `{{<clave>}}`.
  *
  * El campo usa `evaluar` (en onChange/onSelect), `onKeyDown` y `cerrar` (en
  * onBlur); `lista` se dibuja dentro de un contenedor `relative` que envuelve
@@ -39,10 +41,13 @@ export function useAutocompletadoVariables({
   variables,
   alElegir,
   formato,
+  conLlaves = true,
 }: {
   setValor: (valor: string) => void;
-  /** Variables de cliente ya filtradas por el permiso Ver del grupo de trabajo. */
+  /** Variables que se ofrecen; las de cliente, ya filtradas por el permiso Ver del grupo de trabajo. */
   variables: VariablePlantilla[];
+  /** Si "{{" dispara la lista con todas las variables. Apagado en las expresiones CEL del flujo, que no llevan llaves. */
+  conLlaves?: boolean;
   /** Aviso al elegir, con la posición final del cursor (por si el padre la guarda). */
   alElegir?: (cursor: number) => void;
   /**
@@ -64,28 +69,45 @@ export function useAutocompletadoVariables({
   const [posicion, setPosicion] = useState({ top: 0, left: 0 });
   const campoRef = useRef<Campo | null>(null);
   const activoRef = useRef<HTMLButtonElement | null>(null);
+  const listaRef = useRef<HTMLDivElement | null>(null);
 
-  // Variables que coinciden con lo escrito después del punto (por clave o nombre).
+  // Variables que coinciden con lo escrito (por clave o nombre). Por el
+  // prefijo del cliente, solo las de cliente y se compara lo que va después
+  // del punto; por "{{", todas y se compara la clave entera.
   const opciones = useMemo(() => {
     if (!disparo) return [];
     const q = disparo.consulta.toLowerCase();
     return variables.filter((v) => {
-      const sufijo = v.clave.slice(PREFIJO_CLIENTE.length).toLowerCase();
-      return sufijo.includes(q) || (v.nombre ?? "").toLowerCase().includes(q);
+      if (!disparo.todas && !v.clave.startsWith(PREFIJO_CLIENTE)) return false;
+      const clave = disparo.todas ? v.clave : v.clave.slice(PREFIJO_CLIENTE.length);
+      return clave.toLowerCase().includes(q) || nombreDeVariable(v, t).toLowerCase().includes(q);
     });
-  }, [disparo, variables]);
+  }, [disparo, variables, t]);
+  // Con variables de más de un origen, la lista se agrupa con un título por
+  // origen, como "Insertar variable" de plantillas.
+  const agrupada = new Set(opciones.map((v) => v.origen)).size > 1;
   const abierta = disparo !== null && opciones.length > 0;
 
   // La opción activa siempre queda a la vista al navegar con las flechas.
+  // Scroll a mano del scrollTop de la lista (no scrollIntoView): así solo se
+  // mueve la lista, y no también el <main> ni la página que la contienen.
+  // offsetTop es relativo a la lista porque es el ancestro posicionado
+  // (absolute) más cercano de cada opción.
   useEffect(() => {
-    activoRef.current?.scrollIntoView({ block: "nearest" });
+    const lista = listaRef.current;
+    const activo = activoRef.current;
+    if (!lista || !activo) return;
+    const arriba = activo.offsetTop;
+    const abajo = arriba + activo.offsetHeight;
+    if (arriba < lista.scrollTop) lista.scrollTop = arriba;
+    else if (abajo > lista.scrollTop + lista.clientHeight) lista.scrollTop = abajo - lista.clientHeight;
   }, [indice, abierta]);
 
   /** Revisa lo que hay antes del cursor y abre, actualiza o cierra la lista. */
   function evaluar(el: Campo) {
     campoRef.current = el;
     const cursor = el.selectionStart ?? el.value.length;
-    const nuevo = detectarDisparo(el.value, cursor, prefijos);
+    const nuevo = detectarDisparo(el.value, cursor, prefijos, conLlaves);
     setDisparo(nuevo);
     setIndice(0);
     if (!nuevo) return;
@@ -137,14 +159,21 @@ export function useAutocompletadoVariables({
 
   const lista = abierta ? (
     <div
+      ref={listaRef}
       role="listbox"
       data-testid="plantilla-variables-cliente-sugerencias"
       className="absolute z-50 max-h-56 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
       style={{ top: posicion.top, left: posicion.left, width: ANCHO_LISTA }}
     >
       {opciones.map((v, i) => (
+        <div key={v.clave} role="presentation">
+        {/* Título del origen: antes de la primera variable de cada uno. */}
+        {agrupada && v.origen !== opciones[i - 1]?.origen && (
+          <div role="presentation" className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">
+            {t(`plantillas.origen.${v.origen}`)}
+          </div>
+        )}
         <button
-          key={v.clave}
           ref={i === indice ? activoRef : undefined}
           type="button"
           role="option"
@@ -159,9 +188,10 @@ export function useAutocompletadoVariables({
             i === indice && "bg-accent text-accent-foreground"
           )}
         >
-          <span className="flex-1 truncate">{nombreVariable(v.clave, t)}</span>
+          <span className="flex-1 truncate">{nombreDeVariable(v, t)}</span>
           <span className="max-w-[45%] truncate text-xs text-muted-foreground">{v.ejemplo}</span>
         </button>
+        </div>
       ))}
     </div>
   ) : null;

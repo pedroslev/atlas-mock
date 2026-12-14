@@ -2,10 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 
-// Lo que el editor del flujo le cuenta al botón «Confirmar» de la cuenta:
+// Lo que el editor del flujo le cuenta al botón «Publicar» del flujo:
 // cuántos nodos tienen algo sin conectar, y si hay que marcarlos en rojo en el
-// lienzo. Es un store mínimo porque el editor (dentro de CuentaForm) y el botón
-// (en la PageHeader de la página) no comparten un padre de cliente.
+// lienzo. Es un store mínimo para que el botón no dependa de cómo está
+// anidado el editor en la pantalla.
 // Estado local únicamente, como el resto del editor (ver PRODUCT.md).
 type EstadoConexiones = { sinConectar: number; mostrar: boolean };
 
@@ -20,7 +20,7 @@ export function fijarSinConectar(sinConectar: number) {
   emitir();
 }
 
-// Al tocar «Confirmar» con partes sin conectar, los nodos quedan marcados.
+// Al tocar «Publicar» con partes sin conectar, los nodos quedan marcados.
 export function marcarSinConectar() {
   if (estado.mostrar) return;
   estado = { ...estado, mostrar: true };

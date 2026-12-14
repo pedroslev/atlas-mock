@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { MRT_RowSelectionState } from "material-react-table";
+import { columnaGrupos, opcionesDeSeleccion } from "@/components/asignacion/catalogo";
+import { AsignarAGruposDialog } from "@/components/asignacion/asignar-a-grupos";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -52,6 +55,13 @@ export default function MarcadoresPage() {
   const t = useT();
   const [items, setItems] = useState<Marcador[]>(marcadoresIniciales);
   const [grupos, setGrupos] = useState<MarcadorGrupo[]>(marcadorGrupos);
+  // Asignación masiva desde el catálogo (ATLAS-1353).
+  const [seleccion, setSeleccion] = useState<MRT_RowSelectionState>({});
+  const [accionGrupo, setAccionGrupo] = useState<"agregar" | "quitar" | null>(null);
+  const gruposDeCatalogo = useMemo(
+    () => grupos.map((g) => ({ id: g.id, nombre: g.nombre, ids: g.marcadorIds })),
+    [grupos]
+  );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Marcador | null>(null);
   const [duplicando, setDuplicando] = useState<Marcador | null>(null);
@@ -107,8 +117,9 @@ export default function MarcadoresPage() {
           </span>
         ),
       },
+      columnaGrupos<Marcador>(t, gruposDeCatalogo),
     ],
-    [t]
+    [t, gruposDeCatalogo]
   );
 
   function guardarMarcador(marcador: Marcador) {
@@ -161,7 +172,7 @@ export default function MarcadoresPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.marcas")}
         description={t("marcas.descripcion")}
@@ -170,7 +181,7 @@ export default function MarcadoresPage() {
       {/* Solapas en vez de dos tablas apiladas (feedback 2026-07-16): se ve
           una sola tabla por vez. La acción de alta de cada solapa queda a la
           derecha de la lista de tabs para no perderla. */}
-      <Tabs defaultValue="grupos" className="gap-4">
+      <Tabs defaultValue="grupos" className="min-h-0 flex-1 gap-4">
         <div className="flex items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="grupos">{t("marcas.tabs.grupos")}</TabsTrigger>
@@ -197,7 +208,7 @@ export default function MarcadoresPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={grupos}
@@ -231,11 +242,12 @@ export default function MarcadoresPage() {
           />
         </TabsContent>
 
-        <TabsContent value="pool">
+        <TabsContent value="pool" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasPool}
             data={items}
             options={{
+              ...opcionesDeSeleccion<Marcador>({ t, seleccion, setSeleccion, onAccion: setAccionGrupo }),
               enableRowActions: true,
               renderRowActions: ({ row }) => (
                 <RowActions
@@ -268,6 +280,21 @@ export default function MarcadoresPage() {
               ),
             }}
           />
+          {accionGrupo && (
+            <AsignarAGruposDialog
+              modo={accionGrupo}
+              elementoIds={Object.keys(seleccion).filter((id) => seleccion[id])}
+              nombreDe={(id) => items.find((x) => x.id === id)?.nombre ?? id}
+              todosLosIds={items.map((x) => x.id)}
+              grupos={gruposDeCatalogo}
+              onAplicar={(nuevos) =>
+                setGrupos((prev) =>
+                  prev.map((g) => ({ ...g, marcadorIds: nuevos.find((n) => n.id === g.id)?.ids ?? g.marcadorIds }))
+                )
+              }
+              onClose={() => setAccionGrupo(null)}
+            />
+          )}
         </TabsContent>
       </Tabs>
 

@@ -4,7 +4,7 @@ import { useMemo, type ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAutocompletadoVariables } from "@/components/plantillas/autocompletado-variables";
-import { variablesPlantilla } from "@/lib/plantillas";
+import { variablesPlantilla, type VariablePlantilla } from "@/lib/plantillas";
 
 // Los datos del cliente que el flujo puede usar: los campos de la ficha
 // (datos básicos, formas de contacto e información adicional), los mismos que
@@ -15,12 +15,16 @@ const VARIABLES_CLIENTE = variablesPlantilla.filter((v) => v.origen.startsWith("
 // Campo de texto del flujo con autocompletado de los datos del cliente, igual
 // que en las plantillas: al escribir `cliente.` (o el prefijo del idioma) se
 // despliega la lista de campos de la ficha y elegir uno lo deja escrito.
-// - En textos, URLs, encabezados y cuerpos queda `{{cliente.<campo>}}`.
-// - Con `cel`, en una expresión o un nombre de variable, queda `cliente.<campo>`.
+// - En textos, URLs, encabezados y cuerpos queda `{{cliente.<campo>}}`, y
+//   "{{" también despliega la lista.
+// - Con `cel`, en una expresión o un nombre de variable, queda `cliente.<campo>`
+//   y "{{" no dispara nada (CEL no lleva llaves).
+// - `variables` reemplaza el catálogo (las URLs de Hermes pasan el suyo).
 type Comunes = {
   value: string;
   onChange: (valor: string) => void;
   cel?: boolean;
+  variables?: VariablePlantilla[];
 };
 
 export function CampoConVariables({
@@ -28,6 +32,7 @@ export function CampoConVariables({
   cel,
   value,
   onChange,
+  variables = VARIABLES_CLIENTE,
   ...props
 }: Comunes &
   (
@@ -37,8 +42,9 @@ export function CampoConVariables({
   const formato = useMemo(() => (cel ? (clave: string) => clave : undefined), [cel]);
   const auto = useAutocompletadoVariables({
     setValor: onChange,
-    variables: VARIABLES_CLIENTE,
+    variables,
     formato,
+    conLlaves: !cel,
   });
   const comunes = {
     value,

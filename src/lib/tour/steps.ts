@@ -31,6 +31,7 @@ export const orientationSteps: TourStepDef[] = [
   { id: "usuario", element: '[data-tour="user-menu"]', side: "bottom", align: "end" },
   { id: "sidebarToggle", element: '[data-tour="sidebar-toggle"]', side: "right", align: "start" },
   { id: "cuentas", element: '[data-tour="nav-cuentas"]', side: "right", align: "start" },
+  { id: "flujos", element: '[data-tour="nav-flujos"]', side: "right", align: "start" },
   { id: "clasificaciones", element: '[data-tour="nav-clasificaciones"]', side: "right", align: "start" },
   { id: "marcadores", element: '[data-tour="nav-marcadores"]', side: "right", align: "start" },
   { id: "feriados", element: '[data-tour="nav-feriados"]', side: "right", align: "start" },
@@ -38,6 +39,7 @@ export const orientationSteps: TourStepDef[] = [
   { id: "clientes", element: '[data-tour="nav-clientes"]', side: "right", align: "start" },
   { id: "agentes", element: '[data-tour="nav-agentes"]', side: "right", align: "start" },
   { id: "gruposTrabajo", element: '[data-tour="nav-grupos-de-trabajo"]', side: "right", align: "start" },
+  { id: "supervision", element: '[data-tour="nav-supervision"]', side: "right", align: "start" },
   { id: "estadosAuxiliares", element: '[data-tour="nav-estados-auxiliares"]', side: "right", align: "start" },
   { id: "campanias", element: '[data-tour="nav-campanias"]', side: "right", align: "start" },
 ];
