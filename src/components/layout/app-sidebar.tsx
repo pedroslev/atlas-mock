@@ -36,6 +36,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const t = useT();
   const { state } = useSidebar();
+  const reporteria = useInicioReporteria();
 
   return (
     <Sidebar collapsible="icon" className="shadow-[2px_0_10px_-4px_rgb(0,0,0,0.12)]">
@@ -73,7 +74,7 @@ export function AppSidebar() {
                       tooltip={label}
                       data-tour={`nav-${item.href.slice(1)}`}
                     >
-                      <Link href={item.href}>
+                      <Link href={item.href === "/reporteria" ? reporteria : item.href}>
                         <item.icon />
                         <span>{label}</span>
                       </Link>
@@ -157,6 +158,13 @@ const abiertoStore = {
   },
 };
 
+/** Reportería abre en el primer favorito que la persona puede ver; sin favoritos, en la Biblioteca. */
+export function useInicioReporteria() {
+  const { tableros, favoritos } = useReporteria();
+  const primero = favoritos.find((id) => tableros.some((x) => x.id === id && puedeVer(x)));
+  return primero ? `/reporteria/tableros/${primero}` : "/reporteria";
+}
+
 function TablerosFavoritos() {
   const t = useT();
   const pathname = usePathname();
@@ -177,6 +185,12 @@ function TablerosFavoritos() {
       </SidebarMenuAction>
       {abierto && (
         <SidebarMenuSub data-testid="nav-favoritos">
+          {/* Reportería abre en un favorito: la Biblioteca queda a mano acá. */}
+          <SidebarMenuSubItem>
+            <SidebarMenuSubButton asChild isActive={pathname === "/reporteria"}>
+              <Link href="/reporteria"><span>{t("reporteria.menu.biblioteca")}</span></Link>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>
           {lista.map((x) => {
             const href = `/reporteria/tableros/${x.id}`;
             return (

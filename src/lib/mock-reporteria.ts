@@ -11,6 +11,7 @@ import { enCursoDe, type Interaccion } from "@/lib/mock-interacciones";
 
 /** Usuario conectado en el mock: el mismo que usa la vista recordada de las tablas. */
 export const YO = agentes[0].id;
+/** Dueño de los tableros y widgets que trae Atlas: los «de sistema». */
 export const MITROL = "mitrol";
 
 // --- Indicadores ----------------------------------------------------------
@@ -40,6 +41,12 @@ export const INDICADORES: Indicador[] = [
   { id: "nivelServicio", vivo: false, unidad: "porcentaje", base: 82, formas: { numero: ["ninguno"], linea: ["dia"], barras: ["campania"] } },
   { id: "aht", vivo: false, unidad: "tiempo", base: 312, formas: { numero: ["ninguno"], linea: ["dia"], barras: ["campania", "agente"] } },
   { id: "clasificaciones", vivo: false, unidad: "cantidad", base: 90, formas: { barras: ["clasificacion"] } },
+  { id: "conectados", vivo: false, unidad: "cantidad", base: 9, formas: { numero: ["ninguno"], linea: ["dia"] } },
+  { id: "tiempoConectado", vivo: false, unidad: "tiempo", base: 25200, formas: { numero: ["ninguno"], barras: ["agente", "grupo"] } },
+  { id: "sesiones", vivo: false, unidad: "cantidad", base: 0, formas: { tabla: ["ninguno"] } },
+  { id: "clasificadas", vivo: false, unidad: "cantidad", base: 380, formas: { numero: ["ninguno"], linea: ["dia"] } },
+  { id: "sinClasificar", vivo: false, unidad: "cantidad", base: 24, formas: { numero: ["ninguno"], barras: ["campania", "agente"] } },
+  { id: "resultados", vivo: false, unidad: "cantidad", base: 18, formas: { tabla: ["campania", "agente"] } },
   { id: "detalle", vivo: false, unidad: "cantidad", base: 0, formas: { tabla: ["ninguno"] } },
 ];
 export const indicadorDe = (id: string) => INDICADORES.find((i) => i.id === id) ?? INDICADORES[0];
@@ -72,7 +79,7 @@ export type Tablero = {
   modificado: string;
   /** De qué tablero se copió. Es solo una referencia: cambiar uno no cambia el otro. */
   base?: { id: string; nombre: string };
-  /** Publicado por Mitrol hace poco. */
+  /** Agregado a los de sistema hace poco. */
   nuevo?: boolean;
 };
 
@@ -88,46 +95,47 @@ const w = (id: string, titulo: string, indicador: string, forma: Forma, corte: C
   id, titulo, indicador, forma, corte, ancho,
 });
 
+// Los de sistema: los que vienen con todo tenant. Son los que más se usan hoy y los que Atlas ya
+// puede mostrar con lo que guarda (relevamiento de ATLAS-1585, AF-686).
 const TABLEROS: Tablero[] = [
+  {
+    id: "supervision-en-vivo", nombre: "Supervisión en vivo", descripcion: "Agentes e interacciones en este momento.",
+    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-14",
+    // REAL: sin cola, espera ni nivel de servicio en vivo hasta que Atlas registre la entrada y salida de cola (ATLAS-1589).
+    widgets: [
+      w("a", "Agentes disponibles", "disponibles", "numero", "ninguno", 1),
+      w("b", "Interacciones en curso", "enCurso", "numero", "ninguno", 1),
+      w("c", "Agentes por estado", "agentesPorEstado", "barras", "estado", 2),
+      w("d", "Agentes", "agentes", "tabla", "agente", 4),
+      w("e", "Interacciones en curso", "enCurso", "tabla", "agente", 4),
+    ],
+  },
   {
     id: "interacciones", nombre: "Interacciones", descripcion: "Buscar una interacción terminada y escucharla, verla o leerla.",
     duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-12",
     widgets: [w("a", "Interacciones", "detalle", "tabla", "ninguno", 4)],
   },
   {
-    id: "supervision-en-vivo", nombre: "Supervisión en vivo", descripcion: "Agentes, colas e interacciones en este momento.",
-    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-01",
+    id: "sesiones-de-agentes", nombre: "Sesiones de agentes", descripcion: "Cuándo entró y salió cada agente, y cuánto tiempo estuvo conectado.",
+    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-14", nuevo: true,
     widgets: [
-      w("a", "En cola", "enCola", "numero", "ninguno", 1),
-      w("b", "Espera más larga", "esperaMaxima", "numero", "ninguno", 1),
-      w("c", "Agentes disponibles", "disponibles", "numero", "ninguno", 1),
-      w("d", "Interacciones en curso", "enCurso", "numero", "ninguno", 1),
-      w("e", "Agentes", "agentes", "tabla", "agente", 4),
-      w("f", "Agentes por estado", "agentesPorEstado", "barras", "estado", 2),
-      w("g", "En cola por campaña", "enCola", "barras", "campania", 2),
+      w("a", "Agentes que se conectaron", "conectados", "numero", "ninguno", 1),
+      w("b", "Tiempo conectado promedio", "tiempoConectado", "numero", "ninguno", 1),
+      w("c", "Agentes conectados por día", "conectados", "linea", "dia", 2),
+      w("d", "Tiempo conectado por agente", "tiempoConectado", "barras", "agente", 4),
+      w("e", "Sesiones", "sesiones", "tabla", "ninguno", 4),
     ],
   },
   {
-    id: "desempenio-de-campania", nombre: "Desempeño de campaña", descripcion: "Atención, abandono y tiempos por campaña.",
-    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-11-20",
+    id: "resultados-de-gestion", nombre: "Resultados de gestión", descripcion: "Cómo terminaron las interacciones, por campaña y por agente.",
+    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-14", nuevo: true,
+    // REAL: la clasificación final de cada interacción. Los cambios de clasificación todavía no se guardan.
     widgets: [
-      w("a", "Atendidas", "atendidas", "numero", "ninguno", 1),
-      w("b", "Abandonadas", "abandonadas", "numero", "ninguno", 1),
-      w("c", "Nivel de servicio", "nivelServicio", "numero", "ninguno", 1),
-      w("d", "AHT", "aht", "numero", "ninguno", 1),
-      w("e", "Atendidas por día", "atendidas", "linea", "dia", 2),
-      w("f", "Nivel de servicio por día", "nivelServicio", "linea", "dia", 2),
-      w("g", "Atendidas por campaña", "atendidas", "barras", "campania", 2),
-      w("h", "Clasificaciones", "clasificaciones", "barras", "clasificacion", 2),
-    ],
-  },
-  {
-    id: "actividad-de-agentes", nombre: "Actividad de agentes", descripcion: "Cuánto atendió cada agente y en cuánto tiempo.",
-    duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-10", nuevo: true,
-    widgets: [
-      w("a", "Atendidas por agente", "atendidas", "barras", "agente", 2),
-      w("b", "AHT por agente", "aht", "barras", "agente", 2),
-      w("c", "Detalle de interacciones", "detalle", "tabla", "ninguno", 4),
+      w("a", "Interacciones clasificadas", "clasificadas", "numero", "ninguno", 1),
+      w("b", "Sin clasificar", "sinClasificar", "numero", "ninguno", 1),
+      w("c", "Clasificaciones", "clasificaciones", "barras", "clasificacion", 2),
+      w("d", "Por campaña", "resultados", "tabla", "campania", 4),
+      w("e", "Por agente", "resultados", "tabla", "agente", 4),
     ],
   },
   {
@@ -164,13 +172,13 @@ const TABLEROS: Tablero[] = [
 
 const GUARDADOS: WidgetGuardado[] = [
   { id: "wgu-1", duenio: MITROL, visibilidad: "publico", widget: { titulo: "Agentes con acciones", indicador: "agentes", forma: "tabla", corte: "agente", ancho: 4 } },
-  { id: "wgu-2", duenio: MITROL, visibilidad: "publico", widget: { titulo: "Nivel de servicio por día", indicador: "nivelServicio", forma: "linea", corte: "dia", ancho: 2 } },
+  { id: "wgu-2", duenio: MITROL, visibilidad: "publico", widget: { titulo: "Clasificaciones por campaña", indicador: "resultados", forma: "tabla", corte: "campania", ancho: 4 } },
   { id: "wgu-3", duenio: "ag-5", visibilidad: "publico", widget: { titulo: "Espera por campaña", indicador: "esperaMaxima", forma: "barras", corte: "campania", ancho: 2 } },
   { id: "wgu-4", duenio: YO, visibilidad: "privado", widget: { titulo: "AHT por agente", indicador: "aht", forma: "barras", corte: "agente", ancho: 2 } },
 ];
 
 type Estado = { tableros: Tablero[]; guardados: WidgetGuardado[]; favoritos: string[] };
-const store = createMockStore<Estado>("atlas-mock-reporteria-2", {
+const store = createMockStore<Estado>("atlas-mock-reporteria-3", {
   tableros: TABLEROS,
   guardados: GUARDADOS,
   favoritos: ["supervision-en-vivo", "interacciones"],
@@ -206,7 +214,7 @@ export function eliminarWidget(id: string) {
 
 export const esMio = (x: { duenio: string }) => x.duenio === YO;
 export const nombreDuenio = (id: string) =>
-  id === MITROL ? "Mitrol" : agentes.find((a) => a.id === id)?.nombre ?? id;
+  id === MITROL ? "Sistema" : agentes.find((a) => a.id === id)?.nombre ?? id;
 
 const misGrupos = () => gruposTrabajo.filter((g) => g.usuarioIds.includes(YO)).map((g) => g.id);
 /** Lo que aparece en la Biblioteca: lo propio, lo público y lo compartido conmigo o con mi grupo. */
@@ -265,7 +273,6 @@ function azar(semilla: string) {
 
 // Las campañas que supervisa el usuario conectado: es lo único que ve en cualquier tablero.
 export const MIS_CAMPANIAS = campanias.slice(0, 4);
-const CLASIFICACIONES = ["Promesa de pago", "No contesta", "Pagó", "Número equivocado", "Pide refinanciación"];
 export const ESTADOS = ["disponible", "conectado", "administrativo", "pausa"] as const;
 export type EstadoAgente = (typeof ESTADOS)[number];
 
@@ -295,6 +302,35 @@ export function agentesEnVivo(seg: number, f: Filtros): FilaAgente[] {
 
 export type Punto = { clave: string; valor: number };
 
+export type Sesion = { agente: string; grupo: string; inicio: string; fin: string | null; segundos: number; motivo: "propio" | "supervisor" | "desconexion" | null };
+/** Las sesiones del período, de la más nueva a la más vieja. REAL: login y logout de cada agente, con su motivo. */
+export function sesionesDe(f: Filtros, seg = 0): Sesion[] {
+  const motivos = ["propio", "propio", "propio", "supervisor", "desconexion"] as const;
+  const filas: Sesion[] = [];
+  const ahora = new Date();
+  for (let d = 0; d < Math.min(f.dias, 7); d++) {
+    for (const a of agentesEnVivo(0, f)) {
+      const r = azar(`${a.id}-${d}`);
+      if (d > 0 && r < 0.15) continue;
+      const inicio = new Date(ahora);
+      inicio.setDate(ahora.getDate() - d);
+      inicio.setHours(8 + Math.floor(r * 4), Math.floor(r * 60), 0, 0);
+      const abierta = d === 0;
+      const segundos = abierta ? Math.max(60, Math.floor((ahora.getTime() - inicio.getTime()) / 1000) + seg) : 3 * 3600 + Math.floor(r * 5 * 3600);
+      const fin = abierta ? null : new Date(inicio.getTime() + segundos * 1000);
+      const texto = (x: Date) => `${String(x.getDate()).padStart(2, "0")}/${String(x.getMonth() + 1).padStart(2, "0")} ${x.toTimeString().slice(0, 5)}`;
+      filas.push({ agente: a.nombre, grupo: a.grupoId, inicio: texto(inicio), fin: fin && texto(fin), segundos, motivo: abierta ? null : motivos[Math.floor(r * 10) % motivos.length] });
+    }
+  }
+  return filas;
+}
+export const CLASIFICACIONES_RESULTADO = ["Promesa de pago", "No contesta", "Pagó", "Número equivocado", "Pide refinanciación"];
+/** Cuántas de cada clasificación, por campaña o por agente. */
+export function resultadosDe(corte: "campania" | "agente", f: Filtros): { clave: string; valores: number[] }[] {
+  const claves = corte === "campania" ? MIS_CAMPANIAS.filter((c) => !f.campania || c.id === f.campania).map((c) => c.nombre) : agentesEnVivo(0, f).map((a) => a.nombre);
+  return claves.map((clave) => ({ clave, valores: CLASIFICACIONES_RESULTADO.map((c) => Math.round(azar(`${clave}${c}${f.dias}`) * 6 * f.dias)) }));
+}
+
 /** Serie de un widget. En los históricos `seg` no cambia nada. */
 export function serieDe(x: Widget, f: Filtros, seg: number): Punto[] {
   const ind = indicadorDe(x.indicador);
@@ -315,6 +351,14 @@ export function serieDe(x: Widget, f: Filtros, seg: number): Punto[] {
   if (x.indicador === "enCurso" && x.corte === "ninguno") {
     return [{ clave: "", valor: agentesEnVivo(seg, f).reduce((n, a) => n + a.enCurso.length, 0) }];
   }
+  // Lo que sale de las sesiones y de las clasificaciones cierra con sus tablas.
+  if (x.indicador === "conectados" && x.corte === "ninguno") return [{ clave: "", valor: agentesEnVivo(0, f).length }];
+  if (x.indicador === "clasificaciones" || x.indicador === "clasificadas") {
+    const porCampania = resultadosDe("campania", f);
+    const suma = (k: number) => porCampania.reduce((n, c) => n + c.valores[k], 0);
+    if (x.indicador === "clasificaciones") return CLASIFICACIONES_RESULTADO.map((c, k) => ({ clave: c, valor: suma(k) }));
+    if (x.corte === "ninguno") return [{ clave: "", valor: CLASIFICACIONES_RESULTADO.reduce((n, _c, k) => n + suma(k), 0) }];
+  }
   const escalaDias = ind.unidad === "cantidad" && !ind.vivo ? f.dias : 1;
   const campaniasVisibles = MIS_CAMPANIAS.filter((c) => !f.campania || c.id === f.campania);
   switch (x.corte) {
@@ -334,7 +378,7 @@ export function serieDe(x: Widget, f: Filtros, seg: number): Punto[] {
     case "agente":
       return agentesEnVivo(0, f).map((a) => ({ clave: a.nombre, valor: valor(a.id, escalaDias / (ind.unidad === "cantidad" ? 9 : 1)) }));
     case "clasificacion":
-      return CLASIFICACIONES.map((c) => ({ clave: c, valor: valor(c, escalaDias) }));
+      return CLASIFICACIONES_RESULTADO.map((c) => ({ clave: c, valor: valor(c, escalaDias) }));
     default:
       return [{ clave: "", valor: valor("total", escalaDias) }];
   }

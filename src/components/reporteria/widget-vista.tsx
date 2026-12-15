@@ -14,7 +14,7 @@ import { useT, type TranslateFn } from "@/lib/i18n";
 import { nombreAgente, nombreCampania, type Interaccion } from "@/lib/mock-interacciones";
 import { getGrupoTrabajo } from "@/lib/mock-data";
 import {
-  agentesEnVivo, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
+  agentesEnVivo, CLASIFICACIONES_RESULTADO, resultadosDe, sesionesDe, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
   type EstadoAgente, type FilaAgente, type Filtros, type Widget,
 } from "@/lib/mock-reporteria";
 import { cn } from "@/lib/utils";
@@ -42,6 +42,16 @@ export function filasDeWidget(w: Widget, f: Filtros, seg: number, t: TranslateFn
       ["ID", ...COLUMNAS_DETALLE.map((c) => t(`reporteria.tabla.${c}`))],
       ...interaccionesFiltradas(f).map((i) => [i.id, i.inicio.replace("T", " "), i.cliente, i.contacto, t(`reporteria.int.canal.${i.canal}`), nombreCampania(i.campaniaId), nombreAgente(i.agenteId), i.clasificacion ?? "", reloj(i.duracion)]),
     ];
+  }
+  if (w.indicador === "sesiones") {
+    return [
+      ["agente", "grupo"].map((c) => t(`reporteria.tabla.${c}`)).concat(["inicio", "fin", "conectado", "motivo"].map((c) => t(`reporteria.sesion.${c}`))),
+      ...sesionesDe(f, seg).map((x) => [x.agente, getGrupoTrabajo(x.grupo)?.nombre ?? "", x.inicio, x.fin ?? t("reporteria.sesion.abierta"), reloj(x.segundos), x.motivo ? t(`reporteria.sesion.motivo.${x.motivo}`) : ""]),
+    ];
+  }
+  if (w.indicador === "resultados") {
+    const filas = resultadosDe(w.corte as "campania" | "agente", f);
+    return [[t(`reporteria.tabla.${w.corte === "campania" ? "campania" : "agente"}`), ...CLASIFICACIONES_RESULTADO, t("reporteria.widget.total")], ...filas.map((x) => [x.clave, ...x.valores, x.valores.reduce((a, b) => a + b, 0)])];
   }
   if (w.forma === "tabla") {
     const filas = agentesEnVivo(seg, f);
@@ -154,6 +164,22 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
 
   // key: al cambiar un filtro se vuelve a la primera página.
   if (w.indicador === "detalle") return <TablaDetalle key={JSON.stringify(f)} filtros={f} onAbrir={abrir} />;
+
+  if (w.indicador === "sesiones" || w.indicador === "resultados") {
+    const [cab, ...filas] = filasDeWidget(w, f, seg, t);
+    if (filas.length === 0) return vacio;
+    const numerica = (k: number) => w.indicador === "resultados" && k > 0;
+    return (
+      <Table>
+        <TableHeader><TableRow>{cab.map((c, k) => <TableHead key={k} className={cn(numerica(k) && "text-right")}>{c}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>
+          {filas.map((fila, n) => (
+            <TableRow key={n}>{fila.map((c, k) => <TableCell key={k} className={cn("tabular-nums", k === 0 && "font-medium", numerica(k) && "text-right", k === fila.length - 1 && numerica(k) && "font-medium")}>{c}</TableCell>)}</TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+  }
 
   if (w.forma === "tabla") {
     const soloEnCurso = w.indicador === "enCurso";

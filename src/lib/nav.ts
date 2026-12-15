@@ -43,6 +43,9 @@ export const navItemVisible = (item: NavItem) => item.visible?.() ?? true;
 // las campañas por proyecto y desde ahí se gestiona el proyecto (feedback
 // de producto 2026-07-16). Las rutas /proyectos/* siguen existiendo.
 export const navItems: NavItem[] = [
+  // Reportería (ATLAS-1585), primera: es por donde empieza el día un supervisor. Abre en su primer
+  // tablero favorito. Buscar interacciones es un tablero de sistema más, no un ítem del menú.
+  { href: "/reporteria", labelKey: "common.nav.reporteria", icon: ChartColumn },
   { href: "/campanias", labelKey: "common.nav.campanias", icon: Megaphone },
   // Clientes (propuesta 2026-10-05, relevamiento/clientes-y-contactaciones):
   // base de clientes por proyecto, compartible con otros proyectos.
@@ -52,9 +55,6 @@ export const navItems: NavItem[] = [
   // propio»). Cada cuenta elige uno publicado de su canal.
   // Solo con Flujos.lectura (menú y buscador).
   { href: "/flujos", labelKey: "common.nav.workflows", icon: Workflow, visible: () => puedeModulo("Flujos", "lectura") },
-  // Reportería (ATLAS-1585): tableros en vivo e históricos. Buscar interacciones es un tablero de
-  // Mitrol más, no un ítem del menú.
-  { href: "/reporteria", labelKey: "common.nav.reporteria", icon: ChartColumn },
   { href: "/clasificaciones", labelKey: "common.nav.clasificaciones", icon: Tags },
   { href: "/marcadores", labelKey: "common.nav.marcas", icon: Bookmark },
   // Plantillas de mensajes (ATLAS-1191): catálogo + grupos, como Marcas.

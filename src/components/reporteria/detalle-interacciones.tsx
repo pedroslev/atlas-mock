@@ -1,7 +1,7 @@
 "use client";
 
 // Detalle de interacciones terminadas: la tabla y sus filtros (ATLAS-1585). Es un widget más: está
-// en el tablero «Interacciones» de Mitrol y en cualquiera que se arme con él.
+// en el tablero de sistema «Interacciones» y en cualquiera que se arme con él.
 // MOCK: filtra los datos de ejemplo en el navegador.
 // REAL: los filtros y la tabla los resuelve la herramienta de tableros. Tocar una fila abre la
 // interacción en Olimpo.
