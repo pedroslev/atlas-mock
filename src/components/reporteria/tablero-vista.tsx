@@ -9,19 +9,17 @@ import { PageHeader } from "@/components/layout/page-header";
 import { BotonFavorito } from "@/components/reporteria/boton-favorito";
 import { CompartirDialog } from "@/components/reporteria/compartir-dialog";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
-import { FiltrosDeDetalle } from "@/components/reporteria/detalle-interacciones";
 import { useAbrirInteraccion, useVolverAlPunto } from "@/components/reporteria/interaccion-vista";
 import { NoEsta } from "@/components/reporteria/no-esta";
+import { SupersetEmbebido } from "@/components/reporteria/superset-embebido";
 import { WallboardDialog } from "@/components/reporteria/wallboard-dialog";
-import { aCsv, CLASE_ANCHO, filasDeWidget, TiempoBadge, WidgetVista } from "@/components/reporteria/widget-vista";
+import { aCsv, filasDeWidget, TiempoBadge } from "@/components/reporteria/widget-vista";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/i18n";
-import { gruposTrabajo } from "@/lib/mock-data";
 import {
-  bajarArchivo, esMio, guardarTablero, guardarWidget, indicadorDe, MIS_CAMPANIAS, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
+  bajarArchivo, esMio, guardarTablero, indicadorDe, MIS_CAMPANIAS, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
   type Filtros, type Tablero,
 } from "@/lib/mock-reporteria";
 
@@ -59,8 +57,6 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
   const { avisar, nodo } = useAviso();
   const mio = esMio(tablero);
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
-  const hayHistorico = tablero.widgets.some((w) => !indicadorDe(w.indicador).vivo);
-  const hayDetalle = tablero.widgets.some((w) => w.indicador === "detalle");
   const seg = useSegundos(hayVivo);
 
   return (
@@ -94,31 +90,9 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {hayHistorico && (
-          <Select value={String(filtros.dias)} onValueChange={(v) => setFiltros({ ...filtros, dias: Number(v) })}>
-            <SelectTrigger aria-label={t("reporteria.filtro.periodo")} data-testid="filtro-dias"><SelectValue /></SelectTrigger>
-            <SelectContent>{[7, 14, 30].map((n) => <SelectItem key={n} value={String(n)}>{t("reporteria.filtro.dias", { n })}</SelectItem>)}</SelectContent>
-          </Select>
-        )}
-        <FiltroLista aria={t("reporteria.filtro.campaniaAria")} todas={t("reporteria.filtro.campania")} valor={filtros.campania} onChange={(campania) => setFiltros({ ...filtros, campania })} opciones={MIS_CAMPANIAS} />
-        <FiltroLista aria={t("reporteria.filtro.grupoAria")} todas={t("reporteria.filtro.grupo")} valor={filtros.grupo} onChange={(grupo) => setFiltros({ ...filtros, grupo })} opciones={gruposTrabajo.slice(0, 2)} />
-        {hayDetalle && <FiltrosDeDetalle valor={filtros.detalle} onChange={(detalle) => setFiltros({ ...filtros, detalle })} />}
-        <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Info className="size-4 shrink-0" />{t("reporteria.tablero.alcance", { n: MIS_CAMPANIAS.length })}</p>
-      </div>
-
-      {tablero.widgets.length === 0 && <p className="py-10 text-center text-muted-foreground">{t("reporteria.tablero.vacio")}</p>}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {tablero.widgets.map((w) => (
-          <WidgetVista
-            key={w.id} widget={w} filtros={filtros} seg={seg} avisar={avisar} abrir={abrirInteraccion} className={CLASE_ANCHO[w.ancho]}
-            onGuardar={({ titulo, indicador, forma, corte, ancho }) => {
-              guardarWidget({ titulo, indicador, forma, corte, ancho }, "privado");
-              avisar(t("reporteria.widget.guardado", { nombre: titulo }));
-            }}
-          />
-        ))}
-      </div>
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Info className="size-4 shrink-0" />{t("reporteria.tablero.alcance", { n: MIS_CAMPANIAS.length })}</p>
+      {/* El tablero es de Superset, embebido: Olimpo pone todo lo de arriba (ATLAS-1585, opción 2). */}
+      <SupersetEmbebido tablero={tablero} filtros={filtros} setFiltros={setFiltros} seg={seg} abrir={abrirInteraccion} avisar={avisar} />
 
       <CompartirDialog
         tablero={compartir ? tablero : null}
@@ -128,17 +102,5 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
       <WallboardDialog tableroId={wallboard ? tablero.id : null} onClose={() => setWallboard(false)} />
       {nodo}
     </div>
-  );
-}
-
-function FiltroLista({ aria, todas, valor, onChange, opciones }: { aria: string; todas: string; valor: string; onChange: (v: string) => void; opciones: { id: string; nombre: string }[] }) {
-  return (
-    <Select value={valor || "todas"} onValueChange={(v) => onChange(v === "todas" ? "" : v)}>
-      <SelectTrigger aria-label={aria}><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value="todas">{todas}</SelectItem>
-        {opciones.map((o) => <SelectItem key={o.id} value={o.id}>{o.nombre}</SelectItem>)}
-      </SelectContent>
-    </Select>
   );
 }

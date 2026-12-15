@@ -14,10 +14,15 @@ import { useT, type TranslateFn } from "@/lib/i18n";
 import { nombreAgente, nombreCampania, type Interaccion } from "@/lib/mock-interacciones";
 import { getGrupoTrabajo } from "@/lib/mock-data";
 import {
-  agentesEnVivo, CLASIFICACIONES_RESULTADO, resultadosDe, sesionesDe, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
+  agentesEnVivo, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
   type EstadoAgente, type FilaAgente, type Filtros, type Widget,
 } from "@/lib/mock-reporteria";
+import { atencionDe, exitoPorAgente, jornadasDe, lineaDeTiempo, rankingDeClasificaciones, TIPOS, tiposPorCampania } from "@/lib/mock-tableros-sistema";
 import { cn } from "@/lib/utils";
+
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+/** Las que se ven como tabla en Olimpo: el editor y el wallboard. En el tablero las dibuja Superset. */
+export const TABLA_PROPIA = ["jornadas", "lineaTiempo", "exitoPorAgente", "tiposPorCampania"];
 
 export const CLASE_ANCHO: Record<Widget["ancho"], string> = {
   1: "col-span-2 lg:col-span-1",
@@ -43,27 +48,45 @@ export function filasDeWidget(w: Widget, f: Filtros, seg: number, t: TranslateFn
       ...interaccionesFiltradas(f).map((i) => [i.id, i.inicio.replace("T", " "), i.cliente, i.contacto, t(`reporteria.int.canal.${i.canal}`), nombreCampania(i.campaniaId), nombreAgente(i.agenteId), i.clasificacion ?? "", reloj(i.duracion)]),
     ];
   }
-  if (w.indicador === "sesiones") {
+  if (w.indicador === "jornadas") {
     return [
-      ["agente", "grupo"].map((c) => t(`reporteria.tabla.${c}`)).concat(["inicio", "fin", "conectado", "motivo"].map((c) => t(`reporteria.sesion.${c}`))),
-      ...sesionesDe(f, seg).map((x) => [x.agente, getGrupoTrabajo(x.grupo)?.nombre ?? "", x.inicio, x.fin ?? t("reporteria.sesion.abierta"), reloj(x.segundos), x.motivo ? t(`reporteria.sesion.motivo.${x.motivo}`) : ""]),
+      [t("reporteria.tabla.agente"), t("reporteria.sesion.fecha"), t("reporteria.sesion.primero"), t("reporteria.sesion.ultimo"), t("reporteria.sesion.conectado"), t("reporteria.sesion.sesiones"), t("reporteria.sesion.desconexiones")],
+      ...jornadasDe(f).map((j) => [j.agente, j.fecha, j.primero, j.ultimo ?? t("reporteria.sesion.abierta"), reloj(j.segundos), j.sesiones, j.desconexiones]),
     ];
   }
-  if (w.indicador === "resultados") {
-    const filas = resultadosDe(w.corte as "campania" | "agente", f);
-    return [[t(`reporteria.tabla.${w.corte === "campania" ? "campania" : "agente"}`), ...CLASIFICACIONES_RESULTADO, t("reporteria.widget.total")], ...filas.map((x) => [x.clave, ...x.valores, x.valores.reduce((a, b) => a + b, 0)])];
+  if (w.indicador === "lineaTiempo") {
+    return [
+      [t("reporteria.tabla.agente"), t("reporteria.sesion.inicio"), t("reporteria.sesion.fin"), t("reporteria.sesion.motivo")],
+      ...lineaDeTiempo(f).flatMap((x) => x.tramos.map((tr) => [x.agente, hhmm(tr.desde), tr.hasta === null ? t("reporteria.sesion.abierta") : hhmm(tr.hasta), tr.fin ? t(`reporteria.sesion.motivo.${tr.fin}`) : ""])),
+    ];
+  }
+  if (w.indicador === "exitoPorAgente") {
+    return [
+      [t("reporteria.tabla.agente"), t("reporteria.res.clasificadas"), t("reporteria.res.exito"), t("reporteria.res.sinClasificar")],
+      ...exitoPorAgente(f).map((x) => [x.agente, x.clasificadas, `${x.exito} %`, x.sinClasificar]),
+    ];
+  }
+  if (w.indicador === "clasificaciones" && w.forma === "tabla") {
+    return [
+      [t("reporteria.tabla.clasificacion"), t("reporteria.res.tipo"), t("reporteria.res.cantidad"), t("reporteria.res.porcentaje")],
+      ...rankingDeClasificaciones(f).map((c) => [c.nombre, t(`reporteria.res.tipo.${c.tipo}`), c.cantidad, `${c.porcentaje} %`]),
+    ];
+  }
+  if (w.indicador === "tiposPorCampania") {
+    return [[t("reporteria.tabla.campania"), ...TIPOS.map((x) => t(`reporteria.res.tipo.${x}`))], ...tiposPorCampania(f).map((x) => [x.clave, ...x.tipos])];
   }
   if (w.forma === "tabla") {
-    const filas = agentesEnVivo(seg, f);
+    // Primero lo que pide atención.
+    const filas = [...agentesEnVivo(seg, f)].sort((x, y) => Number(!atencionDe(x)) - Number(!atencionDe(y)) || y.segundos - x.segundos);
     if (w.indicador === "enCurso") {
       return [
-        ["agente", "canal", "cliente", "tiempo", "campania", "grupo"].map((c) => t(`reporteria.tabla.${c}`)),
-        ...filas.flatMap((a) => a.enCurso.map((i) => [a.nombre, t(`reporteria.int.canal.${i.canal}`), i.cliente, reloj(i.duracion + seg), nombreCampania(i.campaniaId), getGrupoTrabajo(a.grupoId)?.nombre ?? ""])),
+        ["cliente", "canal", "agente", "tiempo", "campania"].map((c) => t(`reporteria.tabla.${c}`)),
+        ...filas.flatMap((a) => a.enCurso.map((i) => ({ a, i }))).sort((x, y) => y.i.duracion - x.i.duracion).map(({ a, i }) => [i.cliente, t(`reporteria.int.canal.${i.canal}`), a.nombre, reloj(i.duracion + seg), nombreCampania(i.campaniaId)]),
       ];
     }
     return [
-      ["agente", "estado", "atendiendo", "tiempo", "campania", "grupo"].map((c) => t(`reporteria.tabla.${c}`)),
-      ...filas.map((a) => [a.nombre, t(`reporteria.estado.${a.estado}`), a.enCurso.length, reloj(a.segundos), nombreCampania(a.campaniaId), getGrupoTrabajo(a.grupoId)?.nombre ?? ""]),
+      ["agente", "estado", "tiempo", "atendiendo", "campania", "grupo"].map((c) => t(`reporteria.tabla.${c}`)),
+      ...filas.map((a) => [a.nombre, t(`reporteria.estado.${a.estado}`), reloj(a.segundos), a.enCurso.length, nombreCampania(a.campaniaId), getGrupoTrabajo(a.grupoId)?.nombre ?? ""]),
     ];
   }
   const rotulo = rotuloDe(t, w);
@@ -168,10 +191,10 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
   // key: al cambiar un filtro se vuelve a la primera página.
   if (w.indicador === "detalle") return <TablaDetalle key={JSON.stringify(f)} filtros={f} onAbrir={abrir} />;
 
-  if (w.indicador === "sesiones" || w.indicador === "resultados") {
+  if (TABLA_PROPIA.includes(w.indicador) || (w.indicador === "clasificaciones" && w.forma === "tabla")) {
     const [cab, ...filas] = filasDeWidget(w, f, seg, t);
     if (filas.length === 0) return vacio;
-    const numerica = (k: number) => w.indicador === "resultados" && k > 0;
+    const numerica = (k: number) => k > 0 && typeof filas[0]?.[k] === "number";
     return (
       <Table>
         <TableHeader><TableRow>{cab.map((c, k) => <TableHead key={k} className={cn(numerica(k) && "text-right")}>{c}</TableHead>)}</TableRow></TableHeader>

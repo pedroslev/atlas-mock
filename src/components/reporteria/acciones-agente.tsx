@@ -17,6 +17,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import type { FilaAgente } from "@/lib/mock-reporteria";
 
@@ -27,7 +28,7 @@ type Confirmable = "intervenir" | "tomar" | "desloguear";
  * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
  * interviene o se toma: antes de participar hay que escuchar.
  */
-export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion }) {
+export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir, comoLinks }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion; /** Dentro de un tablero de Superset: links de texto, como los dibuja su tabla. */ comoLinks?: boolean }) {
   const t = useT();
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
   const [dialogo, setDialogo] = useState<"notificar" | "verPantalla" | null>(null);
@@ -35,7 +36,9 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
   // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
   const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
-  const boton = (accion: string, icono: ReactNode, hacer: () => void, className?: string) => (
+  const boton = (accion: string, icono: ReactNode, hacer: () => void, className?: string) => comoLinks ? (
+    <button type="button" disabled={agente.yo} onClick={hacer} className="text-[#1A85A0] hover:underline disabled:text-[#B2B2B2] disabled:no-underline" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{t(`reporteria.sup.${accion}`)}</button>
+  ) : (
     // En la tabla hay uno por fila: el atajo es solo del monitoreo, donde el agente es uno.
     <ConAtajo atajo={abrir ? undefined : (accion as AtajoMonitoreo)} texto={t(`reporteria.sup.${accion}`)}>
       <Button variant="ghost" size="icon-sm" disabled={agente.yo} className={className} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} data-testid={`${accion}-${deLaFila ?? agente.id}`} onClick={hacer}>{icono}</Button>
@@ -44,7 +47,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir 
 
   return (
     <>
-      <span className="inline-flex items-center gap-0.5" title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
+      <span className={cn("inline-flex items-center", comoLinks ? "gap-3" : "gap-0.5")} title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
         {abrir && boton("monitorear", <MonitorPlay />, () => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla")))}
         {boton("notificar", <Megaphone />, () => setDialogo("notificar"))}
         {boton("desloguear", <LogOut />, () => setConfirmar("desloguear"), "hover:text-destructive")}
