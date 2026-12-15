@@ -77,6 +77,9 @@ export type AgentControlsParams = {
   // no hay opciones por tipo de contacto, destino ni forma.
   allowConference: boolean;
   allowTransfer: boolean;
+  // Colas (campañas) que el asesor ve para transferir y consultar: las del
+  // proyecto de la campaña, las elegidas en campaignIds, o ninguna.
+  transferQueues: { mode: "proyecto" | "elegidas" | "ninguna"; campaignIds: string[] };
 };
 
 // ATLAS-1227: qué suena con el timbre. "propio" es un archivo que sube el
@@ -184,6 +187,7 @@ export function defaultParametros(): CampaniaParametros {
       allowImageCapture: true,
       allowConference: true,
       allowTransfer: true,
+      transferQueues: { mode: "proyecto", campaignIds: [] },
     },
     displaySettings: {
       allowRinging: true,

@@ -116,7 +116,7 @@ export const conferencia: NamespaceDict = {
 
     // Hermes — transferir
     "hermes.transferirBoton": "Transferir",
-    "hermes.motivo.enLlamada": "Está en una llamada y solo puede atender una a la vez.",
+    "hermes.motivo.fueraDeHorario": "Esta cola está fuera de su horario de atención.",
     "hermes.motivo.sinCapacidad": "Ya atiende todas las interacciones que puede tener a la vez.",
     "hermes.motivo.auxiliarNoAdmite": "{estado} no admite transferencias ni conferencias.",
     "hermes.motivo.estadoNoPermite": "No se puede elegir en este estado: {estado}.",

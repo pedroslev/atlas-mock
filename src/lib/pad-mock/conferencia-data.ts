@@ -1,13 +1,14 @@
-// ATLAS-1639 (propuesta, sin acordar con Pedro): datos de ejemplo para
-// "Agregar participante" y "Transferir" en Hermes.
+// ATLAS-1639: datos de ejemplo para "Agregar participante" y "Transferir" en
+// Hermes.
 //
 // MOCK: personas, estados, capacidad y colas fijos. Los permisos salen de los
-// valores por defecto de una campaña nueva, no de la campaña de la interacción.
-// REAL: los permisos son los de la campaña de la interacción. La lista son los
-// asesores y supervisores conectados, con su estado y su capacidad al momento, y
-// se vuelve a validar al confirmar: si el destino dejó de poder recibir, no se
-// envía y se dice por qué.
-import { defaultParametros, estadosAuxiliares, type AgentControlsParams } from "@/lib/mock-data";
+// valores por defecto de una campaña nueva; la interacción es de camp-1.
+// REAL: los permisos son los de la campaña de la interacción. Asesores: los de
+// la campaña de la interacción. Supervisores: los de esa campaña o del grupo del
+// asesor. Colas: las campañas de «Colas disponibles para transferir y
+// consultar». Se vuelve a validar al confirmar: si el destino dejó de poder
+// recibir, no se envía y se dice por qué.
+import { campanias, defaultParametros, estadosAuxiliares, type AgentControlsParams } from "@/lib/mock-data";
 import { ESTADOS_DIRECTORIO, agentesDirectorioMock } from "@/lib/pad-mock/data";
 
 export type TipoDestino = "agente" | "supervisor" | "cola" | "numero";
@@ -23,6 +24,8 @@ export type DestinoConferencia = {
   cola?: string;
   /** Solo colas: cuántos esperan hoy. */
   enEspera?: number;
+  /** Solo colas: la campaña está fuera de su horario de atención. */
+  fueraDeHorario?: boolean;
   /** Asesores en interacción: qué están atendiendo y si les queda capacidad
    *  para otra. Decide si se los puede elegir. */
   atiende?: "llamada" | "chats";
@@ -31,8 +34,11 @@ export type DestinoConferencia = {
 
 // Controles del agente de la campaña de la interacción: "Permitir conferencia"
 // y "Permitir transferencia".
-export const controlesCampaniaMock: Pick<AgentControlsParams, "allowConference" | "allowTransfer"> =
+export const controlesCampaniaMock: Pick<AgentControlsParams, "allowConference" | "allowTransfer" | "transferQueues"> =
   defaultParametros().agentControls;
+
+// Campaña de la interacción del mock.
+const CAMPANIA_INTERACCION = "camp-1";
 
 // Qué atienden los asesores que están en interacción (en el directorio
 // compartido con la llamada interna no está ese dato).
@@ -52,15 +58,27 @@ const supervisoresMock: DestinoConferencia[] = [
   { id: "sup-2", nombre: "Hernán Bustos", tipo: "supervisor", estadoId: "no-disponible" },
 ];
 
-// Como en el sistema anterior, a una cola se le puede transferir, consultar o
-// agregarla a la llamada (decisión del PO, 2026-12-13). QUÉ es una cola en
-// Atlas (la campaña, la cuenta u otra cosa) está SIN DEFINIR: son nombres de
-// ejemplo.
-const colasMock: DestinoConferencia[] = [
-  { id: "cola-1", nombre: "Cobranzas — especialistas", tipo: "cola", enEspera: 2 },
-  { id: "cola-2", nombre: "Retención", tipo: "cola", enEspera: 0 },
-  { id: "cola-3", nombre: "Soporte técnico", tipo: "cola", enEspera: 5 },
-];
+// Una cola es una campaña. A una cola se le puede transferir, consultar o
+// agregarla a la llamada. Cuáles se ven lo dice «Colas disponibles para
+// transferir y consultar» de la campaña de la interacción.
+// MOCK: cuántos esperan y el horario son fijos; camp-3 está fuera de horario.
+const ESPERAN: Record<string, number> = { "camp-1": 2, "camp-2": 0, "camp-3": 5 };
+const FUERA_DE_HORARIO = new Set(["camp-3"]);
+
+function colasDeLaCampania(): DestinoConferencia[] {
+  const { mode, campaignIds } = controlesCampaniaMock.transferQueues;
+  if (mode === "ninguna") return [];
+  const proyecto = campanias.find((c) => c.id === CAMPANIA_INTERACCION)?.proyectoId;
+  return campanias
+    .filter((c) => (mode === "proyecto" ? c.proyectoId === proyecto : campaignIds.includes(c.id)))
+    .map((c) => ({
+      id: `cola-${c.id}`,
+      nombre: c.nombre,
+      tipo: "cola",
+      enEspera: ESPERAN[c.id] ?? 0,
+      fueraDeHorario: FUERA_DE_HORARIO.has(c.id),
+    }));
+}
 
 /** Cuando alguien de la cola atiende, se muestra quién es. */
 export function alAtender(d: DestinoConferencia): DestinoConferencia {
@@ -91,7 +109,7 @@ export function destinosConferencia(): DestinoConferencia[] {
   return [
     ...agentes.sort(ordenarPorEstado),
     ...supervisoresMock,
-    ...colasMock,
+    ...colasDeLaCampania(),
   ];
 }
 
@@ -101,22 +119,24 @@ export function destinosConferencia(): DestinoConferencia[] {
 // - Disponible;
 // - en un estado auxiliar con "Admite transferencias y conferencias" (Olimpo →
 //   Estados auxiliares);
-// - En interacción, si le queda capacidad. Con una llamada en curso no recibe
-//   otra (A REVISAR CON PEDRO: el sistema anterior permite dos, con la primera en
-//   espera).
+// - En interacción, si le queda capacidad. Una llamada por transferencia o
+//   conferencia entra aunque tenga otra llamada: la que tiene en curso la pone
+//   en espera.
 // No se puede: No disponible, posllamada (ACW) ni en una llamada interna. La
 // atención forzada no interviene: define cómo entra la interacción, no a quién
-// se puede elegir. Colas y números no tienen estado.
+// se puede elegir. Los números no tienen estado; una cola fuera de su horario de
+// atención no se puede elegir.
 export type MotivoDestino =
-  | { clave: "enLlamada" }
+  | { clave: "fueraDeHorario" }
   | { clave: "sinCapacidad" }
   | { clave: "auxiliarNoAdmite"; estado: string }
   | { clave: "estadoNoPermite"; estado: string };
 
 export function motivoNoElegible(d: DestinoConferencia, medio: "voz" | "digital"): MotivoDestino | undefined {
+  if (d.tipo === "cola" && d.fueraDeHorario && !d.cola) return { clave: "fueraDeHorario" };
   if (!d.estadoId || d.estadoId === "disponible") return undefined;
   if (d.estadoId === "en-interaccion") {
-    if (medio === "voz" && d.atiende === "llamada") return { clave: "enLlamada" };
+    if (medio === "voz" && d.atiende === "llamada") return undefined;
     return d.quedaCapacidad ? undefined : { clave: "sinCapacidad" };
   }
   const estado = ESTADOS_DIRECTORIO[d.estadoId]?.nombre ?? String(d.estadoId);
