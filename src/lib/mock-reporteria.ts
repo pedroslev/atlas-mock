@@ -166,7 +166,7 @@ const TABLEROS: Tablero[] = [
   },
   {
     id: "seguimiento-mora", nombre: "Seguimiento de mora", descripcion: "Resultados de las campañas de mora.",
-    duenio: "ag-3", visibilidad: "compartido", compartidoCon: { usuarios: [], grupos: ["wg-cobranzas"] }, modificado: "2026-12-04",
+    duenio: "ag-3", visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-04",
     widgets: [
       w("a", "Clasificaciones", "clasificaciones", "barras", "clasificacion", 2),
       w("b", "Abandonadas por día", "abandonadas", "linea", "dia", 2),
@@ -191,7 +191,7 @@ const GUARDADOS: WidgetGuardado[] = [
 ];
 
 type Estado = { tableros: Tablero[]; guardados: WidgetGuardado[]; favoritos: string[] };
-const store = createMockStore<Estado>("atlas-mock-reporteria-4", {
+const store = createMockStore<Estado>("atlas-mock-reporteria-5", {
   tableros: TABLEROS,
   guardados: GUARDADOS,
   favoritos: ["supervision-en-vivo", "interacciones"],
