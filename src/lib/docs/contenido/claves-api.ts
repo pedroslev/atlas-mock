@@ -579,4 +579,580 @@ export const contenido: ContenidoPagina = {
       },
     ],
   },
+  pt: {
+    titulo: "Chaves de acesso API",
+    resumen:
+      "Como criar e administrar as chaves que permitem que o seu site ou outros sistemas da sua empresa se conectem ao Atlas: para que serve cada uma, o que pode fazer e como desativá-la.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "O que é uma chave de acesso API",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Uma chave de acesso API é como uma chave que você entrega a uma aplicação da sua empresa para que ela possa se conectar ao Atlas. Sem a chave, a aplicação não entra.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Por exemplo, você precisa dela para que o chat do seu site possa iniciar conversas com os seus agentes, para que outro sistema da sua empresa consulte os dados dos seus clientes, ou para que uma página sua opere o posto de trabalho do agente (o PAD).",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Cada chave faz só o que você permite. Por isso convém criar uma chave por aplicação, com um nome que diga para que ela serve. Você as encontra em Configurações → «Chaves de acesso API».",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Os dados de clientes que uma chave pode consultar ou modificar são os explicados em «Clientes».",
+          },
+        ],
+      },
+      {
+        id: "publica-y-secreta",
+        titulo: "Chave pública e chave secreta",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Cada vez que você cria uma chave, o Atlas entrega duas: uma pública e uma secreta. Elas são criadas juntas e desativadas juntas.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Pública — A que pode ir no seu site. Não é um segredo, porque qualquer pessoa que olhe a página pode vê-la. Você pode copiá-la de novo na lista ou no detalhe quando quiser. Começa com «atl_pub_».",
+              "Secreta — A que deve ficar guardada só nos seus sistemas, nunca em uma página web. Começa com «atl_sec_». Você a vê completa uma única vez, quando cria a chave. Depois só se vê como ela termina (por exemplo «atl_sec_…7f3c»).",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Os prefixos «atl_pub_» e «atl_sec_» ajudam a reconhecer de relance qual chave é e de que tipo, mesmo que você a encontre em um arquivo ou em um registro.",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "A chave secreta não pode ser recuperada. Se você a perder, desative-a («Revogar») e crie outra.",
+          },
+        ],
+      },
+      {
+        id: "capacidades",
+        titulo: "Capacidades",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "As capacidades são o que a chave pode fazer. Você as escolhe ao criá-la e depois não podem ser alteradas. Se precisar de outras, crie uma chave nova e desative a anterior. Escolha só o que a aplicação precisa.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Ao lado de cada capacidade você vê com qual chave ela é usada: «Pública e secreta» ou «Só secreta». As que dizem «Só secreta» trabalham com dados dos seus clientes, então só são usadas a partir dos seus sistemas, nunca de uma página web.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Chat — Abrir conversas e enviar e receber mensagens. Serve para o chat do seu site ou para páginas de atendimento próprias. Pública e secreta.",
+              "Videochamada — Iniciar videochamadas de entrada a partir de uma página sua. Pública e secreta.",
+              "Webcall — Iniciar chamadas de voz de entrada pela internet (só áudio, sem linha telefônica) a partir de uma página sua. Pública e secreta.",
+              "Clientes · leitura — Consultar os dados e o histórico de contato dos seus clientes. Só secreta.",
+              "Clientes · escrita — Criar e atualizar dados de clientes a partir de outro sistema da sua empresa. Só secreta.",
+              "Controle do agente — Operar o PAD do agente que está com a sessão aberta a partir de outra aplicação web, com a própria sessão dele. Pública e secreta.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Uma chave pode ter várias capacidades. Por exemplo, «Controle do agente» e «Clientes · leitura» para uma botoeira de chamadas dentro de outro sistema da sua empresa.",
+          },
+        ],
+      },
+      {
+        id: "permisos",
+        titulo: "Quem pode ver e administrar as chaves",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "O que cada pessoa pode fazer com as chaves depende dos seus grupos. Isso é configurado em «Grupos e funções», nas permissões da seção «Chaves de acesso API». São quatro, e as permissões de uma pessoa se somam entre todos os seus grupos.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Ver — Entrar na tela, ver as chaves e o detalhe delas, e copiar a chave pública. Sem «Ver», a opção «Chaves de acesso API» não aparece no menu de Configurações. Se alguém chegar mesmo assim pelo endereço, a tela avisa que não tem permissão.",
+              "Criar — Mostra o botão «Criar chave» e permite criar chaves novas.",
+              "Editar — Permite alterar os «Domínios permitidos» de uma chave ativa.",
+              "Revogar — Permite desativar chaves, na lista ou no detalhe.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "As permissões são encadeadas: sem «Ver» não é possível fazer mais nada. Se você marcar «Criar», «Editar» ou «Revogar», «Ver» é marcada sozinha. Se desmarcar «Ver», todas são desmarcadas.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Se uma pessoa tem só «Ver», a lista mostra um aviso: para criar, editar ou revogar, ela precisa das permissões do seu grupo em «Grupos e funções».",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "A lista",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Mostra todas as chaves da sua empresa, inclusive as desativadas, para que fique registro de que existiram. Se você clicar em uma linha, abre o detalhe da chave.",
+          },
+          {
+            tipo: "sub",
+            texto: "Colunas",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — O nome da chave. Abaixo você vê de quais sites a chave pública é aceita: «Qualquer domínio», o site se houver um só, ou «site e mais N» se houver vários (passando o mouse por cima aparecem todos).",
+              "Chaves — A pública resumida, com um botão «Copiar chave pública» que copia a completa, e a secreta só com o final. Nas chaves desativadas o botão de copiar não aparece.",
+              "Capacidades — Uma etiqueta para cada coisa que a chave pode fazer.",
+              "Criada por — Quem a criou e quando.",
+              "Último uso — Data e hora da última vez que foi usada, ou «Nunca usada».",
+              "Estado — «Ativa» ou «Revogada». Em uma revogada você vê também quem a desativou e quando.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "As colunas «Chaves» e «Último uso» não podem ser filtradas. As demais sim, na própria tabela.",
+          },
+          {
+            tipo: "sub",
+            texto: "Ações",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Criar chave — Botão no canto superior direito. Aparece só se você tem a permissão «Criar».",
+              "Revogar — No menu de três pontos da linha. Pede confirmação. Aparece só se você tem a permissão «Revogar» e só em chaves ativas.",
+              "Abrir o detalhe — Clique na linha. Copiar a chave pública na lista não abre o detalhe.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "crear",
+        titulo: "Como criar uma chave",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "Em Configurações → «Chaves de acesso API», clique em «Criar chave». Abre «Nova chave de acesso API».",
+              "Escreva o nome da chave.",
+              "Marque as capacidades de que a aplicação precisa.",
+              "Se quiser que a chave pública funcione só nas suas páginas, adicione os «Domínios permitidos».",
+              "Clique em «Criar chave». Aparece a tela «Chave criada» com as duas chaves.",
+              "Copie a pública e a secreta com os botões «Copiar» e guarde-as em um lugar seguro.",
+              "Clique em «Pronto, já guardei». Você volta para a lista, onde a chave nova aparece primeiro.",
+            ],
+          },
+          {
+            tipo: "sub",
+            texto: "Campos",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Obrigatório. É texto livre; use algo que diga para qual aplicação ela é, por exemplo «Widget de chat do site». Depois não pode ser alterado.",
+              "Capacidades — Obrigatório: marque pelo menos uma. As opções são «Chat», «Videochamada», «Webcall», «Clientes · leitura», «Clientes · escrita» e «Controle do agente». Depois não podem ser alteradas.",
+              "Domínios permitidos — Opcional. É a lista de sites (por exemplo www.bancosur.com.ar) a partir dos quais a chave pública é aceita. Serve para que ninguém possa usá-la em uma página que não é sua. Vale só para a pública. Se ficar vazio, ela é aceita de qualquer site.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "O botão «Criar chave» fica desabilitado até que haja um nome e pelo menos uma capacidade.",
+          },
+          {
+            tipo: "sub",
+            texto: "Como cadastrar os sites",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "O que escrever — O nome do site (www.bancosur.com.ar) ou o endereço completo (https://ayuda.bancosur.com.ar). Se você não escrever o «https://», ele é adicionado sozinho. Se escrever algo mais depois do nome do site, isso é descartado e fica só o site.",
+              "Como adicionar — Pressione Enter ou o botão «Adicionar». Cada site fica como uma etiqueta.",
+              "O que é aceito — Um nome de site com pelo menos um ponto, ou localhost para testes. Se não for válido, aparece um aviso abaixo do campo.",
+              "Repetidos — Se o site já está na lista, não é adicionado duas vezes.",
+              "Como remover — Com o X da etiqueta.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "A chave secreta completa é mostrada só na tela «Chave criada». Se você sair de lá sem copiá-la, não há como vê-la de novo: é preciso desativar a chave e criar outra.",
+          },
+        ],
+      },
+      {
+        id: "detalle",
+        titulo: "O detalhe de uma chave",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Abre ao clicar em uma linha da lista. No topo você vê o nome e o estado («Ativa» ou «Revogada»).",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Dados da chave — A chave pública completa (com botão de copiar se a chave está ativa), como a secreta termina, quem a criou e quando, o último uso e, se estiver desativada, quem a revogou e quando.",
+              "Capacidades — O que a chave pode fazer, cada uma com «Pública e secreta» ou «Só secreta». Só podem ser vistas: não são editadas.",
+              "Domínios permitidos — É a única coisa que pode ser alterada em uma chave. Se você tem a permissão «Editar» e a chave está ativa, altera a lista e clica em «Salvar»; «Cancelar» descarta as alterações. Os dois botões só são habilitados se você mudou algo. Sem a permissão, ou se a chave está revogada, a lista aparece mas não pode ser editada.",
+              "Revogar — No final da tela. Aparece só se você tem a permissão «Revogar» e a chave está ativa.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Poder alterar os sites sem mexer em mais nada permite, por exemplo, incluir uma página nova sem desativar a chave nem criar outra.",
+          },
+        ],
+      },
+      {
+        id: "revocar",
+        titulo: "Revogar uma chave",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Você pode revogar pelo menu de três pontos da lista ou pelo detalhe. Nos dois casos aparece uma confirmação com o nome da chave. Quando você confirma:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "A chave, pública e secreta, deixa de funcionar na hora. As aplicações que a usam perdem o acesso.",
+              "Não é possível desfazer.",
+              "A chave não é apagada: fica na lista como «Revogada», com quem a desativou e quando.",
+              "Já não é possível copiar a chave pública nem alterar os sites, e ela não tem mais ações.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Antes de revogar, confirme que a aplicação que usa essa chave já tem a nova. Caso contrário, ela deixa de funcionar assim que você confirmar.",
+          },
+        ],
+      },
+      {
+        id: "consejos",
+        titulo: "Dicas e erros comuns",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Uma chave por aplicação — Com um nome claro. Assim, se uma aplicação tiver um problema, você desativa só essa chave e as demais continuam funcionando.",
+              "Só as capacidades necessárias — Não podem ser alteradas depois, e uma chave com permissões demais pode fazer mais do que deveria.",
+              "Cadastre os «Domínios permitidos» — Sem eles, a chave pública é aceita de qualquer site. Cadastre-os para que ela funcione só nas suas páginas.",
+              "A secreta, só nos seus sistemas — Nunca em uma página web. As capacidades «Clientes · leitura» e «Clientes · escrita» são usadas só com a secreta.",
+              "Olhe o «Último uso» — Uma chave que aparece como «Nunca usada», ou que não é usada há tempo e já não faz falta, é uma boa candidata para revogar.",
+              "Precisa de outras capacidades? — Crie uma chave nova com as corretas, mude a aplicação para essa chave e revogue a anterior.",
+              "Não vê a opção no menu ou não consegue criar chaves? — É questão das permissões do seu grupo, que são configuradas em «Grupos e funções».",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  ca: {
+    titulo: "Claus d'accés API",
+    resumen:
+      "Com crear i administrar les claus que permeten que el teu lloc web o altres sistemes de la teva empresa es connectin amb Atlas: per a què serveix cadascuna, què pot fer i com donar-la de baixa.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "Què és una clau d'accés API",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Una clau d'accés API és com una clau que dones a una aplicació de la teva empresa perquè es pugui connectar amb Atlas. Sense la clau, l'aplicació no hi entra.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Per exemple, la necessites perquè el xat del teu lloc web pugui iniciar converses amb els teus agents, perquè un altre sistema de la teva empresa consulti les dades dels teus clients, o perquè una pàgina teva operi el lloc de treball de l'agent (el PAD).",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Cada clau fa només el que tu li permets. Per això convé crear una clau per aplicació, amb un nom que digui per a què és. Les trobes a Configuració → «Claus d'accés API».",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Les dades de clients que una clau pot consultar o modificar són les que s'expliquen a «Clients».",
+          },
+        ],
+      },
+      {
+        id: "publica-y-secreta",
+        titulo: "Clau pública i clau secreta",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Cada vegada que crees una clau, Atlas te'n dona dues: una pública i una secreta. Es creen juntes i es donen de baixa juntes.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Pública — La que pot anar al teu lloc web. No és un secret, perquè qualsevol que miri la pàgina la pot veure. La pots tornar a copiar des del llistat o des del detall quan vulguis. Comença amb «atl_pub_».",
+              "Secreta — La que s'ha de guardar només als teus sistemes, mai en una pàgina web. Comença amb «atl_sec_». La veus completa una sola vegada, quan crees la clau. Després només es veu com acaba (per exemple «atl_sec_…7f3c»).",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Els prefixos «atl_pub_» i «atl_sec_» t'ajuden a reconèixer d'un cop d'ull quina clau és i de quin tipus, encara que la trobis en un fitxer o en un registre.",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "La clau secreta no es pot recuperar. Si la perds, dona-la de baixa («Revocar») i crea'n una altra.",
+          },
+        ],
+      },
+      {
+        id: "capacidades",
+        titulo: "Capacitats",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Les capacitats són el que la clau pot fer. Les tries en crear-la i després no es poden canviar. Si en necessites d'altres, crea una clau nova i dona de baixa l'anterior. Tria només el que l'aplicació necessita.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Al costat de cada capacitat veus amb quina clau es fa servir: «Pública i secreta» o «Només secreta». Les que diuen «Només secreta» treballen amb dades dels teus clients, així que només es fan servir des dels teus sistemes, mai des d'una pàgina web.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Xat — Obrir converses i enviar i rebre missatges. Serveix per al xat del teu lloc web o per a pàgines d'atenció pròpies. Pública i secreta.",
+              "Videotrucada — Iniciar videotrucades entrants des d'una pàgina teva. Pública i secreta.",
+              "Webcall — Iniciar trucades de veu entrants des d'internet (només àudio, sense línia telefònica) des d'una pàgina teva. Pública i secreta.",
+              "Clients · lectura — Consultar les dades i l'historial de contacte dels teus clients. Només secreta.",
+              "Clients · escriptura — Crear i actualitzar dades de clients des d'un altre sistema de la teva empresa. Només secreta.",
+              "Control de l'agent — Operar el PAD de l'agent que té la sessió oberta des d'una altra aplicació web, amb la seva pròpia sessió. Pública i secreta.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Una clau pot tenir diverses capacitats. Per exemple, «Control de l'agent» i «Clients · lectura» per a una botonera de trucades dins d'un altre sistema de la teva empresa.",
+          },
+        ],
+      },
+      {
+        id: "permisos",
+        titulo: "Qui pot veure i administrar les claus",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Què pot fer cada persona amb les claus depèn dels seus grups. Es configura a «Grups i rols», als permisos de la secció «Claus d'accés API». N'hi ha quatre, i els permisos d'una persona se sumen entre tots els seus grups.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Veure — Entrar a la pantalla, veure les claus i el seu detall, i copiar la clau pública. Sense «Veure», l'opció «Claus d'accés API» no apareix al menú de Configuració. Si algú hi arriba igualment per l'adreça, la pantalla l'avisa que no té permís.",
+              "Crear — Mostra el botó «Crear clau» i permet crear claus noves.",
+              "Editar — Permet canviar els «Dominis permesos» d'una clau activa.",
+              "Revocar — Permet donar de baixa claus, des del llistat o des del detall.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Els permisos van encadenats: sense «Veure» no es pot fer res més. Si marques «Crear», «Editar» o «Revocar», «Veure» es marca sol. Si desmarques «Veure», es desmarquen tots.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Si una persona té només «Veure», el llistat li mostra un avís: per crear, editar o revocar necessita els permisos del seu grup a «Grups i rols».",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "El llistat",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Mostra totes les claus de la teva empresa, també les donades de baixa, perquè quedi constància que van existir. Si toques una fila, s'obre el detall de la clau.",
+          },
+          {
+            tipo: "sub",
+            texto: "Columnes",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — El nom de la clau. A sota veus des de quins llocs web s'accepta la clau pública: «Qualsevol domini», el lloc si n'hi ha un de sol, o «lloc i N més» si n'hi ha diversos (passant el ratolí per sobre es veuen tots).",
+              "Claus — La pública resumida, amb un botó «Copiar clau pública» que copia la completa, i la secreta només amb com acaba. A les claus donades de baixa no apareix el botó de copiar.",
+              "Capacitats — Una etiqueta per cada cosa que pot fer la clau.",
+              "Creada per — Qui la va crear i quan.",
+              "Últim ús — Data i hora de l'última vegada que es va fer servir, o «Mai utilitzada».",
+              "Estat — «Activa» o «Revocada». En una de revocada veus també qui la va donar de baixa i quan.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Les columnes «Claus» i «Últim ús» no es poden filtrar. Les altres sí, des de la mateixa taula.",
+          },
+          {
+            tipo: "sub",
+            texto: "Accions",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Crear clau — Botó de dalt a la dreta. Apareix només si tens el permís «Crear».",
+              "Revocar — Al menú de tres punts de la fila. Et demana confirmació. Apareix només si tens el permís «Revocar» i només en claus actives.",
+              "Obrir el detall — Toca la fila. Copiar la clau pública des del llistat no obre el detall.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "crear",
+        titulo: "Com crear una clau",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "A Configuració → «Claus d'accés API», toca «Crear clau». S'obre «Nova clau d'accés API».",
+              "Escriu el nom de la clau.",
+              "Marca les capacitats que necessita l'aplicació.",
+              "Si vols que la clau pública només funcioni a les teves pàgines, afegeix els «Dominis permesos».",
+              "Toca «Crear clau». Apareix la pantalla «Clau creada» amb les dues claus.",
+              "Copia la pública i la secreta amb els botons «Copiar» i guarda-les en un lloc segur.",
+              "Toca «Fet, ja l'he guardada». Tornes al llistat, on la clau nova apareix la primera.",
+            ],
+          },
+          {
+            tipo: "sub",
+            texto: "Camps",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Obligatori. És text lliure; posa-hi alguna cosa que digui per a quina aplicació és, per exemple «Widget de xat del lloc web». Després no es pot canviar.",
+              "Capacitats — Obligatori: marca'n almenys una. Les opcions són «Xat», «Videotrucada», «Webcall», «Clients · lectura», «Clients · escriptura» i «Control de l'agent». Després no es poden canviar.",
+              "Dominis permesos — Opcional. És la llista de llocs web (per exemple www.bancosur.com.ar) des dels quals s'accepta la clau pública. Serveix perquè ningú no la pugui fer servir des d'una pàgina que no és teva. Només val per a la pública. Si ho deixes buit, s'accepta des de qualsevol lloc.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "El botó «Crear clau» queda deshabilitat fins que hi ha un nom i almenys una capacitat.",
+          },
+          {
+            tipo: "sub",
+            texto: "Com afegir els llocs web",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Què cal escriure — El nom del lloc (www.bancosur.com.ar) o la seva adreça completa (https://ayuda.bancosur.com.ar). Si no escrius «https://», s'afegeix sol. Si escrius alguna cosa més després del nom del lloc, es descarta i queda només el lloc.",
+              "Com afegir-lo — Prem Enter o el botó «Afegeix». Cada lloc queda com una etiqueta.",
+              "Què s'accepta — Un nom de lloc amb almenys un punt, o localhost per a proves. Si no és vàlid, apareix un avís a sota del camp.",
+              "Repetits — Si el lloc ja és a la llista, no s'afegeix dues vegades.",
+              "Com treure'l — Amb la X de l'etiqueta.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "La clau secreta completa només es mostra a la pantalla «Clau creada». Si en surts sense copiar-la, no hi ha manera de tornar-la a veure: has de donar de baixa la clau i crear-ne una altra.",
+          },
+        ],
+      },
+      {
+        id: "detalle",
+        titulo: "El detall d'una clau",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "S'obre en tocar una fila del llistat. A dalt veus el nom i l'estat («Activa» o «Revocada»).",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Dades de la clau — La clau pública completa (amb botó de copiar si la clau està activa), com acaba la secreta, qui la va crear i quan, l'últim ús i, si està donada de baixa, qui la va revocar i quan.",
+              "Capacitats — El que pot fer la clau, cadascuna amb «Pública i secreta» o «Només secreta». Només es veuen: no s'editen.",
+              "Dominis permesos — És l'únic que es pot canviar d'una clau. Si tens el permís «Editar» i la clau està activa, canvies la llista i toques «Desa»; «Cancel·la» descarta els canvis. Els dos botons només s'habiliten si has canviat alguna cosa. Sense el permís, o si la clau està revocada, la llista es veu però no s'edita.",
+              "Revocar — Al final de la pantalla. Apareix només si tens el permís «Revocar» i la clau està activa.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Poder canviar els llocs sense tocar res més et permet, per exemple, sumar una pàgina nova sense donar de baixa la clau ni crear-ne una altra.",
+          },
+        ],
+      },
+      {
+        id: "revocar",
+        titulo: "Revocar una clau",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Pots revocar des del menú de tres punts del llistat o des del detall. En tots dos casos apareix una confirmació amb el nom de la clau. Quan confirmes:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "La clau, pública i secreta, deixa de funcionar a l'instant. Les aplicacions que la fan servir perden l'accés.",
+              "No es pot desfer.",
+              "La clau no s'esborra: queda al llistat com a «Revocada», amb qui la va donar de baixa i quan.",
+              "Ja no se'n pot copiar la clau pública ni canviar-ne els llocs, i no té més accions.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Abans de revocar, assegura't que l'aplicació que fa servir aquesta clau ja té la nova. Si no, deixa de funcionar tan bon punt confirmis.",
+          },
+        ],
+      },
+      {
+        id: "consejos",
+        titulo: "Consells i errors comuns",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Una clau per aplicació — Amb un nom clar. Així, si una aplicació té un problema, dones de baixa només aquesta clau i les altres continuen funcionant.",
+              "Només les capacitats necessàries — No es poden canviar després, i una clau amb permisos de més pot fer més del que hauria de fer.",
+              "Afegeix els «Dominis permesos» — Sense ells, la clau pública s'accepta des de qualsevol lloc. Afegeix-los perquè només funcioni a les teves pàgines.",
+              "La secreta, només als teus sistemes — Mai en una pàgina web. Les capacitats «Clients · lectura» i «Clients · escriptura» només es fan servir amb la secreta.",
+              "Mira l'«Últim ús» — Una clau que figura com a «Mai utilitzada», o que fa temps que no es fa servir i ja no cal, és una bona candidata per revocar.",
+              "Necessites altres capacitats? — Crea una clau nova amb les correctes, canvia l'aplicació a aquesta clau i revoca l'anterior.",
+              "No veus l'opció al menú o no pots crear claus? — És qüestió dels permisos del teu grup, que es configuren a «Grups i rols».",
+            ],
+          },
+        ],
+      },
+    ],
+  },
 };

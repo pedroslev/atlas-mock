@@ -65,7 +65,7 @@ export const campanias: NamespaceDict = {
     deshabilitado: "Deshabilitado",
     desasignar: "Desasignar",
     desasignarConfirm: "{nombre} deja de operar esta campaña.",
-    // Asignación masiva (ATLAS-1353). Solo en español por ahora.
+    // Asignación masiva
     "masivo.agregar": "Agregar usuarios",
     "masivo.agregarAyuda": "Marcá a quienes quieras sumar. Filtrar por grupo o por otra campaña toma a sus usuarios de hoy: quien se sume después no queda asignado a esta campaña.",
     "masivo.agregarN": "Agregar ({n})",
@@ -137,9 +137,6 @@ export const campanias: NamespaceDict = {
 
     // Parámetros de campaña (campaigns.parameters, ver
     // relevamiento-legacy/parametros-campaigns/propuesta/parametrizacion-propuesta.md)
-    // — solo ES por ahora, el resto de los idiomas cae al fallback en
-    // español (mock en construcción, se termina de traducir cuando se
-    // cierre el contenido con el Chief Innovation Architect).
     "tab.controlesAgente": "Controles del agente",
     "tab.visualizacion": "Visualización",
     "tab.grabacion": "Grabación",
@@ -232,8 +229,7 @@ export const campanias: NamespaceDict = {
     "parametros.modeEnd": "Al finalizar la interacción",
     "parametros.modeManual": "Manual",
 
-    // ATLAS-1227 — parámetros de chat, webcall y videollamada, acordados con
-    // el Chief Innovation Architect el 2026-11-13. Por ahora solo en español.
+    // Parámetros de chat, webcall y videollamada
     "tab.vistaCliente": "Vista del cliente",
     "plantillasDefecto.titulo": "Primer mensaje",
     "plantillasDefecto.desc": "La plantilla que Hermes deja cargada cuando el chat llega al asesor. Se elige entre las plantillas de chat del grupo de plantillas de la campaña (solapa General).",
@@ -424,6 +420,18 @@ export const campanias: NamespaceDict = {
     "parametros.allowTransfer": "Allow transfer",
     "parametros.allowTransferDesc": "Allows transferring the interaction and leaving a conference.",
     "parametros.allowTransferAlcance": "All channels",
+    "parametros.transferQueues": "Queues available for transfer and consultation",
+    "parametros.transferQueuesDesc": "Which campaigns the agent sees as queues. Those outside their business hours are greyed out and cannot be chosen.",
+    "parametros.transferQueuesAlcance": "All channels",
+    "parametros.transferQueues.proyecto": "The project's campaigns",
+    "parametros.transferQueues.elegidas": "Selected",
+    "parametros.transferQueues.ninguna": "None",
+    "parametros.transferQueues.elegidasN": "{n} campaigns selected",
+    "parametros.transferQueues.agregar": "Add campaigns",
+    "parametros.transferQueues.buscar": "Search campaign...",
+    "parametros.transferQueues.sinDisponibles": "There are no more campaigns to add.",
+    "parametros.transferQueues.quitar": "Remove {nombre}",
+    "parametros.transferQueues.sinElegidas": "Choose at least one campaign or switch to «None».",
     "parametros.allowHold": "Allow hold",
     "parametros.controlesAgenteDesc": "Which actions the agent can use during the interaction, by channel.",
     "parametros.controlesAgenteTitulo": "Agent controls",
@@ -681,6 +689,18 @@ export const campanias: NamespaceDict = {
     "parametros.allowTransfer": "Permitir transferência",
     "parametros.allowTransferDesc": "Permite transferir a interação e sair de uma conferência.",
     "parametros.allowTransferAlcance": "Todos os canais",
+    "parametros.transferQueues": "Filas disponíveis para transferir e consultar",
+    "parametros.transferQueuesDesc": "Quais campanhas o atendente vê como filas. As que estão fora do horário de atendimento aparecem apagadas e não podem ser escolhidas.",
+    "parametros.transferQueuesAlcance": "Todos os canais",
+    "parametros.transferQueues.proyecto": "As do projeto",
+    "parametros.transferQueues.elegidas": "Escolhidas",
+    "parametros.transferQueues.ninguna": "Nenhuma",
+    "parametros.transferQueues.elegidasN": "{n} campanhas escolhidas",
+    "parametros.transferQueues.agregar": "Adicionar campanhas",
+    "parametros.transferQueues.buscar": "Pesquisar campanha...",
+    "parametros.transferQueues.sinDisponibles": "Não há mais campanhas para adicionar.",
+    "parametros.transferQueues.quitar": "Remover {nombre}",
+    "parametros.transferQueues.sinElegidas": "Escolha pelo menos uma campanha ou mude para «Nenhuma».",
     "parametros.allowHold": "Permitir espera (hold)",
     "parametros.controlesAgenteDesc": "Quais ações o agente pode usar durante a interação, por canal.",
     "parametros.controlesAgenteTitulo": "Controles do agente",
@@ -940,6 +960,18 @@ export const campanias: NamespaceDict = {
     "parametros.allowTransfer": "Permetre transferència",
     "parametros.allowTransferDesc": "Permet transferir la interacció i retirar-se d'una conferència.",
     "parametros.allowTransferAlcance": "Tots els canals",
+    "parametros.transferQueues": "Cues disponibles per transferir i consultar",
+    "parametros.transferQueuesDesc": "Quines campanyes veu l'agent com a cues. Les que són fora del seu horari d'atenció es veuen apagades i no es poden triar.",
+    "parametros.transferQueuesAlcance": "Tots els canals",
+    "parametros.transferQueues.proyecto": "Les del projecte",
+    "parametros.transferQueues.elegidas": "Triades",
+    "parametros.transferQueues.ninguna": "Cap",
+    "parametros.transferQueues.elegidasN": "{n} campanyes triades",
+    "parametros.transferQueues.agregar": "Afegeix campanyes",
+    "parametros.transferQueues.buscar": "Cerca una campanya...",
+    "parametros.transferQueues.sinDisponibles": "No hi ha més campanyes per afegir.",
+    "parametros.transferQueues.quitar": "Treu {nombre}",
+    "parametros.transferQueues.sinElegidas": "Tria almenys una campanya o passa a «Cap».",
     "parametros.allowHold": "Permetre espera (hold)",
     "parametros.controlesAgenteDesc": "Quines accions pot fer servir l'agent durant la interacció, segons el canal.",
     "parametros.controlesAgenteTitulo": "Controls de l'agent",
