@@ -185,12 +185,6 @@ function TablerosFavoritos() {
       </SidebarMenuAction>
       {abierto && (
         <SidebarMenuSub data-testid="nav-favoritos">
-          {/* Reportería abre en un favorito: la Biblioteca queda a mano acá. */}
-          <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={pathname === "/reporteria"}>
-              <Link href="/reporteria"><span>{t("reporteria.menu.biblioteca")}</span></Link>
-            </SidebarMenuSubButton>
-          </SidebarMenuSubItem>
           {lista.map((x) => {
             const href = `/reporteria/tableros/${x.id}`;
             return (

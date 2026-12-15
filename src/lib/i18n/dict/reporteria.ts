@@ -115,7 +115,6 @@ export const reporteria: NamespaceDict = {
     "sesion.motivo.propio": "Cerró sesión",
     "sesion.motivo.supervisor": "La cerró un supervisor",
     "sesion.motivo.desconexion": "Se desconectó",
-    "menu.biblioteca": "Todos los tableros",
     "ind.detalle": "Detalle de interacciones",
     "forma.numero": "Número",
     "forma.linea": "Línea",
