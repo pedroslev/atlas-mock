@@ -21,13 +21,12 @@ import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 import { formatDuration, useNow } from "@/lib/pad-mock/use-now";
 
 // ATLAS-1639: cómo ve la consulta quien la RECIBE. Está en "Interacciones en
-// curso", a la par de las suyas, con la etiqueta "Consulta" (definición del PO,
-// 2026-12-14): en "Internas" perdería prioridad, y hay un cliente esperando.
+// curso", a la par de las suyas, con la etiqueta "Consulta": hay un cliente
+// esperando.
 //
 // El cliente sigue siendo de quien consulta: acá no se tipifica, no se transfiere
 // ni se agrega a nadie. Las páginas externas de la campaña (CRM) tampoco están:
-// son de quien tiene la interacción a cargo, también en la conferencia
-// (definición del PO, 2026-12-14). Solo hablar, ver el contexto del cliente y salir. Si le
+// son de quien tiene la interacción a cargo, también en la conferencia. Solo hablar, ver el contexto del cliente y salir. Si le
 // pasan el cliente, la fila pasa a ser una interacción suya, con la pantalla de
 // siempre (CenterColumn).
 //

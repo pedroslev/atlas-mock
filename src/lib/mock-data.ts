@@ -73,8 +73,8 @@ export type AgentControlsParams = {
   allowDownloadClientFiles: boolean;
   allowEmojiPicker: boolean;
   allowImageCapture: boolean;
-  // ATLAS-1639 (propuesta, sin acordar con Pedro). Lo demás son reglas fijas:
-  // no hay opciones por tipo de contacto, destino ni forma.
+  // Conferencia y transferencia. No hay opciones por tipo de contacto ni por
+  // forma.
   allowConference: boolean;
   allowTransfer: boolean;
   // Colas (campañas) que el asesor ve para transferir y consultar: las del
@@ -572,10 +572,9 @@ export type EstadoAuxiliar = {
   // aux_agent_status.productive: la persona sigue trabajando mientras está en
   // el estado (capacitación, atención desde otra herramienta).
   productivo: boolean;
-  // ATLAS-1639 (propuesta, sin acordar con Pedro): otro asesor puede
-  // transferirle una interacción o agregarlo como participante mientras está
-  // en este estado. Aparte de productivo. No cambia el ruteo: el sistema sigue
-  // sin derivarle interacciones.
+  // Otro asesor puede transferirle una interacción o agregarlo como
+  // participante mientras está en este estado. Independiente de productivo. No
+  // cambia el ruteo: el sistema no le deriva interacciones.
   admiteTransferencias: boolean;
 };
 

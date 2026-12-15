@@ -222,7 +222,7 @@ export function CenterColumn({
   });
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
   // Consulta en un chat o un mail: la conversación con el consultado va en la
-  // ventana del chat interno (definición del PO, 2026-12-14). Se abre al
+  // ventana del chat interno. Se abre al
   // aceptar, sin sacarle el foco a lo que se está escribiendo.
   const [consultaMinimizada, setConsultaMinimizada] = useState(false);
   const consultaEscrita =

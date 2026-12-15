@@ -85,9 +85,8 @@ export function alAtender(d: DestinoConferencia): DestinoConferencia {
   return d.tipo === "cola" ? { ...d, nombre: "Rocío Vera", cola: d.nombre } : d;
 }
 
-// Orden de la definición de Omnipad ("Estado del agente destino al
-// transferir", Manuel Klurfan, 2026-11): primero Disponible, después los que
-// están atendiendo y después el resto; dentro de cada estado, por nombre.
+// Orden de la lista: primero Disponible, después los que están atendiendo y
+// después el resto; dentro de cada estado, por nombre.
 const ORDEN_ESTADO: Record<string, number> = { disponible: 0, "en-interaccion": 1, "en-llamada-interna": 1 };
 export function ordenarPorEstado(a: DestinoConferencia, b: DestinoConferencia) {
   const oa = a.estadoId ? (ORDEN_ESTADO[a.estadoId] ?? 2) : 0;
@@ -114,7 +113,7 @@ export function destinosConferencia(): DestinoConferencia[] {
 }
 
 // Regla de destino para Transferir y Agregar participante, igual para consultar
-// y para ir sin consultar (decisión del PO, 2026-12-13). Se puede elegir a un
+// y para ir sin consultar. Se puede elegir a un
 // asesor:
 // - Disponible;
 // - en un estado auxiliar con "Admite transferencias y conferencias" (Olimpo →

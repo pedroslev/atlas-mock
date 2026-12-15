@@ -38,7 +38,7 @@ import {
   type TipoDestino,
 } from "@/lib/pad-mock/conferencia-data";
 
-// ATLAS-1639 (propuesta, sin acordar con Pedro): conferencia en Hermes.
+// Conferencia y transferencia en Hermes.
 //
 // Un solo botón, "Transferir o agregar" (en la barra de controles,
 // Ctrl/Cmd+Shift+P). El asesor elige primero a quién y después qué hacer:
@@ -562,8 +562,7 @@ export type ConferenciaState = ReturnType<typeof useConferencia>;
 //   voz), aparece primero "Llamar al <número>".
 //
 // Estados: cada asesor y supervisor muestra su estado en un chip, y la lista
-// se ordena por estado (definición de Omnipad de Manuel Klurfan, "Estado del
-// agente destino al transferir"). La regla de quién se puede elegir es la
+// se ordena por estado (ver ordenarPorEstado en conferencia-data.ts). La regla de quién se puede elegir es la
 // misma para consultar, agregar y transferir: ver motivoNoElegible en
 // conferencia-data.ts. Lo que no se puede elegir se ve grisado, con el motivo.
 //

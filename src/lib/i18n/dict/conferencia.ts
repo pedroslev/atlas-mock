@@ -1,8 +1,7 @@
 import type { NamespaceDict } from "@/lib/i18n/dict/types";
 
-// ATLAS-1639: conferencia — "Transferir o agregar" en Hermes. Por ahora solo en español: los demás idiomas
-// caen al español (ver translate en dictionary.ts) hasta que se acuerde el
-// alcance con Pedro.
+// Conferencia — "Transferir o agregar" en Hermes. Solo en español: los demás
+// idiomas caen al español (ver translate en dictionary.ts).
 export const conferencia: NamespaceDict = {
   es: {
     // Hermes — sumar a alguien
