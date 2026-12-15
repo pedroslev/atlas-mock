@@ -123,19 +123,20 @@ export default function ReporteriaPage() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
+    <div className="flex flex-1 flex-col gap-6">
       <PageHeader
         title={t("reporteria.titulo")}
         description={t("reporteria.descripcion")}
         actions={<Button asChild><Link href="/reporteria/tableros/nuevo"><Plus />{t("reporteria.nuevo")}</Link></Button>}
       />
-      <Tabs defaultValue="tableros" className="min-h-0 flex-1 gap-4">
+      {/* Con poco alto, la tabla no se achica: se desplaza la página. */}
+      <Tabs defaultValue="tableros" className="flex-1 gap-4">
         <TabsList>
           <TabsTrigger value="tableros">{t("reporteria.tabs.tableros")}</TabsTrigger>
           <TabsTrigger value="widgets">{t("reporteria.tabs.widgets")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="tableros" className="flex min-h-0 flex-1 flex-col gap-4">
+        <TabsContent value="tableros" className="flex min-h-96 flex-1 flex-col gap-4">
           <div className="flex flex-wrap gap-1">
             {VISTAS.map((v) => (
               <Button key={v} size="sm" variant={vista === v ? "default" : "ghost"} aria-pressed={vista === v} onClick={() => setVista(v)} data-testid={`vista-${v}`}>
@@ -158,7 +159,7 @@ export default function ReporteriaPage() {
           />
         </TabsContent>
 
-        <TabsContent value="widgets" className="flex min-h-0 flex-1 flex-col">
+        <TabsContent value="widgets" className="flex min-h-96 flex-1 flex-col">
           <MitrolTable
             columns={columnasWidgets}
             data={widgets}
