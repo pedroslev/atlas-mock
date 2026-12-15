@@ -84,7 +84,8 @@ export function CargarEnCampaniaDialog({
         <DialogHeader>
           <DialogTitle>{t("clientes.cargar.titulo")}</DialogTitle>
           <DialogDescription>
-            {t("clientes.cargar.desc", { n: seleccion.length })}
+            {/* Con uno solo, el texto va en singular. */}
+            {t(seleccion.length === 1 ? "clientes.cargar.desc.uno" : "clientes.cargar.desc", { n: seleccion.length })}
           </DialogDescription>
         </DialogHeader>
 
@@ -148,7 +149,7 @@ export function CargarEnCampaniaDialog({
           {campania && (
             <div className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
               <p>
-                {t("clientes.cargar.resumen", {
+                {t(seleccion.length - omitidos === 1 ? "clientes.cargar.resumen.uno" : "clientes.cargar.resumen", {
                   n: seleccion.length - omitidos,
                   campania: campania.nombre,
                 })}
@@ -156,8 +157,8 @@ export function CargarEnCampaniaDialog({
               {enCurso > 0 && (
                 <p className="text-muted-foreground">
                   {siEnCurso === "dejar"
-                    ? t("clientes.cargar.resumenDejar", { n: enCurso })
-                    : t("clientes.cargar.resumenReiniciar", { n: enCurso })}
+                    ? t(enCurso === 1 ? "clientes.cargar.resumenDejar.uno" : "clientes.cargar.resumenDejar", { n: enCurso })
+                    : t(enCurso === 1 ? "clientes.cargar.resumenReiniciar.uno" : "clientes.cargar.resumenReiniciar", { n: enCurso })}
                 </p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">
