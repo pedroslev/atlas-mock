@@ -197,7 +197,7 @@ export function AppHeader() {
             <DropdownMenuItem asChild>
               <Link href="/perfil">{t("common.header.miPerfil")}</Link>
             </DropdownMenuItem>
-            {/* Solo los avisos, compartidos con Hermes (ATLAS-1713). */}
+            {/* Solo los avisos, con su propio ajuste (ATLAS-1713). */}
             <OpcionAudio soloAvisos {...audio} />
             <DropdownMenuItem asChild>
               <Link href="/login">{t("common.header.cerrarSesion")}</Link>

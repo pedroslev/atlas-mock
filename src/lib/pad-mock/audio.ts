@@ -6,8 +6,8 @@ import { agentePad } from "@/lib/mock-pad";
 
 // Audio del asesor (ATLAS-1713): volumen y dispositivo de las llamadas y de los
 // avisos, y volumen y dispositivo del micrófono. Se cambia desde el menú del
-// usuario de Hermes; en Olimpo, solo los avisos. Es un solo ajuste: lo que se
-// cambia en un aplicativo vale en el otro en el momento.
+// usuario de Hermes; en Olimpo, solo los avisos. Cada aplicativo tiene su
+// propio ajuste: lo que se cambia en uno no cambia el otro.
 //
 // MOCK: usa los dispositivos reales de la computadora si el navegador ya dio
 // permiso de micrófono; sin permiso no dice sus nombres, y se muestran unos de
@@ -59,16 +59,21 @@ const INICIALES: PreferenciasAudio = {
 
 // Por persona y por computadora: la clave lleva al usuario y vive en este
 // navegador. Los dispositivos son de cada puesto, y en un puesto compartido
-// nadie hereda el volumen del turno anterior.
-// MOCK: Olimpo y Hermes están en la misma dirección, y por eso comparten lo
-// guardado y se enteran del cambio aunque estén en pestañas distintas.
-// REAL: si tienen direcciones distintas, el navegador no comparte ni lo guardado
-// ni los identificadores de los dispositivos: hay que resolver cómo se comparte.
-const store = createMockStore<PreferenciasAudio>(`atlas-mock-audio-v2-${agentePad.id}`, INICIALES);
+// nadie hereda el volumen del turno anterior. Si se borran los datos del
+// navegador, se arranca con los valores iniciales.
+// Hermes y Olimpo guardan cada uno lo suyo, con claves distintas.
+export type Aplicativo = "hermes" | "olimpo";
+const stores = {
+  hermes: createMockStore<PreferenciasAudio>(`atlas-mock-audio-v2-${agentePad.id}`, INICIALES),
+  olimpo: createMockStore<PreferenciasAudio>(`atlas-mock-audio-olimpo-v1-${agentePad.id}`, INICIALES),
+};
+/** El de Hermes: el único con llamadas y micrófono. */
+const store = stores.hermes;
 
 export const leerAudio = store.read;
 
-export function useAudioDelAsesor() {
+export function useAudioDelAsesor(aplicativo: Aplicativo = "hermes") {
+  const store = stores[aplicativo];
   const preferencias = useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);
   return {
     preferencias,
@@ -81,9 +86,8 @@ export function useAudioDelAsesor() {
       store.write({ ...actual, microfono: { ...actual.microfono, ...cambio } });
     },
     cambiarSegundoTimbre: (timbreTambienEn: Dispositivo | null) => store.write({ ...store.read(), timbreTambienEn }),
-    /** En Olimpo solo se ven los avisos, y solo eso se restablece. */
-    restablecer: (soloAvisos: boolean) =>
-      store.write(soloAvisos ? { ...store.read(), avisos: INICIALES.avisos } : INICIALES),
+    /** Vuelve a los valores iniciales solo en este aplicativo. */
+    restablecer: () => store.write(INICIALES),
   };
 }
 
@@ -207,6 +211,27 @@ export async function abrirMicrofono(id = store.read().microfono.dispositivo.id)
 }
 
 /**
+ * Antes de cambiar de dispositivo, se prueba que se pueda abrir. Si no se
+ * puede, se sigue con el anterior. No mide si el micrófono toma voz.
+ * MOCK: los de ejemplo no existen y se dan por buenos.
+ */
+export async function dispositivoFunciona(tipo: "microfono" | "salida", id: string) {
+  if (id === PREDETERMINADO || esDeEjemplo(id)) return true;
+  try {
+    if (tipo === "microfono") {
+      const flujo = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id } } });
+      flujo.getTracks().forEach((p) => p.stop());
+    } else {
+      const salida = new Audio();
+      if ("setSinkId" in salida) await salida.setSinkId(id);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * El volumen que se aplica de verdad. Si el dispositivo elegido se desconectó y
  * suena por el de la computadora, no pasa de 100: un auricular amplificado
  * aturdiría por los parlantes. Lo guardado no cambia.
@@ -267,7 +292,12 @@ type Sonido = Canal | "voz";
  * vez. Un canal puede sonar por más de un dispositivo (el timbre). `sinAmplificar`:
  * el canal está en un reemplazo, que no pasa de 100 (ver volumenAplicado).
  */
-export function useMuestra(salidas: Record<Canal, string[]>, sinAmplificar: Record<Canal, boolean>) {
+export function useMuestra(
+  salidas: Record<Canal, string[]>,
+  sinAmplificar: Record<Canal, boolean>,
+  aplicativo: Aplicativo = "hermes"
+) {
+  const store = stores[aplicativo];
   const [sonando, setSonando] = useState<Sonido | null>(null);
   const cortar = useRef<(() => void) | null>(null);
 

@@ -6,14 +6,14 @@ import { leerAudio, PREDETERMINADO, type Canal, type Dispositivo } from "@/lib/p
 // Qué pasa cuando se desconecta un auricular, un micrófono o un parlante
 // (ATLAS-1713). Mientras quede otro, la atención sigue con el de la computadora.
 // Sin ninguno: lo que está en curso sigue y no entra nada nuevo; sin nada en
-// curso, Hermes se bloquea igual que sin permiso de micrófono.
+// curso, el asesor pasa a Ausente forzado y vuelve solo a su estado anterior al
+// conectar lo que falta. Perder el permiso del micrófono sigue la misma regla.
 //
 // MOCK: escucha las desconexiones reales, y además se pueden simular desde Audio.
-// No bloquea si la computadora nunca tuvo micrófono, para poder recorrer el mock.
-// REAL: al entrar sin micrófono ya se bloquea hoy; esto suma entrar sin parlante
-// (si el navegador los informa) y lo que pasa durante el turno. El estado del
-// asesor bloqueado sigue la misma regla que al perder el permiso. Al faltar uno: la interacción en curso no se corta ni se cierra la
-// sesión, y el agente deja de recibir interacciones nuevas.
+// No fuerza Ausente si la computadora nunca tuvo micrófono, para poder recorrer el mock.
+// REAL: el PAD avisa qué falta al servidor de Hermes, que hace la transición de
+// sistema a Ausente y no deja salir de ahí mientras falte. La sesión no se cierra
+// y la interacción en curso no se corta.
 
 /** Solo para probar el mock. */
 export type Simulado = "sinAuricular" | "sinMicrofono" | "sinParlante" | "sinNada" | null;
@@ -38,9 +38,18 @@ type Conexion = {
    * mano o el de la computadora. Vale mientras no se elija otro (`elegido`).
    */
   reemplazos: Partial<Record<Canal, { elegido: string; perdido: string }>>;
+  /** Hay una llamada, webcall, videollamada o llamada interna en curso: la prueba del micrófono no se usa. */
+  vozEnCurso: boolean;
 };
 
-const INICIAL: Conexion = { faltaMicrofono: false, faltaParlante: false, simulado: null, aviso: null, reemplazos: {} };
+const INICIAL: Conexion = {
+  faltaMicrofono: false,
+  faltaParlante: false,
+  simulado: null,
+  aviso: null,
+  reemplazos: {},
+  vozEnCurso: false,
+};
 const AURICULAR_DE_EJEMPLO = "Auriculares Jabra Evolve2";
 
 // En memoria: al recargar se vuelve a mirar qué hay conectado.
@@ -84,6 +93,11 @@ function simular(simulado: Simulado) {
   );
   if (simulado === "sinAuricular") avisar({ tipo: "paso", nombre: AURICULAR_DE_EJEMPLO, microfono: true, salida: true });
   if (antes === "sinAuricular" && simulado === null) avisar({ tipo: "volvio", nombre: AURICULAR_DE_EJEMPLO });
+}
+
+/** Lo marca el shell del pad: Audio vive en el header y no ve la cola. */
+function marcarVozEnCurso(vozEnCurso: boolean) {
+  if (vozEnCurso !== estado.vozEnCurso) cambiar({ vozEnCurso });
 }
 
 // --- Desconexiones reales ---------------------------------------------------
@@ -187,5 +201,11 @@ export function useConexionAudio() {
     () => estado,
     () => INICIAL
   );
-  return { ...conexion, simular, revisar, cerrarAviso: () => cambiar({ aviso: null }) };
+  return {
+    ...conexion,
+    simular,
+    revisar,
+    cerrarAviso: () => cambiar({ aviso: null }),
+    marcarVozEnCurso,
+  };
 }

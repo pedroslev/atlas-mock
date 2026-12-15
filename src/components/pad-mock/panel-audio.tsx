@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { BellRing, Ear, Headphones, Mic, Play, Square, TriangleAlert, Volume1, Volume2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -9,6 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import {
+  dispositivoFunciona,
   LIMITES,
   PREDETERMINADO,
   resolverDispositivo,
@@ -30,14 +32,26 @@ const BARRAS_NIVEL = 20;
 // No es un modal: la llamada y sus botones se siguen usando con el panel
 // abierto. Todo se aplica y se guarda en el momento, sin botón Guardar.
 //
-// En Olimpo (`soloAvisos`) va solo Avisos: ahí no se atienden llamadas. Es el
-// mismo ajuste que en Hermes.
+// En Olimpo (`soloAvisos`) va solo Avisos: ahí no se atienden llamadas. Cada
+// aplicativo guarda su propio ajuste.
 export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const t = useT();
-  const { preferencias, cambiarCanal, cambiarMicrofono, cambiarSegundoTimbre, restablecer } = useAudioDelAsesor();
+  const aplicativo = soloAvisos ? "olimpo" : "hermes";
+  const { preferencias, cambiarCanal, cambiarMicrofono, cambiarSegundoTimbre, restablecer } =
+    useAudioDelAsesor(aplicativo);
   const dispositivos = useDispositivos();
   const { reales, salidaDelSistema, eligeSalida, actualizar } = dispositivos;
-  const { faltaMicrofono, faltaParlante, simulado, simular, reemplazos } = useConexionAudio();
+  const { faltaMicrofono, faltaParlante, simulado, simular, reemplazos, vozEnCurso } = useConexionAudio();
+  // El dispositivo que no se pudo abrir, por sección: se sigue con el anterior.
+  const [noFunciona, setNoFunciona] = useState<{ seccion: string; nombre: string } | null>(null);
+  /** Cambia de dispositivo solo si el nuevo se puede abrir. */
+  const elegir = (seccion: string, tipo: "microfono" | "salida", d: Dispositivo, aplicar: () => void) =>
+    void dispositivoFunciona(tipo, d.id).then((funciona) => {
+      setNoFunciona(funciona ? null : { seccion, nombre: d.nombre });
+      if (funciona) aplicar();
+    });
+  const avisoNoFunciona = (seccion: string) =>
+    noFunciona?.seccion === seccion && <Aviso>{t("audio.noFunciona", { nombre: noFunciona.nombre })}</Aviso>;
   // Los de ejemplo también se desconectan al simularlo.
   const conectados = (lista: Dispositivo[], falta: boolean) =>
     falta ? [] : simulado === "sinAuricular" ? lista.filter((d) => !d.id.endsWith("auricular")) : lista;
@@ -66,7 +80,8 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
       llamadas: [salidaLlamadas.enUso],
       avisos: conSegundo ? [salidaAvisos.enUso, segundoEnUso] : [salidaAvisos.enUso],
     },
-    enReemplazo
+    enReemplazo,
+    aplicativo
   );
   const prueba = usePruebaMicrofono(micro.enUso, actualizar, muestra.escucharVoz);
 
@@ -75,6 +90,16 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
     prueba.cancelar();
     muestra.probar(id);
   };
+
+  // La prueba del micrófono es sin una llamada en curso: si entra o arranca
+  // una, se corta sin escucharse.
+  const { cancelar: cancelarPrueba } = prueba;
+  const { detener: detenerMuestra, sonando: sonandoMuestra } = muestra;
+  useEffect(() => {
+    if (!vozEnCurso) return;
+    cancelarPrueba();
+    if (sonandoMuestra === "voz") detenerMuestra();
+  }, [vozEnCurso, cancelarPrueba, detenerMuestra, sonandoMuestra]);
 
   const canal = (id: Canal, icono: LucideIcon, salida: { enUso: string; falta: boolean }) => {
     const { volumen, salida: elegida } = preferencias[id];
@@ -100,7 +125,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
               enUso={salida.enUso}
               falta={salida.falta ? elegida : undefined}
               opciones={salidas}
-              onElegir={(d) => cambiarCanal(id, { salida: d })}
+              onElegir={(d) => elegir(id, "salida", d, () => cambiarCanal(id, { salida: d }))}
             />
           )}
           <BotonProbar
@@ -111,6 +136,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
             onClick={() => (sonando ? muestra.detener() : probarCanal(id))}
           />
         </div>
+        {avisoNoFunciona(id)}
         {faltaParlante ? (
           <Aviso>{t("audio.conexion.falta.parlante")}</Aviso>
         ) : (
@@ -149,12 +175,13 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
               falta={segundoFalta ? segundo : undefined}
               opciones={otrasSalidas}
               sinPredeterminado
-              onElegir={cambiarSegundoTimbre}
+              onElegir={(d) => elegir("segundo", "salida", d, () => cambiarSegundoTimbre(d))}
             />
           )}
           {!segundo && otrasSalidas.length === 0 && (
             <p className="text-xs text-muted-foreground">{t("audio.segundo.noHay")}</p>
           )}
+          {avisoNoFunciona("segundo")}
           {segundoFalta && <Aviso>{t("audio.segundo.desconectado", { nombre: segundo.nombre })}</Aviso>}
           {segundo && !segundoFalta && !segundoEnUso && <Aviso>{t("audio.segundo.repetido")}</Aviso>}
         </div>
@@ -177,7 +204,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
                 enUso={micro.enUso}
                 falta={micro.falta ? preferencias.microfono.dispositivo : undefined}
                 opciones={microfonos}
-                onElegir={(d) => cambiarMicrofono({ dispositivo: d })}
+                onElegir={(d) => elegir("microfono", "microfono", d, () => cambiarMicrofono({ dispositivo: d }))}
               />
               {prueba.probando ? (
                 <BotonProbar icono={Ear} texto={t("audio.microfono.escucharme")} onClick={prueba.terminar} />
@@ -188,7 +215,7 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
                   icono={Play}
                   texto={t("audio.probar")}
                   etiqueta={t("audio.microfono.probar")}
-                  deshabilitado={faltaMicrofono}
+                  deshabilitado={faltaMicrofono || vozEnCurso}
                   onClick={() => {
                     muestra.detener();
                     prueba.empezar();
@@ -196,6 +223,12 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
                 />
               )}
             </div>
+            {vozEnCurso && !faltaMicrofono && (
+              <p className="text-xs text-muted-foreground" data-testid="audio-microfono-en-llamada">
+                {t("audio.microfono.enLlamada")}
+              </p>
+            )}
+            {avisoNoFunciona("microfono")}
             {prueba.probando && (
               <div className="flex flex-col gap-1.5">
                 <div
@@ -254,9 +287,8 @@ export function PanelAudio({ soloAvisos = false }: { soloAvisos?: boolean }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t pt-3">
-        <p className="text-xs text-muted-foreground">{t(soloAvisos ? "audio.seGuardaOlimpo" : "audio.seGuarda")}</p>
-        <Button variant="ghost" size="sm" onClick={() => restablecer(soloAvisos)} data-testid="audio-restablecer">
+      <div className="flex items-center justify-end gap-3 border-t pt-3">
+        <Button variant="ghost" size="sm" onClick={restablecer} data-testid="audio-restablecer">
           {t("audio.restablecer")}
         </Button>
       </div>

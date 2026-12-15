@@ -9,7 +9,7 @@ import { InicioPanel } from "@/components/pad-mock/inicio-panel";
 import { LlamadaInternaEntrante } from "@/components/pad-mock/llamada-interna-entrante";
 import { ChatEntranteAviso, ChatEntrantePanel } from "@/components/pad-mock/chat-entrante";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
-import { AvisoConexionAudio, BloqueoSinAudio, FranjaSinAudio, type Falta } from "@/components/pad-mock/conexion-audio";
+import { AvisoConexionAudio, FranjaSinAudio, type Falta } from "@/components/pad-mock/conexion-audio";
 import { useConexionAudio, useVigilarAudio } from "@/lib/pad-mock/conexion-audio";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
@@ -22,6 +22,7 @@ import {
   entrantesMock,
   clienteMock,
   estadosForzados,
+  estadosAgenteDisponibles,
   historialAgenteMock,
   historialPorCliente,
   ocupaAlAsesorEntero,
@@ -283,7 +284,7 @@ export function PadMockShell() {
   // que se estaba ofreciendo vuelve a la cola para otro agente. Lo que está en
   // curso sigue.
   useVigilarAudio();
-  const { faltaMicrofono, faltaParlante } = useConexionAudio();
+  const { faltaMicrofono, faltaParlante, marcarVozEnCurso } = useConexionAudio();
   const falta: Falta | null =
     faltaMicrofono && faltaParlante ? "ambos" : faltaMicrofono ? "microfono" : faltaParlante ? "parlante" : null;
   const faltaRef = useRef(falta);
@@ -558,7 +559,31 @@ export function PadMockShell() {
 
   // Un chat interno no retiene: no es una atención.
   const hayEnCurso = cola.some((f) => !f.chatInterno);
-  const bloqueado = falta !== null && !hayEnCurso;
+  // Sin audio y sin nada en curso: Ausente forzado (ATLAS-1713). El estado
+  // elegido no se toca: al conectar lo que falta se vuelve a ver, que es volver
+  // solo al estado anterior. Si faltó durante una llamada, el anterior es el que
+  // eligió para después de la posllamada.
+  // REAL: lo hace el servidor de Hermes con una transición de sistema y guarda
+  // el estado anterior; mientras falte, no deja salir de Ausente.
+  const ausenteForzado = falta !== null && !hayEnCurso;
+  const [ausenteDesde, setAusenteDesde] = useState<number | null>(null);
+  // El cronómetro cuenta desde que pasó a Ausente y, al volver, desde que volvió.
+  const huboAusente = useRef(false);
+  useEffect(() => {
+    if (ausenteForzado === huboAusente.current) return;
+    huboAusente.current = ausenteForzado;
+    // Fuera del render: la hora del cambio no es parte de lo que se dibuja.
+    const id = window.setTimeout(() => {
+      const ahora = Date.now();
+      setAusenteDesde(ausenteForzado ? ahora : null);
+      if (!ausenteForzado) setEstadoAgenteDesde(ahora);
+    });
+    return () => window.clearTimeout(id);
+  }, [ausenteForzado]);
+  const estadoSistema = ausenteForzado
+    ? { ...estadosForzados.ausenteSinAudio, desde: ausenteDesde ?? undefined }
+    : estadoForzado;
+  const estadoAnterior = estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId)?.nombre ?? estadoAgenteId;
   // La llamada que se queda sin audio (en posllamada ya no lo necesita).
   // Con una interna retenida y un cliente en línea, importa la que está al aire.
   const filasVoz = cola.filter(
@@ -569,6 +594,9 @@ export function PadMockShell() {
     filasVoz.find((f) => f.retenidaDesde === undefined) ??
     filasVoz[0];
   const vozALaVista = !!filaVoz && filaVoz.id === interaccionActivaId;
+  // Audio vive en el header: le dice si la prueba del micrófono se puede usar.
+  const hayVoz = !!filaVoz;
+  useEffect(() => marcarVozEnCurso(hayVoz), [hayVoz, marcarVozEnCurso]);
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
@@ -582,13 +610,10 @@ export function PadMockShell() {
         onPonerEnEspera={vozALaVista && !filaVoz.sonando ? toggleEspera : undefined}
       />
     )}
-    {bloqueado && <BloqueoSinAudio falta={falta} />}
+    {ausenteForzado && <FranjaSinAudio falta={falta} voz={null} enEspera={false} vuelveA={estadoAnterior} />}
     {/* min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
         estire el pad más allá del ancho de la ventana. */}
-    <div
-      inert={bloqueado}
-      className={cn("flex min-h-0 min-w-0 flex-1", bloqueado && "opacity-60 blur-xs select-none")}
-    >
+    <div className="flex min-h-0 min-w-0 flex-1">
       <LeftNav
         sinNuevas={falta !== null}
         modo={modo}
@@ -609,7 +634,7 @@ export function PadMockShell() {
         onEstadoAgenteChange={cambiarEstadoAgente}
         ultimaCampaniaId={ultimaCampaniaId}
         ultimaCuentaId={ultimaCuentaId}
-        estadoSistema={estadoForzado}
+        estadoSistema={estadoSistema}
       />
 
       {accesoActivo ? (
@@ -618,7 +643,7 @@ export function PadMockShell() {
         // Con algo en curso y sin audio, desde Inicio no se puede iniciar nada.
         <div inert={falta !== null} className={cn("flex min-h-0 min-w-0 flex-1", falta && "opacity-60")}>
         <InicioPanel
-          estadoAgenteId={estadoAgenteId}
+          estadoAgenteId={ausenteForzado ? "ausente" : estadoAgenteId}
           estadoAgenteDesde={estadoAgenteDesde}
           onEstadoAgenteChange={cambiarEstadoAgente}
           campaniaIdInicial={ultimaCampaniaId}

@@ -798,6 +798,9 @@ export const estadosForzados = {
   conectado: { nombre: "Conectado", dotClass: "bg-primary", icon: PhoneCall, bloqueado: false } satisfies EstadoForzado,
   /** After-call work: la interacción terminó y falta tipificar y cerrar. */
   acw: { nombre: "ACW", dotClass: "bg-secondary", icon: ClipboardCheck, bloqueado: false } satisfies EstadoForzado,
+  /** Sin micrófono o sin parlante y nada en curso (ATLAS-1713): Ausente forzado,
+   *  LOCKED hasta conectar lo que falta; ahí vuelve solo al estado anterior. */
+  ausenteSinAudio: { nombre: "Ausente", dotClass: "bg-muted-foreground", icon: PowerOff, bloqueado: true } satisfies EstadoForzado,
 } as const;
 
 export const estadoAgenteMock = {

@@ -64,7 +64,7 @@ function entrarConTab(e: KeyboardEvent<HTMLDivElement>) {
  */
 export function OpcionAudio({ soloAvisos = false, ...submenu }: Submenu & { soloAvisos?: boolean }) {
   const t = useT();
-  const { preferencias } = useAudioDelAsesor();
+  const { preferencias } = useAudioDelAsesor(soloAvisos ? "olimpo" : "hermes");
   const visibles = soloAvisos ? (["avisos"] as const) : (["llamadas", "avisos", "microfono"] as const);
   const bajo = visibles.some((de) => preferencias[de].volumen <= LIMITES[de].bajo);
   // En una ventana angosta no entra al costado: va encima del menú.
