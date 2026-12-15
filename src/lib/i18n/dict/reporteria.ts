@@ -71,7 +71,6 @@ export const reporteria: NamespaceDict = {
 
     "tablero.noEsta": "Este tablero no existe o ya no está compartido con usted.",
     "tablero.vacio": "Este tablero no tiene widgets.",
-    "tablero.alcance": "Datos de las {n} campañas que usted supervisa. Otras personas pueden ver números distintos.",
     "tablero.de": "De {autor}",
     "filtro.periodo": "Período",
     "filtro.dias": "Últimos {n} días",

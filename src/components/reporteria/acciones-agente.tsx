@@ -37,7 +37,8 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
   const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
   const boton = (accion: string, icono: ReactNode, hacer: () => void, className?: string) => comoLinks ? (
-    <button type="button" disabled={agente.yo} onClick={hacer} className="text-[#1A85A0] hover:underline disabled:text-[#B2B2B2] disabled:no-underline" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{t(`reporteria.sup.${accion}`)}</button>
+    // Un ícono que es un link: lo que deja dibujar una tabla de Superset. El nombre, al pasar el mouse.
+    <button type="button" disabled={agente.yo} onClick={hacer} title={t(`reporteria.sup.${accion}`)} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} className="rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] disabled:text-[#B2B2B2] disabled:hover:bg-transparent [&_svg]:size-4" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{icono}</button>
   ) : (
     // En la tabla hay uno por fila: el atajo es solo del monitoreo, donde el agente es uno.
     <ConAtajo atajo={abrir ? undefined : (accion as AtajoMonitoreo)} texto={t(`reporteria.sup.${accion}`)}>
@@ -47,7 +48,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
 
   return (
     <>
-      <span className={cn("inline-flex items-center", comoLinks ? "gap-3" : "gap-0.5")} title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
+      <span className={cn("inline-flex items-center", comoLinks ? "gap-1" : "gap-0.5")} title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
         {abrir && boton("monitorear", <MonitorPlay />, () => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla")))}
         {boton("notificar", <Megaphone />, () => setDialogo("notificar"))}
         {boton("desloguear", <LogOut />, () => setConfirmar("desloguear"), "hover:text-destructive")}

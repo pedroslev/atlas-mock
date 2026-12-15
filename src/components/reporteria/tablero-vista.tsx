@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Copy, Info, MonitorPlay, Pencil, Share2 } from "lucide-react";
+import { ChevronDown, Copy, MonitorPlay, Pencil, Share2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { BotonFavorito } from "@/components/reporteria/boton-favorito";
 import { CompartirDialog } from "@/components/reporteria/compartir-dialog";
@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n";
 import {
-  bajarArchivo, esMio, guardarTablero, indicadorDe, MIS_CAMPANIAS, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
+  bajarArchivo, esMio, guardarTablero, indicadorDe, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
   type Filtros, type Tablero,
 } from "@/lib/mock-reporteria";
 
@@ -90,7 +90,6 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         }
       />
 
-      <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Info className="size-4 shrink-0" />{t("reporteria.tablero.alcance", { n: MIS_CAMPANIAS.length })}</p>
       {/* El tablero es de Superset, embebido: Olimpo pone todo lo de arriba (ATLAS-1585, opción 2). */}
       <SupersetEmbebido tablero={tablero} filtros={filtros} setFiltros={setFiltros} seg={seg} abrir={abrirInteraccion} avisar={avisar} />
 

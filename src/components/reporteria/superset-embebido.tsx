@@ -1,7 +1,8 @@
 "use client";
 
 // Un tablero de Superset embebido en Olimpo (ATLAS-1585, opción 2).
-// Olimpo pone el encabezado, la Biblioteca, los favoritos, compartir y el wallboard. Adentro, el
+// No se ve como un recuadro: sin borde ni fondo propio, los gráficos quedan sobre el fondo de Olimpo
+// (Superset deja ajustar el estilo de cada tablero). Olimpo pone el encabezado, la Biblioteca, los favoritos, compartir y el wallboard. Adentro, el
 // tablero es de Superset: sus filtros, sus gráficos y sus tablas, en vivo o históricos.
 // MOCK: imita el aspecto de un tablero de Superset 6 con sus filtros nativos. Lo dibuja el mock.
 // REAL: lo dibuja Superset embebido. Los links de sus tablas (Ver detalle, Monitorear, Notificar,
@@ -9,7 +10,7 @@
 // ejecutar una acción, Olimpo vuelve a controlar que la persona supervise a ese agente.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, Filter, MoreVertical, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, Eye, Filter, MonitorPlay, MoreVertical, Search } from "lucide-react";
 import { AccionesAgente } from "@/components/reporteria/acciones-agente";
 import { interaccionesFiltradas } from "@/components/reporteria/detalle-interacciones";
 import { aCsv, CLASE_ANCHO, filasDeWidget } from "@/components/reporteria/widget-vista";
@@ -37,9 +38,9 @@ export function SupersetEmbebido({ tablero, filtros, setFiltros, seg, abrir, avi
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
   const segDatos = Math.floor(seg / REFRESCO) * REFRESCO;
   return (
-    <div className="flex min-h-96 overflow-hidden rounded-lg border border-[#E0E0E0] bg-[#F7F7F7] text-[#323232]" data-testid="superset" style={{ fontFamily: "Inter, var(--font-sans), sans-serif" }}>
+    <div className="flex min-h-96 items-start gap-4 text-[#323232]" data-testid="superset" style={{ fontFamily: "Inter, var(--font-sans), sans-serif" }}>
       <BarraDeFiltros tablero={tablero} filtros={filtros} setFiltros={setFiltros} />
-      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         {hayVivo && (
           <p className="self-end text-xs text-[#666666]" data-testid="ss-refresco">
             {t("reporteria.ss.refresco", { n: REFRESCO, hace: seg - segDatos })}
@@ -72,13 +73,13 @@ function BarraDeFiltros({ tablero, filtros, setFiltros }: { tablero: Tablero; fi
 
   if (!abierta) {
     return (
-      <button type="button" onClick={() => setAbierta(true)} className="flex w-10 shrink-0 flex-col items-center gap-2 border-r border-[#E0E0E0] bg-white pt-4 text-[#666666] hover:text-[#20A7C9]" aria-label={t("reporteria.ss.expandir")} title={t("reporteria.ss.expandir")}>
+      <button type="button" onClick={() => setAbierta(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#E0E0E0] bg-white text-[#666666] hover:text-[#20A7C9]" aria-label={t("reporteria.ss.expandir")} title={t("reporteria.ss.expandir")}>
         <Filter className="size-4" />
       </button>
     );
   }
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-[#E0E0E0] bg-white" aria-label={t("reporteria.ss.filtros")} data-testid="ss-filtros">
+    <aside className="sticky top-20 flex max-h-[calc(100dvh-6rem)] w-60 shrink-0 flex-col rounded border border-[#E0E0E0] bg-white" aria-label={t("reporteria.ss.filtros")} data-testid="ss-filtros">
       <div className="flex items-center justify-between border-b border-[#E0E0E0] px-4 py-3">
         <span className="text-sm font-semibold">{t("reporteria.ss.filtros")}</span>
         <button type="button" onClick={() => setAbierta(false)} className="text-[#666666] hover:text-[#20A7C9]" aria-label={t("reporteria.ss.contraer")} title={t("reporteria.ss.contraer")}><ChevronsLeft className="size-4" /></button>
@@ -386,15 +387,16 @@ const TablaDeFilas = ({ filas }: { filas: Celda[][] }) => {
   return <Tabla cabecera={cabecera.map(String)} filas={resto.map((valores) => ({ valores }))} t={t} />;
 };
 
-const Link = ({ onClick, children, testid }: { onClick: () => void; children: ReactNode; testid?: string }) => (
-  <button type="button" onClick={onClick} className="text-[#1A85A0] hover:underline" data-testid={testid}>{children}</button>
+/** Un ícono que es un link de la tabla. El nombre, al pasar el mouse. */
+const Link = ({ onClick, children, titulo, testid }: { onClick: () => void; children: ReactNode; titulo: string; testid?: string }) => (
+  <button type="button" onClick={onClick} title={titulo} aria-label={titulo} className="rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] [&_svg]:size-4" data-testid={testid}>{children}</button>
 );
 
 /** Buscar una interacción: Ver detalle la abre en Olimpo, en la misma pestaña. */
 function TablaDeInteracciones({ f, abrir, t }: { f: Filtros; abrir: (id: string) => void; t: TranslateFn }) {
   const filas = interaccionesFiltradas(f).map((i): Fila => ({
     clave: i.id,
-    antes: <Link onClick={() => abrir(i.id)} testid={`abrir-${i.id}`}>{t("reporteria.detalle.ver")}</Link>,
+    antes: <Link onClick={() => abrir(i.id)} titulo={t("reporteria.detalle.ver")} testid={`abrir-${i.id}`}><Eye /></Link>,
     valores: [`${i.inicio.slice(8, 10)}/${i.inicio.slice(5, 7)} ${i.inicio.slice(11, 16)}`, i.cliente, t(`reporteria.int.canal.${i.canal}`), nombreCampania(i.campaniaId), nombreAgente(i.agenteId), i.clasificacion ?? "", reloj(i.duracion), i.marcas.length],
   }));
   const cabecera = [t("reporteria.tabla.inicio"), t("reporteria.tabla.cliente"), t("reporteria.tabla.canal"), t("reporteria.tabla.campania"), t("reporteria.tabla.agente"), t("reporteria.tabla.clasificacion"), t("reporteria.tabla.duracion"), t("reporteria.int.marcasCorto")];
@@ -423,7 +425,7 @@ function TablaEnCurso({ f, seg, abrir, t }: { f: Filtros; seg: number; abrir: (i
       clave: i.id,
       valores: [i.cliente, t(`reporteria.int.canal.${i.canal}`), a.nombre, reloj(i.duracion + seg), nombreCampania(i.campaniaId)],
       alerta: i.duracion + seg >= UMBRAL_INTERACCION ? [3] : [],
-      despues: a.yo ? null : <Link onClick={() => abrir(i.id)} testid={`monitorear-${i.id}`}>{t("reporteria.sup.monitorear")}</Link>,
+      despues: a.yo ? null : <Link onClick={() => abrir(i.id)} titulo={t("reporteria.sup.monitorear")} testid={`monitorear-${i.id}`}><MonitorPlay /></Link>,
     }));
   return <Tabla cabecera={[t("reporteria.tabla.cliente"), t("reporteria.tabla.canal"), t("reporteria.tabla.agente"), t("reporteria.tabla.tiempo"), t("reporteria.tabla.campania")]} filas={filas} despues={t("reporteria.tabla.acciones")} t={t} />;
 }
