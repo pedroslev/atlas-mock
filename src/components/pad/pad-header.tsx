@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Grid3x3, Phone, SlidersHorizontal } from "lucide-react";
+import { OpcionAudio, useMenuConAudio } from "@/components/pad-mock/menu-audio";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -49,6 +50,7 @@ const apps = [
 // solo producto, no dos apps".
 export function PadHeader() {
   const t = useT();
+  const { menu, audio } = useMenuConAudio();
 
   return (
     <header className="flex h-14 w-full shrink-0 items-center gap-3 bg-header px-4 text-header-foreground">
@@ -126,13 +128,14 @@ export function PadHeader() {
           </PopoverContent>
         </Popover>
 
-        <DropdownMenu>
+        <DropdownMenu {...menu}>
           <ActionTooltip label={agentePad.nombre}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 className="ml-1 flex size-8 items-center justify-center rounded-full"
                 aria-label={t("common.header.cuenta")}
+                data-testid="menu-usuario"
               >
                 <Avatar className="size-8">
                   <AvatarFallback className="bg-white/15 text-sm font-medium text-header-foreground">
@@ -142,7 +145,7 @@ export function PadHeader() {
               </button>
             </DropdownMenuTrigger>
           </ActionTooltip>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="min-w-52">
             <DropdownMenuLabel>{agentePad.nombre}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {/* Mismo destino que en Olimpo: el perfil y el logout son de la
@@ -150,6 +153,7 @@ export function PadHeader() {
             <DropdownMenuItem asChild>
               <Link href="/perfil">{t("common.header.miPerfil")}</Link>
             </DropdownMenuItem>
+            <OpcionAudio {...audio} />
             <DropdownMenuItem asChild>
               <Link href="/login">{t("common.header.cerrarSesion")}</Link>
             </DropdownMenuItem>
