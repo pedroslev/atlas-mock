@@ -748,6 +748,8 @@ export const campanias: NamespaceDict = {
     vacioFeriados: "Nenhum grupo de feriados encontrado.",
     verFeriados: "Ver datas do grupo",
     listaExclusion: "Lista de exclusão",
+    avisoListaFlujos:
+      "Os fluxos que encaminham para esta campanha ganham a saída obrigatória «Na lista de exclusão»: conecte-a em cada fluxo e publique-o. Enquanto não estiver conectada, as chamadas de quem está na lista como Entrada ou Bidirecional terminam nessa saída.",
     buscarListaExclusion: "Pesquisar lista de exclusão...",
     vacioListaExclusion: "Nenhuma lista de exclusão encontrada.",
     verContactos: "Ver contatos da lista",
@@ -1001,6 +1003,8 @@ export const campanias: NamespaceDict = {
     vacioFeriados: "No s'ha trobat cap grup de festius.",
     verFeriados: "Mostra les dates del grup",
     listaExclusion: "Llista d'exclusió",
+    avisoListaFlujos:
+      "Els fluxos que deriven a aquesta campanya sumen la sortida obligatòria «A la llista d'exclusió»: connecta-la a cada flux i publica'l. Mentre no estigui connectada, les trucades de qui és a la llista com a Entrant o Bidireccional acaben en aquesta sortida.",
     buscarListaExclusion: "Cerca una llista d'exclusió...",
     vacioListaExclusion: "No s'ha trobat cap llista d'exclusió.",
     verContactos: "Mostra els contactes de la llista",

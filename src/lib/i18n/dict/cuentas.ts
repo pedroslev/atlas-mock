@@ -1060,6 +1060,10 @@ export const cuentas: NamespaceDict = {
     "flujo.pantallaCompleta": "Tela cheia",
     "flujo.salirPantallaCompleta": "Sair da tela cheia",
     "flujo.outOfHours": "Fora do horário",
+    "flujo.enListaExclusion": "Na lista de exclusão",
+    "flujo.enListaExclusionMismaCampania": "A saída «Na lista de exclusão» não pode ser conectada a um Encaminhamento para a mesma campanha: o contato continua na sua lista e voltaria a sair por aqui. Conecte-a a um Encaminhamento para outra campanha ou a uma mensagem.",
+    "flujo.enListaExclusionAyuda":
+      "Saída obrigatória: para onde segue se quem liga está na lista de exclusão «{lista}» da campanha, como Entrada ou Bidirecional (por exemplo, uma mensagem e desligar). Aparece porque a campanha tem lista. Se além disso estiver fora do horário, vale esta saída.",
     "flujo.outOfHoursAyuda":
       "Saída opcional: para onde encaminhar quando a chamada cai fora do horário de atendimento ou em feriado da campanha escolhida. Sem conectar, nenhum desvio é aplicado.",
     "flujo.play.descripcion": "Reproduz um áudio na chamada. Se permitido, quem liga pode interrompê-lo com uma tecla.",
@@ -1477,6 +1481,10 @@ export const cuentas: NamespaceDict = {
     "flujo.pantallaCompleta": "Pantalla completa",
     "flujo.salirPantallaCompleta": "Surt de la pantalla completa",
     "flujo.outOfHours": "Fora d'horari",
+    "flujo.enListaExclusion": "A la llista d'exclusió",
+    "flujo.enListaExclusionMismaCampania": "La sortida «A la llista d'exclusió» no es pot connectar a una Derivació a la mateixa campanya: el contacte segueix a la seva llista i tornaria a sortir per aquí. Connecta-la a una Derivació a una altra campanya o a un missatge.",
+    "flujo.enListaExclusionAyuda":
+      "Sortida obligatòria: on continua si qui truca és a la llista d'exclusió «{lista}» de la campanya, com a Entrant o Bidireccional (per exemple, un missatge i penjar). Apareix perquè la campanya té llista. Si a més és fora d'horari, mana aquesta sortida.",
     "flujo.outOfHoursAyuda":
       "Sortida opcional: on derivar quan la trucada cau fora de l'horari d'atenció o en un festiu de la campanya triada. Sense connectar, no s'aplica cap desviament.",
     "flujo.play.descripcion": "Reprodueix un àudio a la trucada. Si està permès, qui truca el pot tallar prement una tecla.",
