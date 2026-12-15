@@ -36,7 +36,6 @@ export function AppSidebar() {
   const pathname = usePathname();
   const t = useT();
   const { state } = useSidebar();
-  const reporteria = useInicioReporteria();
 
   return (
     <Sidebar collapsible="icon" className="shadow-[2px_0_10px_-4px_rgb(0,0,0,0.12)]">
@@ -74,7 +73,7 @@ export function AppSidebar() {
                       tooltip={label}
                       data-tour={`nav-${item.href.slice(1)}`}
                     >
-                      <Link href={item.href === "/reporteria" ? reporteria : item.href}>
+                      <Link href={item.href}>
                         <item.icon />
                         <span>{label}</span>
                       </Link>
@@ -158,7 +157,7 @@ const abiertoStore = {
   },
 };
 
-/** Reportería abre en el primer favorito que la persona puede ver; sin favoritos, en la Biblioteca. */
+/** Al entrar a Olimpo se abre el primer favorito que la persona puede ver; sin favoritos, la Biblioteca. Tocar Reportería abre la Biblioteca. */
 export function useInicioReporteria() {
   const { tableros, favoritos } = useReporteria();
   const primero = favoritos.find((id) => tableros.some((x) => x.id === id && puedeVer(x)));
