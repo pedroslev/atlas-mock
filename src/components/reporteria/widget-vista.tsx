@@ -219,7 +219,8 @@ function Cuerpo({ w, f, seg, t, avisar, abrir, comoTabla }: { w: Widget; f: Filt
                 {int ? (
                   <>
                     <TableCell>{t(`reporteria.int.canal.${int.canal}`)}</TableCell>
-                    <TableCell>{abrir ? <button type="button" onClick={() => abrir(int.id)} className="font-medium text-chart-1 hover:underline">{int.cliente}</button> : int.cliente}</TableCell>
+                    {/* Se abre con Monitorear, en Acciones: el nombre no es un link, como en los históricos. */}
+                    <TableCell>{int.cliente}</TableCell>
                   </>
                 ) : (
                   <>

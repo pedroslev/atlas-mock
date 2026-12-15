@@ -7,7 +7,7 @@
 // interacción en Olimpo, con el botón del principio de la fila.
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, MonitorPlay, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Search, SlidersHorizontal } from "lucide-react";
 import { ConAtajo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,10 +76,10 @@ export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?:
             <TableRow key={i.id}>
               {onAbrir && (
                 <TableCell>
-                  {/* El mismo botón que Monitorear: los dos abren la pantalla de la interacción. */}
+                  {/* Igual que los botones de Acciones, con su propio ícono. */}
                   <ConAtajo texto={t("reporteria.detalle.verDetalle", { cliente: i.cliente })}>
                     <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
-                      <MonitorPlay />
+                      <Eye />
                     </Button>
                   </ConAtajo>
                 </TableCell>
