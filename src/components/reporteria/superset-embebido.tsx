@@ -10,7 +10,7 @@
 // ejecutar una acción, Olimpo vuelve a controlar que la persona supervise a ese agente.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, Eye, Filter, MonitorPlay, MoreVertical, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, MonitorPlay, MoreVertical, Search } from "lucide-react";
 import { AccionesAgente } from "@/components/reporteria/acciones-agente";
 import { interaccionesFiltradas } from "@/components/reporteria/detalle-interacciones";
 import { aCsv, CLASE_ANCHO, filasDeWidget } from "@/components/reporteria/widget-vista";
@@ -19,7 +19,7 @@ import { useT, type TranslateFn } from "@/lib/i18n";
 import { gruposTrabajo } from "@/lib/mock-data";
 import { CLASIFICACIONES_USADAS, interacciones, nombreAgente, nombreCampania } from "@/lib/mock-interacciones";
 import {
-  agentesEnVivo, bajarArchivo, formatear, indicadorDe, MIS_CAMPANIAS, reloj, serieDe, SIN_DETALLE,
+  agentesEnVivo, bajarArchivo, formatear, indicadorDe, MIS_CAMPANIAS, reloj, serieDe, SIN_DETALLE, SIN_FILTROS,
   type Filtros, type Punto, type Tablero, type Widget,
 } from "@/lib/mock-reporteria";
 import { atencionDe, enAuxiliar, lineaDeTiempo, TIPOS, tiposPorCampania, UMBRAL_INTERACCION } from "@/lib/mock-tableros-sistema";
@@ -38,9 +38,9 @@ export function SupersetEmbebido({ tablero, filtros, setFiltros, seg, abrir, avi
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
   const segDatos = Math.floor(seg / REFRESCO) * REFRESCO;
   return (
-    <div className="flex min-h-96 items-start gap-4 text-[#323232]" data-testid="superset" style={{ fontFamily: "Inter, var(--font-sans), sans-serif" }}>
+    <div className="flex min-h-96 flex-col gap-4 text-[#323232]" data-testid="superset" style={{ fontFamily: "Inter, var(--font-sans), sans-serif" }}>
       <BarraDeFiltros tablero={tablero} filtros={filtros} setFiltros={setFiltros} />
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         {hayVivo && (
           <p className="self-end text-xs text-[#666666]" data-testid="ss-refresco">
             {t("reporteria.ss.refresco", { n: REFRESCO, hace: seg - segDatos })}
@@ -59,71 +59,89 @@ export function SupersetEmbebido({ tablero, filtros, setFiltros, seg, abrir, avi
 
 // --- Filtros nativos ---------------------------------------------------------
 
+// Qué filtros tiene cada tablero: los de sus gráficos. Las sesiones son del agente, no de una campaña.
+const DE_SESIONES = ["conectados", "tiempoConectado", "desconexiones", "lineaTiempo", "jornadas"];
+const DE_RESULTADOS = ["exito", "clasificadas", "sinClasificar", "tiposPorCampania", "exitoPorAgente", "clasificaciones"];
+
+/** Los filtros nativos de Superset, en una fila arriba del tablero. */
 function BarraDeFiltros({ tablero, filtros, setFiltros }: { tablero: Tablero; filtros: Filtros; setFiltros: (f: Filtros) => void }) {
   const t = useT();
-  const [abierta, setAbierta] = useState(true);
+  const [mas, setMas] = useState(false);
   // Como en Superset: se eligen y se aplican juntos.
   const [borrador, setBorrador] = useState(filtros);
+  const ids = tablero.widgets.map((w) => w.indicador);
+  const hay = (lista: string[]) => ids.some((x) => lista.includes(x));
   const hayHistorico = tablero.widgets.some((w) => !indicadorDe(w.indicador).vivo);
-  const hayDetalle = tablero.widgets.some((w) => w.indicador === "detalle");
+  const hayDetalle = ids.includes("detalle");
+  const conCampania = ids.some((x) => !DE_SESIONES.includes(x));
+  const conAgente = hayDetalle || hay(DE_SESIONES) || hay(DE_RESULTADOS);
+  const conCanal = hayDetalle || hay(DE_RESULTADOS);
   const cambio = JSON.stringify(borrador) !== JSON.stringify(filtros);
   const d = borrador.detalle;
   const detalle = (clave: keyof Filtros["detalle"]) => (v: string) => setBorrador({ ...borrador, detalle: { ...d, [clave]: v } });
-  const agentes = [...new Set(interacciones.filter((i) => i.fase === "terminada").map((i) => i.agenteId))].map((id) => ({ id, nombre: nombreAgente(id) })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const agentes = (hayDetalle ? [...new Set(interacciones.filter((i) => i.fase === "terminada").map((i) => i.agenteId))] : agentesEnVivo(0, SIN_FILTROS).map((a) => a.id))
+    .map((id) => ({ id, nombre: nombreAgente(id) }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const enMas = [d.id, d.sentido, d.pantalla, d.desde, d.hasta].filter(Boolean).length;
 
-  if (!abierta) {
-    return (
-      <button type="button" onClick={() => setAbierta(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#E0E0E0] bg-white text-[#666666] hover:text-[#20A7C9]" aria-label={t("reporteria.ss.expandir")} title={t("reporteria.ss.expandir")}>
-        <Filter className="size-4" />
-      </button>
-    );
-  }
   return (
-    <aside className="sticky top-20 flex max-h-[calc(100dvh-6rem)] w-60 shrink-0 flex-col rounded border border-[#E0E0E0] bg-white" aria-label={t("reporteria.ss.filtros")} data-testid="ss-filtros">
-      <div className="flex items-center justify-between border-b border-[#E0E0E0] px-4 py-3">
-        <span className="text-sm font-semibold">{t("reporteria.ss.filtros")}</span>
-        <button type="button" onClick={() => setAbierta(false)} className="text-[#666666] hover:text-[#20A7C9]" aria-label={t("reporteria.ss.contraer")} title={t("reporteria.ss.contraer")}><ChevronsLeft className="size-4" /></button>
-      </div>
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 text-sm">
-        {hayHistorico && (
-          <Campo rotulo={t("reporteria.filtro.periodo")}>
-            <select className={CAMPO} value={borrador.dias} onChange={(e) => setBorrador({ ...borrador, dias: Number(e.target.value) })} data-testid="ss-dias">
-              {[1, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 1 ? t("reporteria.ss.hoy") : t("reporteria.filtro.dias", { n })}</option>)}
-            </select>
-          </Campo>
-        )}
-        {hayDetalle && (
-          <Campo rotulo={t("reporteria.detalle.buscar")}>
-            <input className={CAMPO} value={d.buscar} onChange={(e) => detalle("buscar")(e.target.value)} data-testid="ss-buscar" />
-          </Campo>
-        )}
+    <div className="relative flex flex-wrap items-end gap-3 rounded border border-[#E0E0E0] bg-white px-4 py-3" role="group" aria-label={t("reporteria.ss.filtros")} data-testid="ss-filtros">
+      {hayHistorico && (
+        <Campo rotulo={t("reporteria.filtro.periodo")}>
+          <select className={CAMPO} value={borrador.dias} onChange={(e) => setBorrador({ ...borrador, dias: Number(e.target.value) })} data-testid="ss-dias">
+            {[1, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 1 ? t("reporteria.ss.hoy") : t("reporteria.filtro.dias", { n })}</option>)}
+          </select>
+        </Campo>
+      )}
+      {hayDetalle && (
+        <Campo rotulo={t("reporteria.detalle.buscar")}>
+          <input className={CAMPO} value={d.buscar} onChange={(e) => detalle("buscar")(e.target.value)} data-testid="ss-buscar" />
+        </Campo>
+      )}
+      {conCampania && (
         <Campo rotulo={t("reporteria.filtro.campaniaAria")}>
           <Lista valor={borrador.campania} onChange={(campania) => setBorrador({ ...borrador, campania })} opciones={MIS_CAMPANIAS} todos={t("reporteria.ss.todas")} />
         </Campo>
-        <Campo rotulo={t("reporteria.filtro.grupoAria")}>
-          <Lista valor={borrador.grupo} onChange={(grupo) => setBorrador({ ...borrador, grupo })} opciones={gruposTrabajo.slice(0, 2)} todos={t("reporteria.ss.todos")} />
+      )}
+      <Campo rotulo={t("reporteria.filtro.grupoAria")}>
+        <Lista valor={borrador.grupo} onChange={(grupo) => setBorrador({ ...borrador, grupo })} opciones={gruposTrabajo.slice(0, 2)} todos={t("reporteria.ss.todos")} />
+      </Campo>
+      {conAgente && <Campo rotulo={t("reporteria.tabla.agente")}><Lista valor={d.agente} onChange={detalle("agente")} opciones={agentes} todos={t("reporteria.ss.todos")} /></Campo>}
+      {conCanal && (
+        <Campo rotulo={t("reporteria.tabla.canal")}>
+          <Lista valor={d.canal} onChange={detalle("canal")} opciones={["llamada", "webcall", "videollamada", "chat"].map((c) => ({ id: c, nombre: t(`reporteria.int.canal.${c}`) }))} todos={t("reporteria.ss.todos")} />
         </Campo>
-        {hayDetalle && (
-          <>
-            <Campo rotulo={t("reporteria.tabla.agente")}><Lista valor={d.agente} onChange={detalle("agente")} opciones={agentes} todos={t("reporteria.ss.todos")} /></Campo>
-            <Campo rotulo={t("reporteria.tabla.canal")}>
-              <Lista valor={d.canal} onChange={detalle("canal")} opciones={["llamada", "webcall", "videollamada", "chat"].map((c) => ({ id: c, nombre: t(`reporteria.int.canal.${c}`) }))} todos={t("reporteria.ss.todos")} />
-            </Campo>
-            <Campo rotulo={t("reporteria.tabla.clasificacion")}><Lista valor={d.clasificacion} onChange={detalle("clasificacion")} opciones={CLASIFICACIONES_USADAS.map((c) => ({ id: c, nombre: c }))} todas={t("reporteria.ss.todas")} /></Campo>
-          </>
-        )}
+      )}
+      {hayDetalle && <Campo rotulo={t("reporteria.tabla.clasificacion")}><Lista valor={d.clasificacion} onChange={detalle("clasificacion")} opciones={CLASIFICACIONES_USADAS.map((c) => ({ id: c, nombre: c }))} todas={t("reporteria.ss.todas")} /></Campo>}
+      {hayDetalle && (
+        <button type="button" onClick={() => setMas(!mas)} aria-expanded={mas} className="h-8 rounded px-2 text-sm text-[#20A7C9] hover:bg-[#F0F0F0]" data-testid="ss-mas">
+          {enMas ? t("reporteria.detalle.masN", { n: enMas }) : t("reporteria.detalle.mas")}
+        </button>
+      )}
+      <div className="ml-auto flex items-center gap-2">
+        <button type="button" onClick={() => setBorrador({ ...borrador, campania: "", grupo: "", detalle: SIN_DETALLE })} className="h-8 rounded px-3 text-sm text-[#20A7C9] hover:bg-[#F0F0F0]">{t("reporteria.ss.borrar")}</button>
+        <button type="button" disabled={!cambio} onClick={() => setFiltros(borrador)} className="h-8 rounded bg-[#20A7C9] px-3 text-sm font-medium text-white hover:bg-[#1A85A0] disabled:bg-[#B2B2B2]" data-testid="ss-aplicar">{t("reporteria.ss.aplicar")}</button>
       </div>
-      <div className="flex flex-col gap-2 border-t border-[#E0E0E0] p-4">
-        <button type="button" disabled={!cambio} onClick={() => setFiltros(borrador)} className="h-8 rounded bg-[#20A7C9] text-sm font-medium text-white hover:bg-[#1A85A0] disabled:bg-[#B2B2B2]" data-testid="ss-aplicar">{t("reporteria.ss.aplicar")}</button>
-        <button type="button" onClick={() => setBorrador({ ...borrador, campania: "", grupo: "", detalle: SIN_DETALLE })} className="h-8 rounded text-sm text-[#20A7C9] hover:bg-[#F0F0F0]">{t("reporteria.ss.borrar")}</button>
-      </div>
-    </aside>
+      {mas && (
+        <div className="absolute top-full left-0 z-20 mt-1 grid w-full max-w-2xl grid-cols-2 gap-3 rounded border border-[#E0E0E0] bg-white p-4 shadow-md sm:grid-cols-3" data-testid="ss-mas-panel">
+          <Campo rotulo={t("reporteria.detalle.id")}><input className={CAMPO} value={d.id} onChange={(e) => detalle("id")(e.target.value)} placeholder="int-0990" /></Campo>
+          <Campo rotulo={t("reporteria.detalle.sentido")}>
+            <Lista valor={d.sentido} onChange={detalle("sentido")} opciones={["entrante", "saliente"].map((x) => ({ id: x, nombre: t(`reporteria.int.sentido.${x}`) }))} todos={t("reporteria.detalle.cualquiera")} />
+          </Campo>
+          <Campo rotulo={t("reporteria.detalle.pantalla")}>
+            <Lista valor={d.pantalla} onChange={detalle("pantalla")} opciones={[{ id: "si", nombre: t("reporteria.detalle.si") }, { id: "no", nombre: t("reporteria.detalle.no") }]} todos={t("reporteria.detalle.cualquiera")} />
+          </Campo>
+          <Campo rotulo={`${t("reporteria.detalle.duracion")}: ${t("reporteria.detalle.desde").toLowerCase()}`}><input type="number" min={0} className={CAMPO} value={d.desde} onChange={(e) => detalle("desde")(e.target.value)} /></Campo>
+          <Campo rotulo={`${t("reporteria.detalle.duracion")}: ${t("reporteria.detalle.hasta").toLowerCase()}`}><input type="number" min={0} className={CAMPO} value={d.hasta} onChange={(e) => detalle("hasta")(e.target.value)} /></Campo>
+        </div>
+      )}
+    </div>
   );
 }
 
 function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label className="flex w-44 flex-col gap-1.5">
       <span className="text-xs font-semibold text-[#666666]">{rotulo}</span>
       {children}
     </label>

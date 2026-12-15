@@ -310,7 +310,7 @@ export function agentesEnVivo(seg: number, f: Filtros): FilaAgente[] {
       const t = seg + i * 13;
       return { id, nombre: a.nombre, grupoId: grupo.id, campaniaId, estado: resto[(Math.floor(t / largo) + i) % 4], segundos: (t % largo) + i * 9, enCurso, yo: id === YO };
     })
-    .filter((a) => (!f.grupo || a.grupoId === f.grupo) && (!f.campania || a.campaniaId === f.campania));
+    .filter((a) => (!f.grupo || a.grupoId === f.grupo) && (!f.campania || a.campaniaId === f.campania) && (!f.detalle.agente || a.id === f.detalle.agente));
 }
 
 export type Punto = { clave: string; valor: number };

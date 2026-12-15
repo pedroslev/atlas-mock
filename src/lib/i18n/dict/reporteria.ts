@@ -267,8 +267,6 @@ export const reporteria: NamespaceDict = {
     "ed.usar": "Agregar",
 
     "ss.filtros": "Filtros",
-    "ss.contraer": "Ocultar filtros",
-    "ss.expandir": "Mostrar filtros",
     "ss.aplicar": "Aplicar filtros",
     "ss.borrar": "Borrar todo",
     "ss.todas": "Todas",

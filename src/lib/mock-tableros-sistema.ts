@@ -85,7 +85,7 @@ export const CLASIFICACIONES = [
 export function conteosDe(corte: "campania" | "agente", f: Filtros) {
   const claves = corte === "campania" ? MIS_CAMPANIAS.filter((c) => !f.campania || c.id === f.campania).map((c) => c.nombre) : agentesEnVivo(0, f).map((a) => a.nombre);
   return claves.map((clave) => {
-    const valores = CLASIFICACIONES.map((c, k) => Math.round(azar(`${clave}${c.nombre}`) * (k < 2 ? 5 : 3) * f.dias));
+    const valores = CLASIFICACIONES.map((c, k) => Math.round(azar(`${clave}${c.nombre}${f.detalle.canal}`) * (k < 2 ? 5 : 3) * f.dias));
     return { clave, valores, sinClasificar: Math.round(azar(`${clave}-sin`) * 0.6 * f.dias) };
   });
 }
