@@ -7,7 +7,8 @@
 // interacción en Olimpo, con el botón del principio de la fila.
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Eye, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, MonitorPlay, Search, SlidersHorizontal } from "lucide-react";
+import { ConAtajo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -74,11 +75,13 @@ export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?:
           {filas.slice(desde, desde + POR_PAGINA).map((i) => (
             <TableRow key={i.id}>
               {onAbrir && (
-                <TableCell className="py-1">
-                  {/* Igual en todos los canales: abre la pantalla de la interacción. */}
-                  <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} title={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
-                    <Eye />
-                  </Button>
+                <TableCell>
+                  {/* El mismo botón que Monitorear: los dos abren la pantalla de la interacción. */}
+                  <ConAtajo texto={t("reporteria.detalle.verDetalle", { cliente: i.cliente })}>
+                    <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
+                      <MonitorPlay />
+                    </Button>
+                  </ConAtajo>
                 </TableCell>
               )}
               <TableCell className="tabular-nums">{i.inicio.slice(8, 10)}/{i.inicio.slice(5, 7)} {i.inicio.slice(11, 16)}</TableCell>
