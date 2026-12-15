@@ -479,7 +479,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "En lista de exclusión — Aparece en los flujos de llamada cuando la campaña elegida tiene lista de exclusión (propia o heredada del proyecto). Si quien llama está en esa lista, con canal Llamada y sentido Entrante o Bidireccional, la interacción no deriva y sigue por acá: por ejemplo, un mensaje y fin, u otra campaña. Es obligatoria: sin conectar, el nodo queda marcado como sin conectar al publicar. Si al cambiar de campaña la nueva no tiene lista, la salida y su conexión desaparecen.",
+              "En lista de exclusión — Aparece en los flujos de llamada cuando la campaña elegida tiene lista de exclusión (propia o heredada del proyecto). Si quien llama está en esa lista, con canal Llamada y sentido Entrante o Bidireccional, la interacción no deriva y sigue por acá: por ejemplo, un mensaje y fin, u otra campaña. Es obligatoria: sin conectar, el nodo queda marcado como sin conectar al publicar. No se puede conectar a una Derivación a la misma campaña: el contacto volvería a salir por acá. Si al cambiar de campaña la nueva no tiene lista, la salida y su conexión desaparecen.",
               "Fuera de horario — Si la campaña está cerrada o es feriado, la interacción no deriva y sigue por acá, por ejemplo hacia otra campaña de guardia. Sin conectar, no se aplica ningún desvío. Si además quien llama está en la lista de exclusión, manda «En lista de exclusión»."
             ]
           }
@@ -959,7 +959,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "In exclusion list — Shown in call flows when the chosen campaign has an exclusion list (its own or the project's). If the caller is in that list, with channel Call and direction Inbound or Both ways, the interaction is not routed and continues here. It is required: if left unconnected, the node is flagged as unconnected on publish.",
+              "In exclusion list — Shown in call flows when the chosen campaign has an exclusion list (its own or the project's). If the caller is in that list, with channel Call and direction Inbound or Both ways, the interaction is not routed and continues here. It is required: if left unconnected, the node is flagged as unconnected on publish. It cannot be connected to a Route to the same campaign: the contact would come out here again. If the new campaign has no list, the exit and its connection disappear.",
               "Out of hours — If the campaign is closed or it is a holiday, the interaction is not routed and continues here, for example to another on-call campaign. Unconnected, no diversion is applied. If the caller is also in the exclusion list, «In exclusion list» wins."
             ]
           }

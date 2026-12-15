@@ -153,8 +153,25 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "Descargar — En el menú de los tres puntos del detalle (y en el del listado). Baja un .csv con Contacto, Canal, Sentido, Fecha de alta y Usuario de alta, con los mismos títulos que la importación.",
+              "Descargar — En el menú de los tres puntos del detalle (y en el del listado). Baja un .csv con Contacto, Canal, Sentido, Fecha de alta y Usuario de alta, con los mismos títulos que la importación. Desde el detalle baja lo que se ve, con los cambios sin confirmar incluidos.",
               "Quitar todos — En el mismo menú, en rojo. Pide confirmación y se guarda en el momento.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "como-se-aplica",
+        titulo: "Cómo se aplica la lista",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Campañas — Una lista se asigna a un proyecto o a una campaña; la campaña usa la propia o, si no tiene, la del proyecto.",
+              "Salientes — La campaña no intenta un contacto que está en su lista como Saliente o Bidireccional, en el mismo canal: lo saltea y sigue con los otros contactos del cliente. El cliente sigue en curso. Si se quita el contacto de la lista y el cliente sigue en curso, la campaña lo vuelve a intentar.",
+              "Cargar en campaña — Los clientes se cargan igual. El resumen avisa cuántos contactos no se van a contactar mientras estén en la lista.",
+              "Al guardar cambios — Si se suman contactos de clientes en curso, se avisa cuántos de esos clientes no se van a contactar por esos contactos y en cuántas campañas.",
+              "Entrantes — En los flujos de llamada, la Derivación a una campaña con lista suma la salida «En lista de exclusión», obligatoria. No se puede conectar a una Derivación a la misma campaña.",
+              "Hermes — Nueva interacción no deja llamar ni escribir a un contacto que está en la lista de la campaña elegida, en el canal de la cuenta.",
             ],
           },
         ],
@@ -253,6 +270,23 @@ export const contenido: ContenidoPagina = {
             tipo: "p",
             texto:
               "A three-step wizard: File, Cleanup (and Mode, when importing), Preview. «Add» mode lets you choose, in the preview, how contacts already on the list with another direction end up; «Replace the list» leaves the list equal to the file for the channel and direction combinations it contains. Processing shows a cancellable progress bar and a result summary.",
+          },
+        ],
+      },
+      {
+        id: "como-se-aplica",
+        titulo: "How the list is applied",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Campaigns — A list is assigned to a project or a campaign; the campaign uses its own or, if it has none, the project's.",
+              "Outbound — The campaign does not try a contact that is in its list as Outbound or Both ways, on the same channel: it skips it and goes on with the customer's other contacts. The customer stays in progress. If the contact is removed from the list and the customer is still in progress, the campaign tries it again.",
+              "Load into campaign — Customers are loaded anyway. The summary says how many contacts will not be contacted while they are in the list.",
+              "On save — If contacts of customers in progress are added, it says how many of those customers will not be contacted through those contacts and in how many campaigns.",
+              "Inbound — In call flows, a Route to a campaign with a list adds the required «In exclusion list» exit. It cannot be connected to a Route to the same campaign.",
+              "Hermes — New interaction does not let you call or write to a contact that is in the chosen campaign's list, on the account's channel.",
+            ],
           },
         ],
       },

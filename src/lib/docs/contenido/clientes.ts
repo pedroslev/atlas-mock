@@ -751,6 +751,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Error — The row is not imported. Examples: the value used to recognize the customer is missing, it matches more than one existing customer, or it has no valid contact.",
               "Warning — The customer is imported, but without that value. Examples: an amount, an email or a date with an invalid format.",
+              "Contact in exclusion list — A warning that blocks nothing: the customer and the contact are imported anyway, but it will not be contacted from campaigns that have that list. Each contact is checked against the exclusion lists assigned to a project or campaign, only those marked Outbound or Both ways, and each value with its channel (Phone with Call, WhatsApp with WhatsApp, Email with Email). If the contact is in more than one list, there is one warning per list.",
             ],
           },
           {
