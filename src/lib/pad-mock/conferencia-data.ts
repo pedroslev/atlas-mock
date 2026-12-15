@@ -9,7 +9,7 @@
 // consultar». Se vuelve a validar al confirmar: si el destino dejó de poder
 // recibir, no se envía y se dice por qué.
 import { campanias, defaultParametros, estadosAuxiliares, type AgentControlsParams } from "@/lib/mock-data";
-import { ESTADOS_DIRECTORIO, agentesDirectorioMock } from "@/lib/pad-mock/data";
+import { ESTADOS_DIRECTORIO, agentesDirectorioMock, type CanalMock } from "@/lib/pad-mock/data";
 
 export type TipoDestino = "agente" | "supervisor" | "cola" | "numero";
 
@@ -51,16 +51,28 @@ const supervisoresMock: DestinoConferencia[] = [
 // Una cola es una campaña. A una cola se le puede transferir, consultar o
 // agregarla a la llamada. Cuáles se ven lo dice «Colas disponibles para
 // transferir y consultar» de la campaña de la interacción.
-// MOCK: cuántos esperan y el horario son fijos; camp-3 está fuera de horario.
+// Solo se listan las que atienden el canal de la interacción; una llamada
+// interna no tiene colas.
+// MOCK: cuántos esperan, el horario y los canales son fijos; camp-3 está fuera
+// de horario.
 const ESPERAN: Record<string, number> = { "camp-1": 2, "camp-2": 0, "camp-3": 5 };
 const FUERA_DE_HORARIO = new Set(["camp-3"]);
+const CANALES: Record<string, CanalMock[]> = {
+  "camp-1": ["llamada"],
+  "camp-2": ["llamada", "chat", "mail"],
+  "camp-3": ["llamada"],
+  "camp-4": ["chat", "webcall", "videollamada"],
+  "camp-5": ["llamada", "chat"],
+  "camp-6": ["llamada", "videollamada", "webcall", "mail"],
+};
 
-function colasDeLaCampania(): DestinoConferencia[] {
+function colasDeLaCampania(canal?: CanalMock): DestinoConferencia[] {
   const { mode, campaignIds } = controlesCampaniaMock.transferQueues;
-  if (mode === "ninguna") return [];
+  if (mode === "ninguna" || !canal) return [];
   const proyecto = campanias.find((c) => c.id === CAMPANIA_INTERACCION)?.proyectoId;
   return campanias
     .filter((c) => (mode === "proyecto" ? c.proyectoId === proyecto : campaignIds.includes(c.id)))
+    .filter((c) => CANALES[c.id]?.includes(canal))
     .map((c) => ({
       id: `cola-${c.id}`,
       nombre: c.nombre,
@@ -84,7 +96,8 @@ export function ordenarPorEstado(a: DestinoConferencia, b: DestinoConferencia) {
   return oa - ob || a.nombre.localeCompare(b.nombre);
 }
 
-export function destinosConferencia(): DestinoConferencia[] {
+/** `canal`: el de la interacción; sin canal (llamada interna) no hay colas. */
+export function destinosConferencia(canal?: CanalMock): DestinoConferencia[] {
   const agentes: DestinoConferencia[] = agentesDirectorioMock
     .filter((a) => a.puedeLlamar !== false)
     .map((a) => ({
@@ -97,7 +110,7 @@ export function destinosConferencia(): DestinoConferencia[] {
   return [
     ...agentes.sort(ordenarPorEstado),
     ...supervisoresMock,
-    ...colasDeLaCampania(),
+    ...colasDeLaCampania(canal),
   ];
 }
 

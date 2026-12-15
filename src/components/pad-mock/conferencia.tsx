@@ -24,7 +24,7 @@ import { ICONO_TIPO, IconoRol } from "@/components/pad-mock/icono-rol";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { sonarAviso } from "@/lib/pad-mock/sonido-aviso";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
-import { ESTADOS_DIRECTORIO, type AdjuntoChat, type MensajeChat } from "@/lib/pad-mock/data";
+import { ESTADOS_DIRECTORIO, type AdjuntoChat, type CanalMock, type MensajeChat } from "@/lib/pad-mock/data";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -572,8 +572,12 @@ export type ConferenciaState = ReturnType<typeof useConferencia>;
 export function SumarAlguienDialog({
   conf,
   yaEnLlamada,
+  canal,
 }: {
   conf: ConferenciaState;
+  /** Canal de la interacción: las colas se filtran por él. Sin canal (llamada
+   *  interna), no hay colas. */
+  canal?: CanalMock;
   /** Llamada interna: el asesor con el que ya se habla no se ofrece. */
   yaEnLlamada?: string;
 }) {
@@ -592,7 +596,7 @@ export function SumarAlguienDialog({
 
   // Lista plana y en orden, para moverse con las flechas.
   const opciones = useMemo(() => {
-    const lista = destinosConferencia().filter(
+    const lista = destinosConferencia(canal).filter(
       (d) => !yaEstan.has(d.id) && d.nombre !== yaEnLlamada && (!q || d.nombre.toLowerCase().includes(q))
     );
     const numero: DestinoConferencia[] = esNumero
@@ -600,7 +604,7 @@ export function SumarAlguienDialog({
       : [];
     return [...numero, ...lista];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, esNumero, digitos, conf.terceros, yaEnLlamada]);
+  }, [q, esNumero, digitos, conf.terceros, yaEnLlamada, canal]);
 
   const elegido = opciones[Math.min(indice, opciones.length - 1)];
   // A un número externo siempre se lo consulta primero.

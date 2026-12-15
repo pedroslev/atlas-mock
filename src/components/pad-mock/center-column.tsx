@@ -689,7 +689,11 @@ export function CenterColumn({
               />
             </ChatInternoVentana>
           )}
-          <SumarAlguienDialog conf={conf} yaEnLlamada={interno ? nombreInterno : undefined} />
+          <SumarAlguienDialog
+            conf={conf}
+            yaEnLlamada={interno ? nombreInterno : undefined}
+            canal={interno ? undefined : entrante?.canal ?? (mail ? "mail" : "llamada")}
+          />
         </>
       )}
 
