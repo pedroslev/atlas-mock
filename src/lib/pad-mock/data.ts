@@ -764,12 +764,15 @@ export type EstadoAgenteMock = {
   grupo: "principal" | "auxiliar";
   icon: LucideIcon;
   dotClass: string;
+  /** false: lo pone el sistema (Ausente cuando el asesor no está presente) y
+   *  no aparece en el selector. */
+  elegible?: false;
 };
 
 export const estadosAgenteDisponibles: EstadoAgenteMock[] = [
   { id: "disponible", nombre: "Disponible", grupo: "principal", icon: CircleCheck, dotClass: "bg-success" },
   { id: "no-disponible", nombre: "No disponible", grupo: "principal", icon: CircleSlash, dotClass: "bg-destructive" },
-  { id: "ausente", nombre: "Ausente", grupo: "principal", icon: PowerOff, dotClass: "bg-muted-foreground" },
+  { id: "ausente", nombre: "Ausente", grupo: "principal", icon: PowerOff, dotClass: "bg-muted-foreground", elegible: false },
   { id: "almuerzo", nombre: "Almuerzo", grupo: "auxiliar", icon: Utensils, dotClass: "bg-warning" },
   { id: "capacitacion", nombre: "Capacitación", grupo: "auxiliar", icon: GraduationCap, dotClass: "bg-info" },
   { id: "descanso", nombre: "Descanso", grupo: "auxiliar", icon: Coffee, dotClass: "bg-secondary" },
