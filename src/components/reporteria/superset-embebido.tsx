@@ -13,7 +13,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, MonitorPlay, MoreVertical, Search } from "lucide-react";
 import { AccionesAgente } from "@/components/reporteria/acciones-agente";
 import { interaccionesFiltradas } from "@/components/reporteria/detalle-interacciones";
-import { aCsv, CLASE_ANCHO, filasDeWidget } from "@/components/reporteria/widget-vista";
+import { aCsv, filasDeWidget } from "@/components/reporteria/widget-vista";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT, type TranslateFn } from "@/lib/i18n";
 import { gruposTrabajo } from "@/lib/mock-data";
@@ -28,6 +28,8 @@ import { cn } from "@/lib/utils";
 /** Los colores de Superset, no los de Olimpo: así se ve un tablero embebido. */
 const COLOR_TIPO: Record<(typeof TIPOS)[number], string> = { exitoso: "#5AC189", noExitoso: "#FF7F44", noEfectivo: "#A1A6BD", neutro: "#E0E0E0" };
 const CAMPO = "h-8 w-full rounded border border-[#D9D9D9] bg-white px-2 text-sm text-[#323232] outline-none focus:border-[#20A7C9]";
+/** El ancho que cuenta es el de la ventana embebida, más angosta que la pantalla. */
+const ANCHO_EMBEBIDO: Record<Widget["ancho"], string> = { 1: "col-span-2 md:col-span-1", 2: "col-span-2", 4: "col-span-2 md:col-span-4" };
 /** Superset vuelve a pedir los datos de un tablero en vivo cada tantos segundos. */
 const REFRESCO = 10;
 
@@ -47,7 +49,7 @@ export function SupersetEmbebido({ tablero, filtros, setFiltros, seg, abrir, avi
           </p>
         )}
         {tablero.widgets.length === 0 && <p className="py-10 text-center text-sm text-[#666666]">{t("reporteria.tablero.vacio")}</p>}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {tablero.widgets.map((w) => (
             <Grafico key={w.id} w={w} f={filtros} seg={segDatos} abrir={abrir} avisar={avisar} t={t} />
           ))}
@@ -164,7 +166,7 @@ function Grafico({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: 
   const titulo = w.titulo || t(`reporteria.ind.${w.indicador}`);
   const grafico = w.forma !== "tabla" && w.forma !== "numero";
   return (
-    <section aria-label={titulo} className={cn("flex min-w-0 flex-col gap-3 rounded border border-[#E0E0E0] bg-white p-4", CLASE_ANCHO[w.ancho])} data-testid={`widget-${w.id}`}>
+    <section aria-label={titulo} className={cn("flex min-w-0 flex-col gap-3 rounded border border-[#E0E0E0] bg-white p-4", ANCHO_EMBEBIDO[w.ancho])} data-testid={`widget-${w.id}`}>
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-sm font-semibold">{titulo}</h2>
         <DropdownMenu>

@@ -22,7 +22,7 @@ import { indicadorDe, SIN_FILTROS, useReporteria, type Filtros } from "@/lib/moc
 
 const DOMINIO = "/superset-de-prueba";
 /** Lo que la página falsa le dice a Olimpo. */
-type Aviso = { atlasMock: true; tipo: "alto"; alto: number } | { atlasMock: true; tipo: "abrir"; id: string } | { atlasMock: true; tipo: "avisar"; texto: string };
+type Aviso = { atlasMock: true; tipo: "abrir"; id: string } | { atlasMock: true; tipo: "avisar"; texto: string };
 
 /** Un permiso de invitado con forma de JWT y vencimiento, que la librería sabe leer. MOCK: no lo firma nadie. */
 function permisoDeInvitado() {
@@ -34,7 +34,19 @@ function permisoDeInvitado() {
 
 export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: string; abrir: (id: string) => void; avisar: (texto: string) => void }) {
   const lugar = useRef<HTMLDivElement>(null);
-  const [alto, setAlto] = useState(400);
+  const caja = useRef<HTMLDivElement>(null);
+  // La ventana ocupa lo que queda de pantalla y el tablero se desplaza adentro, como se embebe Superset:
+  // la ruedita del mouse no pasa de una ventana embebida a la página.
+  const [alto, setAlto] = useState(600);
+  useEffect(() => {
+    const medir = () => {
+      const arriba = caja.current?.getBoundingClientRect().top ?? 0;
+      setAlto(Math.max(480, window.innerHeight - arriba - 24));
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, []);
   useEffect(() => {
     const destino = lugar.current;
     if (!destino) return;
@@ -54,7 +66,6 @@ export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: strin
   useEffect(() => {
     function recibir(e: MessageEvent<Aviso>) {
       if (e.origin !== window.location.origin || !e.data?.atlasMock) return;
-      if (e.data.tipo === "alto") setAlto(e.data.alto);
       if (e.data.tipo === "abrir") abrir(e.data.id);
       if (e.data.tipo === "avisar") avisar(e.data.texto);
     }
@@ -64,7 +75,7 @@ export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: strin
   // La ventana embebida no tiene borde ni fondo: el tablero queda sobre el fondo de Olimpo. La librería
   // reemplaza todo lo que hay en `lugar`: el alto va en el contenedor de afuera.
   return (
-    <div className="[&_iframe]:block [&_iframe]:h-(--alto) [&_iframe]:w-full [&_iframe]:border-0" style={{ ["--alto" as string]: `${alto}px` }} data-testid="superset-embebido">
+    <div ref={caja} className="[&_iframe]:block [&_iframe]:h-(--alto) [&_iframe]:w-full [&_iframe]:border-0" style={{ ["--alto" as string]: `${alto}px` }} data-testid="superset-embebido">
       <div ref={lugar} />
     </div>
   );
@@ -94,7 +105,6 @@ function Pagina({ tablero }: { tablero: NonNullable<ReturnType<typeof useReporte
   const [filtros, ponerFiltros] = useState<Filtros>(() => filtrosDe(tablero.id));
   const seg = useSegundos(tablero.widgets.some((w) => indicadorDe(w.indicador).vivo));
   const { avisar: avisarAca, nodo } = useAviso();
-  const caja = useRef<HTMLDivElement>(null);
 
   // Lo que hace Superset al cargar: recibe el canal de mensajes de la librería. MOCK: lo acepta y nada más.
   useEffect(() => {
@@ -104,17 +114,9 @@ function Pagina({ tablero }: { tablero: NonNullable<ReturnType<typeof useReporte
     window.addEventListener("message", recibir);
     return () => window.removeEventListener("message", recibir);
   }, []);
-  // Le dice a Olimpo cuánto mide, para que la ventana no tenga barra de desplazamiento propia.
-  useEffect(() => {
-    const el = caja.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => aOlimpo({ atlasMock: true, tipo: "alto", alto: Math.ceil(el.getBoundingClientRect().height) + 2 }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   return (
-    <div ref={caja} className="bg-background p-px">
+    <div className="h-dvh overflow-y-auto bg-background p-px">
       <SupersetEmbebido
         tablero={tablero}
         filtros={filtros}
