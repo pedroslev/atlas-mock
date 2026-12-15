@@ -7,7 +7,7 @@
 // interacción en Olimpo, con el botón del principio de la fila.
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, CirclePlay, MessageSquareText, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -75,9 +75,9 @@ export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?:
             <TableRow key={i.id}>
               {onAbrir && (
                 <TableCell className="py-1">
-                  {/* Abre la interacción: el reproductor o, en un chat, la conversación. */}
-                  <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t(i.canal === "chat" ? "reporteria.detalle.abrirChat" : "reporteria.detalle.abrirGrabacion", { cliente: i.cliente })} title={t(i.canal === "chat" ? "reporteria.detalle.abrirChat" : "reporteria.detalle.abrirGrabacion", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
-                    {i.canal === "chat" ? <MessageSquareText /> : <CirclePlay />}
+                  {/* Igual en todos los canales: abre la pantalla de la interacción. */}
+                  <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} title={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
+                    <Eye />
                   </Button>
                 </TableCell>
               )}
