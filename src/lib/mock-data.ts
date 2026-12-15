@@ -528,6 +528,24 @@ export type ShortcutButtonEntry = {
   sendAgentToken?: boolean;
 };
 
+// Permisos de supervisión (ATLAS-1620): qué puede hacer quien es miembro del
+// grupo sobre lo que supervisa. Ver en vivo no está: viene con la asignación.
+export type PermisoSupervision =
+  | "monitorear"
+  | "susurrar"
+  | "intervenir"
+  | "tomar"
+  | "marcar"
+  | "verPantalla"
+  | "notificar"
+  | "desloguear"
+  | "revisar";
+
+export const todosLosPermisosSupervision: PermisoSupervision[] = [
+  "monitorear", "susurrar", "intervenir", "tomar", "marcar",
+  "verPantalla", "notificar", "desloguear", "revisar",
+];
+
 export type GrupoTrabajo = {
   id: string;
   nombre: string;
@@ -536,6 +554,7 @@ export type GrupoTrabajo = {
   estadosAuxiliares: string[]; // working_groups.aux_statuses
   permisos: Permiso[]; // working_groups.permissions — Olimpo
   accesoHermes: boolean; // habilita al grupo a entrar al PAD (Hermes)
+  permisosSupervision?: PermisoSupervision[]; // working_groups.permissions — supervisión
   permisosClavesApi: PermisoClaveApi[]; // working_groups.permissions — claves de acceso API
   accesoIa: boolean; // working_groups.permissions["ia.conectar"] — Conectar con IA (MCP)
   shortcutButtons: ShortcutButtonEntry[]; // working_groups.shortcut_buttons
@@ -1244,6 +1263,10 @@ export const agentes: Agente[] = [
   { id: "ag-18", nombre: "Ramiro Castro", email: "ramiro.castro@bancosur.com", habilitado: true },
   { id: "ag-19", nombre: "Paula Navarro", email: "paula.navarro@bancosur.com", habilitado: false },
   { id: "ag-20", nombre: "Gonzalo Peralta", email: "gonzalo.peralta@bancosur.com", habilitado: true },
+  // ATLAS-1620: una administradora y dos supervisores.
+  { id: "ag-21", nombre: "Ana Gómez", email: "ana.gomez@bancosur.com", habilitado: true },
+  { id: "ag-22", nombre: "Luis Pérez", email: "luis.perez@bancosur.com", habilitado: true },
+  { id: "ag-23", nombre: "Marta Ruiz", email: "marta.ruiz@bancosur.com", habilitado: true },
 ];
 
 // El catálogo de auxiliares puede crecer mucho por tenant (decenas o cientos):
@@ -1277,6 +1300,8 @@ export const modulosPermisos = [
   "Agentes y roles",
   "Grupos de trabajo",
   "Estados auxiliares",
+  // Quién ve y asigna en la pantalla Supervisión (ATLAS-1620).
+  "Supervisión",
 ] as const;
 
 export const gruposTrabajo: GrupoTrabajo[] = [
@@ -1293,6 +1318,8 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Dominios de email", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
+      { modulo: "Grupos de trabajo", acciones: ["lectura", "escritura", "eliminacion"] },
+      { modulo: "Supervisión", acciones: ["lectura", "escritura", "eliminacion"] },
     ],
     accesoHermes: true,
     permisosClavesApi: ["ver", "crear", "editar", "revocar"],
@@ -1388,6 +1415,37 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       recordAgentAudioDuringHold: true,
       recordAcw: true,
     },
+  },
+  // ATLAS-1620: grupo inicial Administradores y un grupo de supervisores.
+  {
+    id: "wg-admin",
+    nombre: "Administradores",
+    descripcion: "Administración de la plataforma",
+    usuarioIds: ["ag-20", "ag-21"],
+    estadosAuxiliares: [],
+    permisos: modulosPermisos.map((modulo) => ({ modulo, acciones: ["lectura", "escritura", "eliminacion"] })),
+    permisosSupervision: todosLosPermisosSupervision,
+    accesoHermes: false,
+    permisosClavesApi: ["ver", "crear", "editar", "revocar"],
+    accesoIa: true,
+    shortcutButtons: [],
+    historyLookbackDays: 30,
+    recordingSettings: { recordAudio: true, recordScreen: true, recordAgentAudioDuringHold: true, recordAcw: true },
+  },
+  {
+    id: "wg-supervisores",
+    nombre: "Supervisores",
+    descripcion: "Líderes de equipo",
+    usuarioIds: ["ag-22", "ag-23"],
+    estadosAuxiliares: ["aux-reunion"],
+    permisos: [{ modulo: "Campañas", acciones: ["lectura"] }],
+    permisosSupervision: ["monitorear", "susurrar", "intervenir", "verPantalla", "notificar", "revisar"],
+    accesoHermes: false,
+    permisosClavesApi: [],
+    accesoIa: false,
+    shortcutButtons: [],
+    historyLookbackDays: 30,
+    recordingSettings: { recordAudio: true, recordScreen: true, recordAgentAudioDuringHold: true, recordAcw: true },
   },
 ];
 
