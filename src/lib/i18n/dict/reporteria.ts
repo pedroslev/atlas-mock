@@ -24,7 +24,7 @@ export const reporteria: NamespaceDict = {
     "col.tablero": "Tablero",
     "col.autor": "Autor",
     "col.datos": "Datos",
-    "col.visibilidad": "Quién lo ve",
+    "col.visibilidad": "Visibilidad",
     "col.modificado": "Modificado",
     "col.widget": "Widget",
     "col.forma": "Se ve como",

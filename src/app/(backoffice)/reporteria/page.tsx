@@ -24,7 +24,7 @@ import {
   type Tablero,
 } from "@/lib/mock-reporteria";
 
-// Las mismas palabras que la columna «Quién lo ve».
+// Las mismas palabras que la columna «Visibilidad».
 const VISTAS = ["todos", "favoritos", "privado", "compartido", "publico"] as const;
 type Vista = (typeof VISTAS)[number];
 const ICONO_VIS = { privado: Lock, compartido: Users, publico: Globe };

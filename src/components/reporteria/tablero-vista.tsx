@@ -11,7 +11,7 @@ import { CompartirDialog } from "@/components/reporteria/compartir-dialog";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { useAbrirInteraccion, useVolverAlPunto } from "@/components/reporteria/interaccion-vista";
 import { NoEsta } from "@/components/reporteria/no-esta";
-import { SupersetEmbebido } from "@/components/reporteria/superset-embebido";
+import { TableroEmbebido } from "@/components/reporteria/superset-de-prueba";
 import { WallboardDialog } from "@/components/reporteria/wallboard-dialog";
 import { aCsv, filasDeWidget, TiempoBadge } from "@/components/reporteria/widget-vista";
 import { Badge } from "@/components/ui/badge";
@@ -45,11 +45,6 @@ function filtrosDe(id: string): Filtros {
 
 function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean }) {
   const t = useT();
-  const [filtros, ponerFiltros] = useState<Filtros>(() => filtrosDe(tablero.id));
-  function setFiltros(f: Filtros) {
-    window.sessionStorage.setItem(claveFiltros(tablero.id), JSON.stringify(f));
-    ponerFiltros(f);
-  }
   useVolverAlPunto();
   const [compartir, setCompartir] = useState(false);
   const [wallboard, setWallboard] = useState(false);
@@ -58,6 +53,8 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
   const mio = esMio(tablero);
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
   const seg = useSegundos(hayVivo);
+  // Los filtros los maneja el tablero de Superset; la descarga usa los que tenga puestos.
+  const filtros = () => filtrosDe(tablero.id);
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,7 +75,7 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" disabled={tablero.widgets.length === 0}>{t("reporteria.acc.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-max">
-                <DropdownMenuItem onSelect={() => bajarArchivo(`${tablero.nombre}.csv`, tablero.widgets.map((w) => `${w.titulo}\r\n${aCsv(filasDeWidget(w, filtros, seg, t))}`).join("\r\n\r\n"))}>{t("reporteria.acc.csv")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => bajarArchivo(`${tablero.nombre}.csv`, tablero.widgets.map((w) => `${w.titulo}\r\n${aCsv(filasDeWidget(w, filtros(), seg, t))}`).join("\r\n\r\n"))}>{t("reporteria.acc.csv")}</DropdownMenuItem>
                 {/* MOCK: usa la impresión del navegador. REAL: descarga el PDF. */}
                 <DropdownMenuItem onSelect={() => setTimeout(() => window.print(), 200)}>{t("reporteria.acc.pdf")}</DropdownMenuItem>
               </DropdownMenuContent>
@@ -90,8 +87,8 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         }
       />
 
-      {/* El tablero es de Superset, embebido: Olimpo pone todo lo de arriba (ATLAS-1585, opción 2). */}
-      <SupersetEmbebido tablero={tablero} filtros={filtros} setFiltros={setFiltros} seg={seg} abrir={abrirInteraccion} avisar={avisar} />
+      {/* El tablero es de Superset, embebido con su librería: Olimpo pone todo lo de arriba (ATLAS-1585, opción 2). */}
+      <TableroEmbebido tableroId={tablero.id} abrir={abrirInteraccion} avisar={avisar} />
 
       <CompartirDialog
         tablero={compartir ? tablero : null}
