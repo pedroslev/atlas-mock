@@ -77,7 +77,7 @@ export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?:
               {onAbrir && (
                 <TableCell>
                   {/* Igual que los botones de Acciones, con su propio ícono. */}
-                  <ConAtajo texto={t("reporteria.detalle.verDetalle", { cliente: i.cliente })}>
+                  <ConAtajo texto={t("reporteria.detalle.ver")}>
                     <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
                       <Eye />
                     </Button>
