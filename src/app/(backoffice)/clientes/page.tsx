@@ -518,8 +518,11 @@ export default function ClientesPage() {
         seleccion={seleccionados}
         onCargar={(r) => {
           setAviso({
-            texto: t("clientes.cargar.listo", { n: r.cargados, campania: r.campania }),
-            detalle: r.omitidos > 0 ? t("clientes.cargar.listoOmitidos", { n: r.omitidos }) : undefined,
+            texto: t(r.cargados === 1 ? "clientes.cargar.listoUno" : "clientes.cargar.listo", { n: r.cargados, campania: r.campania }),
+            detalle:
+              r.omitidos > 0
+                ? t(r.omitidos === 1 ? "clientes.cargar.listoOmitidosUno" : "clientes.cargar.listoOmitidos", { n: r.omitidos })
+                : undefined,
           });
           setSeleccion({});
         }}
