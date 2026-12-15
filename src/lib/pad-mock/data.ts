@@ -123,6 +123,17 @@ export const campaniasAgenteMock: CampaniaAgente[] = [
 // falta el ida-y-vuelta "datasetId" que distinguía escenario A (llamada) de
 // B (chat) — sacado el chat, todo mapea al único cliente/guion que queda
 // (clienteMock, tipificaciones), así que se sacó la indirección.
+/** Consulta que otro asesor le hace a este (ATLAS-1639): el cliente sigue siendo
+ *  de quien consulta. */
+export type ConsultaDe = {
+  nombre: string;
+  fase: "esperando" | "consulta" | "conferencia";
+  /** Chat y mail: lo escrito con quien consulta ("cliente" es el otro lado) y
+   *  cuántos mensajes ya se vieron. */
+  mensajes: MensajeChat[];
+  vistos: number;
+};
+
 export type FilaCola = {
   id: string;
   numeroCliente: string;
@@ -139,6 +150,8 @@ export type FilaCola = {
   /** Chat interno que otro agente le inició y el asesor todavía no abrió: la
    *  fila titila hasta que la toca (no se le abre la ventana sola). */
   chatSinVer?: boolean;
+  /** Chat interno abierto desde una llamada: de qué lado va la ventana. */
+  chatJunto?: "izquierda" | "derecha";
   /** Chat interno que el otro agente ya finalizó: queda de solo lectura. */
   finalizadoPorElOtro?: boolean;
   /** Momento en que la llamada interna quedó en espera sin estar activa
@@ -150,6 +163,11 @@ export type FilaCola = {
   entranteId?: string;
   /** Mail saliente manual: cuenta de email de la campaña desde la que se escribe. */
   cuentaSaliente?: CuentaSaliente;
+  /** Consulta recibida de otro asesor: va entre las interacciones, con su
+   *  etiqueta. Sin esto, el cliente es de este asesor. */
+  consultaDe?: ConsultaDe;
+  /** Se la pasó otro asesor: sin saludo precargado en el chat. */
+  recibidaDeOtro?: boolean;
   /** Entrante sin atención forzada que el agente todavía no aceptó/atendió. */
   porAceptar?: boolean;
 };
@@ -180,7 +198,10 @@ export type AdjuntoChat = {
 };
 
 export type MensajeChat = {
-  autor: "cliente" | "agente";
+  /** sistema: aviso de quién entró o salió del chat (ATLAS-1639). */
+  autor: "cliente" | "agente" | "sistema";
+  /** Otro asesor sumado a la conversación: quién escribió (ATLAS-1639). */
+  nombreAgente?: string;
   texto: string;
   hora: string;
   adjuntos?: AdjuntoChat[];
@@ -832,6 +853,7 @@ export const ESTADOS_DIRECTORIO: Record<string, EstadoDirectorio> = {
   "no-disponible": { nombre: "No disponible", dotClass: "bg-destructive", llamable: false },
   almuerzo: { nombre: "Almuerzo", dotClass: "bg-warning", llamable: false },
   descanso: { nombre: "Descanso", dotClass: "bg-secondary", llamable: false },
+  gestion: { nombre: "Gestión interna", dotClass: "bg-secondary", llamable: false },
 };
 
 export type AgenteDirectorio = {
@@ -852,14 +874,16 @@ export const agentesDirectorioMock: AgenteDirectorio[] = [
   { id: "ad-4", nombre: "Carla Domínguez", estadoId: "acw" },
   { id: "ad-5", nombre: "Tomás Giménez", estadoId: "almuerzo" },
   { id: "ad-6", nombre: "Florencia Rivas", estadoId: "disponible", puedeLlamar: false },
-  { id: "ad-10", nombre: "Diego Acosta", estadoId: "disponible", puedeChatear: false },
+  { id: "ad-10", nombre: "Diego Acosta", estadoId: "disponible" },
   { id: "ad-7", nombre: "Martín Sosa", estadoId: "no-disponible" },
   { id: "ad-8", nombre: "Agustina López", estadoId: "descanso" },
-  { id: "ad-9", nombre: "Paula Herrera", estadoId: "en-llamada-interna" },
+  { id: "ad-9", nombre: "Paula Herrera", estadoId: "en-llamada-interna", puedeChatear: false },
 ];
 
 // Quién llama cuando se simula una llamada interna entrante.
 export const agenteLlamadaEntrante: AgenteDirectorio = agentesDirectorioMock[2];
+// Quién consulta cuando se simula una consulta recibida (ATLAS-1639).
+export const agenteQueConsulta: AgenteDirectorio = agentesDirectorioMock[1];
 
 export function formatEspera(seg: number) {
   const m = Math.floor(seg / 60);
