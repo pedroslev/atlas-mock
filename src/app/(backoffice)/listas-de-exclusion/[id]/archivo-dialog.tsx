@@ -696,7 +696,8 @@ function PasoArchivo({
   const t = useT();
   const archivo = ARCHIVOS[simulado];
   const unaColumna = archivo.columnas.length === 1;
-  const usadas = ["Contacto", "Canal", "Sentido"];
+  // Al quitar se busca por contacto y canal: el sentido no importa.
+  const usadas = modo === "quitar" ? ["Contacto", "Canal"] : ["Contacto", "Canal", "Sentido"];
 
   if (!cargado) {
     return (
@@ -752,7 +753,7 @@ function PasoArchivo({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {t(unaColumna ? "listas.imp.unaColumnaNota" : "listas.imp.columnasNota")}
+        {t(unaColumna ? "listas.imp.unaColumnaNota" : modo === "quitar" ? "listas.imp.columnasNotaQuitar" : "listas.imp.columnasNota")}
       </p>
       {!unaColumna && (
         <div className="flex flex-wrap gap-2">

@@ -30,7 +30,7 @@ export const listas: NamespaceDict = {
     "sentido.entrante": "Entrante",
     "sentido.bidireccional": "Bidireccional",
     "sentido.ayuda.saliente": "No se lo contacta desde Atlas.",
-    "sentido.ayuda.entrante": "Cuando inicia una interacción, el workflow puede desviarla.",
+    "sentido.ayuda.entrante": "Cuando inicia una interacción, el flujo puede desviarla.",
     "sentido.ayuda.bidireccional": "Las dos cosas.",
 
     "contactos.titulo": "Contactos excluidos",
@@ -123,6 +123,8 @@ export const listas: NamespaceDict = {
       "Una sola columna: se toma como Contacto, sin fila de títulos.",
     "imp.columnasNota":
       "Varias columnas: la primera fila tiene los títulos. Se usan Contacto, Canal y Sentido; el resto se ignora.",
+    "imp.columnasNotaQuitar":
+      "Varias columnas: la primera fila tiene los títulos. Se usan Contacto y Canal; el resto se ignora.",
     "imp.columnaUsada": "Se usa",
     "imp.columnaIgnorada": "Se ignora",
     "imp.paraTodo": "Para todo el archivo",
@@ -242,7 +244,7 @@ export const listas: NamespaceDict = {
     "sentido.entrante": "Inbound",
     "sentido.bidireccional": "Both ways",
     "sentido.ayuda.saliente": "Atlas does not contact them.",
-    "sentido.ayuda.entrante": "When they start an interaction, the workflow can divert it.",
+    "sentido.ayuda.entrante": "When they start an interaction, the flow can divert it.",
     "sentido.ayuda.bidireccional": "Both.",
 
     "contactos.titulo": "Excluded contacts",
@@ -334,6 +336,8 @@ export const listas: NamespaceDict = {
     "imp.unaColumnaNota": "Single column: it is read as Contact, with no header row.",
     "imp.columnasNota":
       "Several columns: the first row has the headers. Contact, Channel and Direction are used; the rest is ignored.",
+    "imp.columnasNotaQuitar":
+      "Several columns: the first row has the headers. Contact and Channel are used; the rest is ignored.",
     "imp.columnaUsada": "Used",
     "imp.columnaIgnorada": "Ignored",
     "imp.paraTodo": "For the whole file",

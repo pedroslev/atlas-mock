@@ -74,6 +74,8 @@ export const campaniasSalientesMock: CampaniaSaliente[] = [
     nombre: "Cobranzas Activa PCP",
     cuentas: [
       { id: "acc-1", nombre: "Línea Cobranzas AR", canal: "llamada", identificador: "+54 11 4000-1000" },
+      // Email saliente manual: muestra el bloqueo por lista de exclusión (ATLAS-1444).
+      { id: "acc-email-cobranzas", nombre: "Email Cobranzas", canal: "mail", identificador: "cobranzas@bancosur.com" },
     ],
   },
   {

@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listasExclusion, usosListaExclusion } from "@/lib/mock-data";
 import { T } from "@/lib/i18n";
 import { ContactosExcluidos } from "./contactos-excluidos";
+import { DatosPendientes } from "./datos-pendientes";
 
 export function generateStaticParams() {
   return listasExclusion.map((l) => ({ id: l.id }));
@@ -75,6 +76,7 @@ export default async function EditarListaExclusionPage({
                 </Label>
                 <Textarea id="descripcion" rows={3} defaultValue={lista.descripcion} />
               </div>
+              <DatosPendientes nombre={lista.nombre} descripcion={lista.descripcion} />
             </CardContent>
           </Card>
 
