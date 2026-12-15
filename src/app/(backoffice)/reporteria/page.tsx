@@ -20,11 +20,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 import {
-  bajarArchivo, eliminarTablero, eliminarWidget, esMio, guardarTablero, indicadorDe, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
+  bajarArchivo, eliminarTablero, eliminarWidget, esMio, guardarTablero, indicadorDe, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
   type Tablero,
 } from "@/lib/mock-reporteria";
 
-const VISTAS = ["todos", "favoritos", "mios", "otros", "mitrol"] as const;
+// Las mismas palabras que la columna «Quién lo ve».
+const VISTAS = ["todos", "favoritos", "privado", "compartido", "publico"] as const;
 type Vista = (typeof VISTAS)[number];
 const ICONO_VIS = { privado: Lock, compartido: Users, publico: Globe };
 const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
@@ -45,10 +46,8 @@ export default function ReporteriaPage() {
       .filter(puedeVer)
       .filter((x) =>
         vista === "favoritos" ? favoritos.includes(x.id)
-        : vista === "mios" ? esMio(x)
-        : vista === "otros" ? !esMio(x) && x.duenio !== MITROL
-        : vista === "mitrol" ? x.duenio === MITROL
-        : true
+        : vista === "todos" ? true
+        : x.visibilidad === vista
       )
       .filter((x) => !q || `${x.nombre} ${nombreDuenio(x.duenio)}`.toLowerCase().includes(q))
       .sort((a, b) => Number(favoritos.includes(b.id)) - Number(favoritos.includes(a.id)) || a.nombre.localeCompare(b.nombre));
@@ -126,7 +125,7 @@ export default function ReporteriaPage() {
               <TableBody>
                 {visibles.length === 0 && (
                   <TableRow><TableCell colSpan={7} className="py-10 text-center whitespace-normal text-muted-foreground">
-                    {t(!buscar && (vista === "favoritos" || vista === "mios") ? `reporteria.vacio.${vista}` : "reporteria.vacio.todos")}
+                    {t(!buscar && (vista === "favoritos" || vista === "privado") ? `reporteria.vacio.${vista}` : "reporteria.vacio.todos")}
                   </TableCell></TableRow>
                 )}
                 {visibles.map((x) => {

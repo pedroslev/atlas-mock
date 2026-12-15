@@ -67,7 +67,7 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {tablero.descripcion && <span>{tablero.descripcion}</span>}
-            {tablero.duenio === MITROL ? <Badge variant="outline">{t("reporteria.vista.mitrol")}</Badge> : !mio && <span>{t("reporteria.tablero.de", { autor: nombreDuenio(tablero.duenio) })}</span>}
+            {tablero.duenio === MITROL ? <Badge variant="outline">{t("reporteria.sistema")}</Badge> : !mio && <span>{t("reporteria.tablero.de", { autor: nombreDuenio(tablero.duenio) })}</span>}
             <TiempoBadge tiempo={tiempoDe(tablero)} />
             {tablero.base && <span>{t("reporteria.basadoEn", { nombre: tablero.base.nombre })}</span>}
           </span>
