@@ -640,4 +640,642 @@ export const contenido: ContenidoPagina = {
       },
     ],
   },
+  pt: {
+    titulo: "Contas",
+    resumen:
+      "As contas são os canais pelos quais as interações entram e saem: telefonia, chat, videochamada, webcall e e-mail. Aqui elas são criadas e editadas, e se define como cada uma é atendida.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "O que é uma conta e para que serve",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Uma conta é um canal de contato da sua empresa. Por exemplo, a linha telefônica de cobranças ou o chat do site de suporte. Cada interação entra (ou sai) por uma conta, e a conta define como ela é atendida.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Ela se relaciona com outras seções do Olimpo:\n• Fluxos: cada conta que recebe interações escolhe um fluxo publicado do seu canal, que decide como ela é atendida e para qual campanha é encaminhada.\n• Números telefônicos: nas contas de telefonia, os números que você pode escolher são os que a sua empresa tem disponíveis.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Depende de que existam campanhas (para encaminhar as interações) e, em telefonia, de que haja números cadastrados para a sua empresa.",
+          },
+        ],
+      },
+      {
+        id: "tipos-de-cuenta",
+        titulo: "Tipos de conta",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "O tipo é escolhido ao criar a conta e depois não pode ser alterado. São cinco e cada um pede coisas diferentes:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Telefonia SIP — A linha telefônica de sempre, com um número para o qual seus clientes ligam. Pede definir o «Uso da linha» (se recebe chamadas, se as origina ou ambas), o que o destinatário vê e o número. Uma chamada ocupa o atendente por completo. Pede «Fluxo» só se a linha recebe chamadas.",
+              "Chat — Conversa por texto. Pede a «Capacidade do atendente»: quantos chats ao mesmo tempo cada atendente atende e qual parte da capacidade dele a conta reserva. Não tem linha nem uso. Sempre pede «Fluxo», porque é o cliente quem inicia o chat.",
+              "Videochamada — Não tem linha, uso nem capacidade: ocupa o atendente por completo, igual a uma chamada. Sempre pede «Fluxo». Com «Chat durante a chamada» ativado, além do vídeo, o cliente e o atendente trocam mensagens e enviam arquivos durante a videochamada; desligado (padrão), é só vídeo e áudio.",
+              "Webcall (chamada web) — Chamada de voz pela web, sem linha telefônica. Também não tem linha, uso nem capacidade, e ocupa o atendente por completo. Sempre pede «Fluxo». Com «Chat durante a chamada» ativado, além do áudio, o cliente e o atendente trocam mensagens e enviam arquivos na mesma tela da chamada; desligado (padrão), é só áudio.",
+              "E-mail — A caixa de e-mail da sua empresa (por exemplo suporte@suaempresa.com): usuário mais um dos seus domínios de e-mail (Configurações → Domínios de e-mail). Pede o nome do remetente, a assinatura (com formatação, links e imagens, ou o HTML da sua assinatura) e a «Capacidade do atendente», como o chat. Mostra o endereço de entrada para o qual você encaminha todos os e-mails da sua caixa. Sempre pede «Fluxo» do canal e-mail. A partir de uma campanha que a tem como conta de saída manual, o atendente escreve e-mails novos.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Cada atendente tem 100 de capacidade. Uma chamada, uma videochamada ou uma webcall ocupam os 100: enquanto o atendente está em uma, não recebe um chat, e vice-versa. Só o chat e o e-mail dividem essa capacidade entre várias interações.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Nos fluxos de chat, videochamada e webcall, as mensagens são sempre de texto: «Reproduzir» passa a se chamar «Enviar mensagem» e «Capturar dígitos» passa a ser «Capturar texto». Nos fluxos de e-mail, «Reproduzir» é «Responder e-mail» e não há «Capturar». O detalhe está em «Fluxos».",
+          },
+        ],
+      },
+      {
+        id: "dominios-email",
+        titulo: "Domínios de e-mail",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "As contas de e-mail sempre enviam com um domínio da sua empresa. Eles são cadastrados em Configurações → «Domínios de e-mail», e quem faz isso é você, sem pedir nada à Mitrol.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Adicione o domínio (por exemplo suaempresa.com). Ele aparece «Pendente» com os registros DNS a cadastrar: três de assinatura (DKIM) e, se o seu domínio não tiver, um de política (DMARC).",
+              "Peça a quem administra o DNS do seu domínio que cadastre esses registros. A plataforma os verifica sozinha; com «Verificar agora» isso é feito na hora. Com todos encontrados, o domínio fica «Verificado».",
+              "Crie a conta de e-mail com esse domínio e configure na sua caixa um encaminhamento de todos os e-mails para o endereço de entrada da conta. Se você usa o Gmail, a conta mostra o código de confirmação do encaminhamento; no Microsoft 365, o administrador precisa permitir o encaminhamento para endereços externos.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Uma conta não envia e-mails até que o seu domínio esteja «Verificado». Se um registro for removido do DNS, o domínio passa para «Com erro» e as contas dele deixam de enviar. Um domínio com contas não pode ser excluído.",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "A lista",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "A tela «Contas» mostra uma tabela com todas as contas de telefonia, chat, videochamada, webcall e e-mail. WhatsApp e SMS não são administrados aqui.",
+          },
+          { tipo: "sub", texto: "Colunas" },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — O nome da conta, com o ícone do seu tipo. É um link que abre a conta para editá-la.",
+              "Tipo — «Telefonia SIP», «Chat», «Videochamada», «Webcall (chamada web)» ou «E-mail».",
+              "Linha — O número da linha em telefonia. Em e-mail, o endereço da caixa. Nas demais contas mostra o nome da conta; se não houver dado, aparece «—».",
+              "Uso — Só telefonia: «Recebe chamadas», «Origina chamadas» ou «Recebe e origina». Nas demais aparece «—».",
+            ],
+          },
+          { tipo: "sub", texto: "Pesquisa e ações" },
+          {
+            tipo: "lista",
+            items: [
+              "Pesquisa — O campo «Pesquisar» acima da tabela filtra as contas pelo que você digitar.",
+              "Ordem e filtros — A tabela permite ordenar e filtrar por coluna. Todas as linhas aparecem em uma única lista, que rola dentro da tela: não há páginas.",
+              "«Editar» — Fica no menu de três pontos de cada linha. Abre a conta.",
+              "«Copiar widget» — No menu da linha das contas de chat, videochamada e webcall. Abre uma janela para escolher a chave pública, ajustar textos, fotos, cores e posição com pré-visualização, e copiar o script que é colado no site. Não salva nada no Olimpo.",
+              "«Excluir» — Também no menu da linha, em vermelho. Pede confirmação («Confirma a exclusão?»).",
+              "«Nova conta» — Botão no canto superior direito. Abre o cadastro.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto: "A lista não tem ações em massa: as ações são feitas conta por conta.",
+          },
+        ],
+      },
+      {
+        id: "crear-y-editar",
+        titulo: "Criar e editar uma conta",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "O cadastro e a edição usam a mesma tela: os dados da conta e, se a conta recebe interações, o «Fluxo» que a atende. O fluxo não é montado aqui: é montado em «Fluxos» e a conta escolhe um.",
+          },
+          { tipo: "sub", texto: "Como criar uma conta" },
+          {
+            tipo: "pasos",
+            items: [
+              "Em «Contas», clique em «Nova conta».",
+              "Escreva o «Nome» e, se quiser, a «Descrição».",
+              "Escolha o «Tipo» de conta. Pense bem nesta escolha: depois não pode ser alterada.",
+              "Preencha o que o tipo pede: «Capacidade do atendente» em chat, «Uso da linha» em telefonia e, em webcall e videochamada, se incluem «Chat durante a chamada».",
+              "Se a conta recebe interações, escolha o «Fluxo». É obrigatório: sem fluxo, «Criar conta» não é habilitado.",
+              "Clique em «Criar conta».",
+            ],
+          },
+          { tipo: "sub", texto: "Como editar uma conta" },
+          {
+            tipo: "pasos",
+            items: [
+              "Na lista, clique no nome da conta, ou abra o menu da linha e escolha «Editar».",
+              "Altere o que precisar, incluindo o «Fluxo».",
+              "Clique em «Confirmar» para salvar, ou em «Cancelar» para voltar sem salvar.",
+            ],
+          },
+          { tipo: "sub", texto: "Dados da conta" },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Como a conta se chama no Olimpo. No cadastro, o exemplo é «Ex.: Linha Cobranças AR». Use um nome que se entenda à primeira vista, porque é o que você vê na lista.",
+              "Tipo — «Telefonia SIP», «Chat», «Videochamada», «Webcall (chamada web)» ou «E-mail». Por padrão o cadastro começa em «Telefonia SIP». É escolhido só ao criar; ao editar aparece bloqueado.",
+              "Descrição — Texto livre para lembrar para que a conta é usada («Para que serve esta conta»). Opcional na prática: a tela não o exige.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "capacidad-chat",
+        titulo: "Capacidade do atendente (contas de chat e e-mail)",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Aparece em contas de chat e de e-mail. Define quantos chats (ou e-mails) desta conta um atendente atende ao mesmo tempo e qual parte da capacidade dele a conta reserva. Serve para dividir um mesmo atendente entre várias contas sem que uma tome o lugar da outra.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Cada atendente tem 100 de capacidade. Cada chat ocupa a cota dividida pela quantidade de chats simultâneos, arredondada para baixo. Por exemplo, com 3 chats e uma cota de 60%, cada chat ocupa 20%.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Limitar os chats simultâneos por atendente — Caixa de seleção. Por padrão fica desligada em uma conta nova. Desligada: não se reserva capacidade e cada chat ocupa 10%, ou seja, até 10 chats ao mesmo tempo por atendente. Ligada: aparecem os dois campos seguintes.",
+              "Chats simultâneos por atendente — Quantos chats desta conta um atendente atende ao mesmo tempo. Número inteiro, mínimo 1. Padrão 3.",
+              "Capacidade reservada (%) — Qual porcentagem da capacidade do atendente a conta reserva. Número inteiro entre 1 e 100. Padrão 60%, ou o que sobrar livre se outras contas de chat já tiverem reservado.",
+            ],
+          },
+          { tipo: "sub", texto: "Validações" },
+          {
+            tipo: "lista",
+            items: [
+              "Os dois campos devem ter números maiores que 0; caso contrário, aparece «Preencha os dois campos com números maiores que 0.»",
+              "Entre todas as contas de chat não é possível reservar mais de 100%. Se você passar, aparece «Entre todas as contas seria reservado mais de 100% da capacidade do atendente.»",
+              "Não pode haver mais chats simultâneos do que a cota. Se acontecer, aparece «Não podem ser mais chats simultâneos do que a cota.» Isso porque cada chat precisa de pelo menos 1 de capacidade.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Enquanto os dados são válidos, a tela explica o resultado em uma frase, por exemplo quantos chats o atendente atende e qual porcentagem cada um ocupa.",
+          },
+        ],
+      },
+      {
+        id: "uso-de-linea",
+        titulo: "Uso da linha (contas de telefonia)",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Só aparece em contas de telefonia. É preenchido em ordem, de cima para baixo, porque o que pode ser escolhido depende do anterior e do que as operadoras permitem. Os números só são oferecidos no final.",
+          },
+          { tipo: "sub", texto: "Passo 1. «Para que serve esta linha?»" },
+          {
+            tipo: "lista",
+            items: [
+              "Recebe chamadas — As chamadas entram pela conta e são encaminhadas a uma campanha.",
+              "Origina chamadas — É usada para ligar a partir das campanhas.",
+              "Recebe e origina — A mesma linha recebe e também liga.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Enquanto você não escolher um, nenhum número é oferecido («Escolha primeiro para que a linha vai servir»). E se a linha só origina, «Fluxo» não é pedido: o fluxo decide para onde vai cada chamada que entra, e esta linha não recebe.",
+          },
+          { tipo: "sub", texto: "Passo 2. «O que o destinatário vê quando você liga?»" },
+          {
+            tipo: "p",
+            texto:
+              "Aparece só se a linha origina chamadas («Origina chamadas» ou «Recebe e origina»). São três opções; a primeira muda conforme o uso.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Número visível — Com «Recebe e origina»: sai o mesmo número pelo qual entram as chamadas, assim o destinatário pode retornar a ligação e cai nesta conta. Fica escolhida por padrão. Com «Origina chamadas»: é mostrado um número da lista de disponíveis, também escolhida por padrão.",
+              "Número aleatório — A chamada sai com um número aleatório do país do destinatário: se você liga para a Argentina, sai com um número da Argentina. Você não escolhe número.",
+              "Número oculto — A chamada sai sem mostrar nenhum número. Você não escolhe número.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "«Número aleatório» e «Número oculto» podem aparecer desabilitadas, com o motivo escrito na própria opção: porque nenhuma operadora permite, ou porque não há tarifas cadastradas para escolher por onde sai a chamada. As opções são habilitadas conforme o que as operadoras permitem.",
+          },
+          { tipo: "sub", texto: "Passo 3. «Escolha o número»" },
+          {
+            tipo: "lista",
+            items: [
+              "Número pelo qual entram as chamadas — Aparece se a linha recebe chamadas. Se além disso é «Recebe e origina» com «Número visível», o rótulo é «Número pelo qual entram e saem as chamadas».",
+              "Número exibido ao ligar — Aparece só se a linha origina e você escolheu «Número visível» (com «Origina chamadas»).",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Só são listadas as linhas disponíveis, ainda não atribuídas a outra conta, e que servem para o uso escolhido. Se você precisa de um número próprio, peça ao administrador da Mitrol que o cadastre: quando estiver cadastrado, aparece na lista.",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Se outra pessoa pegou o número entre o momento em que você abriu a lista e o escolheu, a seleção é descartada e você precisa escolher de novo na lista atualizada.",
+          },
+        ],
+      },
+      {
+        id: "flujo",
+        titulo: "O fluxo da conta",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "O cartão «Fluxo» escolhe qual fluxo do catálogo atende cada interação que entra pela conta. Uma conta tem um único fluxo; um mesmo fluxo pode estar em várias contas.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Opções:\n• Seletor — Lista só os fluxos do canal da conta que têm uma versão publicada. Se não houver nenhum, diz «Não há fluxos publicados deste canal».\n• Olho — Abre o fluxo escolhido em outra aba, com a versão publicada somente leitura.\n• «Criar fluxo» — Abre o cadastro de fluxo em outra aba, com o canal da conta já escolhido, para não perder o que você preencheu. Quando você o publica, ele aparece sozinho no seletor ao voltar.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Quando é pedido: sempre em chat, videochamada e webcall; em telefonia, só se a linha «Recebe chamadas» ou «Recebe e origina». Se você mudar o tipo de conta no cadastro, o fluxo escolhido é descartado se não for do canal novo.\nTrocar o fluxo de uma conta existente avisa antes de salvar: «As chamadas novas vão usar <fluxo> a partir do momento em que você salvar». As que estão em andamento terminam com o anterior.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Como se monta um fluxo, suas versões e rascunhos, e como funciona cada macroestado está explicado na documentação «Fluxos».",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regras e relações",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Tipo fixo — Depois de criada, a conta não muda de tipo. Se você errou, é preciso criar outra conta.",
+              "Números — Um número livre que você escolhe fica ocupado e deixa de ser oferecido a outras contas. ",
+              "Capacidade em chat — A cota de todas as contas de chat soma no máximo 100%. Ao criar ou editar uma, o máximo que você pode reservar é o que as demais deixaram livre.",
+              "Fluxos — A conta escolhe um fluxo publicado do seu canal. Publicar uma versão nova desse fluxo muda o que a conta atende.",
+              "Excluir — Remove a conta. Antes pede confirmação, porque não pode ser desfeito.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "consejos",
+        titulo: "Dicas e erros comuns",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Escolha o tipo com cuidado: não pode ser alterado depois.",
+              "Em telefonia, não vê «Fluxo»? Revise o «Uso da linha»: aparece quando ela recebe chamadas. Se você ainda não escolheu nenhum uso, também não aparece.",
+              "Em chat, se aparecer um erro vermelho em «Capacidade do atendente», verifique que os chats simultâneos não superem a cota e que, somando as demais contas de chat, você não passe de 100%.",
+              "Não vê o número que quer? Só são listados os livres e compatíveis com o uso escolhido. Peça o cadastro ao administrador da Mitrol.",
+              "Use a «Descrição» para anotar quais campanhas ou equipes usam a conta: ajuda quem for editá-la depois.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  ca: {
+    titulo: "Comptes",
+    resumen:
+      "Els comptes són els canals pels quals entren i surten les interaccions: telefonia, xat, videotrucada, webcall i correu. Aquí es creen, s'editen i es defineix com s'atén cadascun.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "Què és un compte i per a què serveix",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Un compte és un canal de contacte de la teva empresa. Per exemple, la línia telefònica de cobraments o el xat del web de suport. Cada interacció entra (o surt) per un compte, i el compte defineix com s'atén.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Es relaciona amb altres seccions d'Olimpo:\n• Fluxos: cada compte que rep interaccions tria un flux publicat del seu canal, que decideix com s'atén i a quina campanya es deriva.\n• Números telefònics: als comptes de telefonia, els números que pots triar són els que la teva empresa té disponibles.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Depèn que hi hagi campanyes (per derivar-hi les interaccions) i, en telefonia, que hi hagi números carregats per a la teva empresa.",
+          },
+        ],
+      },
+      {
+        id: "tipos-de-cuenta",
+        titulo: "Tipus de compte",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "El tipus es tria en crear el compte i després no es pot canviar. N'hi ha cinc i cadascun demana coses diferents:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Telefonia SIP — La línia telefònica de sempre, amb un número al qual truquen els teus clients. Demana definir l'«Ús de la línia» (si rep trucades, si les origina o totes dues coses), què veu el destinatari i el número. Una trucada ocupa l'assessor sencer. Demana «Flux» només si la línia rep trucades.",
+              "Xat — Conversa de text. Demana la «Capacitat de l'assessor»: quants xats alhora atén cada assessor i quina part de la seva capacitat reserva el compte. No té línia ni ús. Sempre demana «Flux», perquè és el client qui inicia el xat.",
+              "Videotrucada — No té línia, ús ni capacitat: ocupa l'assessor sencer, igual que una trucada. Sempre demana «Flux». Amb «Xat durant la trucada» activat, a més del vídeo, el client i l'assessor s'escriuen i s'envien fitxers durant la videotrucada; desactivat (per defecte), és només vídeo i àudio.",
+              "Webcall (trucada web) — Trucada de veu des del web, sense línia telefònica. Tampoc té línia, ús ni capacitat, i ocupa l'assessor sencer. Sempre demana «Flux». Amb «Xat durant la trucada» activat, a més de l'àudio, el client i l'assessor s'escriuen i s'envien fitxers a la mateixa pantalla de la trucada; desactivat (per defecte), és només àudio.",
+              "Correu — La bústia de la teva empresa (per exemple suport@latevaempresa.com): usuari més un dels teus dominis de correu (Configuració → Dominis de correu). Demana el nom del remitent, la signatura (amb format, enllaços i imatges, o l'HTML de la teva signatura) i la «Capacitat de l'assessor», com el xat. Mostra l'adreça d'entrada a la qual reenvies tots els correus de la teva bústia. Sempre demana «Flux» de canal correu. Des d'una campanya que el té com a compte sortint manual, l'assessor escriu correus nous.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Cada assessor té 100 de capacitat. Una trucada, una videotrucada o una webcall ocupen els 100: mentre l'assessor és en una, no rep cap xat, i al revés. Només el xat i el correu reparteixen aquesta capacitat entre diverses interaccions.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Als fluxos de xat, videotrucada i webcall, els missatges són sempre de text: «Reprodueix» passa a dir-se «Envia missatge» i «Captura dígits» passa a ser «Captura text». Als fluxos de correu, «Reprodueix» és «Respon el correu» i no hi ha «Captura». El detall és a «Fluxos».",
+          },
+        ],
+      },
+      {
+        id: "dominios-email",
+        titulo: "Dominis de correu",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Els comptes de correu envien sempre amb un domini de la teva empresa. Es carreguen a Configuració → «Dominis de correu» i ho fas tu, sense demanar res a Mitrol.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Afegeix el domini (per exemple latevaempresa.com). Apareix «Pendent» amb els registres DNS que cal carregar: tres de signatura (DKIM) i, si el teu domini no en té, un de política (DMARC).",
+              "Demana a qui administra el DNS del teu domini que carregui aquests registres. La plataforma els verifica sola; amb «Verifica ara» ho fa en el moment. Amb tots trobats, el domini queda «Verificat».",
+              "Crea el compte de correu amb aquest domini i configura a la teva bústia un reenviament de tots els correus a l'adreça d'entrada del compte. Si fas servir Gmail, el compte et mostra el codi de confirmació del reenviament; a Microsoft 365, l'administrador ha de permetre el reenviament a adreces externes.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Un compte no envia correus fins que el seu domini està «Verificat». Si es treu un registre del DNS, el domini passa a «Amb error» i els seus comptes deixen d'enviar. Un domini amb comptes no es pot eliminar.",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "El llistat",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "La pantalla «Comptes» mostra una taula amb tots els comptes de telefonia, xat, videotrucada, webcall i correu. WhatsApp i SMS no s'administren des d'aquí.",
+          },
+          { tipo: "sub", texto: "Columnes" },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — El nom del compte, amb la icona del seu tipus. És un enllaç que obre el compte per editar-lo.",
+              "Tipus — «Telefonia SIP», «Xat», «Videotrucada», «Webcall (trucada web)» o «Correu».",
+              "Línia — El número de la línia en telefonia. En correu, l'adreça de la bústia. A la resta de comptes mostra el nom del compte; si no hi ha dada, apareix «—».",
+              "Ús — Només telefonia: «Rep trucades», «Origina trucades» o «Rep i origina». A la resta apareix «—».",
+            ],
+          },
+          { tipo: "sub", texto: "Cerca i accions" },
+          {
+            tipo: "lista",
+            items: [
+              "Cercador — El camp «Cerca» a sobre de la taula filtra els comptes pel que escriguis.",
+              "Ordre i filtres — La taula permet ordenar i filtrar per columna. Totes les files es veuen en una sola llista, que es desplaça dins de la pantalla: no hi ha pàgines.",
+              "«Edita» — És al menú de tres punts de cada fila. Obre el compte.",
+              "«Copia el widget» — Al menú de la fila dels comptes de xat, videotrucada i webcall. Obre un diàleg per triar la clau pública, ajustar textos, fotos, colors i posició amb previsualització, i copiar l'script que s'enganxa al lloc web. No desa res a Olimpo.",
+              "«Elimina» — També al menú de la fila, en vermell. Demana confirmació («Confirmes l'eliminació?»).",
+              "«Compte nou» — Botó a dalt a la dreta. Obre l'alta.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto: "El llistat no té accions massives: les accions es fan compte per compte.",
+          },
+        ],
+      },
+      {
+        id: "crear-y-editar",
+        titulo: "Crear i editar un compte",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "L'alta i l'edició fan servir la mateixa pantalla: les dades del compte i, si el compte rep interaccions, el «Flux» que l'atén. El flux no es munta aquí: es munta a «Fluxos» i el compte en tria un.",
+          },
+          { tipo: "sub", texto: "Com crear un compte" },
+          {
+            tipo: "pasos",
+            items: [
+              "A «Comptes», toca «Compte nou».",
+              "Escriu el «Nom» i, si vols, la «Descripció».",
+              "Tria el «Tipus» de compte. Pensa bé aquesta elecció: després no es pot canviar.",
+              "Completa el que demana el tipus: «Capacitat de l'assessor» en xat, «Ús de la línia» en telefonia i, en webcall i videotrucada, si hi sumen «Xat durant la trucada».",
+              "Si el compte rep interaccions, tria el «Flux». És obligatori: sense flux, «Crea el compte» no s'habilita.",
+              "Toca «Crea el compte».",
+            ],
+          },
+          { tipo: "sub", texto: "Com editar un compte" },
+          {
+            tipo: "pasos",
+            items: [
+              "Al llistat, toca el nom del compte, o obre el menú de la fila i tria «Edita».",
+              "Canvia el que necessitis, inclòs el «Flux».",
+              "Toca «Confirma» per desar, o «Cancel·la» per tornar sense desar.",
+            ],
+          },
+          { tipo: "sub", texto: "Dades del compte" },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Com es diu el compte a Olimpo. A l'alta, l'exemple és «Ex.: Línia Cobraments AR». Posa-hi un nom que s'entengui a primer cop d'ull, perquè és el que veus al llistat.",
+              "Tipus — «Telefonia SIP», «Xat», «Videotrucada», «Webcall (trucada web)» o «Correu». Per defecte l'alta comença a «Telefonia SIP». Es tria només en crear; en editar apareix bloquejat.",
+              "Descripció — Text lliure per recordar per a què s'utilitza el compte («Per a què s'utilitza aquest compte»). Opcional a la pràctica: la pantalla no l'exigeix.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "capacidad-chat",
+        titulo: "Capacitat de l'assessor (comptes de xat i correu)",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Apareix als comptes de xat i de correu. Defineix quants xats (o correus) d'aquest compte atén alhora un assessor i quina part de la seva capacitat reserva el compte. Serveix per repartir un mateix assessor entre diversos comptes sense que un ocupi el lloc de l'altre.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Cada assessor té 100 de capacitat. Cada xat ocupa la quota dividida per la quantitat de xats simultanis, arrodonida cap avall. Per exemple, amb 3 xats i una quota del 60%, cada xat ocupa el 20%.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Limitar els xats simultanis per assessor — Casella. Per defecte està desactivada en un compte nou. Desactivada: no es reserva capacitat i cada xat ocupa el 10%, és a dir, fins a 10 xats alhora per assessor. Activada: apareixen els dos camps següents.",
+              "Xats simultanis per assessor — Quants xats d'aquest compte atén un assessor alhora. Nombre enter, mínim 1. Per defecte 3.",
+              "Capacitat que reserva (%) — Quin percentatge de la capacitat de l'assessor reserva el compte. Nombre enter entre 1 i 100. Per defecte 60%, o el que quedi lliure si altres comptes de xat ja n'han reservat.",
+            ],
+          },
+          { tipo: "sub", texto: "Validacions" },
+          {
+            tipo: "lista",
+            items: [
+              "Els dos camps han de tenir nombres majors que 0; si no, apareix «Omple els dos camps amb nombres majors que 0.»",
+              "Entre tots els comptes de xat no es pot reservar més del 100%. Si te'n passes, apareix «Entre tots els comptes es reservaria més del 100% de la capacitat de l'assessor.»",
+              "No hi pot haver més xats simultanis que la quota. Si passa, apareix «No poden ser més xats simultanis que la quota.» Això és perquè cada xat necessita com a mínim 1 de capacitat.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Mentre les dades són vàlides, la pantalla t'explica el resultat en una frase, per exemple quants xats atén l'assessor i quin percentatge ocupa cadascun.",
+          },
+        ],
+      },
+      {
+        id: "uso-de-linea",
+        titulo: "Ús de la línia (comptes de telefonia)",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Només apareix als comptes de telefonia. Es completa en ordre, de dalt a baix, perquè el que es pot triar depèn del que hi ha abans i del que permetin els proveïdors. Els números s'ofereixen al final.",
+          },
+          { tipo: "sub", texto: "Pas 1. «Per a què s'utilitza aquesta línia?»" },
+          {
+            tipo: "lista",
+            items: [
+              "Rep trucades — Les trucades entren pel compte i es deriven a una campanya.",
+              "Origina trucades — S'utilitza per trucar des de les campanyes.",
+              "Rep i origina — La mateixa línia rep i també truca.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Fins que no en triïs un no s'ofereix cap número («Tria primer per a què s'utilitzarà la línia»). I si la línia només origina, no es demana «Flux»: el flux decideix on va cada trucada que entra, i aquesta línia no en rep.",
+          },
+          { tipo: "sub", texto: "Pas 2. «Què veu el destinatari quan truques?»" },
+          {
+            tipo: "p",
+            texto:
+              "Apareix només si la línia origina trucades («Origina trucades» o «Rep i origina»). Hi ha tres opcions; la primera canvia segons l'ús.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Número visible — Amb «Rep i origina»: surt el mateix número pel qual entren les trucades, així el destinatari pot tornar la trucada i entra per aquest compte. Queda triada per defecte. Amb «Origina trucades»: es mostra un número del llistat de disponibles, també triada per defecte.",
+              "Número aleatori — La trucada surt amb un número aleatori del país del destinatari: si truques a l'Argentina, surt amb un número de l'Argentina. No tries número.",
+              "Número ocult — La trucada surt sense mostrar cap número. No tries número.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "«Número aleatori» i «Número ocult» poden aparèixer deshabilitades, amb el motiu escrit a la mateixa opció: perquè cap proveïdor ho permet, o perquè no hi ha tarifes carregades per triar per on surt la trucada. Les opcions s'habiliten segons el que permetin els proveïdors.",
+          },
+          { tipo: "sub", texto: "Pas 3. «Tria el número»" },
+          {
+            tipo: "lista",
+            items: [
+              "Número pel qual entren les trucades — Apareix si la línia rep trucades. Si a més és «Rep i origina» amb «Número visible», el rètol és «Número pel qual entren i surten les trucades».",
+              "Número que es mostra en trucar — Apareix només si la línia origina i has triat «Número visible» (amb «Origina trucades»).",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Només es llisten les línies disponibles i encara no assignades a un altre compte, i que serveixen per a l'ús triat. Si necessites un número propi, demana a l'administrador de Mitrol que el doni d'alta: quan estigui carregat, apareix al llistat.",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Si algú altre ha agafat el número entre que has obert la llista i l'has triat, la selecció es descarta i l'has de triar de nou a la llista actualitzada.",
+          },
+        ],
+      },
+      {
+        id: "flujo",
+        titulo: "El flux del compte",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "La targeta «Flux» tria quin flux del catàleg atén cada interacció que entra pel compte. Un compte té un sol flux; un mateix flux pot estar a diversos comptes.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Opcions:\n• Selector — Llista només els fluxos del canal del compte que tenen una versió publicada. Si no n'hi ha cap, diu «No hi ha fluxos publicats d'aquest canal».\n• Ull — Obre el flux triat en una altra pestanya, amb la versió publicada només de lectura.\n• «Crear flux» — Obre l'alta de flux en una altra pestanya, amb el canal del compte ja triat, per no perdre el que has carregat. Quan el publiques, apareix sol al selector en tornar.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Quan es demana: sempre en xat, videotrucada i webcall; en telefonia, només si la línia «Rep trucades» o «Rep i origina». Si canvies el tipus de compte a l'alta, el flux triat es descarta si no és del canal nou.\nCanviar el flux d'un compte existent avisa abans de desar: «Les trucades noves faran servir <flux> des que desis». Les que estan en curs acaben amb l'anterior.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Com es munta un flux, les seves versions i esborranys, i com funciona cada macroestat s'explica a la documentació «Fluxos».",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regles i relacions",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Tipus fix — Un cop creat, el compte no canvia de tipus. Si t'has equivocat, cal crear un altre compte.",
+              "Números — Un número lliure que tries queda ocupat i deixa d'oferir-se a altres comptes. ",
+              "Capacitat en xat — La quota de tots els comptes de xat suma com a màxim el 100%. En crear-ne o editar-ne un, el màxim que pots reservar és el que han deixat lliure els altres.",
+              "Fluxos — El compte tria un flux publicat del seu canal. Publicar una versió nova d'aquest flux canvia el que atén el compte.",
+              "Eliminar — Treu el compte. Abans et demana confirmació, perquè no es pot desfer.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "consejos",
+        titulo: "Consells i errors comuns",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Tria el tipus amb cura: no es pot canviar després.",
+              "En telefonia, no veus «Flux»? Revisa l'«Ús de la línia»: apareix quan rep trucades. Si encara no has triat cap ús, tampoc no apareix.",
+              "En xat, si apareix un error vermell a «Capacitat de l'assessor», revisa que els xats simultanis no superin la quota i que, sumant els altres comptes de xat, no passis del 100%.",
+              "No veus el número que vols? Només es llisten els lliures i compatibles amb l'ús triat. Demana'n l'alta a l'administrador de Mitrol.",
+              "Fes servir la «Descripció» per anotar quines campanyes o equips fan servir el compte: ajuda qui l'editi després.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
 };
