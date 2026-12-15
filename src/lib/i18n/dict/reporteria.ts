@@ -12,14 +12,10 @@ export const reporteria: NamespaceDict = {
 
     "vista.todos": "Todos",
     "vista.favoritos": "Favoritos",
-    "vista.privado": "Privados",
-    "vista.compartido": "Compartidos",
-    "vista.publico": "Públicos",
     "sistema": "De sistema",
     buscar: "Buscar por nombre o autor",
     "vacio.todos": "No se encontró ningún tablero.",
     "vacio.favoritos": "Todavía no hay favoritos. Seleccione la estrella de un tablero para verlo aquí y en el menú.",
-    "vacio.privado": "No hay tableros privados.",
     "vacio.mios": "Todavía no hay tableros propios. Cree uno o use otro como base.",
     "col.tablero": "Tablero",
     "col.autor": "Autor",
@@ -38,6 +34,7 @@ export const reporteria: NamespaceDict = {
     "vis.privado": "Privado",
     "vis.compartido": "Compartido",
     "vis.publico": "Público",
+    "vis.sistema": "De sistema",
     "fav.agregar": "Agregar {nombre} a favoritos",
     "fav.quitar": "Quitar {nombre} de favoritos",
 

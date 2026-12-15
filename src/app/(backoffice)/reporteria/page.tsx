@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Globe, Lock, Plus, Users } from "lucide-react";
+import { BadgeCheck, Globe, Lock, Plus, Users } from "lucide-react";
 import type { MRT_ColumnDef } from "material-react-table";
 import { MitrolTable } from "@/components/data-table/mitrol-table";
 import { RowActions, type RowAction } from "@/components/data-table/row-actions";
@@ -20,14 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 import {
-  bajarArchivo, eliminarTablero, eliminarWidget, esMio, guardarTablero, indicadorDe, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
+  bajarArchivo, eliminarTablero, eliminarWidget, esMio, guardarTablero, indicadorDe, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
   type Tablero,
 } from "@/lib/mock-reporteria";
 
-// Las mismas palabras que la columna «Visibilidad».
-const VISTAS = ["todos", "favoritos", "privado", "compartido", "publico"] as const;
-type Vista = (typeof VISTAS)[number];
-const ICONO_VIS = { privado: Lock, compartido: Users, publico: Globe };
+// Los de sistema son públicos, pero de todas las empresas y los mantiene Mitrol: se ven aparte.
+const ICONO_VIS = { privado: Lock, compartido: Users, publico: Globe, sistema: BadgeCheck };
+const visibilidadDe = (x: { duenio: string; visibilidad: Tablero["visibilidad"] }) => (x.duenio === MITROL ? "sistema" : x.visibilidad);
 const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
 
 export default function ReporteriaPage() {
@@ -35,20 +34,15 @@ export default function ReporteriaPage() {
   const router = useRouter();
   const { tableros, guardados, favoritos } = useReporteria();
   const { avisar, nodo } = useAviso();
-  const [vista, setVista] = useState<Vista>("todos");
   const [compartir, setCompartir] = useState<Tablero | null>(null);
   const [wallboard, setWallboard] = useState<string | null>(null);
 
   const visibles = useMemo(() => {
+    // Se filtra desde la tabla, como en el resto de Olimpo. Los favoritos van primero.
     return tableros
       .filter(puedeVer)
-      .filter((x) =>
-        vista === "favoritos" ? favoritos.includes(x.id)
-        : vista === "todos" ? true
-        : x.visibilidad === vista
-      )
       .sort((a, b) => Number(favoritos.includes(b.id)) - Number(favoritos.includes(a.id)) || a.nombre.localeCompare(b.nombre));
-  }, [tableros, favoritos, vista]);
+  }, [tableros, favoritos]);
 
   const widgets = guardados.filter((g) => esMio(g) || g.visibilidad === "publico");
   const autor = (id: string) => (esMio({ duenio: id }) ? t("reporteria.yo") : nombreDuenio(id));
@@ -62,15 +56,14 @@ export default function ReporteriaPage() {
     },
     {
       id: "tablero", header: t("reporteria.col.tablero"), accessorFn: (x) => x.nombre, size: 320,
+      // Un renglón, como el resto de las tablas de Olimpo: la descripción, al pasar el mouse.
       Cell: ({ row }) => {
         const x = row.original;
+        const detalle = [x.descripcion, x.base && t("reporteria.basadoEn", { nombre: x.base.nombre })].filter(Boolean).join(" · ");
         return (
-          <span className="flex flex-col whitespace-normal">
-            <span className="flex items-center gap-2">
-              <Link href={`/reporteria/tableros/${x.id}`} className="font-medium hover:underline">{x.nombre}</Link>
-              {x.nuevo && <Badge>{t("reporteria.nuevoBadge")}</Badge>}
-            </span>
-            <span className="text-xs text-muted-foreground">{[x.descripcion, x.base && t("reporteria.basadoEn", { nombre: x.base.nombre })].filter(Boolean).join(" · ")}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <Link href={`/reporteria/tableros/${x.id}`} title={detalle || undefined} className="truncate font-medium hover:underline">{x.nombre}</Link>
+            {x.nuevo && <Badge variant="outline">{t("reporteria.nuevoBadge")}</Badge>}
           </span>
         );
       },
@@ -78,11 +71,8 @@ export default function ReporteriaPage() {
     { id: "autor", header: t("reporteria.col.autor"), accessorFn: (x) => autor(x.duenio), filterVariant: "select", size: 140 },
     { id: "datos", header: t("reporteria.col.datos"), accessorFn: (x) => t(`reporteria.tiempo.${tiempoDe(x)}`), filterVariant: "select", size: 170, Cell: ({ row }) => <TiempoBadge tiempo={tiempoDe(row.original)} /> },
     {
-      id: "visibilidad", header: t("reporteria.col.visibilidad"), accessorFn: (x) => t(`reporteria.vis.${x.visibilidad}`), filterVariant: "select", size: 130,
-      Cell: ({ row }) => {
-        const Icono = ICONO_VIS[row.original.visibilidad];
-        return <span className="inline-flex items-center gap-1.5"><Icono className="size-4 text-muted-foreground" />{t(`reporteria.vis.${row.original.visibilidad}`)}</span>;
-      },
+      id: "visibilidad", header: t("reporteria.col.visibilidad"), accessorFn: (x) => t(`reporteria.vis.${visibilidadDe(x)}`), filterVariant: "select", size: 140,
+      Cell: ({ row }) => <Visibilidad v={visibilidadDe(row.original)} />,
     },
     { id: "modificado", header: t("reporteria.col.modificado"), accessorFn: (x) => x.modificado, size: 130, Cell: ({ row }) => <span className="tabular-nums">{fechaCorta(row.original.modificado)}</span> },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- autor solo depende de t
@@ -92,7 +82,7 @@ export default function ReporteriaPage() {
     { id: "forma", header: t("reporteria.col.forma"), accessorFn: (g) => t(`reporteria.forma.${g.widget.forma}`), filterVariant: "select" },
     { id: "datos", header: t("reporteria.col.datos"), accessorFn: (g) => t(indicadorDe(g.widget.indicador).vivo ? "reporteria.tiempo.vivo" : "reporteria.tiempo.historico"), filterVariant: "select", Cell: ({ row }) => <TiempoBadge tiempo={indicadorDe(row.original.widget.indicador).vivo ? "vivo" : "historico"} /> },
     { id: "autor", header: t("reporteria.col.autor"), accessorFn: (g) => autor(g.duenio), filterVariant: "select" },
-    { id: "visibilidad", header: t("reporteria.col.visibilidad"), accessorFn: (g) => t(`reporteria.vis.${g.visibilidad}`), filterVariant: "select" },
+    { id: "visibilidad", header: t("reporteria.col.visibilidad"), accessorFn: (g) => t(`reporteria.vis.${visibilidadDe(g)}`), filterVariant: "select", Cell: ({ row }) => <Visibilidad v={visibilidadDe(row.original)} /> },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- autor solo depende de t
   ], [t]);
 
@@ -137,13 +127,6 @@ export default function ReporteriaPage() {
         </TabsList>
 
         <TabsContent value="tableros" className="flex min-h-96 flex-1 flex-col gap-4">
-          <div className="flex flex-wrap gap-1">
-            {VISTAS.map((v) => (
-              <Button key={v} size="sm" variant={vista === v ? "default" : "ghost"} aria-pressed={vista === v} onClick={() => setVista(v)} data-testid={`vista-${v}`}>
-                {t(`reporteria.vista.${v}`)}
-              </Button>
-            ))}
-          </div>
           {/* La tabla estándar de Olimpo: búsqueda, filtros por columna y orden. */}
           <MitrolTable
             columns={columnasTableros}
@@ -153,7 +136,7 @@ export default function ReporteriaPage() {
               positionActionsColumn: "last",
               initialState: { density: "compact", showGlobalFilter: true, pagination: { pageIndex: 0, pageSize: 25 } },
               renderRowActions: ({ row }) => <RowActions actions={acciones(row.original)} />,
-              localization: { noRecordsToDisplay: t(vista === "favoritos" || vista === "privado" ? `reporteria.vacio.${vista}` : "reporteria.vacio.todos") },
+              localization: { noRecordsToDisplay: t("reporteria.vacio.todos") },
               muiTableBodyRowProps: ({ row }) => ({ "data-testid": `fila-${row.original.id}` } as object),
             }}
           />
@@ -189,4 +172,10 @@ export default function ReporteriaPage() {
       {nodo}
     </div>
   );
+}
+
+function Visibilidad({ v }: { v: keyof typeof ICONO_VIS }) {
+  const t = useT();
+  const Icono = ICONO_VIS[v];
+  return <span className="inline-flex items-center gap-1.5"><Icono className="size-4 text-muted-foreground" />{t(`reporteria.vis.${v}`)}</span>;
 }
