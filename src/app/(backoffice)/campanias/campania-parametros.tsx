@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -40,7 +40,8 @@ import type {
   RecordingSettingsParams,
   RingSound,
 } from "@/lib/mock-data";
-import { campanias } from "@/lib/mock-data";
+import { campanias, proyectos } from "@/lib/mock-data";
+import { AgregarVariosDialog } from "@/components/asignacion/agregar-varios";
 
 // Tipos de archivo de los parámetros nuevos de ATLAS-1227 (a definir con
 // Pedro: la propuesta deja tipos y tamaños abiertos).
@@ -270,7 +271,9 @@ export function ControlesAgenteTab({
 }
 
 // Colas que el asesor ve al transferir o consultar: las campañas del proyecto,
-// las elegidas acá o ninguna. Si queda en «Elegidas» sin ninguna, se avisa.
+// las elegidas o ninguna. Las elegidas se agregan desde la ventana con buscador
+// de la asignación masiva (puede haber miles de campañas) y se listan en un
+// recuadro con scroll, cada una con su botón para quitarla.
 function ColasTransferencia({
   value,
   onChange,
@@ -279,10 +282,14 @@ function ColasTransferencia({
   onChange: (v: AgentControlsParams["transferQueues"]) => void;
 }) {
   const t = useT();
-  function alternar(id: string, marcada: boolean) {
-    const ids = marcada ? [...value.campaignIds, id] : value.campaignIds.filter((c) => c !== id);
-    onChange({ ...value, campaignIds: ids });
-  }
+  const [agregando, setAgregando] = useState(false);
+  const elegidas = campanias.filter((c) => value.campaignIds.includes(c.id));
+  // Cada campaña lleva su proyecto: la ventana agrupa por proyecto.
+  const opcion = (c: (typeof campanias)[number]) => ({
+    id: c.id,
+    nombre: c.nombre,
+    grupo: { id: c.proyectoId, nombre: proyectos.find((p) => p.id === c.proyectoId)?.nombre ?? "" },
+  });
   return (
     <div className="flex flex-col gap-2 rounded-lg p-3 ring-1 ring-foreground/10 sm:col-span-2" data-testid="colas-transferencia">
       <div className="flex items-center justify-between gap-3">
@@ -310,24 +317,50 @@ function ColasTransferencia({
         {t("campanias.parametros.transferQueuesAlcance")}
       </Badge>
       {value.mode === "elegidas" && (
-        <div className="flex flex-col gap-1.5 pt-1">
-          <p className="text-xs font-medium">{t("campanias.parametros.transferQueues.elegir")}</p>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {campanias.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={value.campaignIds.includes(c.id)}
-                  onCheckedChange={(v) => alternar(c.id, v === true)}
-                  data-testid={`colas-transferencia-${c.id}`}
-                />
-                {c.nombre}
-              </label>
-            ))}
+        <div className="flex flex-col gap-2 pt-1">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-medium">
+              {t("campanias.parametros.transferQueues.elegidasN", { n: elegidas.length })}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setAgregando(true)} data-testid="colas-transferencia-agregar">
+              <Plus className="size-3.5" />
+              {t("campanias.parametros.transferQueues.agregar")}
+            </Button>
           </div>
-          {value.campaignIds.length === 0 && (
+          {elegidas.length > 0 ? (
+            <div className="flex max-h-40 flex-col overflow-y-auto rounded-md ring-1 ring-foreground/10" data-testid="colas-transferencia-elegidas">
+              {elegidas.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 px-2.5 py-1 text-sm odd:bg-muted/40">
+                  <span className="truncate">{c.nombre}</span>
+                  <button
+                    type="button"
+                    aria-label={t("campanias.parametros.transferQueues.quitar", { nombre: c.nombre })}
+                    onClick={() => onChange({ ...value, campaignIds: value.campaignIds.filter((id) => id !== c.id) })}
+                    className="flex size-6 shrink-0 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                    data-testid={`colas-transferencia-quitar-${c.id}`}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
             <p className="text-xs text-destructive">{t("campanias.parametros.transferQueues.sinElegidas")}</p>
           )}
         </div>
+      )}
+      {agregando && (
+        <AgregarVariosDialog
+          titulo={t("campanias.parametros.transferQueues.agregar")}
+          opciones={campanias.filter((c) => !value.campaignIds.includes(c.id)).map(opcion)}
+          placeholder={t("campanias.parametros.transferQueues.buscar")}
+          vacio={t("campanias.parametros.transferQueues.sinDisponibles")}
+          onClose={() => setAgregando(false)}
+          onAgregar={(ids) => {
+            onChange({ ...value, campaignIds: [...value.campaignIds, ...ids] });
+            setAgregando(false);
+          }}
+        />
       )}
     </div>
   );

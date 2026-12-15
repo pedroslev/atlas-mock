@@ -619,7 +619,7 @@ export function SumarAlguienDialog({
   // Regla del destino: la misma para los dos botones y para las dos formas.
   const textoMotivo = (m: MotivoDestino) =>
     t(`conferencia.hermes.motivo.${m.clave}`, "estado" in m ? { estado: m.estado } : undefined);
-  const bloqueo = elegido ? motivoNoElegible(elegido, medio) : undefined;
+  const bloqueo = elegido ? motivoNoElegible(elegido) : undefined;
   const alerta = bloqueo ? textoMotivo(bloqueo) : null;
   const puedeElegirse = !!elegido && !bloqueo;
   const ofrece: Record<AccionDestino, boolean> = {
@@ -703,7 +703,7 @@ export function SumarAlguienDialog({
             const Icono = ICONO_TIPO[d.tipo];
             const sel = elegido?.id === d.id;
             const est = d.estadoId ? ESTADOS_DIRECTORIO[d.estadoId] : undefined;
-            const noElegible = !!motivoNoElegible(d, medio);
+            const noElegible = !!motivoNoElegible(d);
             return (
               <div key={d.id}>
                 {cabecera && <p className="px-1 pt-2 pb-1 text-xs font-medium text-muted-foreground">{cabecera}</p>}

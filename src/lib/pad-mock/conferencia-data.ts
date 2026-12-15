@@ -26,10 +26,6 @@ export type DestinoConferencia = {
   enEspera?: number;
   /** Solo colas: la campaña está fuera de su horario de atención. */
   fueraDeHorario?: boolean;
-  /** Asesores en interacción: qué están atendiendo y si les queda capacidad
-   *  para otra. Decide si se los puede elegir. */
-  atiende?: "llamada" | "chats";
-  quedaCapacidad?: boolean;
 };
 
 // Controles del agente de la campaña de la interacción: "Permitir conferencia"
@@ -40,16 +36,10 @@ export const controlesCampaniaMock: Pick<AgentControlsParams, "allowConference" 
 // Campaña de la interacción del mock.
 const CAMPANIA_INTERACCION = "camp-1";
 
-// Qué atienden los asesores que están en interacción (en el directorio
-// compartido con la llamada interna no está ese dato).
-const EN_CURSO: Record<string, Pick<DestinoConferencia, "atiende" | "quedaCapacidad">> = {
-  "ad-2": { atiende: "chats", quedaCapacidad: true },
-};
-
 // Asesores que solo aparecen en este modal, para poder mostrar los demás casos.
 const agentesExtraMock: DestinoConferencia[] = [
-  { id: "ad-11", nombre: "Bruno Castro", tipo: "agente", estadoId: "en-interaccion", atiende: "llamada", quedaCapacidad: false },
-  { id: "ad-12", nombre: "Valeria Núñez", tipo: "agente", estadoId: "en-interaccion", atiende: "chats", quedaCapacidad: false },
+  { id: "ad-11", nombre: "Bruno Castro", tipo: "agente", estadoId: "en-interaccion" },
+  { id: "ad-12", nombre: "Valeria Núñez", tipo: "agente", estadoId: "en-interaccion" },
   { id: "ad-13", nombre: "Nadia Peralta", tipo: "agente", estadoId: "gestion" },
 ];
 
@@ -102,7 +92,6 @@ export function destinosConferencia(): DestinoConferencia[] {
       nombre: a.nombre,
       tipo: "agente",
       estadoId: a.estadoId,
-      ...EN_CURSO[a.id],
     }));
   agentes.push(...agentesExtraMock);
   return [
@@ -118,26 +107,21 @@ export function destinosConferencia(): DestinoConferencia[] {
 // - Disponible;
 // - en un estado auxiliar con "Admite transferencias y conferencias" (Olimpo →
 //   Estados auxiliares);
-// - En interacción, si le queda capacidad. Una llamada por transferencia o
-//   conferencia entra aunque tenga otra llamada: la que tiene en curso la pone
-//   en espera.
+// - En interacción. Una transferencia entra aunque exceda su capacidad; si es
+//   una llamada y tiene otra en curso, la pone en espera. La consulta y el
+//   agregado no ocupan capacidad.
 // No se puede: No disponible, posllamada (ACW) ni en una llamada interna. La
 // atención forzada no interviene: define cómo entra la interacción, no a quién
 // se puede elegir. Los números no tienen estado; una cola fuera de su horario de
 // atención no se puede elegir.
 export type MotivoDestino =
   | { clave: "fueraDeHorario" }
-  | { clave: "sinCapacidad" }
   | { clave: "auxiliarNoAdmite"; estado: string }
   | { clave: "estadoNoPermite"; estado: string };
 
-export function motivoNoElegible(d: DestinoConferencia, medio: "voz" | "digital"): MotivoDestino | undefined {
+export function motivoNoElegible(d: DestinoConferencia): MotivoDestino | undefined {
   if (d.tipo === "cola" && d.fueraDeHorario && !d.cola) return { clave: "fueraDeHorario" };
-  if (!d.estadoId || d.estadoId === "disponible") return undefined;
-  if (d.estadoId === "en-interaccion") {
-    if (medio === "voz" && d.atiende === "llamada") return undefined;
-    return d.quedaCapacidad ? undefined : { clave: "sinCapacidad" };
-  }
+  if (!d.estadoId || d.estadoId === "disponible" || d.estadoId === "en-interaccion") return undefined;
   const estado = ESTADOS_DIRECTORIO[d.estadoId]?.nombre ?? String(d.estadoId);
   const auxiliar = estadosAuxiliares.find((e) => e.id === `aux-${d.estadoId}`);
   if (auxiliar) return auxiliar.admiteTransferencias ? undefined : { clave: "auxiliarNoAdmite", estado };
