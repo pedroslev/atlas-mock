@@ -28,6 +28,7 @@ import { documentacion } from "@/lib/i18n/dict/documentacion";
 import { asignacion } from "@/lib/i18n/dict/asignacion";
 import { workflows } from "@/lib/i18n/dict/workflows";
 import { sdk } from "@/lib/i18n/dict/sdk";
+import { audio } from "@/lib/i18n/dict/audio";
 import { supervision } from "@/lib/i18n/dict/supervision";
 
 // Registro de diccionarios. La clave del objeto es el PREFIJO de la clave de
@@ -60,6 +61,7 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   asignacion,
   workflows,
   sdk,
+  audio,
   supervision,
 };
 

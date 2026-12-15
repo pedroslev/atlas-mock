@@ -19,8 +19,8 @@ import { useT } from "@/lib/i18n";
 import { estadosAgenteDisponibles, type EstadoForzado } from "@/lib/pad-mock/data";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 
-// Selector de estado del agente — a pedido, tiene que dejar elegir entre
-// Principales (Disponible/No disponible/Ausente) y Auxiliares (Almuerzo,
+// Selector de estado del agente — deja elegir entre Principales
+// (Disponible/No disponible; Ausente lo pone el sistema y no se elige) y Auxiliares (Almuerzo,
 // Capacitación, Descanso). Antes era un bloque de solo lectura; ahora abre
 // un Command/Popover, mismo patrón que el selector real (agent-status-selector.tsx).
 //
@@ -49,7 +49,8 @@ export function AgentStatusSelectorMock({
   const [open, setOpen] = useState(false);
   const now = useNow(!!estadoSistema);
   const estado = estadosAgenteDisponibles.find((e) => e.id === estadoId) ?? estadosAgenteDisponibles[0];
-  const principales = estadosAgenteDisponibles.filter((e) => e.grupo === "principal");
+  // Ausente (elegible: false) no se lista: el asesor no lo elige a propósito.
+  const principales = estadosAgenteDisponibles.filter((e) => e.grupo === "principal" && e.elegible !== false);
   const auxiliares = estadosAgenteDisponibles.filter((e) => e.grupo === "auxiliar");
 
   const cronometroForzado =
