@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { MoreVertical } from "lucide-react";
+import { History, MoreVertical } from "lucide-react";
 import { AccionesAgente, type AbrirInteraccion } from "@/components/reporteria/acciones-agente";
 import { COLUMNAS_DETALLE, interaccionesFiltradas, TablaDetalle } from "@/components/reporteria/detalle-interacciones";
 import { Barras, Linea } from "@/components/reporteria/graficos";
@@ -110,7 +110,10 @@ export function WidgetVista({
                 <span className="tabular-nums">{t("reporteria.widget.hora", { hora: new Date().toLocaleTimeString("es-AR", { hour12: false }) })}</span>
               </>
             ) : (
-              t("reporteria.widget.dias", { n: f.dias })
+              <>
+                <History aria-hidden className="size-3" />
+                {t("reporteria.widget.dias", { n: f.dias })}
+              </>
             )}
           </p>
         </div>
@@ -272,6 +275,7 @@ export function TiempoBadge({ tiempo }: { tiempo: "vivo" | "historico" | "ambos"
   return (
     <Badge variant="outline">
       {(tiempo === "vivo" || tiempo === "ambos") && <PuntoEnVivo className="motion-safe:animate-none" />}
+      {(tiempo === "historico" || tiempo === "ambos") && <History aria-hidden className="text-muted-foreground" />}
       {t(`reporteria.tiempo.${tiempo}`)}
     </Badge>
   );

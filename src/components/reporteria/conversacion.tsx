@@ -69,7 +69,7 @@ function Filtro({ icono: Icono, rotulo, puesto, onClick, id }: { icono: LucideIc
 }
 
 export function Conversacion({
-  frases, mensajes, marcas, esperas, duracion, inicio, cliente, agente, vivo, pos = null, onIr, escribir, onEnviar, borrador: texto = "", setBorrador: setTexto = () => {}, className,
+  frases: habladas, mensajes, marcas, esperas, duracion, inicio, cliente, agente, vivo, pos = null, onIr, escribir, onEnviar, borrador: texto = "", setBorrador: setTexto = () => {}, className, sinTranscripcion,
 }: {
   /** Lo hablado, si hubo voz. */
   frases?: Frase[];
@@ -93,8 +93,12 @@ export function Conversacion({
   borrador?: string;
   setBorrador?: (x: string) => void;
   className?: string;
+  /** Todavía no hay transcripción: la interacción sigue o se está transcribiendo. Lo escrito sí está. */
+  sinTranscripcion?: "curso" | "procesando";
 }) {
   const t = useT();
+  // REAL: lo hablado se transcribe cuando la grabación ya está guardada, no mientras se habla.
+  const frases = useMemo(() => (habladas && sinTranscripcion ? [] : habladas), [habladas, sinTranscripcion]);
   const [buscar, setBuscar] = useState("");
   const [persona, setPersona] = useState<"agente" | "cliente" | null>(null);
   const [ver, setVer] = useState<"todo" | "voz" | "chat">("todo");
@@ -191,7 +195,7 @@ export function Conversacion({
         {(["agente", "cliente"] as const).map((x) => (
           <Filtro key={x} icono={x === "agente" ? Headset : User} rotulo={t(`reporteria.buscar.${x}`)} puesto={persona === x} onClick={() => { setPersona(persona === x ? null : x); setNro(0); }} id={`buscar-${x}`} />
         ))}
-        {frases && mensajes && (
+        {frases && mensajes && !sinTranscripcion && (
           <>
             <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
             {(["voz", "chat"] as const).map((o) => (
@@ -201,9 +205,13 @@ export function Conversacion({
         )}
         </div>
       </div>
+      {/* Aviso fijo arriba: sin transcripción, lo que se ve es solo lo escrito, las marcas y las esperas. */}
+      {sinTranscripcion && lineas.length > 0 && <p role="status" className="rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground" data-testid="sin-transcripcion">{t(`reporteria.int.sinTranscripcion.${sinTranscripcion}`)}</p>}
       <div className="relative flex min-h-0 flex-1 flex-col">
       <ol ref={caja} className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1" onWheel={() => setSigue(false)} onTouchMove={() => setSigue(false)} data-testid="conversacion">
-        {lineas.length === 0 && <li className="text-sm text-muted-foreground">{t(frases ? "reporteria.int.esperandoTexto" : "reporteria.chat.vacio")}</li>}
+        {lineas.length === 0 && (sinTranscripcion
+          ? <li className="m-auto max-w-72 text-center text-sm text-muted-foreground" data-testid="sin-transcripcion">{t(`reporteria.int.sinTranscripcion.${sinTranscripcion}`)}</li>
+          : <li className="text-sm text-muted-foreground">{t(frases ? "reporteria.int.esperandoTexto" : "reporteria.chat.vacio")}</li>)}
         {lineas.map((l, k) => {
           const { quien } = l;
           const anterior = lineas[k - 1];

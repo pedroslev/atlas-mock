@@ -680,7 +680,7 @@ function Contenido({
   const [vol, setVol] = useState<Vol>(foto?.vol ?? { cliente: 100, agente: 100 });
   const [mudo, setMudo] = useState(foto?.mudo ?? false);
   const [borrador, setBorrador] = useState(foto?.borrador ?? "");
-  const [solapa, setSolapa] = useState(foto?.solapa ?? (conAudio && !soloAudio ? "texto" : chatConPantalla ? "chat" : "datos"));
+  const [solapa, setSolapa] = useState(foto?.solapa ?? (conAudio && !soloAudio && (!enCursoAlAbrir || i.chat) ? "texto" : chatConPantalla ? "chat" : "datos"));
   const seccion = useRef<HTMLElement>(null);
   // En espera no habla nadie.
   const enEspera = i.esperas.some((e) => e.desde <= momento && momento < e.hasta);
@@ -802,7 +802,7 @@ function Contenido({
   );
   const hablado = (
     <Conversacion
-      className="flex-1" cliente={i.cliente} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} marcas={marcas} esperas={i.esperas} duracion={duracion}
+      className="flex-1" cliente={i.cliente} agente={agente} frases={frases} mensajes={i.chat ? mensajes : undefined} marcas={marcas} esperas={i.esperas} duracion={duracion} sinTranscripcion={fase === "terminada" ? undefined : fase}
       vivo={sigueVivo} pos={sigueVivo || esperando ? null : rep.pos} onIr={esperando || !puedeMover ? undefined : ir}
     />
   );

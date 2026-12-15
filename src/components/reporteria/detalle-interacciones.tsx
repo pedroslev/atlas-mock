@@ -4,10 +4,10 @@
 // en el tablero de sistema «Interacciones» y en cualquiera que se arme con él.
 // MOCK: filtra los datos de ejemplo en el navegador.
 // REAL: los filtros y la tabla los resuelve la herramienta de tableros. Tocar una fila abre la
-// interacción en Olimpo.
+// interacción en Olimpo, con el botón del principio de la fila.
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, CirclePlay, MessageSquareText, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -69,14 +69,20 @@ export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?:
   return (
     <div className="flex flex-col gap-3">
       <Table>
-        <TableHeader><TableRow>{COLUMNAS_DETALLE.map((c) => <TableHead key={c}>{t(`reporteria.tabla.${c}`)}</TableHead>)}</TableRow></TableHeader>
+        <TableHeader><TableRow>{onAbrir && <TableHead className="w-10"><span className="sr-only">{t("reporteria.detalle.abrir")}</span></TableHead>}{COLUMNAS_DETALLE.map((c) => <TableHead key={c}>{t(`reporteria.tabla.${c}`)}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
           {filas.slice(desde, desde + POR_PAGINA).map((i) => (
             <TableRow key={i.id}>
+              {onAbrir && (
+                <TableCell className="py-1">
+                  {/* Abre la interacción: el reproductor o, en un chat, la conversación. */}
+                  <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t(i.canal === "chat" ? "reporteria.detalle.abrirChat" : "reporteria.detalle.abrirGrabacion", { cliente: i.cliente })} title={t(i.canal === "chat" ? "reporteria.detalle.abrirChat" : "reporteria.detalle.abrirGrabacion", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
+                    {i.canal === "chat" ? <MessageSquareText /> : <CirclePlay />}
+                  </Button>
+                </TableCell>
+              )}
               <TableCell className="tabular-nums">{i.inicio.slice(8, 10)}/{i.inicio.slice(5, 7)} {i.inicio.slice(11, 16)}</TableCell>
-              <TableCell>
-                {onAbrir ? <button type="button" onClick={() => onAbrir(i.id)} className="font-medium text-chart-1 hover:underline" data-testid={`abrir-${i.id}`}>{i.cliente}</button> : i.cliente}
-              </TableCell>
+              <TableCell className="font-medium">{i.cliente}</TableCell>
               <TableCell className="tabular-nums">{i.contacto}</TableCell>
               <TableCell>{t(`reporteria.int.canal.${i.canal}`)}</TableCell>
               <TableCell>{nombreCampania(i.campaniaId)}</TableCell>
