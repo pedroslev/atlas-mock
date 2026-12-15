@@ -13,6 +13,9 @@ import { ConsultaRecibida } from "@/components/pad-mock/consulta-recibida";
 import { AvisoFlotante, conRespuesta } from "@/components/pad-mock/conferencia";
 import { respuestasConsultaMock } from "@/lib/pad-mock/conferencia-data";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
+import { AvisoConexionAudio, FranjaSinAudio, type Falta } from "@/components/pad-mock/conexion-audio";
+import { useConexionAudio, useVigilarAudio } from "@/lib/pad-mock/conexion-audio";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { VentanitaVideo, usePipNavegador, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import { formatDuration } from "@/lib/pad-mock/use-now";
@@ -24,6 +27,7 @@ import {
   entrantesMock,
   clienteMock,
   estadosForzados,
+  estadosAgenteDisponibles,
   historialAgenteMock,
   historialPorCliente,
   ocupaAlAsesorEntero,
@@ -96,7 +100,7 @@ export function PadMockShell() {
   // Los chats internos no dejan historial.
   const [historial, setHistorial] = useState<HistorialAgenteEntrada[]>(historialAgenteMock);
 
-  // Estado del agente (Disponible/No disponible/Ausente/Aux) — vive ACÁ
+  // Estado del agente (Disponible/No disponible/Ausente/Aux; Ausente solo lo pone el sistema) — vive ACÁ
   // porque tanto el selector del menú (LeftNav) como la franja de estado de
   // InicioPanel tienen que leerlo y poder cambiarlo, no solo mostrarlo.
   // estadoAgenteDesde ancla el cronómetro que se ve en los dos lugares — se
@@ -313,11 +317,42 @@ export function PadMockShell() {
     [abrirChatInterno, abrirVentanaChat]
   );
 
+  // Sin micrófono o sin parlante (ATLAS-1713): no entra ni sale nada nuevo, y lo
+  // que se estaba ofreciendo vuelve a la cola para otro agente. Lo que está en
+  // curso sigue.
+  useVigilarAudio();
+  const { faltaMicrofono, faltaParlante, marcarVozEnCurso } = useConexionAudio();
+  const falta: Falta | null =
+    faltaMicrofono && faltaParlante ? "ambos" : faltaMicrofono ? "microfono" : faltaParlante ? "parlante" : null;
+  const faltaRef = useRef(falta);
+  useEffect(() => {
+    faltaRef.current = falta;
+  }, [falta]);
+  const [faltaVista, setFaltaVista] = useState(falta);
+  if (falta !== faltaVista) {
+    setFaltaVista(falta);
+    if (falta) {
+      setEntrante(null);
+      setAvisoChatFilaId(null);
+      if (cola.some((f) => f.porAceptar)) {
+        const quedan = cola.filter((f) => !f.porAceptar);
+        setCola(quedan);
+        if (!quedan.some((f) => f.id === interaccionActivaId)) {
+          const siguiente = quedan.find((f) => !f.chatInterno);
+          setInteraccionActivaId(siguiente?.id ?? null);
+          setEnEspera(false);
+          setHoldStartedAt(null);
+        }
+      }
+    }
+  }
+
   useEffect(() => {
     if (estadoAgenteId !== "disponible" || estadoAgenteDesde === estadoInicialDesdeRef.current) return;
     const timer = window.setTimeout(() => {
       const entrante = entrantesMock[proximoChatRef.current % entrantesMock.length];
       const cola = colaRef.current;
+      if (faltaRef.current) return;
       // Si no puede llegar (capacidad, ver puedeLlegar), sigue esperando: el
       // próximo paso a Disponible la vuelve a intentar.
       if (!puedeLlegar(entrante, cola)) return;
@@ -334,7 +369,7 @@ export function PadMockShell() {
   const simularEntrante = useCallback(
     (id: string) => {
       const entrante = entrantesMock.find((e) => e.id === id);
-      if (!entrante || !puedeLlegar(entrante, colaRef.current)) return;
+      if (!entrante || faltaRef.current || !puedeLlegar(entrante, colaRef.current)) return;
       derivarEntrante(entrante, colaRef.current.every((f) => f.chatInterno));
     },
     [derivarEntrante]
@@ -626,12 +661,66 @@ export function PadMockShell() {
     return { ...estadosForzados.conectado, desde, eligeDespues };
   })();
 
+  // Un chat interno no retiene: no es una atención.
+  const hayEnCurso = cola.some((f) => !f.chatInterno);
+  // Sin audio y sin nada en curso: Ausente forzado (ATLAS-1713). El estado
+  // elegido no se toca: al conectar lo que falta se vuelve a ver, que es volver
+  // solo al estado anterior. Si faltó durante una llamada, el anterior es el que
+  // eligió para después de la posllamada.
+  // REAL: lo hace el servidor de Hermes con una transición de sistema y guarda
+  // el estado anterior; mientras falte, no deja salir de Ausente.
+  const ausenteForzado = falta !== null && !hayEnCurso;
+  const [ausenteDesde, setAusenteDesde] = useState<number | null>(null);
+  // El cronómetro cuenta desde que pasó a Ausente y, al volver, desde que volvió.
+  const huboAusente = useRef(false);
+  useEffect(() => {
+    if (ausenteForzado === huboAusente.current) return;
+    huboAusente.current = ausenteForzado;
+    // Fuera del render: la hora del cambio no es parte de lo que se dibuja.
+    const id = window.setTimeout(() => {
+      const ahora = Date.now();
+      setAusenteDesde(ausenteForzado ? ahora : null);
+      if (!ausenteForzado) setEstadoAgenteDesde(ahora);
+    });
+    return () => window.clearTimeout(id);
+  }, [ausenteForzado]);
+  const estadoSistema = ausenteForzado
+    ? { ...estadosForzados.ausenteSinAudio, desde: ausenteDesde ?? undefined }
+    : estadoForzado;
+  const estadoAnterior = estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId)?.nombre ?? estadoAgenteId;
+  // La llamada que se queda sin audio (en posllamada ya no lo necesita).
+  // Con una interna retenida y un cliente en línea, importa la que está al aire.
+  const filasVoz = cola.filter(
+    (f) => !f.chatInterno && f.canal !== "chat" && f.canal !== "mail" && !finalizadas.includes(f.id)
+  );
+  const filaVoz =
+    filasVoz.find((f) => f.id === interaccionActivaId) ??
+    filasVoz.find((f) => f.retenidaDesde === undefined) ??
+    filasVoz[0];
+  const vozALaVista = !!filaVoz && filaVoz.id === interaccionActivaId;
+  // Audio vive en el header: le dice si la prueba del micrófono se puede usar.
+  const hayVoz = !!filaVoz;
+  useEffect(() => marcarVozEnCurso(hayVoz), [hayVoz, marcarVozEnCurso]);
+
   return (
-    // min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
-    // estire el pad más allá del ancho de la ventana.
-    <div className="relative flex h-full min-h-0 min-w-0 flex-1">
-      <AvisoFlotante aviso={avisoConsulta} onCerrar={() => setAvisoConsulta(null)} />
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <AvisoConexionAudio enEspera={enEspera} />
+    <AvisoFlotante aviso={avisoConsulta} onCerrar={() => setAvisoConsulta(null)} />
+    {falta && hayEnCurso && (
+      <FranjaSinAudio
+        falta={falta}
+        voz={filaVoz ? (filaVoz.interno ? "interna" : "cliente") : null}
+        enEspera={vozALaVista ? enEspera : filaVoz?.retenidaDesde !== undefined}
+        // MOCK: se ofrece siempre. REAL: solo si la campaña permite la espera.
+        onPonerEnEspera={vozALaVista && !filaVoz.sonando ? toggleEspera : undefined}
+      />
+    )}
+    {ausenteForzado && <FranjaSinAudio falta={falta} voz={null} enEspera={false} vuelveA={estadoAnterior} />}
+    {/* min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
+        estire el pad más allá del ancho de la ventana. */}
+    <div className="flex min-h-0 min-w-0 flex-1">
       <LeftNav
+        sinNuevas={falta !== null}
         modo={modo}
         onModo={cambiarModo}
         cola={colaOrdenada}
@@ -652,14 +741,16 @@ export function PadMockShell() {
         onEstadoAgenteChange={cambiarEstadoAgente}
         ultimaCampaniaId={ultimaCampaniaId}
         ultimaCuentaId={ultimaCuentaId}
-        estadoSistema={estadoForzado}
+        estadoSistema={estadoSistema}
       />
 
       {accesoActivo ? (
         <QuickAccessOverlay pagina={accesoActivo} onClose={() => setAccesoAbiertoId(null)} />
       ) : mostrarInicio ? (
+        // Con algo en curso y sin audio, desde Inicio no se puede iniciar nada.
+        <div inert={falta !== null} className={cn("flex min-h-0 min-w-0 flex-1", falta && "opacity-60")}>
         <InicioPanel
-          estadoAgenteId={estadoAgenteId}
+          estadoAgenteId={ausenteForzado ? "ausente" : estadoAgenteId}
           estadoAgenteDesde={estadoAgenteDesde}
           onEstadoAgenteChange={cambiarEstadoAgente}
           campaniaIdInicial={ultimaCampaniaId}
@@ -674,6 +765,7 @@ export function PadMockShell() {
           onSimularConsulta={simularConsulta}
           historial={historial}
         />
+        </div>
       ) : (
         <>
           {filaActiva?.porAceptar && entranteActivo ? (
@@ -829,6 +921,7 @@ export function PadMockShell() {
           onRechazar={() => setEntrante(null)}
         />
       )}
+    </div>
     </div>
   );
 }

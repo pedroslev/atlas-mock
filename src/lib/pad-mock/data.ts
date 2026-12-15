@@ -785,12 +785,15 @@ export type EstadoAgenteMock = {
   grupo: "principal" | "auxiliar";
   icon: LucideIcon;
   dotClass: string;
+  /** false: lo pone el sistema (Ausente cuando el asesor no está presente) y
+   *  no aparece en el selector. */
+  elegible?: false;
 };
 
 export const estadosAgenteDisponibles: EstadoAgenteMock[] = [
   { id: "disponible", nombre: "Disponible", grupo: "principal", icon: CircleCheck, dotClass: "bg-success" },
   { id: "no-disponible", nombre: "No disponible", grupo: "principal", icon: CircleSlash, dotClass: "bg-destructive" },
-  { id: "ausente", nombre: "Ausente", grupo: "principal", icon: PowerOff, dotClass: "bg-muted-foreground" },
+  { id: "ausente", nombre: "Ausente", grupo: "principal", icon: PowerOff, dotClass: "bg-muted-foreground", elegible: false },
   { id: "almuerzo", nombre: "Almuerzo", grupo: "auxiliar", icon: Utensils, dotClass: "bg-warning" },
   { id: "capacitacion", nombre: "Capacitación", grupo: "auxiliar", icon: GraduationCap, dotClass: "bg-info" },
   { id: "descanso", nombre: "Descanso", grupo: "auxiliar", icon: Coffee, dotClass: "bg-secondary" },
@@ -819,6 +822,9 @@ export const estadosForzados = {
   conectado: { nombre: "Conectado", dotClass: "bg-primary", icon: PhoneCall, bloqueado: false } satisfies EstadoForzado,
   /** After-call work: la interacción terminó y falta tipificar y cerrar. */
   acw: { nombre: "ACW", dotClass: "bg-secondary", icon: ClipboardCheck, bloqueado: false } satisfies EstadoForzado,
+  /** Sin micrófono o sin parlante y nada en curso (ATLAS-1713): Ausente forzado,
+   *  LOCKED hasta conectar lo que falta; ahí vuelve solo al estado anterior. */
+  ausenteSinAudio: { nombre: "Ausente", dotClass: "bg-muted-foreground", icon: PowerOff, bloqueado: true } satisfies EstadoForzado,
 } as const;
 
 export const estadoAgenteMock = {
