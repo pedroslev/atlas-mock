@@ -120,9 +120,9 @@ export function destinosConferencia(canal?: CanalMock): DestinoConferencia[] {
 // - Disponible;
 // - en un estado auxiliar con "Admite transferencias y conferencias" (Olimpo →
 //   Estados auxiliares);
-// - En interacción. Una transferencia entra aunque exceda su capacidad; si es
-//   una llamada y tiene otra en curso, la pone en espera. La consulta y el
-//   agregado no ocupan capacidad.
+// - En interacción. Una transferencia o un agregado entra aunque exceda su
+//   capacidad; si es una llamada y tiene otra en curso, la pone en espera. La
+//   consulta no ocupa capacidad.
 // No se puede: No disponible, posllamada (ACW) ni en una llamada interna. La
 // atención forzada no interviene: define cómo entra la interacción, no a quién
 // se puede elegir. Los números no tienen estado; una cola fuera de su horario de
