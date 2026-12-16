@@ -127,13 +127,13 @@ export default function DominioEmailPage() {
                 <TableRow key={r.nombre + r.tipo} data-testid={`registro-${r.uso}`}>
                   <TableCell>{t(`cuentas.dominios.uso.${r.uso}`)}</TableCell>
                   <TableCell className="font-mono text-xs">{r.tipo}</TableCell>
-                  <TableCell>
-                    <span className="flex items-center gap-1 font-mono text-xs">
+                  <TableCell className="min-w-56 whitespace-normal">
+                    <span className="flex items-center gap-1 font-mono text-xs break-all">
                       {r.nombre}
                       <BotonCopiar valor={r.nombre} etiqueta={t("cuentas.dominios.copiarNombre")} testId={`copiar-nombre-${r.uso}`} soloIcono />
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="min-w-56 whitespace-normal">
                     <span className="flex items-center gap-1 font-mono text-xs break-all">
                       {r.valor}
                       <BotonCopiar valor={r.valor} etiqueta={t("cuentas.dominios.copiarValor")} testId={`copiar-valor-${r.uso}`} soloIcono />
