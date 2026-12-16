@@ -643,7 +643,12 @@ function Lista({
                         {t("notificaciones.panel.programada", { fecha: fecha(n.enviada) })}
                       </span>
                     )}
-                    {!esRecibida && !programada && <Conteo n={n} />}
+                    {n.noSalio && (
+                      <Badge variant="outline" className="border-destructive/50 text-destructive" data-testid="notif-no-salio">
+                        {t("notificaciones.panel.noSalio")}
+                      </Badge>
+                    )}
+                    {!esRecibida && !programada && !n.noSalio && <Conteo n={n} />}
                   </span>
                 </span>
                 {nueva && (
@@ -755,7 +760,9 @@ function Detalle({
 
         {enviada && (
           <section className="flex flex-col gap-2 border-t pt-4">
-            {programada ? (
+            {n.noSalio ? (
+              <p className="text-sm text-destructive">{t(`notificaciones.detalle.noSalio.${n.noSalio}`)}</p>
+            ) : programada ? (
               <p className="text-sm text-muted-foreground">{t("notificaciones.detalle.programadaAyuda")}</p>
             ) : (
               <>

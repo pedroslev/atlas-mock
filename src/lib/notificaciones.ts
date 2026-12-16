@@ -69,6 +69,8 @@ export type Notificacion = {
   // a la campaña no la recibe.
   // `recordar`: cuándo vuelve a aparecer, si la persona pidió que se la recuerden.
   destinatarios: { usuarioId: string; leida?: string; confirmada?: string; recordar?: string }[];
+  /** Una programada que a su hora no salió: quien la escribió perdió el permiso o ya no supervisa a nadie de los elegidos. */
+  noSalio?: "permiso" | "nadie";
 };
 
 export const USUARIO_ACTUAL_ID = "ag-1";
@@ -91,6 +93,22 @@ export function resolverDestinatarios(tipo: TipoDestino, ids: string[]): string[
 }
 
 const SEED: Notificacion[] = [
+  // MOCK: una programada que no salió, para ver cómo queda en Enviadas.
+  // REAL: `argos-worker` la marca a su hora con el motivo.
+  {
+    id: "nt-7",
+    remitenteId: "ag-1",
+    asunto: "Capacitación del viernes",
+    html: "<p>El viernes a las 10 hay capacitación del producto nuevo.</p>",
+    criticidad: "informativa",
+    adjuntos: [],
+    pideConfirmacion: false,
+    enviada: "2026-12-15T09:00:00-03:00",
+    vigencia: "7d",
+    destino: { tipo: "campanias", nombres: ["Retención"], ids: ["cmp-retencion"] },
+    destinatarios: [],
+    noSalio: "nadie",
+  },
   {
     id: "nt-6",
     remitenteId: "ag-1",
@@ -177,7 +195,7 @@ const SEED: Notificacion[] = [
   },
 ];
 
-const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-5", SEED);
+const store = createMockStore<Notificacion[]>("atlas-mock-notificaciones-7", SEED);
 export const leerNotificaciones = store.read;
 export const suscribirNotificaciones = store.subscribe;
 export const notificacionesDelServidor = store.serverSnapshot;
@@ -217,7 +235,7 @@ export function hermesAbierto() {
 
 /** Todavía no salió: solo la ve quien la envía, en Enviadas. */
 export function estaProgramada(n: Notificacion, ahora = Date.now()) {
-  return Date.parse(n.enviada) > ahora;
+  return !n.noSalio && Date.parse(n.enviada) > ahora;
 }
 
 /** Ya no avisa; en el panel se ve solo con el filtro «Vencidas». */
@@ -245,7 +263,7 @@ export function calcularVencimiento(vigencia: Vigencia, salida: Date, fecha: str
 /** Las que le llegaron al usuario actual. Las programadas todavía no. */
 export function recibidas(todas: Notificacion[], ahora = Date.now()) {
   return todas.filter(
-    (n) => !estaProgramada(n, ahora) && n.destinatarios.some((d) => d.usuarioId === USUARIO_ACTUAL_ID)
+    (n) => !estaProgramada(n, ahora) && !n.noSalio && n.destinatarios.some((d) => d.usuarioId === USUARIO_ACTUAL_ID)
   );
 }
 
