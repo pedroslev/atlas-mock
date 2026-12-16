@@ -47,6 +47,8 @@ import {
   type AdjuntoNotificacion,
   type Criticidad,
   type Notificacion,
+  hermesAbierto,
+  latirHermes,
 } from "@/lib/notificaciones";
 import { useLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -98,9 +100,10 @@ function sonar() {
 /**
  * La campana de la barra superior, con el panel lateral y los avisos
  * flotantes. Es la misma en Olimpo y en Hermes. Con el permiso Notificar suma
- * la solapa de las que mandó el usuario.
+ * la solapa de las que mandó el usuario. En Olimpo, con Hermes abierto, los
+ * avisos salen solo en Hermes.
  */
-export function CampanaNotificaciones() {
+export function CampanaNotificaciones({ enHermes = false }: { enHermes?: boolean }) {
   const t = useT();
   const conEnviadas = usePuedeNotificar();
   const todas = useSyncExternalStore(suscribirNotificaciones, leerNotificaciones, notificacionesDelServidor);
@@ -111,6 +114,20 @@ export function CampanaNotificaciones() {
   const [flotantes, setFlotantes] = useState<Flotante[]>([]);
   const [permiso, setPermiso] = useState<NotificationPermission | "no-soportado">("granted");
   const abiertoRef = useRef(false);
+  // En Olimpo: Hermes abierto calla los avisos de esta pestaña.
+  const [callada, setCallada] = useState(() => !enHermes && typeof window !== "undefined" && hermesAbierto());
+
+  useEffect(() => {
+    if (enHermes) return latirHermes();
+    const reloj = setInterval(() => {
+      const abierto = hermesAbierto();
+      setCallada(abierto);
+      // Lo que había llegado se va cuando se abre Hermes; la confirmación de
+      // un envío hecho acá queda.
+      if (abierto) setFlotantes((f) => f.filter((x) => x.tipo === "enviada"));
+    }, 1000);
+    return () => clearInterval(reloj);
+  }, [enHermes]);
 
   // Se actualiza cuando cambia la bandeja y cuando sale o vence alguna.
   const [ahora, setAhora] = useState(() => Date.now());
@@ -159,6 +176,8 @@ export function CampanaNotificaciones() {
 
     // `clave` distingue la llegada de cada recordatorio de la misma notificación.
     const avisar = (n: Notificacion, clave = n.id) => {
+      // En Olimpo con Hermes abierto avisa Hermes: ni sonido ni aviso del navegador.
+      if (!enHermes && hermesAbierto()) return;
       if (mirandoAtlas()) {
         anotarVista(clave);
         if (n.criticidad === "critica") sonar();
@@ -308,7 +327,7 @@ export function CampanaNotificaciones() {
       clearTimeout(reloj);
       window.removeEventListener(EVENTO_ENVIADA, alEnviar);
     };
-  }, [abrir]);
+  }, [abrir, enHermes]);
 
   const etiqueta =
     sinLeer > 0 ? t("notificaciones.campana.conNuevas", { n: sinLeer }) : t("notificaciones.campana.titulo");
@@ -382,8 +401,8 @@ export function CampanaNotificaciones() {
       {enNavegador && (
         <AvisosFlotantes
           // Con el panel abierto se confirma ahí; si se cierra sin confirmar, vuelve.
-          criticas={abierto ? [] : criticas}
-          flotantes={flotantes}
+          criticas={abierto || callada ? [] : criticas}
+          flotantes={callada ? flotantes.filter((x) => x.tipo === "enviada") : flotantes}
           onAbrir={abrir}
           onCerrar={cerrarFlotante}
           onRecordar={(id, minutos) => recordarLuego(id, new Date(Date.now() + minutos * 60_000))}

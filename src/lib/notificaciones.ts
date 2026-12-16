@@ -191,6 +191,30 @@ export function usePuedeNotificar() {
   return useSyncExternalStore(permisoNotificar.subscribe, permisoNotificar.read, permisoNotificar.serverSnapshot);
 }
 
+// Con Hermes abierto, los avisos (en pantalla y del navegador) salen solo en
+// Hermes: Olimpo actualiza la campana y el panel.
+// MOCK: cada pestaña de Hermes late cada 2 s en localStorage.
+// REAL: olimpo-api mira si el usuario tiene sesión de agente en Valkey.
+const CLAVE_HERMES = "atlas-mock-hermes-abierto";
+/** Anota que Hermes está abierto mientras dure; devuelve con qué dejar de anotarlo. */
+export function latirHermes() {
+  const latir = () => window.localStorage.setItem(CLAVE_HERMES, String(Date.now()));
+  const salir = () => window.localStorage.removeItem(CLAVE_HERMES);
+  latir();
+  const reloj = setInterval(latir, 2000);
+  window.addEventListener("pagehide", salir);
+  return () => {
+    clearInterval(reloj);
+    window.removeEventListener("pagehide", salir);
+    salir();
+  };
+}
+// Chrome frena a un latido por minuto las pestañas de fondo: el margen lo cubre.
+// Al cerrar Hermes la clave se borra en el momento.
+export function hermesAbierto() {
+  return Date.now() - Number(window.localStorage.getItem(CLAVE_HERMES) ?? 0) < 90_000;
+}
+
 /** Todavía no salió: solo la ve quien la envía, en Enviadas. */
 export function estaProgramada(n: Notificacion, ahora = Date.now()) {
   return Date.parse(n.enviada) > ahora;

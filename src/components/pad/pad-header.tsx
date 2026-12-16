@@ -55,7 +55,7 @@ export function PadHeader() {
       </div>
 
       <div className="flex items-center gap-1 max-sm:ml-auto sm:ml-auto">
-        <CampanaNotificaciones />
+        <CampanaNotificaciones enHermes />
 
         <EnviarNotificacion enHermes />
 
