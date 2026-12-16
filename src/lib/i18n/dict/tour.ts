@@ -66,6 +66,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.descripcion":
       "Aquí organizas a esas personas en equipos: qué pueden hacer, qué estados auxiliares tienen disponibles y quiénes lo integran.",
 
+    "orientacion.supervision.titulo": "Supervisión",
+    "orientacion.supervision.descripcion":
+      "Aquí defines quién supervisa a quiénes y en qué campañas.",
+
     "orientacion.estadosAuxiliares.titulo": "Estados auxiliares",
     "orientacion.estadosAuxiliares.descripcion":
       'El catálogo de estados en los que un agente puede estar cuando no está atendiendo, como "Almuerzo" o "Capacitación". Cada grupo de trabajo elige cuáles habilita.',
@@ -136,6 +140,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Groups and roles",
     "orientacion.gruposTrabajo.descripcion":
       "Here you organize those people into teams: what they can do, which auxiliary states are available to them, and who's part of each one.",
+
+    "orientacion.supervision.titulo": "Supervision",
+    "orientacion.supervision.descripcion":
+      "Here you set who supervises whom, and in which campaigns.",
 
     "orientacion.estadosAuxiliares.titulo": "Auxiliary states",
     "orientacion.estadosAuxiliares.descripcion":
@@ -208,6 +216,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.descripcion":
       "Aqui você organiza essas pessoas em equipes: o que podem fazer, quais estados auxiliares têm disponíveis e quem faz parte de cada uma.",
 
+    "orientacion.supervision.titulo": "Supervisão",
+    "orientacion.supervision.descripcion":
+      "Aqui você define quem supervisiona quem e em quais campanhas.",
+
     "orientacion.estadosAuxiliares.titulo": "Estados auxiliares",
     "orientacion.estadosAuxiliares.descripcion":
       'O catálogo de estados em que um agente pode estar quando não está atendendo, como "Almoço" ou "Treinamento". Cada grupo de trabalho escolhe quais habilitar.',
@@ -278,6 +290,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Grups i rols",
     "orientacion.gruposTrabajo.descripcion":
       "Aquí organitzes aquestes persones en equips: què poden fer, quins estats auxiliars tenen disponibles i qui en forma part.",
+
+    "orientacion.supervision.titulo": "Supervisió",
+    "orientacion.supervision.descripcion":
+      "Aquí defineixes qui supervisa qui i en quines campanyes.",
 
     "orientacion.estadosAuxiliares.titulo": "Estats auxiliars",
     "orientacion.estadosAuxiliares.descripcion":

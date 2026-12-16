@@ -19,24 +19,29 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { olvidarIngreso } from "@/lib/notificaciones";
+import { OpcionAudio, useMenuConAudio } from "@/components/pad-mock/menu-audio";
 import { LOCALE_META, useLocale, useT } from "@/lib/i18n";
 
 // Menú del usuario (sus iniciales), el mismo en Olimpo y en Hermes. Reúne lo
 // que es de la persona y se cambia cada tanto: perfil, idioma y
-// tema. Así la barra queda para lo del día a día.
+// tema. Así la barra queda para lo del día a día. Suma la opción Audio
+// (ATLAS-1713): en Olimpo va con `soloAvisos`.
 export function MenuUsuario({
   nombre,
   iniciales,
+  soloAvisos = false,
 }: {
   nombre: string;
   iniciales: string;
+  soloAvisos?: boolean;
 }) {
   const t = useT();
   const { locale } = useLocale();
   const { tema, oscuro } = useTema();
+  const { menu, audio } = useMenuConAudio();
 
   return (
-    <DropdownMenu>
+    <DropdownMenu {...menu}>
       <ActionTooltip label={nombre}>
         <DropdownMenuTrigger asChild>
           <button
@@ -87,6 +92,7 @@ export function MenuUsuario({
             </DropdownMenuSubContent>
           </DropdownMenuPortal>
         </DropdownMenuSub>
+        <OpcionAudio soloAvisos={soloAvisos} {...audio} />
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/login" onClick={olvidarIngreso}>

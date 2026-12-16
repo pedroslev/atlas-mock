@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { abrirMicrofono } from "@/lib/pad-mock/audio";
 
 // Voz en el chat, con lo que ya trae el navegador (sin servicios externos):
 // - Escuchar un mensaje (texto a voz): speechSynthesis.
@@ -133,12 +134,12 @@ export function useGrabacionAudio(alTerminar: (archivo: File) => void) {
   async function empezar() {
     setError(null);
     try {
-      const flujo = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const { flujo, cerrar } = await abrirMicrofono();
       const rec = new MediaRecorder(flujo);
       const trozos: Blob[] = [];
       rec.ondataavailable = (e) => trozos.push(e.data);
       rec.onstop = () => {
-        flujo.getTracks().forEach((p) => p.stop());
+        cerrar();
         setGrabando(false);
         grabador.current = null;
         const hora = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });

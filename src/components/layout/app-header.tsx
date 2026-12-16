@@ -163,7 +163,7 @@ export function AppHeader() {
           </PopoverContent>
         </Popover>
 
-        <MenuUsuario nombre="Marina Acosta" iniciales="MA" />
+        <MenuUsuario nombre="Marina Acosta" iniciales="MA" soloAvisos />
       </div>
     </header>
   );

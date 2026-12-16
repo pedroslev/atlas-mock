@@ -58,6 +58,7 @@ export function InicioPanel({
   onSimularChatEntrante,
   entrantesSimulables = [],
   onSimularEntranteCliente,
+  onSimularConsulta,
   historial,
 }: {
   estadoAgenteId: string;
@@ -74,6 +75,8 @@ export function InicioPanel({
    *  derivar, y si hoy podría llegar (capacidad del asesor). */
   entrantesSimulables?: { entrante: InteraccionEntrante; disponible: boolean }[];
   onSimularEntranteCliente?: (id: string) => void;
+  /** Otro asesor lo consulta por esa interacción (ATLAS-1639). */
+  onSimularConsulta?: (id: string) => void;
   /** Vive en pad-mock-shell.tsx: las llamadas internas que terminan se suman acá. */
   historial: HistorialAgenteEntrada[];
 }) {
@@ -276,6 +279,44 @@ export function InicioPanel({
                   );
                 })}
               </div>
+              {onSimularConsulta && (
+                <>
+                  <span className="text-xs font-medium text-muted-foreground">{t("conferencia.recibida.simularTitulo")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {entrantesSimulables
+                      // Una de cada tipo de contacto, con y sin chat.
+                      .filter(
+                        ({ entrante: e }, i) =>
+                          entrantesSimulables.findIndex(
+                            ({ entrante: x }) => x.canal === e.canal && !!x.chatEnLlamada === !!e.chatEnLlamada
+                          ) === i
+                      )
+                      .map(({ entrante: e, disponible: puede }) => {
+                        const Icono = CANAL_ICON[e.canal];
+                        return (
+                          <Button
+                            key={e.id}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!puede}
+                            title={puede ? undefined : t("padMock.inicio.simularOcupado")}
+                            onClick={() => onSimularConsulta(e.id)}
+                            className="gap-1.5"
+                          >
+                            <Icono className="size-3.5" />
+                            {t("conferencia.recibida.simularPor", { canal: CANAL_LABEL[e.canal] })}
+                            {(e.canal === "webcall" || e.canal === "videollamada") && (
+                              <span className="text-muted-foreground">
+                                · {e.chatEnLlamada ? t("padMock.inicio.simularConChat") : t("padMock.inicio.simularSinChat")}
+                              </span>
+                            )}
+                          </Button>
+                        );
+                      })}
+                  </div>
+                </>
+              )}
             </div>
           )}
 

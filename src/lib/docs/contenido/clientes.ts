@@ -793,4 +793,794 @@ export const contenido: ContenidoPagina = {
       },
     ],
   },
+  pt: {
+    titulo: "Clientes",
+    resumen:
+      "A base de clientes da sua empresa: quem são, como contatá-los e quais dados próprios cada um tem. Os clientes são carregados por importação em massa e organizados com etiquetas.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "O que é e para que serve",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "«Clientes» é a base de clientes da sua empresa. Cada cliente é carregado uma vez e depois só é atualizado, a cada nova importação. Não há cadastro manual: por enquanto os clientes entram apenas por importação em massa.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "O que é guardado de cada cliente:\n• Dados básicos: nome, sobrenome, tipo e número de identificação e ID externo.\n• Formas de contato: telefones, e-mails, WhatsApp e redes sociais, pelos quais o cliente é reconhecido quando liga ou escreve.\n• Informações adicionais: dados próprios de cada cliente, por exemplo a dívida.\n• Etiquetas: marcas para filtrar e segmentar.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Se relaciona com outras seções do Olimpo: os grupos de trabalho definem quais dados da ficha do cliente seus agentes podem ver e modificar no Hermes (o posto de trabalho do agente) (aba «Ficha do cliente» do grupo; veja «Grupos de trabalho»). Depende das importações: sem importar um arquivo não há clientes.",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "A listagem",
+        bloques: [
+          { tipo: "sub", texto: "Colunas" },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Nome do cliente. É um link para a ficha dele.",
+              "Sobrenome — Sobrenome do cliente. Também é um link para a ficha.",
+              "Identificação — Tipo e número de documento juntos, por exemplo «DNI 28.456.789».",
+              "ID externo — Identificador do cliente no sistema de origem (por exemplo, o número de cliente no seu sistema de gestão). Se não tiver, aparece «—».",
+              "Telefone principal — O telefone marcado como principal. Se nenhum estiver, o primeiro telefone que tiver. Se não tiver telefones, «—».",
+              "Etiquetas — As etiquetas do cliente, com sua cor.",
+            ],
+          },
+          { tipo: "sub", texto: "Busca e ações" },
+          {
+            tipo: "lista",
+            items: [
+              "Busca — O campo «Buscar» acima da tabela filtra os clientes pelo que você digitar.",
+              "Ordem e filtros — A tabela permite ordenar e filtrar por coluna. Não há páginas: todas as linhas aparecem em uma lista que rola dentro da tela.",
+              "«Ver ficha» — Menu de três pontos da linha. Abre a ficha do cliente.",
+              "«Excluir» — Também no menu da linha, em vermelho. Pede confirmação («Confirma a exclusão?»).",
+              "«Importar clientes» — Botão no canto superior direito. Abre a importação.",
+              "«Gerenciar etiquetas» — Botão no canto superior direito. Abre o catálogo de etiquetas.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto: "A listagem não tem ações em massa nem cadastro manual de clientes.",
+          },
+        ],
+      },
+      {
+        id: "ficha",
+        titulo: "A ficha do cliente",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "A ficha é somente leitura: pode ser vista, mas não editada daqui. Para atualizar um cliente é preciso importar um arquivo novo. O histórico de atendimentos e os objetivos de contato não ficam na ficha.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Resumo — Nome completo, etiquetas (ou «Sem etiquetas.»), tipo de identificação, número e ID externo.",
+              "Cadastro e Última atualização — Quando foi feito, quem fez e por qual via. A via pode ser «Importação», «Olimpo», «Hermes», «URA» (o menu automático de voz), «API» ou «Automático».",
+              "Formas de contato — Cada forma com sua descrição (por exemplo «Celular» ou «Trabalho») e marcas: «Principal», «Inválido» (o dado aparece riscado) e «Não contatar».",
+              "Informações adicionais — Dados próprios do cliente, como produto, dívida ou dias de atraso. São atualizados a cada importação.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "etiquetas",
+        titulo: "Etiquetas de clientes",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "As etiquetas são marcas colocadas nos clientes para filtrá-los e segmentá-los. O catálogo é gerenciado em «Etiquetas de clientes» (botão «Gerenciar etiquetas»). As mesmas etiquetas são usadas na importação.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "A tabela mostra «Etiqueta» (com sua cor) e «Descrição». Cada linha tem «Editar» e «Excluir». Ao excluir, a tela avisa: «A etiqueta “X” será removida de todos os clientes que a tiverem.»",
+          },
+          { tipo: "sub", texto: "Como criar ou editar uma etiqueta" },
+          {
+            tipo: "pasos",
+            items: [
+              "Clique em «Nova etiqueta», ou em «Editar» na linha de uma existente.",
+              "Digite o «Nome». Ele passa sozinho para maiúsculas.",
+              "Se quiser, preencha a «Descrição».",
+              "Se quiser, preencha o «Prompt para IA».",
+              "Escolha a «Cor» da paleta, ou «Personalizado» para uma livre. Embaixo você vê a «Pré-visualização:».",
+              "Clique em «Salvar».",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Obrigatório. Sempre em maiúsculas (exemplo «ATRASO +60»). Único sem diferenciar maiúsculas e minúsculas: se já existir, aparece «A etiqueta X já existe.» e não é possível salvar.",
+              "Descrição — Opcional. Aparece como texto de ajuda ao passar o mouse sobre a etiqueta.",
+              "Prompt para IA — Opcional. É uma instrução para que a IA possa atribuir a etiqueta sozinha durante a conversa. Exemplo: «Coloque esta etiqueta se o cliente disser que quer cancelar o serviço.»",
+              "Cor — Escolhida da paleta ou com «Personalizado». Por padrão, a primeira da paleta.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "importar",
+        titulo: "Importar clientes: como funciona",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "A importação carrega ou atualiza clientes a partir de um arquivo. É feita em sete passos: «Arquivo», «Dados básicos», «Contato», «Informações adicionais», «Etiquetas», «Opções» e «Revisão». Os passos ficam em cima e podem ser clicados para voltar a um anterior; não é possível pular além do primeiro passo incompleto.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "À direita, o painel «Campos» mostra ao vivo como cada campo do sistema se associa às colunas do arquivo, com um exemplo e os que ainda estão sem associar. «Anterior» e «Próximo» ficam embaixo; «Próximo» é habilitado quando o passo está completo. Se faltar algo, o motivo aparece ao lado.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "«Cancelar» (no canto superior direito) sai da importação. Se você já fez alterações, qualquer saída mostra «Sair sem salvar?»: «Continuar editando» deixa você onde estava e «Descartar e sair» perde o que foi configurado; nenhum cliente é importado. Sem alterações, sai direto.",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Se você mudar o cabeçalho, o separador de campos, a planilha ou o formato do arquivo no passo «Arquivo», as colunas mudam e o mapeamento dos passos seguintes volta a zero.",
+          },
+        ],
+      },
+      {
+        id: "importar-archivo",
+        titulo: "Passo 1. Arquivo",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Escolha o arquivo («Arraste o arquivo aqui ou clique para escolhê-lo»). Os formatos são TXT, CSV, XLSX ou XLS. Com outro formato aparece «Formato não suportado. Use um arquivo TXT, CSV, XLSX ou XLS.» Depois de carregado, você vê o nome, a quantidade de linhas e colunas, «Importação válida» e uma pré-visualização das primeiras linhas. Com «Trocar arquivo» você escolhe outro.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Arquivo com cabeçalho — Caixa de seleção, marcada por padrão. Indica que a primeira linha tem os nomes das colunas, que são usados em todos os passos. Sem a marca, as colunas se chamam «Coluna 1», «Coluna 2» etc., e a primeira linha é importada como mais um dado.",
+              "Separador de campos — Só TXT e CSV. Obrigatório. Por padrão «;». Há atalhos para «;», «,», «|» e tabulação. Se com o separador escolhido for detectada uma única coluna, aparece um aviso para você revisá-lo.",
+              "Separador de texto — Só TXT e CSV. Opcional, um único caractere, por exemplo uma aspa.",
+              "Codificação — Só TXT e CSV. Por padrão «UTF-8». Também «Latin-1 (ISO-8859-1)» e «Windows-1252». Se você escolher uma diferente da detectada, avisa que os acentos e o ñ podem aparecer errados na pré-visualização.",
+              "Planilha da pasta de trabalho — Só XLSX e XLS. Escolha a planilha com os dados. Se a planilha não tiver dados, aparece um aviso para você escolher outra.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Para passar ao passo seguinte o arquivo deve ser válido: formato suportado, sem problema de separador nem de planilha, e com o separador de campos preenchido.",
+          },
+        ],
+      },
+      {
+        id: "importar-basicos",
+        titulo: "Passo 2. Dados básicos",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Escolha de qual coluna do arquivo sai cada dado básico. Ao lado você vê exemplos do que a coluna escolhida traz. Nenhum é obrigatório, e com «Não importar» você deixa um dado sem associar.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Coluna com o nome.",
+              "Sobrenome — Coluna com o sobrenome.",
+              "Tipo de identificação — Dois modos: «Coluna do arquivo» ou «Valor fixo». Com «Valor fixo» o mesmo tipo se aplica a todos os clientes do arquivo («Aplica-se a todos os clientes do arquivo»). É escolhido de uma lista por país e por padrão é Argentina, DNI.",
+              "Número de identificação — Coluna com o número de documento.",
+              "ID externo — Coluna com o identificador do cliente no sistema de origem.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Nas listas suspensas, as colunas que você já usou em outro lugar ficam em cinza com a marca «Em uso» e o detalhe de onde são usadas. Mesmo assim podem ser escolhidas.",
+          },
+        ],
+      },
+      {
+        id: "importar-contacto",
+        titulo: "Passo 3. Contato",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Associe as colunas que trazem telefones, e-mails, WhatsApp ou redes sociais. Um cliente pode ter várias formas de contato: adicione uma linha para cada coluna. É preciso associar pelo menos uma coluna.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Coluna do arquivo — A coluna com o dado de contato.",
+              "Tipo — «Telefone» (por padrão), «WhatsApp», «E-mail», «Instagram», «Facebook», «TikTok», «X (Twitter)», «Telegram» ou «LinkedIn».",
+              "Descrição — Texto livre para diferenciar o contato, por exemplo «Celular, Trabalho…». Opcional.",
+              "Principal — Caixa de seleção. Marca qual é o contato principal. A primeira linha começa como principal. Só pode haver um principal por tipo: ao marcar um, o outro do mesmo tipo é desmarcado.",
+              "Botão de excluir — Remove a linha. Se você remover a principal, a primeira que sobrar passa a ser.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "«Adicionar coluna de contato» acrescenta outra linha. As formas de contato que chegam se somam às que o cliente já tem: as anteriores não são apagadas (a menos que você escolha sobrescrever no passo «Opções»).",
+          },
+        ],
+      },
+      {
+        id: "importar-adicionales",
+        titulo: "Passo 4. Informações adicionais",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Aqui ficam as colunas que você não usou nos passos anteriores. Cada uma pode ser guardada como informação adicional do cliente. As que têm o mesmo nome de um campo que já existe (sem diferenciar maiúsculas) são associadas sozinhas e vêm ligadas. As demais vêm desligadas: ligue-as uma por uma ou todas com o interruptor «Importar todas as colunas». Uma coluna desligada não é importada.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Importar a coluna X — Interruptor de cada coluna.",
+              "É salvo em — «Criar campo novo» ou um dos campos existentes. Os existentes que outra coluna já ocupou são marcados «Em uso». A linha mostra «Campo existente» ou «Campo novo».",
+              "Nome no sistema — Como o campo se chama. Por padrão é o cabeçalho da coluna. Em campos existentes não pode ser alterado. Não pode ficar vazio nem se repetir com outro campo: aparece «Já existe um campo com esse nome. Escolha outro ou salve-o no campo existente.»",
+              "Tipo — «Texto», «Número», «Moeda», «Data», «Lista de opções» ou «Sim / Não». É sugerido conforme o que as células trazem. Em campos existentes não pode ser alterado.",
+            ],
+          },
+          { tipo: "sub", texto: "Configuração e validações por tipo (campos novos)" },
+          {
+            tipo: "lista",
+            items: [
+              "Moeda — «Moeda», por padrão ARS. A lista traz as mais frequentes primeiro e depois todas.",
+              "Data — «Formato no arquivo». Por padrão DD/MM/AAAA, com outros habituais .",
+              "Lista de opções — «Separador de opções na célula», para células que trazem várias opções (por exemplo «WhatsApp|Chamada»). Os caracteres usados são detectados e aparece «Assim cada célula é separada». Também há «Sem separador (uma opção por célula)».",
+              "Sim / Não — «Valor do arquivo que significa “Sim”». O resto é considerado «Não».",
+              "Validar este campo — Caixa de seleção, desligada por padrão, para texto, número e moeda. Ao ligá-la: «Mínimo» e «Máximo» em número e moeda, e «Tamanho máximo (caracteres)» em texto. Vazio é «Sem validar».",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Um campo existente usa as validações que já tem («Usa as validações do campo existente.»).",
+          },
+          { tipo: "sub", texto: "Campos sem dado no arquivo" },
+          {
+            tipo: "p",
+            texto:
+              "No final, «Campos sem dado no arquivo» permite criar campos que não vêm no arquivo e ficam vazios para o agente preencher durante o atendimento (por exemplo, data e valor de uma promessa de pagamento). São adicionados com «Adicionar campo vazio». Cada um tem «É salvo em», «Nome no sistema» e «Tipo». Se o tipo for lista, as «Opções permitidas» que o agente vai poder escolher são carregadas à mão.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Para avançar, as colunas ligadas e os campos vazios precisam ter nome, e não pode haver nomes repetidos.",
+          },
+        ],
+      },
+      {
+        id: "importar-etiquetas",
+        titulo: "Passo 5. Etiquetas",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Opcional. Serve para etiquetar os clientes do arquivo: algumas etiquetas fixas para todos e outras conforme o valor de uma coluna. As etiquetas se somam às que o cliente já tiver. Essas etiquetas não são removidas pela importação.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Etiquetas a atribuir — São adicionadas a todos os clientes do arquivo, novos e atualizados. Com até 10 etiquetas, todas aparecem como botões que ligam e desligam; com mais, são escolhidas em «Escolher etiquetas», com busca.",
+              "Nova etiqueta — Cria uma etiqueta na hora (mesmo formulário do catálogo). Ela fica escolhida.",
+              "Regras de etiquetagem ao importar — Atribuem etiquetas conforme o valor de uma coluna: «Se» [campo] [condição] [valor], «Colocar:» [etiquetas]. São aplicadas uma única vez, ao carregar o arquivo.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Em cada regra você escolhe o «Campo» (as colunas que são importadas e as que não são, separadas), a «Condição» e o «Valor». As condições dependem do tipo do campo: texto («É igual a», «É diferente de», «Contém», «Está vazio», «Não está vazio»), número («É maior que», «É maior ou igual a», «É menor que», «É menor ou igual a», «Está entre»), data («É anterior a», «É posterior a», «Está entre»), lista («Inclui», «Não inclui») e Sim / Não («É Sim», «É Não»). Embaixo da regra você vê «Na pré-visualização corresponde a N de M linhas».",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Uma coluna pode ser usada só para etiquetar sem ser importada: aparece como «Não são importadas» e avisa «Esta coluna não é importada: é usada só para etiquetar.» As regras são lembradas para as próximas importações; se você mudar o mapeamento, esta importação sobrescreve a configuração anterior.",
+          },
+        ],
+      },
+      {
+        id: "importar-opciones",
+        titulo: "Passo 6. Opções",
+        bloques: [
+          {
+            tipo: "p",
+            texto: "Define como reconhecer um cliente que já existe e o que fazer com os dados.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Como reconhecer um cliente que já existe — Obrigatório. Você escolhe um campo; se o valor dele coincidir com um cliente existente, ele é atualizado em vez de criar um novo. As opções são «Número de identificação», «ID externo» e «Telefone principal» (só se você os associou nos passos anteriores) e qualquer outra coluna do arquivo. Até escolher, aparece «Escolha como reconhecer um cliente que já existe».",
+              "Se o mesmo cliente aparecer mais de uma vez no arquivo — «Usar a última linha» (por padrão), «Usar a primeira linha» ou «Rejeitar todas as suas linhas». As linhas que não são usadas ficam como aviso no relatório.",
+              "Se o cliente já existir e tiver o dado — «Substituí-lo pelo do arquivo» (por padrão), «Preenchê-lo só se estiver vazio» ou «Não mexer». Vale para dados básicos e informações adicionais.",
+              "Se uma célula vier vazia no arquivo — «Não apagar o dado existente» (por padrão) ou «Apagar o dado existente». Vazio costuma significar que o dado não veio: apague só se o arquivo for a fonte completa do cliente.",
+              "Contatos de um cliente que já existe — «Adicionar os novos e atualizar os que ele já tem» (por padrão), «Adicionar os novos e deixar como estão os que ele já tem» ou «Sobrescrever: substituir todos pelos do arquivo». «Atualizar» muda a descrição, o tipo ou a marca de principal de um contato que já existia; «Sobrescrever» apaga os contatos que não vierem no arquivo.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Essas regras valem para toda a importação. As linhas com erros nunca são importadas: ficam no relatório.",
+          },
+        ],
+      },
+      {
+        id: "importar-revision",
+        titulo: "Passo 7. Revisão",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Último controle antes de importar. Mostra o arquivo e sua configuração, e os totais:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Linhas no arquivo.",
+              "Clientes a criar.",
+              "Clientes a atualizar.",
+              "Linhas com erros (não são importadas).",
+              "Avisos (são importados sem esse dado).",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Você também vê «Como vai ser carregado» (como os existentes são reconhecidos, as opções escolhidas e quantas colunas vão para dados básicos, contatos, campos existentes ou não são importadas), os «Campos novos que serão criados» e «Exemplos de erros e avisos». Com «Baixar o detalhe de erros e avisos (CSV)» você baixa o detalhe.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Erro — A linha não é importada. Exemplos: falta o dado com que o cliente é reconhecido, coincide com mais de um cliente existente, ou não tem nenhum contato válido.",
+              "Aviso — O cliente é importado, mas sem esse dado. Exemplos: um valor, um e-mail ou uma data com formato inválido.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Para importar, clique em «Importar só os válidos». Aparece «Importação em andamento»: você recebe um aviso quando terminar . A partir daí você pode escolher «Importar outro arquivo» ou «Voltar para clientes».",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regras e relações",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Unicidade de clientes — Um cliente novo não é criado se coincidir com um existente segundo o campo que você escolher em «Como reconhecer um cliente que já existe»: ele é atualizado.",
+              "Unicidade de etiquetas — O nome é único sem diferenciar maiúsculas.",
+              "Excluir uma etiqueta — Ela é removida de todos os clientes que a tiverem.",
+              "Grupos de trabalho — Cada grupo define quais dados da ficha seus agentes veem e modificam no Hermes (o posto de trabalho do agente). As informações adicionais são montadas com os campos que foram sendo criados nas importações.",
+              "Excluir um cliente — Remove o cliente. Antes pede confirmação, porque não pode ser desfeito.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "consejos",
+        titulo: "Dicas e erros comuns",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Se no passo «Arquivo» você vir uma única coluna enorme, o separador de campos não é o do arquivo. Teste «;», «,», «|» ou tabulação.",
+              "Se os acentos ou o ñ aparecerem estranhos, mude a «Codificação».",
+              "Se você escolher «ID externo» como forma de reconhecer clientes, confira se o associou em «Dados básicos»: se não, ele não aparece na lista.",
+              "Antes de usar «Apagar o dado existente», confirme que o arquivo tem todos os dados do cliente. Uma célula vazia apagaria o que já havia.",
+              "Com muitas colunas, use «Importar todas as colunas» e desligue as que não quiser.",
+              "Use o nome da coluna como «Nome no sistema» só se for útil: é o que os agentes vão ver.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  ca: {
+    titulo: "Clients",
+    resumen:
+      "La base de clients de la teva empresa: qui són, com contactar-los i quines dades pròpies té cadascun. Els clients es carreguen per importació massiva i s'organitzen amb etiquetes.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "Què és i per a què serveix",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "«Clients» és la base de clients de la teva empresa. Cada client es carrega una vegada i després només s'actualitza, amb cada nova importació. No hi ha alta manual: de moment els clients entren únicament per importació massiva.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Què desa de cada client:\n• Dades bàsiques: nom, cognom, tipus i número d'identificació i ID extern.\n• Formes de contacte: telèfons, correus, WhatsApp i xarxes socials, per les quals es reconeix el client quan truca o escriu.\n• Informació addicional: dades pròpies de cada client, per exemple el deute.\n• Etiquetes: marques per filtrar i segmentar.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Es relaciona amb altres seccions d'Olimpo: els grups de treball defineixen quines dades de la fitxa del client poden veure i modificar els seus agents a Hermes (el lloc de treball de l'agent) (pestanya «Fitxa del client» del grup; consulta «Grups de treball»). Depèn de les importacions: sense importar un fitxer no hi ha clients.",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "El llistat",
+        bloques: [
+          { tipo: "sub", texto: "Columnes" },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Nom del client. És un enllaç a la seva fitxa.",
+              "Cognom — Cognom del client. També és un enllaç a la fitxa.",
+              "Identificació — Tipus i número de document junts, per exemple «DNI 28.456.789».",
+              "ID extern — Identificador del client al sistema d'origen (per exemple, el número de client al teu sistema de gestió). Si no en té, apareix «—».",
+              "Telèfon principal — El telèfon marcat com a principal. Si no n'hi ha cap, el primer telèfon que tingui. Si no té telèfons, «—».",
+              "Etiquetes — Les etiquetes del client, amb el seu color.",
+            ],
+          },
+          { tipo: "sub", texto: "Cerca i accions" },
+          {
+            tipo: "lista",
+            items: [
+              "Cercador — El camp «Cercar» a sobre de la taula filtra els clients pel que escriguis.",
+              "Ordre i filtres — La taula permet ordenar i filtrar per columna. No hi ha pàgines: totes les files es veuen en una llista que es desplaça dins de la pantalla.",
+              "«Veure la fitxa» — Menú de tres punts de la fila. Obre la fitxa del client.",
+              "«Elimina» — També al menú de la fila, en vermell. Demana confirmació («Confirmes l'eliminació?»).",
+              "«Importar clients» — Botó a dalt a la dreta. Obre la importació.",
+              "«Administrar etiquetes» — Botó a dalt a la dreta. Obre el catàleg d'etiquetes.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto: "El llistat no té accions massives ni alta manual de clients.",
+          },
+        ],
+      },
+      {
+        id: "ficha",
+        titulo: "La fitxa del client",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "La fitxa és només de lectura: es pot veure, però no s'edita des d'aquí. Per actualitzar un client cal importar un fitxer nou. L'historial de gestions i els objectius de contacte no van a la fitxa.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Resum — Nom complet, etiquetes (o «Sense etiquetes.»), tipus d'identificació, número i ID extern.",
+              "Alta i Darrera actualització — Quan es va fer, qui la va fer i per quina via. La via pot ser «Importació», «Olimpo», «Hermes», «IVR» (el menú automàtic de veu), «API» o «Automàtic».",
+              "Formes de contacte — Cada forma amb la seva descripció (per exemple «Mòbil» o «Feina») i marques: «Principal», «No vàlid» (la dada es veu ratllada) i «No contactar».",
+              "Informació addicional — Dades pròpies del client, com producte, deute o dies de retard. S'actualitzen amb cada importació.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "etiquetas",
+        titulo: "Etiquetes de clients",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Les etiquetes són marques que es posen als clients per filtrar-los i segmentar-los. El catàleg s'administra a «Etiquetes de clients» (botó «Administrar etiquetes»). Les mateixes etiquetes es fan servir a la importació.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "La taula mostra «Etiqueta» (amb el seu color) i «Descripció». Cada fila té «Edita» i «Elimina». En eliminar, la pantalla avisa: «L'etiqueta “X” es traurà de tots els clients que la tinguin.»",
+          },
+          { tipo: "sub", texto: "Com crear o editar una etiqueta" },
+          {
+            tipo: "pasos",
+            items: [
+              "Fes clic a «Nova etiqueta», o a «Edita» a la fila d'una d'existent.",
+              "Escriu el «Nom». Passa sol a majúscules.",
+              "Si vols, omple la «Descripció».",
+              "Si vols, omple el «Prompt per a IA».",
+              "Tria el «Color» de la paleta, o «Personalitzat» per a un de lliure. A sota veus la «Previsualització:».",
+              "Fes clic a «Desa».",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Obligatori. Sempre en majúscules (exemple «RETARD +60»). Únic sense distingir majúscules i minúscules: si ja existeix, apareix «Ja existeix l'etiqueta X.» i no es pot desar.",
+              "Descripció — Opcional. Es veu com a text d'ajuda en passar el ratolí per sobre de l'etiqueta.",
+              "Prompt per a IA — Opcional. És una instrucció perquè la IA pugui assignar l'etiqueta sola durant la conversa. Exemple: «Posa aquesta etiqueta si el client diu que vol donar de baixa el servei.»",
+              "Color — Es tria de la paleta o amb «Personalitzat». Per defecte, el primer de la paleta.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "importar",
+        titulo: "Importar clients: com funciona",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "La importació carrega o actualitza clients des d'un fitxer. Es fa en set passos: «Fitxer», «Dades bàsiques», «Contacte», «Informació addicional», «Etiquetes», «Opcions» i «Revisió». Els passos són a dalt i s'hi pot fer clic per tornar a un d'anterior; no es pot saltar més enllà del primer pas incomplet.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "A la dreta, el panell «Camps» mostra en directe com s'associa cada camp del sistema amb les columnes del fitxer, amb un exemple i els que encara estan sense associar. «Anterior» i «Següent» són a baix; «Següent» s'habilita quan el pas està complet. Si falta alguna cosa, al costat apareix el motiu.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "«Cancel·lar» (a dalt a la dreta) surt de la importació. Si ja has fet canvis, per qualsevol sortida apareix «Vols sortir sense desar?»: «Continua editant» et deixa on eres i «Descarta i surt» perd el que s'ha configurat; no s'importa cap client. Sense canvis, surt directament.",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Si canvies la capçalera, el separador de camps, el full o el format del fitxer al pas «Fitxer», canvien les columnes i el mapatge dels passos següents torna a zero.",
+          },
+        ],
+      },
+      {
+        id: "importar-archivo",
+        titulo: "Pas 1. Fitxer",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Tria el fitxer («Arrossega el fitxer aquí o fes clic per triar-lo»). Els formats són TXT, CSV, XLSX o XLS. Amb un altre format apareix «Format no compatible. Fes servir un fitxer TXT, CSV, XLSX o XLS.» Un cop carregat, veus el nom, la quantitat de files i columnes, «Importació vàlida» i una previsualització de les primeres files. Amb «Canviar el fitxer» en tries un altre.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Fitxer amb capçalera — Casella, marcada per defecte. Indica que la primera fila té els noms de les columnes, que es fan servir en tots els passos. Sense marcar, les columnes es diuen «Columna 1», «Columna 2», etc., i la primera fila s'importa com una dada més.",
+              "Separador de camps — Només TXT i CSV. Obligatori. Per defecte «;». Hi ha dreceres per a «;», «,», «|» i tabulació. Si amb el separador triat es detecta una sola columna, apareix un avís perquè el revisis.",
+              "Separador de text — Només TXT i CSV. Opcional, un sol caràcter, per exemple una cometa.",
+              "Codificació — Només TXT i CSV. Per defecte «UTF-8». També «Latin-1 (ISO-8859-1)» i «Windows-1252». Si en tries una de diferent de la detectada, avisa que els accents i la ñ es poden veure malament a la previsualització.",
+              "Full del llibre — Només XLSX i XLS. Tria el full amb les dades. Si el full no té dades, apareix un avís perquè en triïs un altre.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Per passar al pas següent el fitxer ha de ser vàlid: format compatible, sense problemes de separador ni de full, i amb el separador de camps omplert.",
+          },
+        ],
+      },
+      {
+        id: "importar-basicos",
+        titulo: "Pas 2. Dades bàsiques",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Tria de quina columna del fitxer surt cada dada bàsica. Al costat veus exemples del que porta la columna triada. Cap no és obligatòria, i amb «No importar» deixes una dada sense associar.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Columna amb el nom.",
+              "Cognom — Columna amb el cognom.",
+              "Tipus d'identificació — Dos modes: «Columna del fitxer» o «Valor fix». Amb «Valor fix» el mateix tipus s'aplica a tots els clients del fitxer («S'aplica a tots els clients del fitxer»). Es tria d'una llista per país i per defecte és Argentina, DNI.",
+              "Número d'identificació — Columna amb el número de document.",
+              "ID extern — Columna amb l'identificador del client al sistema d'origen.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Als desplegables, les columnes que ja has fet servir en un altre lloc queden en gris amb la marca «En ús» i el detall d'on es fan servir. Tot i així es poden triar.",
+          },
+        ],
+      },
+      {
+        id: "importar-contacto",
+        titulo: "Pas 3. Contacte",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Associa les columnes que porten telèfons, correus, WhatsApp o xarxes socials. Un client pot tenir diverses formes de contacte: afegeix una fila per cada columna. Cal associar com a mínim una columna.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Columna del fitxer — La columna amb la dada de contacte.",
+              "Tipus — «Telèfon» (per defecte), «WhatsApp», «Correu electrònic», «Instagram», «Facebook», «TikTok», «X (Twitter)», «Telegram» o «LinkedIn».",
+              "Descripció — Text lliure per distingir el contacte, per exemple «Mòbil, Feina…». Opcional.",
+              "Principal — Casella. Marca quin és el contacte principal. La primera fila comença com a principal. Només hi pot haver un principal per tipus: en marcar-ne un, es desmarca l'altre del mateix tipus.",
+              "Botó d'eliminar — Treu la fila. Si treus la principal, la primera que queda passa a ser-ho.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "«Afegir columna de contacte» afegeix una altra fila. Les formes de contacte que arriben se sumen a les que el client ja té: les anteriors no s'esborren (llevat que triïs sobreescriure al pas «Opcions»).",
+          },
+        ],
+      },
+      {
+        id: "importar-adicionales",
+        titulo: "Pas 4. Informació addicional",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Aquí hi ha les columnes que no has fet servir als passos anteriors. Cadascuna es pot desar com a informació addicional del client. Les que es diuen igual que un camp que ja existeix (sense tenir en compte majúscules) s'associen soles i vénen activades. Les altres vénen desactivades: activa-les una per una o totes amb l'interruptor «Importar totes les columnes». Una columna desactivada no s'importa.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Importar la columna X — Interruptor de cada columna.",
+              "Es desa a — «Crear camp nou» o un dels camps existents. Els existents que ja ha agafat una altra columna es marquen «En ús». La fila mostra «Camp existent» o «Camp nou».",
+              "Nom al sistema — Com es diu el camp. Per defecte és la capçalera de la columna. En camps existents no es pot canviar. No pot estar buit ni repetir-se amb un altre camp: apareix «Ja existeix un camp amb aquest nom. Tria'n un altre o desa-ho al camp existent.»",
+              "Tipus — «Text», «Número», «Moneda», «Data», «Llista d'opcions» o «Sí / No». Es proposa segons el que porten les cel·les. En camps existents no es pot canviar.",
+            ],
+          },
+          { tipo: "sub", texto: "Configuració i validacions per tipus (camps nous)" },
+          {
+            tipo: "lista",
+            items: [
+              "Moneda — «Moneda», per defecte ARS. La llista porta primer les més freqüents i després totes.",
+              "Data — «Format al fitxer». Per defecte DD/MM/AAAA, amb altres d'habituals .",
+              "Llista d'opcions — «Separador d'opcions a la cel·la», per a cel·les que porten diverses opcions (per exemple «WhatsApp|Trucada»). Es detecten els caràcters utilitzats i es mostra «Així se separa cada cel·la». També hi ha «Sense separador (una opció per cel·la)».",
+              "Sí / No — «Valor del fitxer que significa “Sí”». La resta es pren com a «No».",
+              "Validar aquest camp — Casella, desactivada per defecte, per a text, número i moneda. En activar-la: «Mínim» i «Màxim» en número i moneda, i «Llargada màxima (caràcters)» en text. Buit és «Sense validar».",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Un camp existent fa servir les validacions que ja té («Fa servir les validacions del camp existent.»).",
+          },
+          { tipo: "sub", texto: "Camps sense dada al fitxer" },
+          {
+            tipo: "p",
+            texto:
+              "Al final, «Camps sense dada al fitxer» permet crear camps que no vénen al fitxer i queden buits perquè els completi l'agent durant la gestió (per exemple, data i import d'una promesa de pagament). S'afegeixen amb «Afegir camp buit». Cadascun té «Es desa a», «Nom al sistema» i «Tipus». Si el tipus és llista, es carreguen a mà les «Opcions permeses» que podrà triar l'agent.",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Per avançar, les columnes activades i els camps buits han de tenir nom, i no hi pot haver noms repetits.",
+          },
+        ],
+      },
+      {
+        id: "importar-etiquetas",
+        titulo: "Pas 5. Etiquetes",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Opcional. Serveix per etiquetar els clients del fitxer: algunes etiquetes fixes per a tots i altres segons el valor d'una columna. Les etiquetes se sumen a les que el client ja tingui. Aquestes etiquetes no es treuen des de la importació.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Etiquetes per assignar — S'afegeixen a tots els clients del fitxer, nous i actualitzats. Amb fins a 10 etiquetes es veuen totes com a botons que s'activen i es desactiven; amb més, es trien des de «Triar etiquetes», amb cercador.",
+              "Nova etiqueta — Crea una etiqueta al moment (mateix formulari del catàleg). Queda triada.",
+              "Regles d'etiquetatge en importar — Assignen etiquetes segons el valor d'una columna: «Si» [camp] [condició] [valor], «Posar:» [etiquetes]. S'apliquen una sola vegada, en carregar el fitxer.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "A cada regla tries el «Camp» (les columnes que s'importen i les que no, separades), la «Condició» i el «Valor». Les condicions depenen del tipus del camp: text («És igual a», «És diferent de», «Conté», «És buit», «No és buit»), número («És més gran que», «És més gran o igual a», «És més petit que», «És més petit o igual a», «És entre»), data («És anterior a», «És posterior a», «És entre»), llista («Inclou», «No inclou») i Sí / No («És Sí», «És No»). A sota de la regla veus «A la previsualització coincideix amb N de M files».",
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Una columna es pot fer servir només per etiquetar sense importar-la: apareix com a «No s'importen» i avisa «Aquesta columna no s'importa: només es fa servir per etiquetar.» Les regles es recorden per a les properes importacions; si canvies el mapatge, aquesta importació sobreescriu la configuració anterior.",
+          },
+        ],
+      },
+      {
+        id: "importar-opciones",
+        titulo: "Pas 6. Opcions",
+        bloques: [
+          {
+            tipo: "p",
+            texto: "Defineix com reconèixer un client que ja existeix i què fer amb les dades.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Com reconèixer un client que ja existeix — Obligatori. Tries un camp; si el seu valor coincideix amb un client existent, s'actualitza en lloc de crear-ne un de nou. Les opcions són «Número d'identificació», «ID extern» i «Telèfon principal» (només si els has associat als passos anteriors) i qualsevol altra columna del fitxer. Fins que no el triïs, apareix «Tria com reconèixer un client que ja existeix».",
+              "Si el mateix client apareix més d'una vegada al fitxer — «Fer servir l'última fila» (per defecte), «Fer servir la primera fila» o «Rebutjar totes les seves files». Les files que no es fan servir queden com a advertència a l'informe.",
+              "Si el client ja existeix i té la dada — «Substituir-la per la del fitxer» (per defecte), «Completar-la només si és buida» o «No tocar-la». S'aplica a les dades bàsiques i a la informació addicional.",
+              "Si una cel·la ve buida al fitxer — «No esborrar la dada existent» (per defecte) o «Esborrar la dada existent». Buit sol voler dir que la dada no ha vingut: esborra-la només si el fitxer és la font completa del client.",
+              "Contactes d'un client que ja existeix — «Afegir els nous i actualitzar els que ja té» (per defecte), «Afegir els nous i deixar com estan els que ja té» o «Sobreescriure: substituir-los tots pels del fitxer». «Actualitzar» canvia la descripció, el tipus o la marca de principal d'un contacte que ja existia; «Sobreescriure» esborra els contactes que no vinguin al fitxer.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "Aquestes regles valen per a tota la importació. Les files amb errors no s'importen mai: queden a l'informe.",
+          },
+        ],
+      },
+      {
+        id: "importar-revision",
+        titulo: "Pas 7. Revisió",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Darrer control abans d'importar. Mostra el fitxer i la seva configuració, i els totals:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Files al fitxer.",
+              "Clients per crear.",
+              "Clients per actualitzar.",
+              "Files amb errors (no s'importen).",
+              "Advertències (s'importen sense aquesta dada).",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "També veus «Com es carregarà» (com es reconeixen els existents, les opcions triades i quantes columnes van a dades bàsiques, contactes, camps existents o no s'importen), els «Camps nous que es crearan» i «Exemples d'errors i advertències». Amb «Baixar el detall d'errors i advertències (CSV)» en baixes el detall.",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Error — La fila no s'importa. Exemples: falta la dada amb què es reconeix el client, coincideix amb més d'un client existent, o no té cap contacte vàlid.",
+              "Advertència — El client s'importa, però sense aquesta dada. Exemples: un import, un correu o una data amb format no vàlid.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Per importar, fes clic a «Importar només els vàlids». Apareix «Importació en curs»: t'avisen quan acabi . Des d'allà pots triar «Importar un altre fitxer» o «Tornar a clients».",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regles i relacions",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Unicitat de clients — No es crea un client nou si coincideix amb un d'existent segons el camp que triïs a «Com reconèixer un client que ja existeix»: s'actualitza.",
+              "Unicitat d'etiquetes — El nom és únic sense distingir majúscules.",
+              "Eliminar una etiqueta — Es treu de tots els clients que la tinguin.",
+              "Grups de treball — Cada grup defineix quines dades de la fitxa veuen i modifiquen els seus agents a Hermes (el lloc de treball de l'agent). La informació addicional es construeix amb els camps que s'han anat creant a les importacions.",
+              "Eliminar un client — Treu el client. Abans et demana confirmació, perquè no es pot desfer.",
+            ],
+          },
+        ],
+      },
+      {
+        id: "consejos",
+        titulo: "Consells i errors comuns",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Si al pas «Fitxer» veus una sola columna enorme, el separador de camps no és el del fitxer. Prova «;», «,», «|» o tabulació.",
+              "Si els accents o la ñ es veuen estranys, canvia la «Codificació».",
+              "Si tries «ID extern» com a forma de reconèixer clients, assegura't d'haver-lo associat a «Dades bàsiques»: si no, no apareix a la llista.",
+              "Abans de fer servir «Esborrar la dada existent», confirma que el fitxer té totes les dades del client. Una cel·la buida esborraria el que ja hi havia.",
+              "Amb moltes columnes, fes servir «Importar totes les columnes» i desactiva les que no vulguis.",
+              "Fes servir el nom de la columna com a «Nom al sistema» només si et serveix: és el que veuran els agents.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
 };

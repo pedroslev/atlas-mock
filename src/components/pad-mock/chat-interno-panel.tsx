@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { GripHorizontal, MessagesSquare, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HiloChat, Redactor } from "@/components/pad-mock/conversation-panel";
@@ -16,11 +16,17 @@ const MARGEN = 8;
 // queden una exactamente encima de la otra.
 const CORRIMIENTO = 28;
 
+// Consulta de un chat o un mail: empieza debajo de las solapas y termina antes
+// de donde se le escribe al cliente, para no tapar Enviar.
+const ARRIBA_CONSULTA = 122;
+const LIBRE_ABAJO_CONSULTA = 318;
+const altoConsulta = () => Math.min(ALTO, Math.max(360, window.innerHeight - ARRIBA_CONSULTA - LIBRE_ABAJO_CONSULTA));
+
 /** Deja la ventana entera dentro de la pantalla. */
-function dentroDePantalla(x: number, y: number) {
+function dentroDePantalla(x: number, y: number, alto = ALTO) {
   return {
     x: Math.min(Math.max(MARGEN, x), Math.max(MARGEN, window.innerWidth - ANCHO - MARGEN)),
-    y: Math.min(Math.max(MARGEN, y), Math.max(MARGEN, window.innerHeight - ALTO - MARGEN)),
+    y: Math.min(Math.max(MARGEN, y), Math.max(MARGEN, window.innerHeight - alto - MARGEN)),
   };
 }
 
@@ -62,6 +68,9 @@ export function ChatInternoVentana({
   onMinimizar,
   onFinalizar,
   onSimularFinDelOtro,
+  junto,
+  subtitulo,
+  children,
 }: {
   /** Nombre del otro agente. */
   nombre: string;
@@ -79,14 +88,23 @@ export function ChatInternoVentana({
   /** Finalizar (abierto) o cerrar (ya finalizado). */
   onFinalizar: () => void;
   onSimularFinDelOtro?: () => void;
+  /** Abierta desde una llamada (ATLAS-1639): de qué lado, para no tapar los
+   *  controles ni, en la videollamada, los recuadros. */
+  junto?: "izquierda" | "derecha";
+  /** Consulta de un chat o un mail (ATLAS-1639): la misma ventana con su propio
+   *  contenido. Se termina desde la franja de la consulta, no desde acá. */
+  subtitulo?: string;
+  children?: ReactNode;
 }) {
   const t = useT();
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
+  const [alto] = useState(() => (children ? altoConsulta() : ALTO));
   // Arranca abajo a la derecha, corrida según cuántas ventanas haya.
   const [pos, setPos] = useState(() =>
     dentroDePantalla(
-      window.innerWidth - ANCHO - 24 - orden * CORRIMIENTO,
-      window.innerHeight - ALTO - 24 - orden * CORRIMIENTO
+      junto === "izquierda" ? 240 + orden * CORRIMIENTO : window.innerWidth - ANCHO - 24 - orden * CORRIMIENTO,
+      children ? ARRIBA_CONSULTA : window.innerHeight - ALTO - (junto ? 150 : 24) - orden * CORRIMIENTO,
+      alto
     )
   );
   // Distancia entre el puntero y la esquina de la ventana mientras se arrastra.
@@ -110,7 +128,7 @@ export function ChatInternoVentana({
   }
   function arrastrar(e: ReactPointerEvent<HTMLElement>) {
     if (!arrastre.current) return;
-    setPos(dentroDePantalla(e.clientX - arrastre.current.dx, e.clientY - arrastre.current.dy));
+    setPos(dentroDePantalla(e.clientX - arrastre.current.dx, e.clientY - arrastre.current.dy, alto));
   }
   function soltar() {
     arrastre.current = null;
@@ -119,7 +137,7 @@ export function ChatInternoVentana({
   return (
     <section
       role="dialog"
-      aria-label={`${t("padMock.chatInterno.titulo")}: ${nombre}`}
+      aria-label={`${subtitulo ?? t("padMock.chatInterno.titulo")}: ${nombre}`}
       data-testid="chat-interno-ventana"
       hidden={minimizada}
       onPointerDownCapture={onEnfocar}
@@ -127,7 +145,7 @@ export function ChatInternoVentana({
         "fixed flex flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl",
         minimizada && "hidden"
       )}
-      style={{ left: pos.x, top: pos.y, width: ANCHO, height: ALTO, zIndex: capa }}
+      style={{ left: pos.x, top: pos.y, width: ANCHO, height: alto, zIndex: capa }}
     >
       <header
         onPointerDown={empezarArrastre}
@@ -143,7 +161,7 @@ export function ChatInternoVentana({
           <span className="truncate text-sm font-semibold" data-testid="chat-interno-nombre">
             {nombre}
           </span>
-          <span className="text-xs text-muted-foreground">{t("padMock.chatInterno.titulo")}</span>
+          <span className="text-xs text-muted-foreground">{subtitulo ?? t("padMock.chatInterno.titulo")}</span>
         </div>
         <Button
           type="button"
@@ -156,6 +174,7 @@ export function ChatInternoVentana({
         >
           <Minus className="size-4" />
         </Button>
+        {!children && (
         <Button
           type="button"
           size="sm"
@@ -169,8 +188,11 @@ export function ChatInternoVentana({
             ? t("padMock.chatInterno.cerrar")
             : t("padMock.chatInterno.finalizar")}
         </Button>
+        )}
       </header>
 
+      {children ? <div className="min-h-0 flex-1">{children}</div> : (
+      <>
       <div className="min-h-0 flex-1">
         {mensajes.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
@@ -198,6 +220,8 @@ export function ChatInternoVentana({
         >
           {t("padMock.chatInterno.simularFinDelOtro")}
         </button>
+      )}
+      </>
       )}
     </section>
   );
