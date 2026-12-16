@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Mail, Paperclip, Pencil, Search } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, CalendarClock, CheckCheck, CircleCheck, Clock, Paperclip, Pencil, Search } from "lucide-react";
 import { IconoAdjunto } from "@/components/notificaciones/adjuntos";
 import { AvisosFlotantes, textoPlano, type Flotante } from "@/components/notificaciones/aviso-flotante";
 import { IconoCriticidad } from "@/components/notificaciones/criticidad";
@@ -736,12 +736,6 @@ function Detalle({
 
         {enviada && (
           <section className="flex flex-col gap-2 border-t pt-4">
-            {n.porMail && (
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Mail className="size-3.5" />
-                {t(programada ? "notificaciones.detalle.saldraPorMail" : "notificaciones.detalle.porMail")}
-              </p>
-            )}
             {programada ? (
               <p className="text-sm text-muted-foreground">{t("notificaciones.detalle.programadaAyuda")}</p>
             ) : (

@@ -58,7 +58,6 @@ export type Notificacion = {
   criticidad: Criticidad;
   adjuntos: AdjuntoNotificacion[];
   pideConfirmacion: boolean;
-  porMail: boolean;
   /** Cuándo sale. Si todavía no llegó, está programada y solo la ve quien la envía. */
   enviada: string;
   /** Desde cuándo deja de avisar. Sin fecha, no vence. */
@@ -100,7 +99,6 @@ const SEED: Notificacion[] = [
     criticidad: "importante",
     adjuntos: [],
     pideConfirmacion: true,
-    porMail: false,
     enviada: "2027-01-04T08:00:00-03:00",
     vence: "2027-01-11T08:00:00-03:00",
     vigencia: "7d",
@@ -121,7 +119,6 @@ const SEED: Notificacion[] = [
     criticidad: "critica",
     adjuntos: [],
     pideConfirmacion: true,
-    porMail: true,
     enviada: "2026-12-11T16:48:00-03:00",
     vence: "2026-12-11T23:59:00-03:00",
     destino: { tipo: "campanias", nombres: ["Cobranzas"] },
@@ -143,7 +140,6 @@ const SEED: Notificacion[] = [
       { nombre: "Planilla-objeciones.xlsx", tamano: "58 KB", esImagen: false },
     ],
     pideConfirmacion: true,
-    porMail: false,
     enviada: "2026-12-11T17:30:00-03:00",
     destino: { tipo: "grupos", nombres: ["Cobranzas"] },
     destinatarios: [{ usuarioId: "ag-1" }, { usuarioId: "ag-2" }, { usuarioId: "ag-7" }],
@@ -156,7 +152,6 @@ const SEED: Notificacion[] = [
     criticidad: "importante",
     adjuntos: [],
     pideConfirmacion: true,
-    porMail: true,
     enviada: "2026-12-10T09:15:00-03:00",
     vence: "2026-12-11T18:00:00-03:00",
     destino: { tipo: "grupos", nombres: ["Ventas"] },
@@ -176,7 +171,6 @@ const SEED: Notificacion[] = [
     criticidad: "informativa",
     adjuntos: [],
     pideConfirmacion: false,
-    porMail: false,
     enviada: "2026-12-09T17:05:00-03:00",
     destino: { tipo: "todos", nombres: [] },
     destinatarios: [{ usuarioId: "ag-1" }, { usuarioId: "ag-2", leida: "2026-12-09T17:30:00-03:00" }],
@@ -249,15 +243,14 @@ export function olvidarIngreso() {
   window.sessionStorage.removeItem(CLAVE_INGRESO);
 }
 
-// MOCK: solo la guarda en la bandeja; `porMail` queda anotado y no sale ningún mail.
-// REAL: el backend valida y sanea, la entrega a cada aplicativo abierto y, con
-// `porMail`, manda el asunto y el mensaje al email de cada usuario, sin los
-// adjuntos. Los adjuntos se suben al almacenamiento del tenant.
+// MOCK: solo la guarda en la bandeja del navegador.
+// REAL: `argos-worker` valida, la guarda y la entrega a cada aplicativo
+// abierto. Los adjuntos se suben al almacenamiento del tenant.
 //
 // MOCK: una programada guarda las personas al escribirla y aparece cuando el
 // navegador llega a la hora.
 // REAL: la despacha el backend a su hora, aunque quien la escribió no esté
-// conectado, y recién ahí resuelve a qué personas les llega y manda el mail.
+// conectado, y recién ahí resuelve a qué personas les llega.
 export function enviarNotificacion(n: Omit<Notificacion, "id" | "remitenteId">) {
   const nueva: Notificacion = {
     ...n,

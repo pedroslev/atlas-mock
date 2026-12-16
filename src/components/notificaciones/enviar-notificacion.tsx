@@ -204,7 +204,6 @@ function Formulario({
     largo: textoPlano(editando?.html ?? "").trim().length,
   });
   const [adjuntos, setAdjuntos] = useState<AdjuntoNotificacion[]>(editando?.adjuntos ?? []);
-  const [porMail, setPorMail] = useState(editando?.porMail ?? false);
   const [pideConfirmacion, setPideConfirmacion] = useState(editando?.pideConfirmacion ?? false);
   const [cuando, setCuando] = useState<"ahora" | "programar">(editando ? "programar" : "ahora");
   const [fechaEnvio, setFechaEnvio] = useState(editando ? paraCampo(Date.parse(editando.enviada)) : "");
@@ -249,7 +248,6 @@ function Formulario({
     criticidad !== "informativa" ||
     programada ||
     vigenciaElegida !== null ||
-    porMail ||
     pideConfirmacion;
   useEffect(() => {
     onContenido(hayAlgo);
@@ -283,7 +281,6 @@ function Formulario({
       criticidad,
       adjuntos,
       pideConfirmacion,
-      porMail,
       destino: { tipo, ids, nombres: opciones.filter((o) => ids.includes(o.id)).map((o) => o.nombre) },
       destinatarios: personas.map((usuarioId) => ({ usuarioId })),
     };
@@ -499,18 +496,6 @@ function Formulario({
                     ? "notificaciones.enviar.confirmacionCritica"
                     : "notificaciones.enviar.confirmacionAyuda"
                 )}</span>
-            </span>
-          </label>
-          <label className="flex items-start gap-2 text-sm">
-            <Checkbox
-              className="mt-0.5"
-              checked={porMail}
-              onCheckedChange={(v) => setPorMail(v === true)}
-              data-testid="notif-mail"
-            />
-            <span className="flex flex-col">
-              {t("notificaciones.enviar.mail")}
-              <span className="text-xs text-muted-foreground max-sm:hidden">{t("notificaciones.enviar.mailAyuda")}</span>
             </span>
           </label>
         </section>
