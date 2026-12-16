@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type KeyboardEvent } from "react";
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert, Volume2 } from "lucide-react";
 import { PanelAudio } from "@/components/pad-mock/panel-audio";
 import {
   DropdownMenu,
@@ -72,6 +72,7 @@ export function OpcionAudio({ soloAvisos = false, ...submenu }: Submenu & { solo
   return (
     <DropdownMenuSub {...submenu}>
       <DropdownMenuSubTrigger data-testid="menu-usuario-audio">
+        <Volume2 />
         <span className="flex-1">{t("audio.titulo")}</span>
         {bajo && (
           <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">

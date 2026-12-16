@@ -339,10 +339,12 @@ export function useCambiosDeValor(id: string, valor: unknown, listo = true) {
 export function DialogConAviso({
   open,
   onOpenChange,
+  modal,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  modal?: boolean;
   children: React.ReactNode;
 }) {
   const [avisando, setAvisando] = React.useState(false);
@@ -377,7 +379,7 @@ export function DialogConAviso({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={alCambiar}>
+      <Dialog open={open} onOpenChange={alCambiar} modal={modal}>
         {children}
       </Dialog>
       <DialogoDeAviso

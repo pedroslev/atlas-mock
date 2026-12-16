@@ -7,6 +7,7 @@ import { CenterColumn } from "@/components/pad-mock/center-column";
 import { ContextColumn } from "@/components/pad-mock/context-column";
 import { QuickAccessOverlay } from "@/components/pad-mock/quick-access-overlay";
 import { InicioPanel } from "@/components/pad-mock/inicio-panel";
+import { avisarInteraccionEntrante } from "@/components/notificaciones/enviar-notificacion";
 import { LlamadaInternaEntrante } from "@/components/pad-mock/llamada-interna-entrante";
 import { ChatEntranteAviso, ChatEntrantePanel } from "@/components/pad-mock/chat-entrante";
 import { ConsultaRecibida } from "@/components/pad-mock/consulta-recibida";
@@ -262,6 +263,7 @@ export function PadMockShell() {
   // queda la fila y el aviso flotante.
   const derivarEntrante = useCallback(
     (entrante: InteraccionEntrante, libre: boolean, consultaDe?: ConsultaDe) => {
+      avisarInteraccionEntrante();
       const id = `q-${entrante.canal}-${nuevaFilaRef.current++}`;
       // Una consulta siempre se acepta: la atención forzada es para lo que deriva
       // el sistema, no para lo que manda un compañero.
@@ -450,6 +452,7 @@ export function PadMockShell() {
   // Entra una llamada de cliente con atención forzada durante la llamada
   // interna activa: la interna queda en espera y la del cliente pasa al frente.
   const simularAtencionForzada = useCallback(() => {
+    avisarInteraccionEntrante();
     const internaId = interaccionActivaId;
     const retenidaDesde = enEspera && holdStartedAt !== null ? holdStartedAt : Date.now();
     setCola((cur) => cur.map((f) => (f.id === internaId ? { ...f, retenidaDesde } : f)));
@@ -758,7 +761,10 @@ export function PadMockShell() {
           onContactar={iniciarInteraccion}
           onLlamarInterno={iniciarLlamadaInterna}
           onChatearInterno={abrirChatInterno}
-          onSimularEntrante={() => setEntrante(agenteLlamadaEntrante)}
+          onSimularEntrante={() => {
+            avisarInteraccionEntrante();
+            setEntrante(agenteLlamadaEntrante);
+          }}
           onSimularChatEntrante={() => abrirChatInterno(agenteLlamadaEntrante, true)}
           entrantesSimulables={entrantesMock.map((e) => ({ entrante: e, disponible: puedeLlegar(e, cola) }))}
           onSimularEntranteCliente={simularEntrante}

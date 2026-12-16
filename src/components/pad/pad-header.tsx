@@ -1,20 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { Grid3x3, Phone, SlidersHorizontal } from "lucide-react";
-import { OpcionAudio, useMenuConAudio } from "@/components/pad-mock/menu-audio";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { MenuUsuario } from "@/components/layout/menu-usuario";
 import {
   Popover,
   PopoverContent,
@@ -22,8 +11,9 @@ import {
 } from "@/components/ui/popover";
 import { agentePad } from "@/lib/mock-pad";
 import { cn } from "@/lib/utils";
-import { LanguageMenu } from "@/components/layout/language-menu";
 import { useT } from "@/lib/i18n";
+import { CampanaNotificaciones } from "@/components/notificaciones/campana";
+import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
 
 // App switcher del tenant: Olimpo (backoffice) + Hermes (pad). Hermes es la app
 // actual acá. La Administración Mitrol es interna y NO aparece (README §3).
@@ -50,7 +40,6 @@ const apps = [
 // solo producto, no dos apps".
 export function PadHeader() {
   const t = useT();
-  const { menu, audio } = useMenuConAudio();
 
   return (
     <header className="flex h-14 w-full shrink-0 items-center gap-3 bg-header px-4 text-header-foreground">
@@ -66,9 +55,9 @@ export function PadHeader() {
       </div>
 
       <div className="flex items-center gap-1 max-sm:ml-auto sm:ml-auto">
-        <ThemeToggle />
+        <CampanaNotificaciones enHermes />
 
-        <LanguageMenu />
+        <EnviarNotificacion enHermes />
 
         <Popover>
           <ActionTooltip label="Atlas">
@@ -128,37 +117,7 @@ export function PadHeader() {
           </PopoverContent>
         </Popover>
 
-        <DropdownMenu {...menu}>
-          <ActionTooltip label={agentePad.nombre}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="ml-1 flex size-8 items-center justify-center rounded-full"
-                aria-label={t("common.header.cuenta")}
-                data-testid="menu-usuario"
-              >
-                <Avatar className="size-8">
-                  <AvatarFallback className="bg-white/15 text-sm font-medium text-header-foreground">
-                    {agentePad.iniciales}
-                  </AvatarFallback>
-                </Avatar>
-              </button>
-            </DropdownMenuTrigger>
-          </ActionTooltip>
-          <DropdownMenuContent align="end" className="min-w-52">
-            <DropdownMenuLabel>{agentePad.nombre}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {/* Mismo destino que en Olimpo: el perfil y el logout son de la
-                plataforma, no de una app puntual. */}
-            <DropdownMenuItem asChild>
-              <Link href="/perfil">{t("common.header.miPerfil")}</Link>
-            </DropdownMenuItem>
-            <OpcionAudio {...audio} />
-            <DropdownMenuItem asChild>
-              <Link href="/login">{t("common.header.cerrarSesion")}</Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MenuUsuario nombre={agentePad.nombre} iniciales={agentePad.iniciales} />
       </div>
     </header>
   );

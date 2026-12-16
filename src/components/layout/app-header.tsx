@@ -1,26 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { Grid3x3, Search, Phone, SlidersHorizontal } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CommandMenu } from "@/components/layout/command-menu";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { OpcionAudio, useMenuConAudio } from "@/components/pad-mock/menu-audio";
 import { ProductTour } from "@/lib/tour/product-tour";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { MenuUsuario } from "@/components/layout/menu-usuario";
 import { cn } from "@/lib/utils";
-import { LanguageMenu } from "@/components/layout/language-menu";
 import { useT } from "@/lib/i18n";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { CampanaNotificaciones } from "@/components/notificaciones/campana";
+import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
 import {
   Popover,
   PopoverContent,
@@ -51,7 +41,6 @@ const apps = [
 
 export function AppHeader() {
   const t = useT();
-  const { menu, audio } = useMenuConAudio();
 
   return (
     <header className="flex h-14 w-full shrink-0 items-center gap-2 bg-header px-3 text-header-foreground sm:gap-3 sm:px-4">
@@ -106,9 +95,9 @@ export function AppHeader() {
       <div className="flex items-center gap-1 max-sm:ml-1 sm:ml-auto">
         <ProductTour />
 
-        <ThemeToggle />
+        <CampanaNotificaciones />
 
-        <LanguageMenu />
+        <EnviarNotificacion />
 
         <Popover>
           <ActionTooltip label="Atlas">
@@ -174,36 +163,7 @@ export function AppHeader() {
           </PopoverContent>
         </Popover>
 
-        <DropdownMenu {...menu}>
-          <ActionTooltip label="Marina Acosta">
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                data-tour="user-menu"
-                className="ml-1 flex size-8 items-center justify-center rounded-full"
-                aria-label={t("common.header.cuenta")}
-              >
-                <Avatar className="size-8">
-                  <AvatarFallback className="bg-white/15 text-sm font-medium text-header-foreground">
-                    MA
-                  </AvatarFallback>
-                </Avatar>
-              </button>
-            </DropdownMenuTrigger>
-          </ActionTooltip>
-          <DropdownMenuContent align="end" className="min-w-52">
-            <DropdownMenuLabel>Marina Acosta</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/perfil">{t("common.header.miPerfil")}</Link>
-            </DropdownMenuItem>
-            {/* Solo los avisos, con su propio ajuste (ATLAS-1713). */}
-            <OpcionAudio soloAvisos {...audio} />
-            <DropdownMenuItem asChild>
-              <Link href="/login">{t("common.header.cerrarSesion")}</Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MenuUsuario nombre="Marina Acosta" iniciales="MA" soloAvisos />
       </div>
     </header>
   );

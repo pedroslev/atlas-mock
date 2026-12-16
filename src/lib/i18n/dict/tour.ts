@@ -20,21 +20,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Con ⌘K (o Ctrl+K) puedes llegar a cualquier sección o encontrar un registro puntual por su nombre, sin importar dónde estés.",
 
-    "orientacion.temaToggle.titulo": "Modo claro u oscuro",
-    "orientacion.temaToggle.descripcion":
-      "Elige cómo se ve la interfaz. Pruébalo — el cambio es inmediato y se guarda para la próxima vez que entres.",
-
-    "orientacion.idioma.titulo": "Idioma",
-    "orientacion.idioma.descripcion":
-      "Olimpo está disponible en español, inglés, portugués y catalán. Abre el menú y elige el que prefieras — se aplica al instante, solo para ti, sin afectar a nadie más.",
-
     "orientacion.apps.titulo": "Más que Olimpo",
     "orientacion.apps.descripcion":
       "Este ícono abre el selector de aplicaciones de Atlas: hoy incluye Olimpo (donde estás) y Hermes, el PAD del agente. Ábrelo para ver cómo se pasa de una a otra sin cerrar sesión.",
 
     "orientacion.usuario.titulo": "Tu cuenta",
     "orientacion.usuario.descripcion":
-      "Tu perfil y la opción para cerrar sesión están siempre aquí, en cualquier aplicación de Atlas.",
+      "Aquí están tu perfil, el idioma, el tema y la opción para cerrar sesión, en cualquier aplicación de Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contrae el menú cuando quieras",
     "orientacion.sidebarToggle.descripcion":
@@ -103,21 +95,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Press ⌘K (or Ctrl+K) to jump to any section or find a specific record by name, no matter where you are.",
 
-    "orientacion.temaToggle.titulo": "Light or dark mode",
-    "orientacion.temaToggle.descripcion":
-      "Choose how the interface looks. Give it a try — the change is instant and saved for your next visit.",
-
-    "orientacion.idioma.titulo": "Language",
-    "orientacion.idioma.descripcion":
-      "Olimpo is available in Spanish, English, Portuguese, and Catalan. Open the menu and pick the one you prefer — it applies instantly, just for you, without affecting anyone else.",
-
     "orientacion.apps.titulo": "More than Olimpo",
     "orientacion.apps.descripcion":
       "This icon opens the Atlas app switcher: today it includes Olimpo (where you are) and Hermes, the agent's PAD. Open it to see how you move between them without signing out.",
 
     "orientacion.usuario.titulo": "Your account",
     "orientacion.usuario.descripcion":
-      "Your profile and the sign-out option always live here, in any Atlas app.",
+      "Your profile, language, theme and the sign-out option live here, in any Atlas app.",
 
     "orientacion.sidebarToggle.titulo": "Collapse the menu anytime",
     "orientacion.sidebarToggle.descripcion":
@@ -186,21 +170,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Com ⌘K (ou Ctrl+K) você chega a qualquer seção ou encontra um registro específico pelo nome, não importa onde esteja.",
 
-    "orientacion.temaToggle.titulo": "Modo claro ou escuro",
-    "orientacion.temaToggle.descripcion":
-      "Escolha como a interface aparece. Experimente — a mudança é imediata e fica salva para a próxima vez que você entrar.",
-
-    "orientacion.idioma.titulo": "Idioma",
-    "orientacion.idioma.descripcion":
-      "O Olimpo está disponível em espanhol, inglês, português e catalão. Abra o menu e escolha o que preferir — a mudança é aplicada na hora, só para você, sem afetar mais ninguém.",
-
     "orientacion.apps.titulo": "Mais do que o Olimpo",
     "orientacion.apps.descripcion":
       "Este ícone abre o seletor de aplicativos do Atlas: hoje inclui o Olimpo (onde você está) e o Hermes, o PAD do agente. Abra para ver como alternar entre eles sem sair da sessão.",
 
     "orientacion.usuario.titulo": "Sua conta",
     "orientacion.usuario.descripcion":
-      "Seu perfil e a opção de sair estão sempre aqui, em qualquer aplicativo do Atlas.",
+      "Aqui estão seu perfil, o idioma, o tema e a opção de sair, em qualquer aplicativo do Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Recolha o menu quando quiser",
     "orientacion.sidebarToggle.descripcion":
@@ -269,21 +245,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Amb ⌘K (o Ctrl+K) pots arribar a qualsevol secció o trobar un registre concret pel seu nom, sigui on siguis.",
 
-    "orientacion.temaToggle.titulo": "Mode clar o fosc",
-    "orientacion.temaToggle.descripcion":
-      "Tria com es veu la interfície. Prova-ho — el canvi és immediat i es desa per a la propera vegada que entris.",
-
-    "orientacion.idioma.titulo": "Idioma",
-    "orientacion.idioma.descripcion":
-      "L'Olimpo està disponible en espanyol, anglès, portuguès i català. Obre el menú i tria el que prefereixis — s'aplica a l'instant, només per a tu, sense afectar ningú més.",
-
     "orientacion.apps.titulo": "Més que l'Olimpo",
     "orientacion.apps.descripcion":
       "Aquesta icona obre el selector d'aplicacions d'Atlas: avui inclou l'Olimpo (on ets) i l'Hermes, el PAD de l'agent. Obre-la per veure com es canvia d'una a l'altra sense tancar la sessió.",
 
     "orientacion.usuario.titulo": "El teu compte",
     "orientacion.usuario.descripcion":
-      "El teu perfil i l'opció per tancar la sessió sempre hi són aquí, a qualsevol aplicació d'Atlas.",
+      "Aquí tens el teu perfil, l'idioma, el tema i l'opció per tancar la sessió, a qualsevol aplicació d'Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contreu el menú quan vulguis",
     "orientacion.sidebarToggle.descripcion":

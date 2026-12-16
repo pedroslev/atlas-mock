@@ -2,6 +2,7 @@
 
 import { Mail, Calendar, Clock } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { TEMAS, useTema, type Tema } from "@/components/layout/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export default function PerfilPage() {
   // Mismo store (localStorage + evento) que el selector del header: cambiar el
   // idioma acá se refleja allá y viceversa, sin estado local que se desincronice.
   const { locale, setLocale } = useLocale();
+  const { tema, elegir } = useTema();
 
   return (
     <div className="flex flex-col gap-6">
@@ -146,20 +148,16 @@ export default function PerfilPage() {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tema">{t("perfil.preferencias.tema")}</Label>
-              <Select defaultValue="sistema">
+              <Select value={tema} onValueChange={(v) => elegir(v as Tema)}>
                 <SelectTrigger id="tema" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="claro">
-                    {t("perfil.preferencias.temaClaro")}
-                  </SelectItem>
-                  <SelectItem value="oscuro">
-                    {t("perfil.preferencias.temaOscuro")}
-                  </SelectItem>
-                  <SelectItem value="sistema">
-                    {t("perfil.preferencias.temaSistema")}
-                  </SelectItem>
+                  {TEMAS.map(({ id, clave }) => (
+                    <SelectItem key={id} value={id}>
+                      {t(clave)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

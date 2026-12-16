@@ -27,10 +27,13 @@ export function esPdf(a: AdjuntoChat) {
 export function VisorAdjunto({
   adjunto: abierto,
   deCliente: deClienteAbierto,
+  origen,
   onClose,
 }: {
   adjunto: AdjuntoChat | null;
   deCliente: boolean;
+  /** Quién lo mandó, si no es ni el cliente ni quien lo mira (notificaciones). */
+  origen?: string;
   onClose: () => void;
 }) {
   const t = useT();
@@ -74,7 +77,7 @@ export function VisorAdjunto({
         <DialogHeader className="pr-8">
           <DialogTitle className="truncate text-base">{adjunto?.nombre}</DialogTitle>
           <DialogDescription>
-            {adjunto?.tamano} · {deCliente ? t("padMock.visor.delCliente") : t("padMock.visor.tuyo")}
+            {adjunto?.tamano} · {origen ?? (deCliente ? t("padMock.visor.delCliente") : t("padMock.visor.tuyo"))}
           </DialogDescription>
         </DialogHeader>
 

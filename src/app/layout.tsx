@@ -40,7 +40,7 @@ export default function RootLayout({
         {/* Lee el tema guardado antes del primer paint para evitar flash de tema incorrecto. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem('atlas-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`,
+            __html: `try{var t=localStorage.getItem('atlas-theme');if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`,
           }}
         />
       </head>
