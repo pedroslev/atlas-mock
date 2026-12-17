@@ -216,18 +216,24 @@ export function DialogoAccionMasiva({
         <DialogFooter>
           {paso === "elegir" && (
             <>
-              <Button variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
-              <Button disabled={elegidos.length === 0} onClick={() => setPaso("resumen")}>
+              <Button atajo="cancelar" variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
+              <Button atajo="confirmar" disabled={elegidos.length === 0} onClick={() => setPaso("resumen")}>
                 {t("usuarios.masivo.continuar")}
               </Button>
             </>
           )}
           {paso === "resumen" && (
             <>
-              <Button variant="outline" onClick={() => (esEstado ? onClose() : setPaso("elegir"))}>
+              {/* Sin paso de elección (estado), este botón cancela; si no, vuelve al paso anterior. */}
+              <Button
+                atajo={esEstado ? "cancelar" : "anterior"}
+                variant="outline"
+                onClick={() => (esEstado ? onClose() : setPaso("elegir"))}
+              >
                 {t(esEstado ? "common.acciones.cancelar" : "usuarios.masivo.volver")}
               </Button>
               <Button
+                atajo="confirmar"
                 variant={quita ? "destructive" : "default"}
                 disabled={sinCambio.length === n}
                 onClick={confirmar}
@@ -237,7 +243,7 @@ export function DialogoAccionMasiva({
             </>
           )}
           {paso === "resultado" && (
-            <Button onClick={onClose}>{t("usuarios.masivo.cerrar")}</Button>
+            <Button atajo="confirmar" onClick={onClose}>{t("usuarios.masivo.cerrar")}</Button>
           )}
         </DialogFooter>
       </DialogContent>
@@ -437,16 +443,17 @@ export function DialogoCopiar({
         <DialogFooter>
           {paso === "elegir" && (
             <>
-              <Button variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
-              <Button disabled={!origenId || nadaQueCopiar} onClick={irAlResumen}>
+              <Button atajo="cancelar" variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
+              <Button atajo="confirmar" disabled={!origenId || nadaQueCopiar} onClick={irAlResumen}>
                 {t("usuarios.masivo.continuar")}
               </Button>
             </>
           )}
           {paso === "resumen" && (
             <>
-              <Button variant="outline" onClick={() => setPaso("elegir")}>{t("usuarios.masivo.volver")}</Button>
+              <Button atajo="anterior" variant="outline" onClick={() => setPaso("elegir")}>{t("usuarios.masivo.volver")}</Button>
               <Button
+                atajo="confirmar"
                 variant={quitan.length > 0 ? "destructive" : "default"}
                 disabled={conCambios.length === 0}
                 onClick={confirmar}
@@ -455,7 +462,7 @@ export function DialogoCopiar({
               </Button>
             </>
           )}
-          {paso === "resultado" && <Button onClick={onClose}>{t("usuarios.masivo.cerrar")}</Button>}
+          {paso === "resultado" && <Button atajo="confirmar" onClick={onClose}>{t("usuarios.masivo.cerrar")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

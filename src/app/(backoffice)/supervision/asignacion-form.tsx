@@ -220,10 +220,10 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
         backHref="/supervision"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/supervision">{t("common.acciones.cancelar")}</Link>
             </Button>
-            <Button data-guarda-cambios disabled={faltan} onClick={guardar}>
+            <Button atajo="confirmar" data-guarda-cambios disabled={faltan} onClick={guardar}>
               {t("supervision.form.guardar")}
             </Button>
           </>
@@ -286,12 +286,13 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
           )}
 
       {bloques.map((b) => (
-        <Card key={b.key} data-testid="asignacion">
+        // Cada bloque es una fila: quitar y abrir/cerrar responden con el foco en él.
+        <Card key={b.key} data-testid="asignacion" data-fila>
           <CardHeader className="items-center">
             <CardTitle>{titulo(b)}</CardTitle>
             {bloques.length > 1 && (
               <CardAction className="flex items-center gap-1 self-center">
-                <ActionTooltip label={t("supervision.form.quitarBloque")}>
+                <ActionTooltip label={t("supervision.form.quitarBloque")} atajo="eliminar" fila>
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -301,10 +302,16 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
                     <Trash2 />
                   </Button>
                 </ActionTooltip>
-                <Button data-no-vigilar variant="ghost" size="sm" aria-expanded={estaAbierta(b)} disabled={incompleto(b)} onClick={() => alternar(b.key)}>
-                  <ChevronDown className={estaAbierta(b) ? "rotate-180" : undefined} />
-                  {t(estaAbierta(b) ? "supervision.form.cerrar" : "supervision.form.abrir")}
-                </Button>
+                <ActionTooltip
+                  label={t(estaAbierta(b) ? "supervision.form.cerrar" : "supervision.form.abrir")}
+                  atajo="contraerNodo"
+                  fila
+                >
+                  <Button data-no-vigilar variant="ghost" size="sm" aria-expanded={estaAbierta(b)} disabled={incompleto(b)} onClick={() => alternar(b.key)}>
+                    <ChevronDown className={estaAbierta(b) ? "rotate-180" : undefined} />
+                    {t(estaAbierta(b) ? "supervision.form.cerrar" : "supervision.form.abrir")}
+                  </Button>
+                </ActionTooltip>
               </CardAction>
             )}
           </CardHeader>
@@ -363,7 +370,7 @@ export function AsignacionForm({ usuarioId, inicial }: { usuarioId?: string; ini
       ))}
 
       <div>
-        <Button variant="outline" onClick={agregar}>
+        <Button atajo="agregar" variant="outline" onClick={agregar}>
           <Plus />
           {t("supervision.form.agregar")}
         </Button>

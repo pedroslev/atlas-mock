@@ -137,6 +137,8 @@ function NotaNode({ data }: { data: { texto?: string; onChange: (p: Record<strin
   return (
     <div
       data-testid="nota"
+      // Fila del botón Quitar: responde con el foco en la nota o con la nota seleccionada.
+      data-fila
       className="group relative w-56 rounded-xl bg-amber-100 p-3 text-amber-950 shadow-sm ring-1 ring-amber-300 dark:bg-amber-200"
     >
       <Textarea
@@ -147,7 +149,7 @@ function NotaNode({ data }: { data: { texto?: string; onChange: (p: Record<strin
         value={data.texto ?? ""}
         onChange={(e) => data.onChange({ texto: e.target.value })}
       />
-      <ActionTooltip label={t("cuentas.flujo.nota.quitar")}>
+      <ActionTooltip label={t("cuentas.flujo.nota.quitar")} atajo="eliminar" fila>
         <button
           type="button"
           aria-label={t("cuentas.flujo.nota.quitar")}

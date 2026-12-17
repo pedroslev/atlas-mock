@@ -181,16 +181,17 @@ export function AsignarAGruposDialog({
         <DialogFooter>
           {paso === "elegir" && (
             <>
-              <Button variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
-              <Button disabled={elegidos.length === 0} onClick={() => setPaso("resumen")}>
+              <Button atajo="cancelar" variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
+              <Button atajo="confirmar" disabled={elegidos.length === 0} onClick={() => setPaso("resumen")}>
                 {t("asignacion.continuar")}
               </Button>
             </>
           )}
           {paso === "resumen" && (
             <>
-              <Button variant="outline" onClick={() => setPaso("elegir")}>{t("asignacion.volver")}</Button>
+              <Button atajo="anterior" variant="outline" onClick={() => setPaso("elegir")}>{t("asignacion.volver")}</Button>
               <Button
+                atajo="confirmar"
                 variant={quita ? "destructive" : "default"}
                 disabled={sinCambio.length === elementoIds.length && extra.length === 0}
                 onClick={() => aplicarEn(elegidos)}
@@ -199,7 +200,7 @@ export function AsignarAGruposDialog({
               </Button>
             </>
           )}
-          {paso === "resultado" && <Button onClick={onClose}>{t("asignacion.cerrar")}</Button>}
+          {paso === "resultado" && <Button atajo="confirmar" onClick={onClose}>{t("asignacion.cerrar")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

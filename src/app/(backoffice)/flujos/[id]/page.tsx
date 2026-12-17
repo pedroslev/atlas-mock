@@ -127,7 +127,7 @@ export default function FlujoPage() {
     return listo ? (
       <div className="flex flex-col gap-4 pt-6">
         <h1 className="text-xl font-semibold">{t("workflows.noExiste")}</h1>
-        <Button variant="outline" className="w-fit" asChild>
+        <Button atajo="cancelar" variant="outline" className="w-fit" asChild>
           <Link href="/flujos">{t("workflows.volver")}</Link>
         </Button>
       </div>
@@ -290,12 +290,15 @@ export default function FlujoPage() {
     publicarBorrador(wf!.id, propio.id, descripcion);
   }
 
+  // La barra arriba del lienzo tiene atajos propios: Esc es del editor de flujo
+  // (data-esc-propio), así que salir de la barra usa ⌘⌥2, su acción principal
+  // ⌘⌥5 y la secundaria ⌘⌥8, combinaciones que el editor no usa.
   const salirOVolver = ultimoPropio ? (
-    <Button size="sm" variant="ghost" onClick={() => ir({ borrador: ultimoPropio.id })} data-testid="barra-volver">
+    <Button atajo="salirBarra" size="sm" variant="ghost" onClick={() => ir({ borrador: ultimoPropio.id })} data-testid="barra-volver">
       {t("workflows.barra.volver")}
     </Button>
   ) : (
-    <Button size="sm" variant="ghost" onClick={() => ir()} data-testid="barra-salir">
+    <Button atajo="salirBarra" size="sm" variant="ghost" onClick={() => ir()} data-testid="barra-salir">
       {t("workflows.barra.salir")}
     </Button>
   );
@@ -345,10 +348,10 @@ export default function FlujoPage() {
         <strong className="shrink-0 whitespace-nowrap">
           {pendientes > 0 ? t("workflows.barra.pendientes", { n: pendientes }) : t("workflows.barra.sinPendientes")}
         </strong>
-        <Button size="sm" variant="ghost" onClick={() => setMerge(null)} data-testid="merge-cancelar">
+        <Button atajo="salirBarra" size="sm" variant="ghost" onClick={() => setMerge(null)} data-testid="merge-cancelar">
           {t("common.acciones.cancelar")}
         </Button>
-        <Button size="sm" disabled={pendientes > 0} onClick={aplicarMerge} data-testid="merge-aplicar">
+        <Button atajo="confirmar" size="sm" disabled={pendientes > 0} onClick={aplicarMerge} data-testid="merge-aplicar">
           {t("workflows.barra.aplicar")}
         </Button>
       </BarraLienzo>
@@ -359,7 +362,7 @@ export default function FlujoPage() {
         <span className="min-w-0 flex-1">
           {t("workflows.barra.desactualizado", { n: nombreVersion(vigente), usuario: nombreUsuario(vigente.publicadaPor) })}
         </span>
-        <Button size="sm" onClick={() => empezarMerge({ tipo: "publicada" })} data-testid="barra-traer">
+        <Button atajo="principalBarra" size="sm" onClick={() => empezarMerge({ tipo: "publicada" })} data-testid="barra-traer">
           {t("workflows.barra.traer")}
         </Button>
       </BarraLienzo>
@@ -373,10 +376,10 @@ export default function FlujoPage() {
         </span>
         {!esVigente && escribe && (
           <>
-            <Button size="sm" onClick={() => pedirRestaurarDirecto(vista.v.numero)} data-testid="barra-restaurar-directo">
+            <Button atajo="principalBarra" size="sm" onClick={() => pedirRestaurarDirecto(vista.v.numero)} data-testid="barra-restaurar-directo">
               {t("workflows.barra.restaurarDirecto")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => restaurar(vista.v.numero)} data-testid="barra-restaurar">
+            <Button atajo="secundariaBarra" size="sm" variant="outline" onClick={() => restaurar(vista.v.numero)} data-testid="barra-restaurar">
               {t("workflows.barra.restaurar")}
             </Button>
           </>
@@ -390,7 +393,7 @@ export default function FlujoPage() {
       <BarraLienzo tono="info" testid="barra-ajeno">
         <span className="min-w-0 flex-1">{t("workflows.barra.ajeno", { usuario: nombreUsuario(ajeno.duenoId) })}</span>
         {escribe && (
-          <Button size="sm" onClick={() => empezarMerge({ tipo: "borrador", origen: ajeno })} data-testid="mergear-en-mio">
+          <Button atajo="principalBarra" size="sm" onClick={() => empezarMerge({ tipo: "borrador", origen: ajeno })} data-testid="mergear-en-mio">
             {t("workflows.mergear.titulo")}
           </Button>
         )}
@@ -452,7 +455,7 @@ export default function FlujoPage() {
                 {wf.nombre}
               </h1>
               {escribe && (
-                <ActionTooltip label={t("workflows.renombrar.titulo")}>
+                <ActionTooltip label={t("workflows.renombrar.titulo")} atajo="renombrar">
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -486,7 +489,7 @@ export default function FlujoPage() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <ActionTooltip label={t("workflows.historial")}>
+          <ActionTooltip label={t("workflows.historial")} atajo="historial">
             <Button
               variant={panelAbierto ? "secondary" : "ghost"}
               size="icon-sm"
@@ -500,13 +503,15 @@ export default function FlujoPage() {
             </Button>
           </ActionTooltip>
           {puedeEditar && (
-            <Button size="sm" variant="outline" onClick={editar} data-testid="editar-flujo">
+            <Button atajo="editar" size="sm" variant="outline" onClick={editar} data-testid="editar-flujo">
               <Pencil />
               {t("workflows.editar")}
             </Button>
           )}
           {escribe && (
           <Button
+            // En el merge, Publicar está deshabilitado y ⌘↵ es de Aplicar.
+            atajo={merge ? undefined : "confirmar"}
             size="sm"
             disabled={!propio || !!merge || !!desactualizado}
             onClick={() => {
@@ -521,7 +526,7 @@ export default function FlujoPage() {
           )}
           {(escribe || elimina) && (
           <DropdownMenu>
-            <ActionTooltip label={t("inicio.tabla.masAcciones")}>
+            <ActionTooltip label={t("inicio.tabla.masAcciones")} atajo="acciones">
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" aria-label={t("inicio.tabla.masAcciones")} data-testid="menu-flujo">
                   <MoreHorizontal />

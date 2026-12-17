@@ -22,10 +22,14 @@ export function EtiquetaAtajo({ atajo, className }: { atajo: NombreAtajo; classN
   return <Kbd className={cn("ml-1 max-sm:hidden", className)}>{ATAJOS[atajo].etiqueta(isMac)}</Kbd>;
 }
 
+// Inputs que no son para escribir: con el foco en una casilla (ej. al tildar
+// una fila) los atajos de letras siguen funcionando.
+const INPUTS_SIN_TEXTO = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"]);
+
 function esCampo(el: Element | null) {
   return (
     !!el &&
-    (el.tagName === "INPUT" ||
+    ((el.tagName === "INPUT" && !INPUTS_SIN_TEXTO.has((el as HTMLInputElement).type)) ||
       el.tagName === "TEXTAREA" ||
       el.tagName === "SELECT" ||
       (el as HTMLElement).isContentEditable)
@@ -61,7 +65,11 @@ function capaActiva(): ParentNode | null {
   const desplegables = document.querySelectorAll<HTMLElement>(
     '[role="menu"], [role="listbox"], .driver-popover',
   );
-  if (Array.from(desplegables).some(visible)) return null;
+  // Una lista fija dentro de un modal (ej. Elegir plantilla) no es un desplegable
+  // abierto: los desplegables se dibujan en un portal, afuera del modal.
+  const abierto = (el: HTMLElement) =>
+    visible(el) && !el.closest('[role="dialog"], [role="alertdialog"]');
+  if (Array.from(desplegables).some(abierto)) return null;
   const capas = document.querySelectorAll(
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-capa-atajos]',
   );

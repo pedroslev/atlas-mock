@@ -55,7 +55,7 @@ export default function GruposDeTrabajoPage() {
                     <Layers className="size-4 text-secondary" />
                     {area ? t("supervision.area.una", { nombre }) : nombre}
                     {area && (
-                      <ActionTooltip label={t("supervision.area.editar")}>
+                      <ActionTooltip label={t("supervision.area.editar")} atajo="ver" fila>
                         <Link
                           href={`/grupos-de-trabajo/areas/${area.id}`}
                           aria-label={t("supervision.area.editarAria", { nombre })}

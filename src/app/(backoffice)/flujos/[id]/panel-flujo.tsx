@@ -176,7 +176,7 @@ export function PanelFlujo({
       {/* Borradores: propios editables, ajenos en solo lectura. */}
       <TabsContent value="borradores" className={cn(CONTENIDO, "flex flex-col gap-2")}>
         {escribe && (
-          <Button variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
+          <Button atajo="nuevoBorrador" variant="outline" size="sm" onClick={onNuevoBorrador} data-testid="nuevo-borrador">
             <Plus />
             {t("workflows.borradores.nuevo")}
           </Button>

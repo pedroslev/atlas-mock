@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
@@ -74,14 +75,20 @@ export function RetirarDeCampaniaDialog({
             <div className="flex items-center justify-between gap-2">
               <Label>{t("clientes.retirar.campanias")}</Label>
               {conEnCurso.length > 1 && (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto p-0"
-                  onClick={() => setElegidas(todas ? [] : conEnCurso.map((c) => c.id))}
+                // Tildar o destildar todas: mismo atajo que en el editor de plantillas.
+                <ActionTooltip
+                  label={todas ? t("clientes.retirar.ninguna") : t("clientes.retirar.todas")}
+                  atajo="tildar"
                 >
-                  {todas ? t("clientes.retirar.ninguna") : t("clientes.retirar.todas")}
-                </Button>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => setElegidas(todas ? [] : conEnCurso.map((c) => c.id))}
+                  >
+                    {todas ? t("clientes.retirar.ninguna") : t("clientes.retirar.todas")}
+                  </Button>
+                </ActionTooltip>
               )}
             </div>
             {conEnCurso.length === 0 ? (
@@ -136,10 +143,10 @@ export function RetirarDeCampaniaDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => cerrar(false)}>
+          <Button atajo="cancelar" variant="outline" onClick={() => cerrar(false)}>
             {t("common.acciones.cancelar")}
           </Button>
-          <Button variant="destructive" disabled={retiros === 0} onClick={confirmar}>
+          <Button atajo="confirmar" variant="destructive" disabled={retiros === 0} onClick={confirmar}>
             {t("clientes.retirar.confirmar")}
           </Button>
         </DialogFooter>

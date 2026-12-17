@@ -168,10 +168,11 @@ export function CargarEnCampaniaDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => cerrar(false)}>
+          <Button atajo="cancelar" variant="outline" onClick={() => cerrar(false)}>
             {t("common.acciones.cancelar")}
           </Button>
           <Button
+            atajo="confirmar"
             disabled={!campania || hastaInvalido || seleccion.length - omitidos === 0}
             onClick={confirmar}
           >

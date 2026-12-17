@@ -13,6 +13,7 @@ import type {
   MRT_TableOptions,
 } from "material-react-table";
 import { Badge } from "@/components/ui/badge";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -101,16 +102,22 @@ export function opcionesDeSeleccion<R extends MRT_RowData & { id: string }>({
       n === 0 ? null : (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="font-medium">{t("asignacion.seleccionados", { n })}</span>
-          <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSeleccion({})}>
-            {t("asignacion.quitarSeleccion")}
-          </Button>
+          <ActionTooltip label={t("asignacion.quitarSeleccion")} atajo="cancelar">
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSeleccion({})}>
+              {t("asignacion.quitarSeleccion")}
+            </Button>
+          </ActionTooltip>
+          {/* Mismo atajo que la barra de selección de Usuarios: "acciones" es el
+              de "Más acciones" de cada fila. */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm">
-                {t("asignacion.acciones", { n })}
-                <ChevronDown />
-              </Button>
-            </DropdownMenuTrigger>
+            <ActionTooltip label={t("asignacion.acciones", { n })} atajo="accionesSeleccion">
+              <DropdownMenuTrigger asChild>
+                <Button size="sm">
+                  {t("asignacion.acciones", { n })}
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+            </ActionTooltip>
             <DropdownMenuContent align="start">
               <DropdownMenuItem onSelect={() => onAccion("agregar")}>
                 {t("asignacion.agregarAGrupos")}

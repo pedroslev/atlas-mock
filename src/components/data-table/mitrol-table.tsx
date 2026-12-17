@@ -248,6 +248,10 @@ export function MitrolTable<T extends MRT_RowData>({
           title: `${nombre} (${ATAJOS[atajo].etiqueta(isMac)})`,
         }
       : {};
+  // Restablecer vista ya tiene su Tooltip (envuelve el botón deshabilitado):
+  // el título con el atajo va ahí y no como title nativo del botón.
+  const { title: tituloRestablecer = t("common.tabla.restablecer"), ...atajoRestablecer }: { title?: string } =
+    conAtajo("restablecer", t("common.tabla.restablecer"));
   // Textos del idioma; una pantalla puede pisar textos puntuales sin perder el resto.
   const localizacion = { ...MRT_LOCALIZATION[locale], ...optionsLocalization };
 
@@ -418,9 +422,10 @@ export function MitrolTable<T extends MRT_RowData>({
     },
     renderToolbarInternalActions: ({ table }) => (
       <>
-        <Tooltip title={t("common.tabla.restablecer")}>
+        <Tooltip title={tituloRestablecer}>
           <span>
             <IconButton
+              {...atajoRestablecer}
               aria-label={t("common.tabla.restablecer")}
               disabled={esPorDefecto}
               onClick={() => {

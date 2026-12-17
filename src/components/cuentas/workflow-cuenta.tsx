@@ -110,7 +110,7 @@ export function WorkflowCuenta({
           {/* El ojo (Flujos.lectura) abre el editor del flujo en otra pestaña, con la
               versión publicada en solo lectura. */}
           {puedeModulo("Flujos", "lectura") && (
-          <ActionTooltip label={t("cuentas.workflow.ver")}>
+          <ActionTooltip label={t("cuentas.workflow.ver")} atajo="ver">
             {actual ? (
               <Button variant="outline" size="icon" asChild aria-label={t("cuentas.workflow.ver")} data-testid="cuenta-flujo-ver">
                 <Link href={`/flujos/${actual.id}?version=publicada`} target="_blank" rel="noopener">
@@ -126,7 +126,7 @@ export function WorkflowCuenta({
           )}
           {/* «Crear flujo» solo con Flujos.escritura. */}
           {puedeModulo("Flujos", "escritura") && (
-          <Button variant="link" asChild data-testid="cuenta-flujo-crear">
+          <Button atajo="nuevo" variant="link" asChild data-testid="cuenta-flujo-crear">
             <Link href={`/flujos/nuevo?canal=${canal}`} target="_blank" rel="noopener">
               {t("cuentas.workflow.crear")}
               <ExternalLink />

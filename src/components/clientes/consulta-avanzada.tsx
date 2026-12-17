@@ -10,6 +10,7 @@ import { CheckCheck, CircleHelp, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { useT } from "@/lib/i18n";
 import { clientes } from "@/lib/mock-clientes";
 import { sugerir } from "@/lib/consulta-clientes";
@@ -70,7 +71,8 @@ export function ConsultaAvanzada({
       elegir(marcada);
     } else if (e.key === "Escape") {
       setAbierto(false);
-    } else if (e.key === "Enter" && !e.shiftKey) {
+    } else if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+      // ⌘↵ lo resuelve el atajo del botón Buscar; acá solo Enter solo.
       e.preventDefault();
       setAbierto(false);
       onBuscar();
@@ -169,10 +171,15 @@ export function ConsultaAvanzada({
               <AyudaConsulta />
             </PopoverContent>
           </Popover>
-          <Button size="sm" onClick={onBuscar}>
-            {validar ? <CheckCheck /> : <Search />}
-            {validar ? t("estrategias.filtro.validar") : t("clientes.consulta.buscar")}
-          </Button>
+          <ActionTooltip
+            label={validar ? t("estrategias.filtro.validar") : t("clientes.consulta.buscar")}
+            atajo="confirmar"
+          >
+            <Button size="sm" onClick={onBuscar}>
+              {validar ? <CheckCheck /> : <Search />}
+              {validar ? t("estrategias.filtro.validar") : t("clientes.consulta.buscar")}
+            </Button>
+          </ActionTooltip>
         </div>
       </div>
     </div>

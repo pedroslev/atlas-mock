@@ -67,6 +67,10 @@ export const ATAJOS = {
   lista: formato("8", true),
   listaNumerada: formato("7", true),
   enlace: formato("K"),
+  subrayado: formato("U"),
+  // Título en el redactor de notificaciones: misma tecla que la vista escritorio
+  // de plantillas, que nunca convive y no actúa en campos.
+  titulo: { ...letra("1"), soloEnCampo: true },
   // Botones únicos
   acciones: { ...letra("."), code: "Period" },
   acercar: letra("G"),
@@ -99,6 +103,28 @@ export const ATAJOS = {
   ver: letra("9"),
   vistaEscritorio: letra("1"),
   vistaMovil: letra("2"),
+  // Ya no quedan letras libres: las que siguen repiten una combinación de otra
+  // pantalla que nunca convive con la suya (ver el comentario de arriba).
+  // Listados con selección
+  accionesSeleccion: letra("X"),
+  restablecer: letra("0"),
+  // Resultado de una acción masiva
+  reintentar: letra("R"),
+  // Pantalla de un flujo (convive con el editor)
+  editar: letra("E"),
+  renombrar: letra("K"),
+  historial: letra("V"),
+  nuevoBorrador: letra("1"),
+  salirBarra: letra("2"),
+  principalBarra: letra("5"),
+  secundariaBarra: letra("8"),
+  // Encabezado y panel de notificaciones
+  notificaciones: letra("Z"),
+  enviarNotificacion: letra("4"),
+  marcarLeidas: letra("T"),
+  activarAvisos: letra("V"),
+  // Detalle de dominio de email
+  verificar: letra("V"),
 } satisfies Record<string, DefinicionAtajo>;
 
 export type NombreAtajo = keyof typeof ATAJOS;

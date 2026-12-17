@@ -127,10 +127,10 @@ export function DialogoPlantillas({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button atajo="cancelar" variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.acciones.cancelar")}
           </Button>
-          <Button disabled={!vista} onClick={() => vista && elegir(vista)} data-testid="dialogo-plantillas-usar">
+          <Button atajo="confirmar" disabled={!vista} onClick={() => vista && elegir(vista)} data-testid="dialogo-plantillas-usar">
             {t("plantillas.dialogo.usar")}
           </Button>
         </DialogFooter>

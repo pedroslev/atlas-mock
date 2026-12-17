@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Paperclip, X } from "lucide-react";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import {
@@ -77,8 +78,9 @@ export function ArchivoCampo({
     else onChange(f.name);
   }
 
+  // El campo se repite en una pantalla: sus botones responden con el foco en él (`data-fila`).
   return (
-    <div className="flex flex-col gap-1">
+    <div data-fila className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
         <input
           ref={inputRef}
@@ -95,28 +97,32 @@ export function ArchivoCampo({
           <span className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 text-sm">
             <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{value}</span>
-            <button
-              type="button"
-              aria-label={t("campanias.archivo.quitar")}
-              className="text-muted-foreground hover:text-destructive"
-              onClick={() => onChange(undefined)}
-              disabled={disabled}
-            >
-              <X className="size-3.5" />
-            </button>
+            <ActionTooltip label={t("campanias.archivo.quitar")} atajo="eliminar" fila>
+              <button
+                type="button"
+                aria-label={t("campanias.archivo.quitar")}
+                className="text-muted-foreground hover:text-destructive"
+                onClick={() => onChange(undefined)}
+                disabled={disabled}
+              >
+                <X className="size-3.5" />
+              </button>
+            </ActionTooltip>
           </span>
         ) : (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={disabled}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Paperclip />
-            {t("campanias.archivo.elegir")}
-          </Button>
+          <ActionTooltip label={t("campanias.archivo.elegir")} atajo="archivo" fila>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              disabled={disabled}
+              onClick={() => inputRef.current?.click()}
+            >
+              <Paperclip />
+              {t("campanias.archivo.elegir")}
+            </Button>
+          </ActionTooltip>
         )}
       </div>
       <p className="text-xs text-muted-foreground">{textoPermitidos}</p>

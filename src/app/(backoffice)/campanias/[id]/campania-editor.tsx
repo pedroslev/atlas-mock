@@ -323,7 +323,7 @@ function UsuariosTab({
         </div>
         <div className="flex items-center gap-2">
           {marcados.length > 0 && (
-            <Button variant="outline" className="text-destructive" onClick={() => setConfirmarQuitar(true)}>
+            <Button atajo="eliminar" variant="outline" className="text-destructive" onClick={() => setConfirmarQuitar(true)}>
               <UserMinus />
               {t("campanias.masivo.quitar", { n: marcados.length })}
             </Button>
@@ -553,8 +553,8 @@ function AgregarUsuariosDialog({
           vacio={t("campanias.sinUsuariosDisponibles")}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
-          <Button disabled={elegidos.length === 0} onClick={() => onAgregar(elegidos)}>
+          <Button atajo="cancelar" variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
+          <Button atajo="confirmar" disabled={elegidos.length === 0} onClick={() => onAgregar(elegidos)}>
             {t("campanias.masivo.agregarN", { n: elegidos.length })}
           </Button>
         </DialogFooter>

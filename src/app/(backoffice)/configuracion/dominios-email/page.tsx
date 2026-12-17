@@ -96,7 +96,7 @@ export default function DominiosEmailPage() {
         description={t("cuentas.dominios.descripcion")}
         actions={
           puedeAgregar && (
-            <Button onClick={() => setAlta(true)} data-testid="dominio-agregar">
+            <Button atajo="nuevo" onClick={() => setAlta(true)} data-testid="dominio-agregar">
               <Plus />
               {t("cuentas.dominios.agregar")}
             </Button>
@@ -152,10 +152,11 @@ export default function DominiosEmailPage() {
             {error && <p className="text-xs text-destructive">{error}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAlta(false)}>
+            <Button atajo="cancelar" variant="outline" onClick={() => setAlta(false)}>
               {t("common.acciones.cancelar")}
             </Button>
             <Button
+              atajo="confirmar"
               disabled={!normalizado || !!error}
               data-testid="dominio-confirmar"
               onClick={() => router.push(`/configuracion/dominios-email/${agregar(normalizado)}`)}

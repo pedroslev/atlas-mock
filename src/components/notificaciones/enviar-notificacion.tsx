@@ -140,7 +140,8 @@ export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean })
   const etiqueta = t(pendiente ? "notificaciones.enviar.retomar" : "notificaciones.enviar.boton");
   return (
     <>
-      <ActionTooltip label={etiqueta}>
+      {/* El atajo solo actúa en Olimpo: Hermes no monta AtajosDeBotones. */}
+      <ActionTooltip label={etiqueta} atajo="enviarNotificacion">
         <button
           type="button"
           onClick={() => {
@@ -508,9 +509,9 @@ function Formulario({
           </span>
         )}
         <DialogClose asChild>
-          <Button variant="outline">{t("common.acciones.cancelar")}</Button>
+          <Button atajo="cancelar" variant="outline">{t("common.acciones.cancelar")}</Button>
         </DialogClose>
-        <Button disabled={falta !== null} onClick={enviar} data-testid="notif-enviar">
+        <Button atajo="confirmar" disabled={falta !== null} onClick={enviar} data-testid="notif-enviar">
           {t(
             !programada
               ? "notificaciones.enviar.enviar"

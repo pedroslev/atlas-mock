@@ -129,11 +129,11 @@ function FormNombre({
       </div>
       <DialogFooter>
         <DialogClose asChild>
-          <Button type="button" variant="outline">
+          <Button atajo="cancelar" type="button" variant="outline">
             {cancelar}
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={invalido} data-testid="nombre-dialogo-confirmar">
+        <Button atajo="confirmar" type="submit" disabled={invalido} data-testid="nombre-dialogo-confirmar">
           {accion}
         </Button>
       </DialogFooter>

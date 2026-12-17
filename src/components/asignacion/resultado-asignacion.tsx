@@ -6,6 +6,7 @@
 // desaparece cuando ya no quedan fallidos.
 
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { Fallido } from "@/lib/asignacion-masiva";
@@ -57,15 +58,17 @@ export function ResultadoAsignacion({
               </li>
             ))}
           </ul>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-fit"
-            onClick={onReintentar}
-            data-testid="boton-reintentar-fallidos"
-          >
-            {t("asignacion.reintentar")}
-          </Button>
+          <ActionTooltip label={t("asignacion.reintentar")} atajo="reintentar">
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-fit"
+              onClick={onReintentar}
+              data-testid="boton-reintentar-fallidos"
+            >
+              {t("asignacion.reintentar")}
+            </Button>
+          </ActionTooltip>
         </div>
       )}
     </div>
