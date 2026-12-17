@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, Search, SlidersHorizontal } from "lucide-react";
+import { esAparte } from "@/lib/ventana";
 import { ConAtajo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,7 @@ export function interaccionesFiltradas(f: Filtros) {
 /** La última página vista con unos filtros, para volver a ella desde una interacción. */
 const recordada = { filtros: "", pagina: 0 };
 
-export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?: (id: string) => void }) {
+export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?: (id: string, aparte?: boolean) => void }) {
   const t = useT();
   const filas = interaccionesFiltradas(filtros);
   const clave = JSON.stringify(filtros);
@@ -78,7 +79,7 @@ export function TablaDetalle({ filtros, onAbrir }: { filtros: Filtros; onAbrir?:
                 <TableCell>
                   {/* Igual que los botones de Acciones, con su propio ícono. */}
                   <ConAtajo texto={t("reporteria.detalle.ver")}>
-                    <Button variant="ghost" size="icon-sm" onClick={() => onAbrir(i.id)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
+                    <Button variant="ghost" size="icon-sm" onClick={(e) => onAbrir(i.id, esAparte(e))} onAuxClick={(e) => e.button === 1 && onAbrir(i.id, true)} aria-label={t("reporteria.detalle.verDetalle", { cliente: i.cliente })} data-testid={`abrir-${i.id}`}>
                       <Eye />
                     </Button>
                   </ConAtajo>

@@ -18,11 +18,12 @@ import { useEffect, useRef, useState } from "react";
 import { embedDashboard } from "@superset-ui/embedded-sdk";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { SupersetEmbebido } from "@/components/reporteria/superset-embebido";
+import type { AbrirInteraccion } from "@/components/reporteria/acciones-agente";
 import { indicadorDe, SIN_FILTROS, useReporteria, type Filtros } from "@/lib/mock-reporteria";
 
 const DOMINIO = "/superset-de-prueba";
 /** Lo que la página falsa le dice a Olimpo. */
-type Aviso = { atlasMock: true; tipo: "abrir"; id: string } | { atlasMock: true; tipo: "avisar"; texto: string };
+type Aviso = { atlasMock: true; tipo: "abrir"; id: string; aparte?: boolean } | { atlasMock: true; tipo: "avisar"; texto: string };
 
 /** Un permiso de invitado con forma de JWT y vencimiento, que la librería sabe leer. MOCK: no lo firma nadie. */
 function permisoDeInvitado() {
@@ -32,7 +33,7 @@ function permisoDeInvitado() {
 
 // --- En Olimpo ----------------------------------------------------------------
 
-export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: string; abrir: (id: string) => void; avisar: (texto: string) => void }) {
+export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: string; abrir: AbrirInteraccion; avisar: (texto: string) => void }) {
   const lugar = useRef<HTMLDivElement>(null);
   const caja = useRef<HTMLDivElement>(null);
   // La ventana ocupa lo que queda de pantalla y el tablero se desplaza adentro, como se embebe Superset:
@@ -66,7 +67,7 @@ export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: strin
   useEffect(() => {
     function recibir(e: MessageEvent<Aviso>) {
       if (e.origin !== window.location.origin || !e.data?.atlasMock) return;
-      if (e.data.tipo === "abrir") abrir(e.data.id);
+      if (e.data.tipo === "abrir") abrir(e.data.id, e.data.aparte);
       if (e.data.tipo === "avisar") avisar(e.data.texto);
     }
     window.addEventListener("message", recibir);
@@ -125,7 +126,7 @@ function Pagina({ tablero }: { tablero: NonNullable<ReturnType<typeof useReporte
           ponerFiltros(f);
         }}
         seg={seg}
-        abrir={(id) => aOlimpo({ atlasMock: true, tipo: "abrir", id })}
+        abrir={(id, aparte) => aOlimpo({ atlasMock: true, tipo: "abrir", id, aparte })}
         avisar={(texto) => {
           avisarAca(texto);
           aOlimpo({ atlasMock: true, tipo: "avisar", texto });

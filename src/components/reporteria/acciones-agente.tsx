@@ -6,7 +6,7 @@
 // controlar que la persona supervise a ese agente y que la acción siga disponible, y la registra.
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { Info, LogOut, Megaphone, MonitorPlay } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { cn } from "@/lib/utils";
+import { esAparte } from "@/lib/ventana";
 import { useT } from "@/lib/i18n";
 import type { FilaAgente } from "@/lib/mock-reporteria";
 
-export type AbrirInteraccion = (id: string) => void;
+/** `aparte`: en otra pestaña, a pantalla completa. */
+export type AbrirInteraccion = (id: string, aparte?: boolean) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
 
 /**
@@ -36,20 +38,24 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
   // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
   const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
-  const boton = (accion: string, icono: ReactNode, hacer: () => void, className?: string) => comoLinks ? (
+  // Monitorear también se abre aparte con Ctrl+clic o con la ruedita, como un link.
+  const boton = (accion: string, icono: ReactNode, hacer: (e: MouseEvent) => void, className?: string) => {
+    const conRuedita = accion === "monitorear" ? (e: MouseEvent) => e.button === 1 && hacer(e) : undefined;
+    return comoLinks ? (
     // Un ícono que es un link: lo que deja dibujar una tabla de Superset. El nombre, al pasar el mouse.
-    <button type="button" disabled={agente.yo} onClick={hacer} title={t(`reporteria.sup.${accion}`)} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} className="rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] disabled:text-[#B2B2B2] disabled:hover:bg-transparent [&_svg]:size-4" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{icono}</button>
+    <button type="button" disabled={agente.yo} onClick={hacer} onAuxClick={conRuedita} title={t(`reporteria.sup.${accion}`)} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} className="rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] disabled:text-[#B2B2B2] disabled:hover:bg-transparent [&_svg]:size-4" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{icono}</button>
   ) : (
     // En la tabla hay uno por fila: el atajo es solo del monitoreo, donde el agente es uno.
     <ConAtajo atajo={abrir ? undefined : (accion as AtajoMonitoreo)} texto={t(`reporteria.sup.${accion}`)}>
-      <Button variant="ghost" size="icon-sm" disabled={agente.yo} className={className} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} data-testid={`${accion}-${deLaFila ?? agente.id}`} onClick={hacer}>{icono}</Button>
+      <Button variant="ghost" size="icon-sm" disabled={agente.yo} className={className} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} data-testid={`${accion}-${deLaFila ?? agente.id}`} onClick={hacer} onAuxClick={conRuedita}>{icono}</Button>
     </ConAtajo>
   );
+  };
 
   return (
     <>
       <span className={cn("inline-flex items-center", comoLinks ? "gap-1" : "gap-0.5")} title={agente.yo ? t("reporteria.sup.vosMismo") : undefined} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
-        {abrir && boton("monitorear", <MonitorPlay />, () => (interaccionId ? abrir(interaccionId) : setDialogo("verPantalla")))}
+        {abrir && boton("monitorear", <MonitorPlay />, (e) => (interaccionId ? abrir(interaccionId, esAparte(e)) : setDialogo("verPantalla")))}
         {boton("notificar", <Megaphone />, () => setDialogo("notificar"))}
         {boton("desloguear", <LogOut />, () => setConfirmar("desloguear"), "hover:text-destructive")}
       </span>

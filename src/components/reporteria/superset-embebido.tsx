@@ -9,12 +9,13 @@
 // Cerrar sesión) le avisan a Olimpo qué abrir, y Olimpo lo abre en la misma pestaña. Antes de
 // ejecutar una acción, Olimpo vuelve a controlar que la persona supervise a ese agente.
 
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Eye, MonitorPlay, MoreVertical, Search } from "lucide-react";
-import { AccionesAgente } from "@/components/reporteria/acciones-agente";
+import { AccionesAgente, type AbrirInteraccion } from "@/components/reporteria/acciones-agente";
 import { interaccionesFiltradas } from "@/components/reporteria/detalle-interacciones";
 import { aCsv, filasDeWidget } from "@/components/reporteria/widget-vista";
 import { bajarBlob, excelDe, imagenDe } from "@/lib/mock-descargas";
+import { ABRIR_EN_VENTANA, esAparte } from "@/lib/ventana";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT, type TranslateFn } from "@/lib/i18n";
 import { gruposTrabajo } from "@/lib/mock-data";
@@ -35,7 +36,7 @@ const ANCHO_EMBEBIDO: Record<Widget["ancho"], string> = { 1: "col-span-2 md:col-
 const REFRESCO = 10;
 
 export function SupersetEmbebido({ tablero, filtros, setFiltros, seg, abrir, avisar }: {
-  tablero: Tablero; filtros: Filtros; setFiltros: (f: Filtros) => void; seg: number; abrir: (id: string) => void; avisar: (texto: string) => void;
+  tablero: Tablero; filtros: Filtros; setFiltros: (f: Filtros) => void; seg: number; abrir: AbrirInteraccion; avisar: (texto: string) => void;
 }) {
   const t = useT();
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
@@ -178,7 +179,7 @@ function Lista({ valor, onChange, opciones, todos, todas }: { valor: string; onC
 
 // --- Gráficos ----------------------------------------------------------------
 
-function Grafico({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: number; abrir: (id: string) => void; avisar: (texto: string) => void; t: TranslateFn }) {
+function Grafico({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: number; abrir: AbrirInteraccion; avisar: (texto: string) => void; t: TranslateFn }) {
   const [comoTabla, setComoTabla] = useState(false);
   const caja = useRef<HTMLElement>(null);
   const titulo = w.titulo || t(`reporteria.ind.${w.indicador}`);
@@ -205,7 +206,7 @@ function Grafico({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: 
   );
 }
 
-function Cuerpo({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: number; abrir: (id: string) => void; avisar: (texto: string) => void; t: TranslateFn }) {
+function Cuerpo({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: number; abrir: AbrirInteraccion; avisar: (texto: string) => void; t: TranslateFn }) {
   const { unidad, vivo } = indicadorDe(w.indicador);
   if (w.indicador === "detalle") return <TablaDeInteracciones f={f} abrir={abrir} t={t} />;
   if (w.indicador === "agentes") return <TablaDeAgentes f={f} seg={seg} abrir={abrir} avisar={avisar} t={t} />;
@@ -429,15 +430,22 @@ const TablaDeFilas = ({ filas }: { filas: Celda[][] }) => {
 };
 
 /** Un ícono que es un link de la tabla. El nombre, al pasar el mouse. */
-const Link = ({ onClick, children, titulo, testid }: { onClick: () => void; children: ReactNode; titulo: string; testid?: string }) => (
-  <button type="button" onClick={onClick} title={titulo} aria-label={titulo} className="rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] [&_svg]:size-4" data-testid={testid}>{children}</button>
-);
+// Un link de verdad: con Ctrl+clic o la ruedita va en otra pestaña, a pantalla completa. Lo abre Olimpo, no el tablero.
+const Link = ({ id, abrir, children, titulo, testid }: { id: string; abrir: AbrirInteraccion; children: ReactNode; titulo: string; testid?: string }) => {
+  const ir = (e: MouseEvent) => {
+    e.preventDefault();
+    abrir(id, esAparte(e));
+  };
+  return (
+    <a href={`${ABRIR_EN_VENTANA}${id}`} onClick={ir} onAuxClick={(e) => e.button === 1 && ir(e)} title={titulo} aria-label={titulo} className="inline-flex rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] [&_svg]:size-4" data-testid={testid}>{children}</a>
+  );
+};
 
 /** Buscar una interacción: Ver detalle la abre en Olimpo, en la misma pestaña. */
-function TablaDeInteracciones({ f, abrir, t }: { f: Filtros; abrir: (id: string) => void; t: TranslateFn }) {
+function TablaDeInteracciones({ f, abrir, t }: { f: Filtros; abrir: AbrirInteraccion; t: TranslateFn }) {
   const filas = interaccionesFiltradas(f).map((i): Fila => ({
     clave: i.id,
-    antes: <Link onClick={() => abrir(i.id)} titulo={t("reporteria.detalle.ver")} testid={`abrir-${i.id}`}><Eye /></Link>,
+    antes: <Link id={i.id} abrir={abrir} titulo={t("reporteria.detalle.ver")} testid={`abrir-${i.id}`}><Eye /></Link>,
     valores: [`${i.inicio.slice(8, 10)}/${i.inicio.slice(5, 7)} ${i.inicio.slice(11, 16)}`, i.cliente, t(`reporteria.int.canal.${i.canal}`), nombreCampania(i.campaniaId), nombreAgente(i.agenteId), i.clasificacion ?? "", reloj(i.duracion), i.marcas.length],
   }));
   const cabecera = [t("reporteria.tabla.inicio"), t("reporteria.tabla.cliente"), t("reporteria.tabla.canal"), t("reporteria.tabla.campania"), t("reporteria.tabla.agente"), t("reporteria.tabla.clasificacion"), t("reporteria.tabla.duracion"), t("reporteria.int.marcasCorto")];
@@ -445,7 +453,7 @@ function TablaDeInteracciones({ f, abrir, t }: { f: Filtros; abrir: (id: string)
 }
 
 /** Los agentes, primero los que piden atención. Las acciones abren Olimpo. */
-function TablaDeAgentes({ f, seg, abrir, avisar, t }: { f: Filtros; seg: number; abrir: (id: string) => void; avisar: (texto: string) => void; t: TranslateFn }) {
+function TablaDeAgentes({ f, seg, abrir, avisar, t }: { f: Filtros; seg: number; abrir: AbrirInteraccion; avisar: (texto: string) => void; t: TranslateFn }) {
   const agentes = [...agentesEnVivo(seg, f)].sort((x, y) => Number(!atencionDe(x)) - Number(!atencionDe(y)) || y.segundos - x.segundos);
   const filas = agentes.map((a): Fila => ({
     clave: a.id,
@@ -458,7 +466,7 @@ function TablaDeAgentes({ f, seg, abrir, avisar, t }: { f: Filtros; seg: number;
 }
 
 /** Las interacciones en curso, de la más larga a la más corta. */
-function TablaEnCurso({ f, seg, abrir, t }: { f: Filtros; seg: number; abrir: (id: string) => void; t: TranslateFn }) {
+function TablaEnCurso({ f, seg, abrir, t }: { f: Filtros; seg: number; abrir: AbrirInteraccion; t: TranslateFn }) {
   const filas = agentesEnVivo(seg, f)
     .flatMap((a) => a.enCurso.map((i) => ({ a, i })))
     .sort((x, y) => y.i.duracion - x.i.duracion)
@@ -466,7 +474,7 @@ function TablaEnCurso({ f, seg, abrir, t }: { f: Filtros; seg: number; abrir: (i
       clave: i.id,
       valores: [i.cliente, t(`reporteria.int.canal.${i.canal}`), a.nombre, reloj(i.duracion + seg), nombreCampania(i.campaniaId)],
       alerta: i.duracion + seg >= UMBRAL_INTERACCION ? [3] : [],
-      despues: a.yo ? null : <Link onClick={() => abrir(i.id)} titulo={t("reporteria.sup.monitorear")} testid={`monitorear-${i.id}`}><MonitorPlay /></Link>,
+      despues: a.yo ? null : <Link id={i.id} abrir={abrir} titulo={t("reporteria.sup.monitorear")} testid={`monitorear-${i.id}`}><MonitorPlay /></Link>,
     }));
   return <Tabla cabecera={[t("reporteria.tabla.cliente"), t("reporteria.tabla.canal"), t("reporteria.tabla.agente"), t("reporteria.tabla.tiempo"), t("reporteria.tabla.campania")]} filas={filas} despues={t("reporteria.tabla.acciones")} t={t} />;
 }

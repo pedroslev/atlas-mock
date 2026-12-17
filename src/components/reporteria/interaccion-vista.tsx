@@ -41,6 +41,7 @@ import { enCursoDe, fichaDe, fuentesDe, getInteraccion, nombreAgente, nombreCamp
 import { campanias } from "@/lib/mock-data";
 import { corto, reloj, YO } from "@/lib/mock-reporteria";
 import { createMockStore } from "@/lib/mock-store";
+import { ABRIR_EN_VENTANA, abrirAparte, enVentana } from "@/lib/ventana";
 import { cn } from "@/lib/utils";
 
 export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
@@ -74,7 +75,7 @@ type Sesion = {
   /** Cómo se estaba mirando la pantalla del agente: es la misma al pasar de una interacción a otra. */
   pantalla?: Encuadre;
 };
-const AbrirContext = createContext<(id: string) => void>(() => {});
+const AbrirContext = createContext<(id: string, aparte?: boolean) => void>(() => {});
 export const useAbrirInteraccion = () => useContext(AbrirContext);
 
 /** Guion del mock: en curso hasta la última frase, unos segundos procesando y después terminada. */
@@ -168,10 +169,8 @@ function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir, onMinimiza
   );
 }
 
-const VENTANA = "/ventana";
-/** Abierta sola en otra pestaña, sin menú ni barra: no hay adónde volver ni dónde minimizarla. */
-const enVentana = () => window.location.pathname.startsWith(`${VENTANA}/`);
-const direccion = (id: string) => `${enVentana() ? VENTANA : ""}/reporteria/interacciones/${id}`;
+// En otra pestaña (`enVentana`) no hay adónde volver ni dónde minimizarla: se cierra la pestaña.
+const direccion = (id: string) => `/reporteria/interacciones/${id}`;
 /** Es la misma, u otra de las que atiende ahora el mismo agente. */
 function delMismoAgente(a: string, b: string) {
   const x = getInteraccion(a);
@@ -235,7 +234,8 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
     setAbierta({ ...nueva(id, (abierta?.n ?? 0) + 1), arranca: getInteraccion(id)?.fase === "terminada" });
     router.push(direccion(id));
   }
-  function abrir(id: string) {
+  function abrir(id: string, aparte?: boolean) {
+    if (aparte) return void abrirAparte(id);
     if (!window.location.pathname.startsWith("/reporteria/interacciones/")) {
       anotarVuelta({ direccion: window.location.pathname, scroll: ultimoPunto()?.scrollTop ?? 0 });
     }
@@ -392,6 +392,13 @@ function SesionVista({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia con qué participa
   }, [participando]);
   const cerrar = () => (participando ? setCerrando(true) : onCerrar());
+  // En otra pestaña, cerrarla corta lo que se está haciendo: el navegador pide confirmar (con su propio texto).
+  useEffect(() => {
+    if (!participando || !enVentana()) return;
+    const pedir = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", pedir);
+    return () => window.removeEventListener("beforeunload", pedir);
+  }, [participando]);
 
   useAtajosDeMonitoreo(modo === "pagina");
   if (modo === "espera") return null;
@@ -441,7 +448,7 @@ function SesionVista({
         <div className="flex items-center gap-2">
           {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
           <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
-          <span aria-hidden className="h-5 w-px bg-border" />
+          {!enVentana() && <span aria-hidden className="h-5 w-px bg-border" />}
           <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} /><Minimizar onClick={onPip} /></div>
         </div>
       } />}
@@ -461,7 +468,7 @@ function OtraPestania({ id }: { id: string }) {
   if (enVentana()) return null;
   return (
     <ConAtajo atajo="otraPestania" texto={t("reporteria.int.otraPestania")}>
-      <a href={`${VENTANA}/reporteria/interacciones/${id}`} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
+      <a href={`${ABRIR_EN_VENTANA}${id}`} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
     </ConAtajo>
   );
 }
