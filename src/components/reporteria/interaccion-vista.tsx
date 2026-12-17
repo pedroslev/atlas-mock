@@ -728,7 +728,7 @@ function PipAgente({ agente, visor, nombres, onVolver, onCerrar }: { agente: str
         <Button variant="ghost" size="icon-xs" aria-label={t("reporteria.pip.cerrarMonitoreo")} title={t("reporteria.pip.cerrarMonitoreo")} onClick={onCerrar}><X /></Button>
       </div>
       <button type="button" onClick={onVolver} aria-label={t("reporteria.pip.volverMonitoreo")} data-testid="pip-volver" className="group relative block aspect-video w-full overflow-hidden bg-muted/50 text-left">
-        {visor.principal && <Imagen fuente={visor.principal} nombres={nombres} chica />}
+        {visor.principal ? <Imagen fuente={visor.principal} nombres={nombres} chica /> : <span className="flex h-full items-start justify-center pt-8 text-xs text-muted-foreground">{t("reporteria.varias.sinPantalla")}</span>}
         <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1.5 text-xs font-medium text-white group-hover:bg-black/75"><Maximize2 className="size-3.5" />{t("reporteria.pip.volverMonitoreo")}</span>
       </button>
       <p className="px-3 py-1.5 text-xs text-muted-foreground">{t("reporteria.varias.sinCurso")}</p>
