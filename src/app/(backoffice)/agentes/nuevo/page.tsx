@@ -48,7 +48,7 @@ export default function NuevoAgentePage({
         backHref="/agentes"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/agentes">{t("common.acciones.cancelar")}</Link>
             </Button>
             <BotonConfirmar href="/agentes">{t("usuarios.crear")}</BotonConfirmar>

@@ -1,6 +1,7 @@
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
+import { AtajosDeBotones } from "@/components/layout/atajos-de-botones";
 import { AvisoCambiosProvider } from "@/components/layout/aviso-cambios";
 import { CampaniasProvider } from "@/lib/campanias-store";
 
@@ -15,6 +16,7 @@ export default function BackofficeLayout({
 }) {
   return (
     <CampaniasProvider>
+      <AtajosDeBotones>
       <AvisoCambiosProvider>
       <SidebarProvider className="h-dvh w-full flex-col">
         <AppHeader />
@@ -35,6 +37,7 @@ export default function BackofficeLayout({
         </div>
       </SidebarProvider>
       </AvisoCambiosProvider>
+      </AtajosDeBotones>
     </CampaniasProvider>
   );
 }

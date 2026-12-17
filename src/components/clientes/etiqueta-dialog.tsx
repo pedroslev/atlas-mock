@@ -146,11 +146,11 @@ export function EtiquetaDialog({
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">
+            <Button atajo="cancelar" variant="outline">
             {t("common.acciones.cancelar")}
           </Button>
           </DialogClose>
-          <Button
+          <Button atajo="confirmar"
             disabled={!nombreFinal || !!duplicada}
             onClick={() =>
               onSave({

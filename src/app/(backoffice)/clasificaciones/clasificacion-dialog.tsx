@@ -271,11 +271,11 @@ export function ClasificacionDialog({
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">
+            <Button atajo="cancelar" variant="outline">
             {t("common.acciones.cancelar")}
           </Button>
           </DialogClose>
-          <Button onClick={guardar} disabled={bloqueado}>
+          <Button atajo="confirmar" onClick={guardar} disabled={bloqueado}>
             {initial
               ? t("common.acciones.guardar")
               : t("clasificaciones.dialog.crear")}

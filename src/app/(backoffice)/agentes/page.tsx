@@ -12,6 +12,7 @@ import {
 } from "@/components/data-table/mitrol-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -219,7 +220,7 @@ export default function AgentesPage() {
         title={t("common.nav.usuarios")}
         description={t("usuarios.descripcion")}
         actions={
-          <Button asChild>
+          <Button atajo="nuevo" asChild>
             <Link href="/agentes/nuevo">
               <Plus />
               {t("usuarios.nuevo")}
@@ -273,16 +274,22 @@ export default function AgentesPage() {
                         </span>
                       )}
                     </span>
-                    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSeleccion({})}>
-                      {t("usuarios.masivo.quitarSeleccion")}
-                    </Button>
+                    <ActionTooltip label={t("usuarios.masivo.quitarSeleccion")} atajo="cancelar">
+                      <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSeleccion({})}>
+                        {t("usuarios.masivo.quitarSeleccion")}
+                      </Button>
+                    </ActionTooltip>
+                    {/* Atajo propio y no "acciones": ese es el de "Más acciones" de cada
+                        fila, que gana con el foco en la casilla de una fila seleccionada. */}
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button size="sm">
-                          {t("usuarios.masivo.acciones", { n: seleccionados.length })}
-                          <ChevronDown />
-                        </Button>
-                      </DropdownMenuTrigger>
+                      <ActionTooltip label={t("usuarios.masivo.acciones", { n: seleccionados.length })} atajo="accionesSeleccion">
+                        <DropdownMenuTrigger asChild>
+                          <Button size="sm">
+                            {t("usuarios.masivo.acciones", { n: seleccionados.length })}
+                            <ChevronDown />
+                          </Button>
+                        </DropdownMenuTrigger>
+                      </ActionTooltip>
                       <DropdownMenuContent align="start" className="w-64">
                         <DropdownMenuGroup>
                           <DropdownMenuLabel>{t("usuarios.masivo.colCampanias")}</DropdownMenuLabel>

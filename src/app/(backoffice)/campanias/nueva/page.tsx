@@ -51,7 +51,7 @@ export default function NuevaCampaniaPage({
         backHref="/campanias"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/campanias">{t("common.acciones.cancelar")}</Link>
             </Button>
             <BotonConfirmar href="/campanias">{t("campanias.crearCampania")}</BotonConfirmar>

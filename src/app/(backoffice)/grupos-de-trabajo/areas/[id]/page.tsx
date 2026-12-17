@@ -67,10 +67,11 @@ function Editor({ area }: { area: Area }) {
         backHref="/grupos-de-trabajo"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/grupos-de-trabajo">{t("common.acciones.cancelar")}</Link>
             </Button>
             <Button
+              atajo="confirmar"
               data-guarda-cambios
               disabled={!nombre.trim() || repetido}
               onClick={() => guardarArea({ id: area.id, nombre: nombre.trim(), descripcion: descripcion.trim() || undefined })}
@@ -115,7 +116,7 @@ function Editor({ area }: { area: Area }) {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="destructive" disabled={grupos.length > 0} onClick={() => setEliminando(true)}>
+              <Button atajo="eliminar" variant="destructive" disabled={grupos.length > 0} onClick={() => setEliminando(true)}>
                 <Trash2 />
                 {t("supervision.area.eliminar")}
               </Button>

@@ -11,6 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import type { AdjuntoNotificacion } from "@/lib/notificaciones";
@@ -96,10 +97,12 @@ export function AdjuntosCampo({
       />
       {/* Un solo renglón: con muchos archivos se desliza a lo ancho y no le quita lugar al mensaje. */}
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => selector.current?.click()}>
-          <Paperclip />
-          {t("notificaciones.adjuntos.adjuntar")}
-        </Button>
+        <ActionTooltip label={t("notificaciones.adjuntos.adjuntar")} atajo="archivo">
+          <Button type="button" variant="outline" size="sm" onClick={() => selector.current?.click()}>
+            <Paperclip />
+            {t("notificaciones.adjuntos.adjuntar")}
+          </Button>
+        </ActionTooltip>
         {adjuntos.length > 0 && (
           <ul className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
             {adjuntos.map((a, i) => (
@@ -107,14 +110,16 @@ export function AdjuntosCampo({
                 <IconoAdjunto adjunto={a} />
                 <span className="truncate">{a.nombre}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">{a.tamano}</span>
-                <button
-                  type="button"
-                  className="shrink-0 rounded text-muted-foreground hover:text-destructive"
-                  aria-label={t("notificaciones.adjuntos.quitar", { nombre: a.nombre })}
-                  onClick={() => onChange(adjuntos.filter((_, j) => j !== i))}
-                >
-                  <X className="size-3.5" />
-                </button>
+                <ActionTooltip label={t("notificaciones.adjuntos.quitar", { nombre: a.nombre })} atajo="eliminar" fila>
+                  <button
+                    type="button"
+                    className="shrink-0 rounded text-muted-foreground hover:text-destructive"
+                    aria-label={t("notificaciones.adjuntos.quitar", { nombre: a.nombre })}
+                    onClick={() => onChange(adjuntos.filter((_, j) => j !== i))}
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </ActionTooltip>
               </li>
             ))}
           </ul>

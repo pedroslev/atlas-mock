@@ -79,7 +79,7 @@ export function GrupoPlantillas({ grupoId, initialIds }: { grupoId: string; init
             nombres={miembros.filter((p) => marcados.includes(p.id)).map((p) => p.nombre)}
             onConfirmar={() => quitar(marcados)}
           />
-          <Button variant="outline" onClick={() => setAgregando(true)}>
+          <Button atajo="agregar" variant="outline" onClick={() => setAgregando(true)}>
             <Plus />
             {t("plantillas.miembros.agregar")}
           </Button>
@@ -127,7 +127,7 @@ export function GrupoPlantillas({ grupoId, initialIds }: { grupoId: string; init
               <CanalBadges canales={p.canales} />
             </span>
             </span>
-            <ActionTooltip label={t("plantillas.miembros.quitar")}>
+            <ActionTooltip label={t("plantillas.miembros.quitar")} atajo="eliminar" fila>
               <button
                 type="button"
                 aria-label={t("plantillas.miembros.quitarAria", { nombre: p.nombre })}

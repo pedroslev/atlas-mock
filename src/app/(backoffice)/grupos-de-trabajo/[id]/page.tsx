@@ -28,7 +28,7 @@ export default async function EditarGrupoTrabajoPage({
         backHref="/grupos-de-trabajo"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/grupos-de-trabajo">
                 <T k="common.acciones.cancelar" />
               </Link>

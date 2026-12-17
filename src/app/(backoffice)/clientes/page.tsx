@@ -10,6 +10,7 @@ import type {
   MRT_SortingState,
 } from "material-react-table";
 import { PageHeader } from "@/components/layout/page-header";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { RowActions } from "@/components/data-table/row-actions";
 import {
   MitrolTable,
@@ -350,13 +351,13 @@ export default function ClientesPage() {
         description={t("clientes.descripcion")}
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="etiquetas" variant="outline" asChild>
               <Link href="/clientes/etiquetas">
                 <Tags />
                 {t("clientes.administrarEtiquetas")}
               </Link>
             </Button>
-            <Button asChild>
+            <Button atajo="importar" asChild>
               <Link href="/clientes/importar">
                 <Upload />
                 {t("clientes.importar")}
@@ -458,18 +459,28 @@ export default function ClientesPage() {
                 </span>
                 {/* Acciones siempre a la vista; sin selección, deshabilitado. */}
                 <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      size="sm"
-                      disabled={seleccionados.length === 0}
-                      title={seleccionados.length === 0 ? t("clientes.masivo.sinSeleccion") : undefined}
-                    >
-                      {seleccionados.length === 0
+                  {/* Atajo propio y no el de Más acciones de cada fila: al tildar una fila el foco queda en ella. */}
+                  <ActionTooltip
+                    label={
+                      seleccionados.length === 0
                         ? t("clientes.masivo.accionesSinSeleccion")
-                        : t("clientes.masivo.acciones", { n: seleccionados.length })}
-                      <ChevronDown />
-                    </Button>
-                  </DropdownMenuTrigger>
+                        : t("clientes.masivo.acciones", { n: seleccionados.length })
+                    }
+                    atajo="accionesSeleccion"
+                  >
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        size="sm"
+                        disabled={seleccionados.length === 0}
+                        title={seleccionados.length === 0 ? t("clientes.masivo.sinSeleccion") : undefined}
+                      >
+                        {seleccionados.length === 0
+                          ? t("clientes.masivo.accionesSinSeleccion")
+                          : t("clientes.masivo.acciones", { n: seleccionados.length })}
+                        <ChevronDown />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </ActionTooltip>
                   <DropdownMenuContent align="start" className="w-56">
                     <DropdownMenuItem onSelect={() => setCargando(true)}>
                       {t("clientes.cargar.titulo")}
@@ -492,9 +503,11 @@ export default function ClientesPage() {
                         </span>
                       )}
                     </span>
-                    <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSeleccion({})}>
-                      {t("clientes.masivo.quitarSeleccion")}
-                    </Button>
+                    <ActionTooltip label={t("clientes.masivo.quitarSeleccion")} atajo="cancelar">
+                      <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setSeleccion({})}>
+                        {t("clientes.masivo.quitarSeleccion")}
+                      </Button>
+                    </ActionTooltip>
                   </>
                 )}
               </div>

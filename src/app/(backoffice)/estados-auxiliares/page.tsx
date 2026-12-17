@@ -172,7 +172,7 @@ export default function EstadosAuxiliaresPage() {
         title={t("common.nav.estadosAuxiliares")}
         description={t("estados.descripcion")}
         actions={
-          <Button onClick={() => abrir(null)}>
+          <Button atajo="nuevo" onClick={() => abrir(null)}>
             <Plus />
             {t("estados.crear")}
           </Button>
@@ -315,11 +315,11 @@ export default function EstadosAuxiliaresPage() {
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">
+              <Button atajo="cancelar" variant="outline">
               {t("common.acciones.cancelar")}
             </Button>
             </DialogClose>
-            <Button onClick={guardar} disabled={!nombre.trim()}>
+            <Button atajo="confirmar" onClick={guardar} disabled={!nombre.trim()}>
               {editing ? t("common.acciones.guardar") : t("estados.crearEstado")}
             </Button>
           </DialogFooter>

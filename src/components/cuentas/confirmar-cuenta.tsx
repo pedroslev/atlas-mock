@@ -38,7 +38,7 @@ export function ConfirmarCuenta({
 
   if ((requerido && !elegido) || faltaDato) {
     return (
-      <Button disabled data-testid="confirmar-cuenta">
+      <Button atajo="confirmar" disabled data-testid="confirmar-cuenta">
         {t(etiqueta)}
       </Button>
     );
@@ -46,7 +46,7 @@ export function ConfirmarCuenta({
 
   if (!inicial || elegido === inicial) {
     return (
-      <Button asChild data-guarda-cambios data-testid="confirmar-cuenta">
+      <Button atajo="confirmar" asChild data-guarda-cambios data-testid="confirmar-cuenta">
         <Link href={href}>{t(etiqueta)}</Link>
       </Button>
     );
@@ -55,7 +55,7 @@ export function ConfirmarCuenta({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button data-testid="confirmar-cuenta">{t(etiqueta)}</Button>
+        <Button atajo="confirmar" data-testid="confirmar-cuenta">{t(etiqueta)}</Button>
       </AlertDialogTrigger>
       <AlertDialogContent data-testid="cambio-flujo">
         <AlertDialogHeader>

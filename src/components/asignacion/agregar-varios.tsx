@@ -126,8 +126,8 @@ export function AgregarVariosDialog({
           padreDe={padreDe}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
-          <Button disabled={elegidos.length === 0} onClick={() => onAgregar(elegidos)}>
+          <Button atajo="cancelar" variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
+          <Button atajo="confirmar" disabled={elegidos.length === 0} onClick={() => onAgregar(elegidos)}>
             {t("asignacion.agregarN", { n: elegidos.length })}
           </Button>
         </DialogFooter>
@@ -182,7 +182,8 @@ export function QuitarVarios({
   if (nombres.length === 0) return null;
   return (
     <>
-      <Button variant="outline" className="text-destructive" onClick={() => setAbierto(true)}>
+      {/* El atajo abre la confirmación, igual que el botón; adentro no hay atajos. */}
+      <Button atajo="eliminar" variant="outline" className="text-destructive" onClick={() => setAbierto(true)}>
         {t("asignacion.quitarN", { n: nombres.length })}
       </Button>
       <Dialog open={abierto} onOpenChange={setAbierto}>

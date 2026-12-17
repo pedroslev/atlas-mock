@@ -28,7 +28,7 @@ export default function NuevoFeriadoPage({
         backHref="/feriados"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/feriados">{t("common.acciones.cancelar")}</Link>
             </Button>
             <BotonConfirmar href="/feriados">{t("feriados.crearGrupo")}</BotonConfirmar>

@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,12 +40,14 @@ export function QuienSupervisa({ tipo, destinoId }: { tipo: Destino; destinoId: 
         <CardTitle>{t("supervision.ver.titulo")}</CardTitle>
         {puedeModulo("Supervisión", "escritura") && (
           <CardAction>
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/supervision/nueva?${tipo}=${destinoId}`}>
-                <UserPlus />
-                {t("supervision.ver.asignar")}
-              </Link>
-            </Button>
+            <ActionTooltip label={t("supervision.ver.asignar")} atajo="agregar">
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/supervision/nueva?${tipo}=${destinoId}`}>
+                  <UserPlus />
+                  {t("supervision.ver.asignar")}
+                </Link>
+              </Button>
+            </ActionTooltip>
           </CardAction>
         )}
       </CardHeader>
@@ -87,7 +90,8 @@ export function QueSupervisaUsuario({ usuarioId }: { usuarioId: string }) {
           <Lineas reglas={mias} />
         )}
         {puedeModulo("Supervisión", "escritura") && (mias.length > 0 || usuario(usuarioId)?.habilitado) && (
-          <Button variant="outline" asChild>
+          // Asignar es un alta dentro de la ficha (⌘⌥A); Editar, como editar un proyecto (⌘⌥9).
+          <Button atajo={mias.length > 0 ? "ver" : "agregar"} variant="outline" asChild>
             <Link href={mias.length > 0 ? `/supervision/${usuarioId}` : `/supervision/nueva?usuario=${usuarioId}`}>
               {t(mias.length > 0 ? "supervision.usuario.editar" : "supervision.ver.asignar")}
             </Link>

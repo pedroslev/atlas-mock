@@ -33,7 +33,7 @@ export default async function GrupoMarcadorPage({
         backHref="/marcadores"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/marcadores">
                 <T k="common.acciones.cancelar" />
               </Link>

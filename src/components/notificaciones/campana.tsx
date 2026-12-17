@@ -335,7 +335,8 @@ export function CampanaNotificaciones({ enHermes = false }: { enHermes?: boolean
 
   return (
     <>
-      <ActionTooltip label={etiqueta}>
+      {/* El atajo solo actúa en Olimpo: Hermes no monta AtajosDeBotones. */}
+      <ActionTooltip label={etiqueta} atajo="notificaciones">
         <button
           type="button"
           onClick={() => cambiarAbierto(!abierto)}
@@ -547,16 +548,18 @@ function Lista({
           </Select>
         </div>
         {marcables.length > 0 && filtro !== "vencidas" && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-fit self-end"
-            onClick={() => marcarLeidas(marcables)}
-            data-testid="notif-marcar-todas"
-          >
-            <CheckCheck />
-            {t("notificaciones.panel.marcarTodas", { n: marcables.length })}
-          </Button>
+          <ActionTooltip label={t("notificaciones.panel.marcarTodas", { n: marcables.length })} atajo="marcarLeidas">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-fit self-end"
+              onClick={() => marcarLeidas(marcables)}
+              data-testid="notif-marcar-todas"
+            >
+              <CheckCheck />
+              {t("notificaciones.panel.marcarTodas", { n: marcables.length })}
+            </Button>
+          </ActionTooltip>
         )}
       </SheetHeader>
 
@@ -564,9 +567,11 @@ function Lista({
         <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-3 text-sm">
           <Bell className="size-4 shrink-0 text-muted-foreground" />
           <span className="flex-1">{t("notificaciones.permiso.ofrecer")}</span>
-          <Button size="sm" variant="outline" onClick={onActivar}>
-            {t("notificaciones.permiso.activar")}
-          </Button>
+          <ActionTooltip label={t("notificaciones.permiso.activar")} atajo="activarAvisos">
+            <Button size="sm" variant="outline" onClick={onActivar}>
+              {t("notificaciones.permiso.activar")}
+            </Button>
+          </ActionTooltip>
         </div>
       )}
       {permiso === "denied" && (
@@ -704,10 +709,13 @@ function Detalle({
   return (
     <>
       <SheetHeader className="gap-2 border-b">
-        <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onVolver} data-testid="notif-volver">
-          <ArrowLeft />
-          {t("notificaciones.detalle.volver")}
-        </Button>
+        {/* Vuelve a la lista dentro del panel: Esc cierra el panel entero. */}
+        <ActionTooltip label={t("notificaciones.detalle.volver")} atajo="anterior">
+          <Button variant="ghost" size="sm" className="-ml-2 w-fit" onClick={onVolver} data-testid="notif-volver">
+            <ArrowLeft />
+            {t("notificaciones.detalle.volver")}
+          </Button>
+        </ActionTooltip>
         <SheetTitle className="flex items-start gap-2 break-words">
           <IconoCriticidad criticidad={n.criticidad} className="mt-0.5" />
           <span className="min-w-0 flex-1">{n.asunto}</span>
@@ -742,16 +750,18 @@ function Detalle({
                     <audio controls src={a.url} className="h-9 w-full" />
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setViendo(a)}
-                    className="flex w-full items-center gap-2 rounded-lg border p-2 text-left text-sm hover:bg-muted"
-                    data-testid="notif-adjunto"
-                  >
-                    <IconoAdjunto adjunto={a} />
-                    <span className="min-w-0 flex-1 truncate">{a.nombre}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{a.tamano}</span>
-                  </button>
+                  <ActionTooltip label={a.nombre} atajo="ver" fila>
+                    <button
+                      type="button"
+                      onClick={() => setViendo(a)}
+                      className="flex w-full items-center gap-2 rounded-lg border p-2 text-left text-sm hover:bg-muted"
+                      data-testid="notif-adjunto"
+                    >
+                      <IconoAdjunto adjunto={a} />
+                      <span className="min-w-0 flex-1 truncate">{a.nombre}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{a.tamano}</span>
+                    </button>
+                  </ActionTooltip>
                 )}
               </li>
             ))}
@@ -800,7 +810,7 @@ function Detalle({
               {t("notificaciones.detalle.confirmaste", { fecha: fecha(propio.confirmada) })}
             </p>
           ) : (
-            <Button className="w-full" onClick={() => confirmarLectura(n.id)} data-testid="notif-confirmar">
+            <Button atajo="confirmar" className="w-full" onClick={() => confirmarLectura(n.id)} data-testid="notif-confirmar">
               <CircleCheck />
               {t("notificaciones.detalle.confirmar")}
             </Button>
@@ -815,13 +825,13 @@ function Detalle({
               {t("notificaciones.detalle.editarOcupado")}
             </p>
           )}
-          <Button disabled={envioEnCurso} onClick={onEditar} data-testid="notif-editar-programada">
+          <Button atajo="ver" disabled={envioEnCurso} onClick={onEditar} data-testid="notif-editar-programada">
             <Pencil />
             {t("notificaciones.detalle.editar")}
           </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" data-testid="notif-cancelar-programada">
+              <Button atajo="eliminar" variant="outline" data-testid="notif-cancelar-programada">
                 {t("notificaciones.cancelar.boton")}
               </Button>
             </AlertDialogTrigger>

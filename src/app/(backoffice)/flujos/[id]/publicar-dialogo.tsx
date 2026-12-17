@@ -157,9 +157,9 @@ export function PublicarDialogo({
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">{t("common.acciones.cancelar")}</Button>
+            <Button atajo="cancelar" variant="outline">{t("common.acciones.cancelar")}</Button>
           </DialogClose>
-          <Button disabled={errores.length > 0} onClick={() => onPublicar(descripcion)} data-testid="publicar-confirmar">
+          <Button atajo="confirmar" disabled={errores.length > 0} onClick={() => onPublicar(descripcion)} data-testid="publicar-confirmar">
             {t(restaurar ? "workflows.restaurar.accion" : "workflows.publicar")}
           </Button>
         </DialogFooter>

@@ -108,7 +108,7 @@ export default function SupervisionPage() {
         description={t("supervision.desc")}
         actions={
           puedeModulo("Supervisión", "escritura") && (
-            <Button asChild>
+            <Button atajo="nuevo" asChild>
               <Link href="/supervision/nueva">
                 <Plus />
                 {t("supervision.nueva")}

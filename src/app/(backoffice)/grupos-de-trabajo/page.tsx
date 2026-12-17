@@ -55,7 +55,7 @@ export default function GruposDeTrabajoPage() {
                     <Layers className="size-4 text-secondary" />
                     {area ? t("supervision.area.una", { nombre }) : nombre}
                     {area && (
-                      <ActionTooltip label={t("supervision.area.editar")}>
+                      <ActionTooltip label={t("supervision.area.editar")} atajo="ver" fila>
                         <Link
                           href={`/grupos-de-trabajo/areas/${area.id}`}
                           aria-label={t("supervision.area.editarAria", { nombre })}
@@ -124,13 +124,13 @@ export default function GruposDeTrabajoPage() {
         description={t("grupos.descripcion")}
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="nuevoSecundario" variant="outline" asChild>
               <Link href="/grupos-de-trabajo/areas/nueva">
                 <Plus />
                 {t("supervision.area.nueva")}
               </Link>
             </Button>
-            <Button asChild>
+            <Button atajo="nuevo" asChild>
               <Link href="/grupos-de-trabajo/nuevo">
                 <Plus />
                 {t("grupos.nuevo")}

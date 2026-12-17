@@ -221,13 +221,13 @@ export default function PlantillasPage() {
             <TabsTrigger value="catalogo">{t("plantillas.tabs.catalogo")}</TabsTrigger>
           </TabsList>
           <TabsContent value="grupos" className="contents">
-            <Button onClick={abrirNuevoGrupo}>
+            <Button atajo="nuevoSecundario" onClick={abrirNuevoGrupo}>
               <Plus />
               {t("plantillas.nuevoGrupo")}
             </Button>
           </TabsContent>
           <TabsContent value="catalogo" className="contents">
-            <Button variant="outline" asChild>
+            <Button atajo="nuevo" variant="outline" asChild>
               <Link href="/plantillas/catalogo/nueva">
                 <Plus />
                 {t("plantillas.nuevaPlantilla")}
@@ -351,10 +351,10 @@ export default function PlantillasPage() {
             {grupoRepetido && <MensajeRepetido />}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setGrupoDialogOpen(false)}>
+            <Button atajo="cancelar" variant="outline" onClick={() => setGrupoDialogOpen(false)}>
               {t("common.acciones.cancelar")}
             </Button>
-            <Button onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
+            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
               {t("plantillas.crearGrupo")}
             </Button>
           </DialogFooter>

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -322,25 +323,33 @@ function ColasTransferencia({
             <p className="text-xs font-medium">
               {t("campanias.parametros.transferQueues.elegidasN", { n: elegidas.length })}
             </p>
-            <Button size="sm" variant="outline" onClick={() => setAgregando(true)} data-testid="colas-transferencia-agregar">
-              <Plus className="size-3.5" />
-              {t("campanias.parametros.transferQueues.agregar")}
-            </Button>
+            <ActionTooltip label={t("campanias.parametros.transferQueues.agregar")} atajo="agregar">
+              <Button size="sm" variant="outline" onClick={() => setAgregando(true)} data-testid="colas-transferencia-agregar">
+                <Plus className="size-3.5" />
+                {t("campanias.parametros.transferQueues.agregar")}
+              </Button>
+            </ActionTooltip>
           </div>
           {elegidas.length > 0 ? (
             <div className="flex max-h-40 flex-col overflow-y-auto rounded-md ring-1 ring-foreground/10" data-testid="colas-transferencia-elegidas">
               {elegidas.map((c) => (
-                <div key={c.id} className="flex items-center justify-between gap-2 px-2.5 py-1 text-sm odd:bg-muted/40">
+                <div key={c.id} data-fila className="flex items-center justify-between gap-2 px-2.5 py-1 text-sm odd:bg-muted/40">
                   <span className="truncate">{c.nombre}</span>
-                  <button
-                    type="button"
-                    aria-label={t("campanias.parametros.transferQueues.quitar", { nombre: c.nombre })}
-                    onClick={() => onChange({ ...value, campaignIds: value.campaignIds.filter((id) => id !== c.id) })}
-                    className="flex size-6 shrink-0 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
-                    data-testid={`colas-transferencia-quitar-${c.id}`}
+                  <ActionTooltip
+                    label={t("campanias.parametros.transferQueues.quitar", { nombre: c.nombre })}
+                    atajo="eliminar"
+                    fila
                   >
-                    <Trash2 className="size-3.5" />
-                  </button>
+                    <button
+                      type="button"
+                      aria-label={t("campanias.parametros.transferQueues.quitar", { nombre: c.nombre })}
+                      onClick={() => onChange({ ...value, campaignIds: value.campaignIds.filter((id) => id !== c.id) })}
+                      className="flex size-6 shrink-0 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                      data-testid={`colas-transferencia-quitar-${c.id}`}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </ActionTooltip>
                 </div>
               ))}
             </div>
@@ -650,6 +659,7 @@ export function UrlsExternasTab({
                   placeholder={t("campanias.parametros.urlNombrePlaceholder")}
                 />
               </div>
+              <ActionTooltip label={t("campanias.parametros.eliminarUrl")} atajo="eliminar" fila>
               <Button
                 type="button"
                 variant="ghost"
@@ -660,6 +670,7 @@ export function UrlsExternasTab({
               >
                 <Trash2 />
               </Button>
+              </ActionTooltip>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -752,7 +763,7 @@ export function UrlsExternasTab({
           );
         })}
 
-        <Button
+        <Button atajo="agregar"
           type="button"
           variant="outline"
           className="w-fit gap-1.5"

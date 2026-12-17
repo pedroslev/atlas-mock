@@ -100,7 +100,7 @@ export function AppHeader() {
         <EnviarNotificacion />
 
         <Popover>
-          <ActionTooltip label="Atlas">
+          <ActionTooltip label="Atlas" atajo="aplicaciones">
             <PopoverTrigger asChild>
               <button
                 type="button"
@@ -163,7 +163,7 @@ export function AppHeader() {
           </PopoverContent>
         </Popover>
 
-        <MenuUsuario nombre="Marina Acosta" iniciales="MA" soloAvisos />
+        <MenuUsuario nombre="Marina Acosta" iniciales="MA" soloAvisos atajo="cuenta" />
       </div>
     </header>
   );

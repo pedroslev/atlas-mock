@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CircleCheck, Clock, Paperclip, X } from "lucide-react";
 import { BORDE_CRITICIDAD, IconoCriticidad } from "@/components/notificaciones/criticidad";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -177,7 +178,8 @@ function Resumen({ n, recordatorio }: { n: Notificacion; recordatorio?: boolean 
 function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onAbrir: (n: Notificacion) => void }) {
   const t = useT();
   return (
-    <div className={cn(TARJETA, BORDE_CRITICIDAD.critica)} data-testid="notif-critica">
+    // data-fila: el atajo de la tarjeta actúa con el foco en ella.
+    <div className={cn(TARJETA, BORDE_CRITICIDAD.critica)} data-fila data-testid="notif-critica">
       <div className="flex gap-2.5 p-3 pb-2">
         <Resumen n={n} />
       </div>
@@ -185,9 +187,11 @@ function TarjetaCritica({ n, mas, onAbrir }: { n: Notificacion; mas: number; onA
         <span className="text-xs text-muted-foreground">
           {mas > 0 && t(mas === 1 ? "notificaciones.flotante.otraCritica" : "notificaciones.flotante.otrasCriticas", { n: mas })}
         </span>
-        <Button size="sm" onClick={() => onAbrir(n)} data-testid="notif-leer-confirmar">
-          {t("notificaciones.flotante.leerConfirmar")}
-        </Button>
+        <ActionTooltip label={t("notificaciones.flotante.leerConfirmar")} atajo="ver" fila>
+          <Button size="sm" onClick={() => onAbrir(n)} data-testid="notif-leer-confirmar">
+            {t("notificaciones.flotante.leerConfirmar")}
+          </Button>
+        </ActionTooltip>
       </div>
     </div>
   );
@@ -252,24 +256,30 @@ function TarjetaRecibida({
       enPausa={eligiendo}
       onCerrar={cerrar}
       className={BORDE_CRITICIDAD[n.criticidad]}
+      // Cada tarjeta es una fila: sus atajos actúan con el foco en ella.
+      data-fila
       data-testid="notif-flotante"
     >
-      <button type="button" onClick={() => onAbrir(n)} className="flex w-full gap-2.5 rounded-xl p-3 pr-9 pb-1.5 text-left">
-        <Resumen n={n} recordatorio={flotante.recordatorio} />
-      </button>
+      <ActionTooltip label={n.asunto} atajo="ver" fila side="left">
+        <button type="button" onClick={() => onAbrir(n)} className="flex w-full gap-2.5 rounded-xl p-3 pr-9 pb-1.5 text-left">
+          <Resumen n={n} recordatorio={flotante.recordatorio} />
+        </button>
+      </ActionTooltip>
       <div className="flex justify-end px-2 pb-2">
         <DropdownMenu modal={false} open={eligiendo} onOpenChange={setEligiendo}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={cn(minutos.length === 0 && "hidden")}
-              data-testid="notif-recordar"
-            >
-              <Clock />
-              {t("notificaciones.recordar.boton")}
-            </Button>
-          </DropdownMenuTrigger>
+          <ActionTooltip label={t("notificaciones.recordar.boton")} atajo="acciones" fila>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(minutos.length === 0 && "hidden")}
+                data-testid="notif-recordar"
+              >
+                <Clock />
+                {t("notificaciones.recordar.boton")}
+              </Button>
+            </DropdownMenuTrigger>
+          </ActionTooltip>
           <DropdownMenuContent align="end">
             {minutos.map((m) => (
               <DropdownMenuItem key={m} onSelect={() => onRecordar(n.id, m)}>

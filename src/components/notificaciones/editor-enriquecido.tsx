@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { escaparHtml, sanearHtml } from "@/lib/sanear-email";
 import { useT } from "@/lib/i18n";
+import type { NombreAtajo } from "@/lib/atajos";
 import { cn } from "@/lib/utils";
 
 // Estilos del mensaje: los mismos al escribirlo y al leerlo.
@@ -27,15 +28,16 @@ export function MensajeEnriquecido({ html, className }: { html: string; classNam
 }
 
 // El id de cada formato es el comando del navegador, salvo título y enlace.
-const BOTONES = [
-  { id: "titulo", icono: Heading },
-  { id: "bold", icono: Bold },
-  { id: "italic", icono: Italic },
-  { id: "underline", icono: Underline },
-  { id: "strikeThrough", icono: Strikethrough },
-  { id: "insertUnorderedList", icono: List },
-  { id: "insertOrderedList", icono: ListOrdered },
-  { id: "enlace", icono: Link2 },
+// Cada botón con su atajo de formato: actúa con el foco en el mensaje (soloEnCampo).
+const BOTONES: { id: string; icono: typeof Bold; atajo: NombreAtajo }[] = [
+  { id: "titulo", icono: Heading, atajo: "titulo" },
+  { id: "bold", icono: Bold, atajo: "negrita" },
+  { id: "italic", icono: Italic, atajo: "cursiva" },
+  { id: "underline", icono: Underline, atajo: "subrayado" },
+  { id: "strikeThrough", icono: Strikethrough, atajo: "tachado" },
+  { id: "insertUnorderedList", icono: List, atajo: "lista" },
+  { id: "insertOrderedList", icono: ListOrdered, atajo: "listaNumerada" },
+  { id: "enlace", icono: Link2, atajo: "enlace" },
 ];
 const ESTADOS = ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"];
 
@@ -118,7 +120,7 @@ export function EditorEnriquecido({
     <div className="flex flex-col rounded-lg border border-input min-h-0 flex-1 focus-within:ring-2 focus-within:ring-ring">
       <div className="flex flex-wrap items-center gap-0.5 border-b p-1" role="toolbar" aria-label={t("notificaciones.editor.barra")}>
         {BOTONES.map((b) => (
-          <ActionTooltip key={b.id} label={t(`notificaciones.editor.${b.id}`)}>
+          <ActionTooltip key={b.id} label={t(`notificaciones.editor.${b.id}`)} atajo={b.atajo}>
             <Button
               type="button"
               variant="ghost"
@@ -156,9 +158,11 @@ export function EditorEnriquecido({
             aria-label={t("notificaciones.editor.direccion")}
             data-testid="notif-enlace-url"
           />
-          <Button type="button" size="sm" disabled={!enlaceValido} onClick={aplicarEnlace}>
-            {t("notificaciones.editor.insertar")}
-          </Button>
+          <ActionTooltip label={t("notificaciones.editor.insertar")} atajo="confirmar">
+            <Button type="button" size="sm" disabled={!enlaceValido} onClick={aplicarEnlace}>
+              {t("notificaciones.editor.insertar")}
+            </Button>
+          </ActionTooltip>
         </div>
       )}
       <div

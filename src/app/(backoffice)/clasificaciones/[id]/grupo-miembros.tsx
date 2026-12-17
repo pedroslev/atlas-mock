@@ -122,7 +122,7 @@ export function GrupoMiembros({ grupoId, initialIds }: { grupoId: string; initia
             </span>
           )}
         </span>
-        <ActionTooltip label={t("clasificaciones.miembros.quitar")}>
+        <ActionTooltip label={t("clasificaciones.miembros.quitar")} atajo="eliminar" fila>
           <button
             type="button"
             aria-label={t("clasificaciones.miembros.quitarAria", {
@@ -160,7 +160,7 @@ export function GrupoMiembros({ grupoId, initialIds }: { grupoId: string; initia
             }
             onConfirmar={() => quitar(marcados)}
           />
-          <Button variant="outline" onClick={() => setAgregando(true)}>
+          <Button atajo="agregar" variant="outline" onClick={() => setAgregando(true)}>
             <Plus />
             {t("clasificaciones.miembros.agregar")}
           </Button>

@@ -34,10 +34,11 @@ export default function NuevaAreaPage() {
         backHref="/grupos-de-trabajo"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/grupos-de-trabajo">{t("common.acciones.cancelar")}</Link>
             </Button>
             <Button
+              atajo="confirmar"
               data-guarda-cambios
               disabled={!nombre.trim() || repetido}
               onClick={() => {

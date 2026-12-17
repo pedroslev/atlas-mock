@@ -91,22 +91,22 @@ export function FirmaEmail({ inicial }: { inicial?: string }) {
       {modo === "visual" ? (
         <div className="rounded-md border">
           <div className="flex items-center gap-1 border-b p-1">
-            <ActionTooltip label={t("cuentas.email.firmaNegrita")}>
+            <ActionTooltip label={t("cuentas.email.firmaNegrita")} atajo="negrita">
               <Button type="button" aria-label={t("cuentas.email.firmaNegrita")} variant="ghost" size="icon" onClick={() => formato("bold")} data-testid="email-firma-negrita">
                 <Bold />
               </Button>
             </ActionTooltip>
-            <ActionTooltip label={t("cuentas.email.firmaCursiva")}>
+            <ActionTooltip label={t("cuentas.email.firmaCursiva")} atajo="cursiva">
               <Button type="button" aria-label={t("cuentas.email.firmaCursiva")} variant="ghost" size="icon" onClick={() => formato("italic")} data-testid="email-firma-cursiva">
                 <Italic />
               </Button>
             </ActionTooltip>
-            <ActionTooltip label={t("cuentas.email.firmaLink")}>
+            <ActionTooltip label={t("cuentas.email.firmaLink")} atajo="enlace">
               <Button type="button" aria-label={t("cuentas.email.firmaLink")} variant="ghost" size="icon" onClick={abrirLink} data-testid="email-firma-link">
                 <Link2 />
               </Button>
             </ActionTooltip>
-            <ActionTooltip label={t("cuentas.email.firmaImagen")}>
+            <ActionTooltip label={t("cuentas.email.firmaImagen")} atajo="archivo">
               <Button type="button" aria-label={t("cuentas.email.firmaImagen")} variant="ghost" size="icon" onClick={() => archivo.current?.click()} data-testid="email-firma-imagen">
                 <ImagePlus />
               </Button>
@@ -134,9 +134,11 @@ export function FirmaEmail({ inicial }: { inicial?: string }) {
                 className="h-8"
                 data-testid="email-firma-link-url"
               />
-              <Button type="button" size="sm" onClick={aplicarLink} data-testid="email-firma-link-aplicar">
-                {t("cuentas.email.firmaLinkAplicar")}
-              </Button>
+              <ActionTooltip label={t("cuentas.email.firmaLinkAplicar")} atajo="confirmar">
+                <Button type="button" size="sm" onClick={aplicarLink} data-testid="email-firma-link-aplicar">
+                  {t("cuentas.email.firmaLinkAplicar")}
+                </Button>
+              </ActionTooltip>
             </div>
           )}
           <div

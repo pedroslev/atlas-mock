@@ -21,6 +21,7 @@ import {
 import { olvidarIngreso } from "@/lib/notificaciones";
 import { OpcionAudio, useMenuConAudio } from "@/components/pad-mock/menu-audio";
 import { LOCALE_META, useLocale, useT } from "@/lib/i18n";
+import type { NombreAtajo } from "@/lib/atajos";
 
 // Menú del usuario (sus iniciales), el mismo en Olimpo y en Hermes. Reúne lo
 // que es de la persona y se cambia cada tanto: perfil, idioma y
@@ -30,10 +31,13 @@ export function MenuUsuario({
   nombre,
   iniciales,
   soloAvisos = false,
+  atajo,
 }: {
   nombre: string;
   iniciales: string;
   soloAvisos?: boolean;
+  // Atajo del botón (solo Olimpo; Hermes no tiene atajos en la barra).
+  atajo?: NombreAtajo;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -42,7 +46,7 @@ export function MenuUsuario({
 
   return (
     <DropdownMenu {...menu}>
-      <ActionTooltip label={nombre}>
+      <ActionTooltip label={nombre} atajo={atajo}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"

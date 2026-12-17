@@ -40,7 +40,7 @@ export default function NuevoGrupoTrabajoPage({
         backHref="/grupos-de-trabajo"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/grupos-de-trabajo">
                 {t("common.acciones.cancelar")}
               </Link>
