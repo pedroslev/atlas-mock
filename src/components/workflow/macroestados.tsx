@@ -49,6 +49,7 @@ import { useT } from "@/lib/i18n";
 import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
 import { CampoConVariables } from "@/components/workflow/campo-con-variables";
 import { plantillas } from "@/lib/mock-data";
+import { puedeModulo } from "@/lib/mock-claves-api";
 import { DialogoPlantillas } from "@/components/plantillas/dialogo-plantillas";
 import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 
@@ -1051,9 +1052,26 @@ function SelectorPlantilla({
   const [abierto, setAbierto] = useState(false);
   const elegida = plantillas.find((p) => p.id === valor);
   const hay = plantillas.some((p) => p.activa && p.canales.includes(canal));
+  // Sin permiso para ver Plantillas no se listan: la elegida se conserva sin poder cambiarla.
+  if (!puedeModulo("Plantillas", "lectura")) {
+    return (
+      <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
+        {valor && (
+          <Button id={`${id}-plantilla`} type="button" variant="outline" size="sm" className="h-7 w-full justify-start font-normal" disabled>
+            {t("cuentas.flujo.play.plantillaElegida")}
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground" data-testid={`play-${id}-plantilla-sin-permiso`}>
+          {t("cuentas.flujo.play.sinPermisoPlantillas")}
+        </p>
+      </Campo>
+    );
+  }
+  // Responder email: la elegida se desactivó o se eliminó, el nodo marca el error y no deja publicar.
+  const inactiva = canal === "email" && !!valor && !(elegida?.activa && elegida.canales.includes(canal));
   return (
     <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
-      {!hay ? (
+      {!hay && !valor ? (
         <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.sinPlantillas")}</p>
       ) : (
         <>
@@ -1068,6 +1086,11 @@ function SelectorPlantilla({
           >
             {elegida ? elegida.nombre : <span className="text-muted-foreground">{t("cuentas.flujo.play.elegirPlantilla")}</span>}
           </Button>
+          {inactiva && (
+            <p className="text-xs text-destructive" data-testid={`play-${id}-plantilla-inactiva`}>
+              {t("cuentas.flujo.play.plantillaInactiva")}
+            </p>
+          )}
           {abierto && (
             <DialogoPlantillas
               canal={canal}
@@ -1130,20 +1153,22 @@ function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
         </Select>
       </Campo>
 
+      {/* Asunto con las dos opciones: con plantilla también vale este, no el de la plantilla. */}
+      <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>
+        <CampoConVariables
+          id={`${id}-asunto`}
+          className="h-7 text-xs"
+          value={data.asunto ?? ASUNTO_RESPUESTA}
+          onChange={(v) => data.onChange({ asunto: v })}
+          variables={VARIABLES_EMAIL}
+          data-testid={`email-${id}-asunto`}
+        />
+      </Campo>
+
       {contenido === "plantilla" ? (
         <SelectorPlantilla id={id} canal="email" valor={data.plantillaId} onChange={(plantillaId) => data.onChange({ plantillaId })} />
       ) : (
         <>
-          <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>
-            <CampoConVariables
-              id={`${id}-asunto`}
-              className="h-7 text-xs"
-              value={data.asunto ?? ASUNTO_RESPUESTA}
-              onChange={(v) => data.onChange({ asunto: v })}
-              variables={VARIABLES_EMAIL}
-              data-testid={`email-${id}-asunto`}
-            />
-          </Campo>
           <Campo id={`${id}-texto`} label={t("cuentas.flujo.play.email.cuerpo")}>
             <CampoConVariables
               multilinea
