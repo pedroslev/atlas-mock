@@ -13,10 +13,10 @@
 // merge, publicar) sobre workflows-api; la cuenta guarda `workflow_id`.
 
 import { useSyncExternalStore } from "react";
-import { agentes, cuentas, type Workflow, type WorkflowNode, type WorkflowEdge } from "@/lib/mock-data";
+import { agentes, cuentas, plantillas, type Workflow, type WorkflowNode, type WorkflowEdge } from "@/lib/mock-data";
 import { createMockStore } from "@/lib/mock-store";
 import { seRepite } from "@/lib/campos-unicos";
-import { usuarioActual } from "@/lib/mock-claves-api";
+import { puedeModulo, usuarioActual } from "@/lib/mock-claves-api";
 
 // Canal del workflow, con los nombres de la base (`sipcall` = telefonía).
 // Se elige al crear el workflow y no cambia: los nodos se adaptan a él.
@@ -213,9 +213,16 @@ export function mergear(
 // sin campaña, mensaje sin texto, opción sin título y variable inválida. Las
 // partes sin conectar no son error: avisan pero no bloquean.
 
-export type ErrorNodo = "campania" | "texto" | "opcion" | "variable" | "plantilla";
+export type ErrorNodo = "campania" | "texto" | "opcion" | "variable" | "plantilla" | "plantillaInactiva";
 const VARIABLE_VALIDA = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const sinTitulo = (opciones?: { titulo?: string }[]) => (opciones ?? []).some((o) => !o.titulo?.trim());
+// La plantilla elegida ya no está activa en el canal (se desactivó o se eliminó). Sin permiso
+// para ver Plantillas no se puede saber: no se marca.
+const plantillaInactiva = (id: string, canal: "email") => {
+  if (!puedeModulo("Plantillas", "lectura")) return false;
+  const p = plantillas.find((x) => x.id === id);
+  return !(p?.activa && p.canales.includes(canal));
+};
 
 /** Errores de cada nodo del flujo; `soloTexto` = canal de texto (chat, videollamada, webcall, email). */
 export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean, email = false): { nodo: WorkflowNode; errores: ErrorNodo[] }[] {
@@ -228,6 +235,7 @@ export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean, email = fals
       if (nodo.type === "play" && email) {
         if (d.emailContenido === "plantilla") {
           if (!d.plantillaId) errores.push("plantilla");
+          else if (plantillaInactiva(String(d.plantillaId), "email")) errores.push("plantillaInactiva");
         } else if (!String(d.texto ?? "").trim()) errores.push("texto");
       } else if (nodo.type === "play" && (soloTexto || d.fuente === "texto")) {
         const tipo = (d.tipoMensaje as string | undefined) ?? "texto";
