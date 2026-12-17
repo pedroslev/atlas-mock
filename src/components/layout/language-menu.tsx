@@ -47,7 +47,7 @@ export function LanguageMenu() {
 
   return (
     <DropdownMenu>
-      <ActionTooltip label={t("common.header.idioma")} atajo="idioma">
+      <ActionTooltip label={t("common.header.idioma")}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"

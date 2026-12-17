@@ -90,7 +90,7 @@ export function ThemeToggle() {
     : t("common.header.temaOscuro");
 
   return (
-    <ActionTooltip label={label} atajo="tema">
+    <ActionTooltip label={label}>
       <button
         type="button"
         onClick={() => elegir(oscuro ? "light" : "dark")}
