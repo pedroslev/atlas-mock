@@ -392,6 +392,13 @@ function SesionVista({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia con qué participa
   }, [participando]);
   const cerrar = () => (participando ? setCerrando(true) : onCerrar());
+  // Abrirla en otra pestaña se la lleva: esta vuelve adonde estaba. Lo que se está haciendo se corta, y se avisa antes.
+  const [llevando, setLlevando] = useState(false);
+  const llevar = () => {
+    abrirAparte(i.id);
+    onCerrar();
+  };
+  const aOtraPestania = () => (participando ? setLlevando(true) : llevar());
   // En otra pestaña, cerrarla corta lo que se está haciendo: el navegador pide confirmar (con su propio texto).
   useEffect(() => {
     if (!participando || !enVentana()) return;
@@ -409,7 +416,7 @@ function SesionVista({
     <Contenido
       key={i.id} i={i} modo={modo} seg={seg} foto={sesion.fotos[i.id]} arranca={sesion.arranca} conFila={viva && !unica} pantalla={sesion.pantalla} lectorRef={lectorRef} nuevosEnOtras={otras.reduce((n, x) => n + x.nuevos, 0)} accionEnOtra={enOtra}
       viva={viva} agenteEn={donde && donde.id !== i.id ? donde : undefined} onIrAlAgente={() => donde && onCambiar(donde.id)}
-      onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onParticipar={setAccionActual} onResponder={(s) => setRespondidas((r) => ({ ...r, [i.id]: s }))}
+      onPip={onPip} onVolver={onVolver} onCerrar={cerrar} onOtraPestania={aOtraPestania} onParticipar={setAccionActual} onResponder={(s) => setRespondidas((r) => ({ ...r, [i.id]: s }))}
     />
   );
   // Lo que está pasando se titula con el agente; una terminada, con la interacción (en Contenido).
@@ -441,7 +448,10 @@ function SesionVista({
   const avisoCierre = (
     <AvisoDeCorte accion={cerrando ? participando : null} nombre={agente} seguir={t("reporteria.corte.cerrar")} onQuedarme={() => setCerrando(false)} onMinimizar={modo === "pagina" ? () => { setCerrando(false); onPip(); } : undefined} onSeguir={() => { setCerrando(false); onCerrar(); }} />
   );
-  if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
+  const avisoLlevar = (
+    <AvisoDeCorte accion={llevando ? participando : null} nombre={agente} seguir={t("reporteria.int.otraPestania")} onQuedarme={() => setLlevando(false)} onSeguir={() => { setLlevando(false); llevar(); }} />
+  );
+  if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}{avisoLlevar}</>;
   return createPortal(
     <div className="@container flex flex-col gap-4">
       {viva && <PageHeader enLinea onBack={enVentana() ? undefined : cerrar} title={titulo} description={unica && <LaUnica x={i} n={novedades(i, seg, sesion.fotos[i.id], respondidas[i.id])} accion={accionActual} />} actions={
@@ -449,13 +459,14 @@ function SesionVista({
           {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
           <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
           {!enVentana() && <span aria-hidden className="h-5 w-px bg-border" />}
-          <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} /><Minimizar onClick={onPip} /></div>
+          <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">{cierre}<OtraPestania id={i.id} onClick={aOtraPestania} /><Minimizar onClick={onPip} /></div>
         </div>
       } />}
       <span className="sr-only" role="status">{ultimaNueva ? t("reporteria.varias.ingreso", { cliente: ultimaNueva.cliente }) : ""}</span>
       {fila}
       {contenido}
       {avisoCierre}
+      {avisoLlevar}
       {nodo}
     </div>,
     hueco
@@ -463,12 +474,12 @@ function SesionVista({
 }
 
 /** Para mirar dos agentes a la vez: en Olimpo hay uno por pestaña. */
-function OtraPestania({ id }: { id: string }) {
+function OtraPestania({ id, onClick }: { id: string; onClick: () => void }) {
   const t = useT();
   if (enVentana()) return null;
   return (
     <ConAtajo atajo="otraPestania" texto={t("reporteria.int.otraPestania")}>
-      <a href={`${ABRIR_EN_VENTANA}${id}`} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
+      <a href={`${ABRIR_EN_VENTANA}${id}`} onClick={(e) => { e.preventDefault(); onClick(); }} onAuxClick={(e) => { if (e.button !== 1) return; e.preventDefault(); onClick(); }} aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
     </ConAtajo>
   );
 }
@@ -634,7 +645,7 @@ function FilaDeInteracciones({
 }
 
 function Contenido({
-  i, modo, seg, foto, arranca, conFila, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onParticipar, onResponder,
+  i, modo, seg, foto, arranca, conFila, pantalla, lectorRef, nuevosEnOtras, accionEnOtra, viva, agenteEn, onIrAlAgente, onPip, onVolver, onCerrar, onOtraPestania, onParticipar, onResponder,
 }: {
   i: Interaccion;
   modo: "pagina" | "pip";
@@ -658,6 +669,7 @@ function Contenido({
   onPip: () => void;
   onVolver: () => void;
   onCerrar: () => void;
+  onOtraPestania: () => void;
   onParticipar: (accion: string | null) => void;
   /** Le escribió al cliente de un chat, en este segundo. */
   onResponder: (seg: number) => void;
@@ -877,7 +889,7 @@ function Contenido({
         }
         actions={
           <>
-          <div className="flex items-center gap-0.5"><OtraPestania id={i.id} /><Minimizar onClick={onPip} /></div>
+          <div className="flex items-center gap-0.5"><OtraPestania id={i.id} onClick={onOtraPestania} /><Minimizar onClick={onPip} /></div>
           {botones}
           </>
         }

@@ -183,7 +183,6 @@ export const reporteria: NamespaceDict = {
     "sup.tomar": "Tomar",
     "sup.notificar": "Notificar",
     "sup.desloguear": "Cerrar sesión",
-    "sup.vosMismo": "No es posible realizar acciones sobre su propio usuario",
     "sup.ayuda.susurrar": "Hablar solo con el agente. El cliente no escucha.",
     "sup.ayuda.intervenir": "Unirse a la conversación. El cliente escucha.",
     "sup.ayuda.tomar": "Continuar con el cliente en su Hermes. El agente sale.",
