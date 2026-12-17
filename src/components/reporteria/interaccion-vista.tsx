@@ -168,7 +168,10 @@ function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir, onMinimiza
   );
 }
 
-const direccion = (id: string) => `/reporteria/interacciones/${id}`;
+const VENTANA = "/ventana";
+/** Abierta sola en otra pestaña, sin menú ni barra: no hay adónde volver ni dónde minimizarla. */
+const enVentana = () => window.location.pathname.startsWith(`${VENTANA}/`);
+const direccion = (id: string) => `${enVentana() ? VENTANA : ""}/reporteria/interacciones/${id}`;
 /** Es la misma, u otra de las que atiende ahora el mismo agente. */
 function delMismoAgente(a: string, b: string) {
   const x = getInteraccion(a);
@@ -249,6 +252,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
   }
   function cerrar() {
     lectorRef.current = null;
+    if (enVentana()) return window.close();
     setAbierta(null);
     if (hueco) router.push(adondeVolver(i ?? undefined));
   }
@@ -282,6 +286,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
             key={abierta.n} sesion={abierta} modo={hueco ? "pagina" : abierta.pip ? "pip" : "espera"} hueco={hueco} lectorRef={lectorRef}
             onCambiar={cambiar} onVolver={() => router.push(direccion(abierta.id))} onCerrar={cerrar}
             onPip={() => {
+              if (enVentana()) return;
               pidioPip.current = true;
               router.push(adondeVolver(i));
             }}
@@ -432,7 +437,7 @@ function SesionVista({
   if (modo === "pip" || !hueco) return <>{contenido}{avisoCierre}</>;
   return createPortal(
     <div className="@container flex flex-col gap-4">
-      {viva && <PageHeader enLinea onBack={cerrar} title={titulo} description={unica && <LaUnica x={i} n={novedades(i, seg, sesion.fotos[i.id], respondidas[i.id])} accion={accionActual} />} actions={
+      {viva && <PageHeader enLinea onBack={enVentana() ? undefined : cerrar} title={titulo} description={unica && <LaUnica x={i} n={novedades(i, seg, sesion.fotos[i.id], respondidas[i.id])} accion={accionActual} />} actions={
         <div className="flex items-center gap-2">
           {/* Sobre el agente, a la izquierda; cómo se ve esta pantalla, a la derecha. */}
           <AccionesAgente agente={{ id: i.agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
@@ -453,9 +458,10 @@ function SesionVista({
 /** Para mirar dos agentes a la vez: en Olimpo hay uno por pestaña. */
 function OtraPestania({ id }: { id: string }) {
   const t = useT();
+  if (enVentana()) return null;
   return (
     <ConAtajo atajo="otraPestania" texto={t("reporteria.int.otraPestania")}>
-      <a href={direccion(id)} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
+      <a href={`${VENTANA}/reporteria/interacciones/${id}`} target="_blank" rel="noreferrer" aria-label={t("reporteria.int.otraPestania")} className={buttonVariants({ variant: "ghost", size: "icon-sm" })}><ExternalLink /></a>
     </ConAtajo>
   );
 }
@@ -463,6 +469,7 @@ function OtraPestania({ id }: { id: string }) {
 /** Lleva a donde lleva Volver, pero la interacción sigue en un cuadro flotante. El mismo ícono que en los chats internos de Hermes. */
 function Minimizar({ onClick }: { onClick: () => void }) {
   const t = useT();
+  if (enVentana()) return null;
   return (
     <ConAtajo atajo="pip" texto={t("reporteria.pip.ir")}>
       <Button variant="ghost" size="icon-sm" aria-label={t("reporteria.pip.ir")} onClick={onClick} data-testid="minimizar"><Minus /></Button>
@@ -856,7 +863,7 @@ function Contenido({
     <div className="flex flex-col gap-4">
       {!viva && <PageHeader
         enLinea
-        onBack={onCerrar}
+        onBack={enVentana() ? undefined : onCerrar}
         title={<span className="inline-flex items-center gap-2"><IconoCanal aria-hidden className="size-5 shrink-0 text-secondary dark:text-muted-foreground" />{t("reporteria.int.de", { canal: t(`reporteria.int.canal.${i.canal}`), cliente: i.cliente })}</span>}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{estado}</span>

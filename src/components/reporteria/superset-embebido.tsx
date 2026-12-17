@@ -9,11 +9,12 @@
 // Cerrar sesión) le avisan a Olimpo qué abrir, y Olimpo lo abre en la misma pestaña. Antes de
 // ejecutar una acción, Olimpo vuelve a controlar que la persona supervise a ese agente.
 
-import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, MonitorPlay, MoreVertical, Search } from "lucide-react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Eye, MonitorPlay, MoreVertical, Search } from "lucide-react";
 import { AccionesAgente } from "@/components/reporteria/acciones-agente";
 import { interaccionesFiltradas } from "@/components/reporteria/detalle-interacciones";
 import { aCsv, filasDeWidget } from "@/components/reporteria/widget-vista";
+import { bajarBlob, excelDe, imagenDe } from "@/lib/mock-descargas";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT, type TranslateFn } from "@/lib/i18n";
 import { gruposTrabajo } from "@/lib/mock-data";
@@ -29,7 +30,7 @@ import { cn } from "@/lib/utils";
 const COLOR_TIPO: Record<(typeof TIPOS)[number], string> = { exitoso: "#5AC189", noExitoso: "#FF7F44", noEfectivo: "#A1A6BD", neutro: "#E0E0E0" };
 const CAMPO = "h-8 w-full rounded border border-[#D9D9D9] bg-white px-2 text-sm text-[#323232] outline-none focus:border-[#20A7C9]";
 /** El ancho que cuenta es el de la ventana embebida, más angosta que la pantalla. */
-const ANCHO_EMBEBIDO: Record<Widget["ancho"], string> = { 1: "col-span-2 md:col-span-1", 2: "col-span-2", 4: "col-span-2 md:col-span-4" };
+const ANCHO_EMBEBIDO: Record<Widget["ancho"], string> = { 1: "col-span-2 md:col-span-1", 2: "col-span-2", 4: "col-span-2 md:col-span-full" };
 /** Superset vuelve a pedir los datos de un tablero en vivo cada tantos segundos. */
 const REFRESCO = 10;
 
@@ -49,7 +50,8 @@ export function SupersetEmbebido({ tablero, filtros, setFiltros, seg, abrir, avi
           </p>
         )}
         {tablero.widgets.length === 0 && <p className="py-10 text-center text-sm text-[#666666]">{t("reporteria.tablero.vacio")}</p>}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {/* Los números de arriba van en una sola fila, sean cuatro o cinco. */}
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-(--columnas)" style={{ "--columnas": `repeat(${Math.max(4, tablero.widgets.filter((w) => w.forma === "numero").length)}, minmax(0, 1fr))` } as CSSProperties}>
           {tablero.widgets.map((w) => (
             <Grafico key={w.id} w={w} f={filtros} seg={segDatos} abrir={abrir} avisar={avisar} t={t} />
           ))}
@@ -90,9 +92,11 @@ function BarraDeFiltros({ tablero, filtros, setFiltros }: { tablero: Tablero; fi
     <div className="relative flex flex-wrap items-end gap-3 rounded border border-[#E0E0E0] bg-white px-4 py-3" role="group" aria-label={t("reporteria.ss.filtros")} data-testid="ss-filtros">
       {hayHistorico && (
         <Campo rotulo={t("reporteria.filtro.periodo")}>
-          <select className={CAMPO} value={borrador.dias} onChange={(e) => setBorrador({ ...borrador, dias: Number(e.target.value) })} data-testid="ss-dias">
-            {[1, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 1 ? t("reporteria.ss.hoy") : t("reporteria.filtro.dias", { n })}</option>)}
-          </select>
+          <ConFlecha>
+            <select className={DESPLEGABLE} value={borrador.dias} onChange={(e) => setBorrador({ ...borrador, dias: Number(e.target.value) })} data-testid="ss-dias">
+              {[1, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 1 ? t("reporteria.ss.hoy") : t("reporteria.filtro.dias", { n })}</option>)}
+            </select>
+          </ConFlecha>
         </Campo>
       )}
       {hayDetalle && (
@@ -150,12 +154,25 @@ function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
+// La flecha del navegador queda pegada al borde: va una propia, con su margen, como en Superset.
+const DESPLEGABLE = cn(CAMPO, "appearance-none truncate pr-8");
+function ConFlecha({ children }: { children: ReactNode }) {
+  return (
+    <span className="relative block">
+      {children}
+      <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-[#B2B2B2]" />
+    </span>
+  );
+}
+
 function Lista({ valor, onChange, opciones, todos, todas }: { valor: string; onChange: (v: string) => void; opciones: { id: string; nombre: string }[]; todos?: string; todas?: string }) {
   return (
-    <select className={CAMPO} value={valor} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{todos ?? todas}</option>
-      {opciones.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
-    </select>
+    <ConFlecha>
+      <select className={DESPLEGABLE} value={valor} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{todos ?? todas}</option>
+        {opciones.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+      </select>
+    </ConFlecha>
   );
 }
 
@@ -163,19 +180,23 @@ function Lista({ valor, onChange, opciones, todos, todas }: { valor: string; onC
 
 function Grafico({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: number; abrir: (id: string) => void; avisar: (texto: string) => void; t: TranslateFn }) {
   const [comoTabla, setComoTabla] = useState(false);
+  const caja = useRef<HTMLElement>(null);
   const titulo = w.titulo || t(`reporteria.ind.${w.indicador}`);
   const grafico = w.forma !== "tabla" && w.forma !== "numero";
   return (
-    <section aria-label={titulo} className={cn("flex min-w-0 flex-col gap-3 rounded border border-[#E0E0E0] bg-white p-4", ANCHO_EMBEBIDO[w.ancho])} data-testid={`widget-${w.id}`}>
+    <section ref={caja} aria-label={titulo} className={cn("flex min-w-0 flex-col gap-3 rounded border border-[#E0E0E0] bg-white p-4", ANCHO_EMBEBIDO[w.ancho])} data-testid={`widget-${w.id}`}>
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-sm font-semibold">{titulo}</h2>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className="-mt-0.5 -mr-1 rounded p-0.5 text-[#666666] hover:bg-[#F0F0F0]" aria-label={t("reporteria.widget.menu", { nombre: titulo })}><MoreVertical className="size-4" /></button>
+            <button type="button" data-sin-foto className="-mt-0.5 -mr-1 rounded p-0.5 text-[#666666] hover:bg-[#F0F0F0]" aria-label={t("reporteria.widget.menu", { nombre: titulo })}><MoreVertical className="size-4" /></button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-max">
             {grafico && <DropdownMenuItem onSelect={() => setComoTabla((v) => !v)}>{t(comoTabla ? "reporteria.widget.verGrafico" : "reporteria.widget.verTabla")}</DropdownMenuItem>}
+            {/* Como el menú «Descargar» de un gráfico de Superset. */}
             <DropdownMenuItem onSelect={() => bajarArchivo(`${titulo}.csv`, aCsv(filasDeWidget(w, f, seg, t)))}>{t("reporteria.ss.exportar")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => bajarBlob(`${titulo}.xlsx`, excelDe([{ nombre: titulo, filas: filasDeWidget(w, f, seg, t) }]))}>{t("reporteria.ss.excel")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => caja.current && imagenDe(caja.current).then((b) => bajarBlob(`${titulo}.png`, b), () => avisar(t("reporteria.ss.sinImagen")))}>{t("reporteria.ss.imagen")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

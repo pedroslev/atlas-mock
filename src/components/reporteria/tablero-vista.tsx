@@ -14,6 +14,7 @@ import { NoEsta } from "@/components/reporteria/no-esta";
 import { TableroEmbebido } from "@/components/reporteria/superset-de-prueba";
 import { WallboardDialog } from "@/components/reporteria/wallboard-dialog";
 import { aCsv, filasDeWidget, TiempoBadge } from "@/components/reporteria/widget-vista";
+import { bajarBlob, excelDe, imagenDe } from "@/lib/mock-descargas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -76,8 +77,14 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
               <DropdownMenuTrigger asChild><Button variant="outline" disabled={tablero.widgets.length === 0}>{t("reporteria.acc.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-max">
                 <DropdownMenuItem onSelect={() => bajarArchivo(`${tablero.nombre}.csv`, tablero.widgets.map((w) => `${w.titulo}\r\n${aCsv(filasDeWidget(w, filtros(), seg, t))}`).join("\r\n\r\n"))}>{t("reporteria.acc.csv")}</DropdownMenuItem>
+                {/* Una hoja por gráfico. */}
+                <DropdownMenuItem onSelect={() => bajarBlob(`${tablero.nombre}.xlsx`, excelDe(tablero.widgets.map((w) => ({ nombre: w.titulo || t(`reporteria.ind.${w.indicador}`), filas: filasDeWidget(w, filtros(), seg, t) }))))}>{t("reporteria.acc.excel")}</DropdownMenuItem>
                 {/* MOCK: usa la impresión del navegador. REAL: descarga el PDF. */}
                 <DropdownMenuItem onSelect={() => setTimeout(() => window.print(), 200)}>{t("reporteria.acc.pdf")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => {
+                  const tab = document.querySelector<HTMLIFrameElement>("[data-testid=superset-embebido] iframe")?.contentDocument?.querySelector<HTMLElement>("[data-testid=superset]");
+                  if (tab) imagenDe(tab).then((b) => bajarBlob(`${tablero.nombre}.png`, b), () => avisar(t("reporteria.ss.sinImagen")));
+                }}>{t("reporteria.acc.imagen")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             {mio && <Button variant="outline" onClick={() => setCompartir(true)}><Share2 />{t("reporteria.acc.compartir")}</Button>}

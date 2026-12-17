@@ -109,12 +109,13 @@ const TABLEROS: Tablero[] = [
     // ¿Quién necesita atención ahora? Primero lo que pide atención; las acciones abren Olimpo.
     id: "supervision-en-vivo", nombre: "Supervisión en vivo", descripcion: "Quién necesita atención ahora: agentes e interacciones en curso.",
     duenio: MITROL, visibilidad: "publico", compartidoCon: NADIE, modificado: "2026-12-14",
-    // REAL: sin cola, espera ni nivel de servicio en vivo hasta que Atlas registre la entrada y salida de cola (ATLAS-1589).
+    // REAL: «En cola» necesita que Atlas registre la entrada y salida de cola (ATLAS-1589).
     widgets: [
       w("a", "Conectados", "agentesConectados", "numero", "ninguno", 1),
       w("b", "Disponibles", "disponibles", "numero", "ninguno", 1),
       w("c", "En auxiliar", "enAuxiliar", "numero", "ninguno", 1),
       w("d", "Interacciones en curso", "enCurso", "numero", "ninguno", 1),
+      w("g", "Interacciones en cola", "enCola", "numero", "ninguno", 1),
       w("e", "Agentes", "agentes", "tabla", "agente", 4),
       w("f", "Interacciones en curso", "enCurso", "tabla", "agente", 4),
     ],
@@ -191,7 +192,7 @@ const GUARDADOS: WidgetGuardado[] = [
 ];
 
 type Estado = { tableros: Tablero[]; guardados: WidgetGuardado[]; favoritos: string[] };
-const store = createMockStore<Estado>("atlas-mock-reporteria-5", {
+const store = createMockStore<Estado>("atlas-mock-reporteria-6", {
   tableros: TABLEROS,
   guardados: GUARDADOS,
   favoritos: ["supervision-en-vivo", "interacciones"],
