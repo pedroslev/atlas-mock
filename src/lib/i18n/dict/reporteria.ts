@@ -18,6 +18,7 @@ export const reporteria: NamespaceDict = {
     "vacio.favoritos": "Todavía no hay favoritos. Seleccione la estrella de un tablero para verlo aquí y en el menú.",
     "vacio.mios": "Todavía no hay tableros propios. Cree uno o use otro como base.",
     "col.tablero": "Tablero",
+    "col.descripcion": "Descripción",
     "col.autor": "Autor",
     "col.datos": "Datos",
     "col.visibilidad": "Visibilidad",

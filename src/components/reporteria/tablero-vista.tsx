@@ -1,18 +1,15 @@
 "use client";
 
-// Ver un tablero. Quien no es el dueño no lo puede cambiar: lo usa como base y trabaja sobre su copia.
+// Ver un tablero de sistema: se mira, se filtra, se marca como favorito y se descarga.
+// Wallboard, usar como base, compartir y editar quedan para la Fase 2 (rama ATLAS-1585-reporteria-completa).
 
-import { useState } from "react";
-import Link from "next/link";
-import { ChevronDown, Copy, MonitorPlay, Pencil, Share2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { BotonFavorito } from "@/components/reporteria/boton-favorito";
-import { CompartirDialog } from "@/components/reporteria/compartir-dialog";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { useAbrirInteraccion, useVolverAlPunto } from "@/components/reporteria/interaccion-vista";
 import { NoEsta } from "@/components/reporteria/no-esta";
 import { TableroEmbebido } from "@/components/reporteria/superset-de-prueba";
-import { WallboardDialog } from "@/components/reporteria/wallboard-dialog";
 import { aCsv, filasDeWidget, TiempoBadge } from "@/components/reporteria/widget-vista";
 import { bajarBlob, excelDe, imagenDe } from "@/lib/mock-descargas";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n";
 import {
-  bajarArchivo, esMio, guardarTablero, indicadorDe, MITROL, nombreDuenio, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
+  bajarArchivo, indicadorDe, MITROL, puedeVer, SIN_FILTROS, tiempoDe, useReporteria,
   type Filtros, type Tablero,
 } from "@/lib/mock-reporteria";
 
@@ -47,11 +44,8 @@ function filtrosDe(id: string): Filtros {
 function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean }) {
   const t = useT();
   useVolverAlPunto();
-  const [compartir, setCompartir] = useState(false);
-  const [wallboard, setWallboard] = useState(false);
   const abrirInteraccion = useAbrirInteraccion();
   const { avisar, nodo } = useAviso();
-  const mio = esMio(tablero);
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
   const seg = useSegundos(hayVivo);
   // Los filtros los maneja el tablero de Superset; la descarga usa los que tenga puestos.
@@ -65,14 +59,12 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {tablero.descripcion && <span>{tablero.descripcion}</span>}
-            {tablero.duenio === MITROL ? <Badge variant="outline">{t("reporteria.sistema")}</Badge> : !mio && <span>{t("reporteria.tablero.de", { autor: nombreDuenio(tablero.duenio) })}</span>}
+            {tablero.duenio === MITROL && <Badge variant="outline">{t("reporteria.sistema")}</Badge>}
             <TiempoBadge tiempo={tiempoDe(tablero)} />
-            {tablero.base && <span>{t("reporteria.basadoEn", { nombre: tablero.base.nombre })}</span>}
           </span>
         }
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
-            <Button variant="outline" disabled={tablero.widgets.length === 0} onClick={() => setWallboard(true)}><MonitorPlay />{t("reporteria.acc.wallboard")}</Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" disabled={tablero.widgets.length === 0}>{t("reporteria.acc.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-max">
@@ -87,9 +79,6 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
                 }}>{t("reporteria.acc.imagen")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {mio && <Button variant="outline" onClick={() => setCompartir(true)}><Share2 />{t("reporteria.acc.compartir")}</Button>}
-            <Button variant={mio ? "outline" : "default"} asChild><Link href={`/reporteria/tableros/nuevo?base=${tablero.id}`}><Copy />{t("reporteria.acc.base")}</Link></Button>
-            {mio && <Button asChild><Link href={`/reporteria/tableros/${tablero.id}/editar`}><Pencil />{t("reporteria.acc.editar")}</Link></Button>}
           </div>
         }
       />
@@ -97,12 +86,6 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
       {/* El tablero es de Superset, embebido con su librería: Olimpo pone todo lo de arriba (ATLAS-1585, opción 2). */}
       <TableroEmbebido tableroId={tablero.id} abrir={abrirInteraccion} avisar={avisar} />
 
-      <CompartirDialog
-        tablero={compartir ? tablero : null}
-        onClose={() => setCompartir(false)}
-        onGuardar={(x) => { guardarTablero(x); setCompartir(false); avisar(t("reporteria.compartir.guardado", { nombre: x.nombre })); }}
-      />
-      <WallboardDialog tableroId={wallboard ? tablero.id : null} onClose={() => setWallboard(false)} />
       {nodo}
     </div>
   );

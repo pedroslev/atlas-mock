@@ -184,18 +184,14 @@ const TABLEROS: Tablero[] = [
   },
 ];
 
-const GUARDADOS: WidgetGuardado[] = [
-  { id: "wgu-1", duenio: MITROL, visibilidad: "publico", widget: { titulo: "Agentes con acciones", indicador: "agentes", forma: "tabla", corte: "agente", ancho: 4 } },
-  { id: "wgu-2", duenio: MITROL, visibilidad: "publico", widget: { titulo: "Resultados por campaña", indicador: "tiposPorCampania", forma: "apiladas", corte: "campania", ancho: 2 } },
-  { id: "wgu-3", duenio: "ag-5", visibilidad: "publico", widget: { titulo: "Espera por campaña", indicador: "esperaMaxima", forma: "barras", corte: "campania", ancho: 2 } },
-  { id: "wgu-4", duenio: YO, visibilidad: "privado", widget: { titulo: "AHT por agente", indicador: "aht", forma: "barras", corte: "agente", ancho: 2 } },
-];
 
 type Estado = { tableros: Tablero[]; guardados: WidgetGuardado[]; favoritos: string[] };
-const store = createMockStore<Estado>("atlas-mock-reporteria-6", {
-  tableros: TABLEROS,
-  guardados: GUARDADOS,
-  favoritos: ["supervision-en-vivo", "interacciones"],
+// En esta etapa solo están los cuatro de sistema, y son los favoritos de entrada, en este orden.
+// Los demás tableros y los widgets guardados son de la Fase 2 (rama ATLAS-1585-reporteria-completa).
+const store = createMockStore<Estado>("atlas-mock-reporteria-7", {
+  tableros: TABLEROS.filter((x) => x.duenio === MITROL),
+  guardados: [],
+  favoritos: TABLEROS.filter((x) => x.duenio === MITROL).map((x) => x.id),
 });
 
 export const useReporteria = () => useSyncExternalStore(store.subscribe, store.read, store.serverSnapshot);

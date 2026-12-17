@@ -10,13 +10,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/lib/i18n";
 
 const SECCIONES = [
-  { id: "tableros", permisos: ["ver", "crear", "compartir", "wallboard", "administrar"] },
+  // Crear, compartir, wallboard y administrar tableros de otros: Fase 2.
+  { id: "tableros", permisos: ["ver"] },
   { id: "descargas", permisos: ["datos", "contenido"] },
 ];
 
 export function PermisosReporteria() {
   const t = useT();
-  const [permisos, setPermisos] = useState<string[]>(["ver", "crear", "compartir", "wallboard", "datos"]);
+  const [permisos, setPermisos] = useState<string[]>(["ver", "datos"]);
 
   function alternar(p: string) {
     setPermisos((a) => {
