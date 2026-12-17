@@ -50,7 +50,7 @@ const hora = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${St
 export type Jornada = { agente: string; agenteId: string; fecha: string; primero: string; ultimo: string | null; segundos: number; sesiones: number; desconexiones: number };
 export function jornadasDe(f: Filtros): Jornada[] {
   const filas: Jornada[] = [];
-  for (let dia = 0; dia < Math.min(f.dias, 14); dia++) {
+  for (let dia = 0; dia < f.dias; dia++) {
     for (const a of agentesEnVivo(0, f)) {
       const tramos = tramosDe(a.id, dia);
       if (tramos.length === 0) continue;

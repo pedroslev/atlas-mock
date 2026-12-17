@@ -169,7 +169,8 @@ function TablerosFavoritos() {
   const pathname = usePathname();
   const { tableros, favoritos } = useReporteria();
   const abierto = useSyncExternalStore(abiertoStore.subscribe, abiertoStore.read, () => false);
-  const lista = tableros.filter((x) => favoritos.includes(x.id) && puedeVer(x));
+  // En el orden en que se marcaron: el primero es el que se abre al entrar.
+  const lista = favoritos.flatMap((id) => tableros.find((x) => x.id === id && puedeVer(x)) ?? []);
   if (lista.length === 0) return null;
   return (
     <>
