@@ -18,12 +18,12 @@ import { useEffect, useRef, useState } from "react";
 import { embedDashboard } from "@superset-ui/embedded-sdk";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { SupersetEmbebido } from "@/components/reporteria/superset-embebido";
-import type { AbrirInteraccion } from "@/components/reporteria/acciones-agente";
+import { DialogoAgente, PedirAOlimpo, type AbrirInteraccion, type AccionAgente } from "@/components/reporteria/acciones-agente";
 import { indicadorDe, SIN_FILTROS, useReporteria, type Filtros } from "@/lib/mock-reporteria";
 
 const DOMINIO = "/superset-de-prueba";
 /** Lo que la página falsa le dice a Olimpo. */
-type Aviso = { atlasMock: true; tipo: "abrir"; id: string; aparte?: boolean } | { atlasMock: true; tipo: "avisar"; texto: string };
+type Aviso = { atlasMock: true; tipo: "abrir"; id: string; aparte?: boolean } | { atlasMock: true; tipo: "avisar"; texto: string } | { atlasMock: true; tipo: "agente"; accion: AccionAgente; agente: { id: string; nombre: string } };
 
 /** Un permiso de invitado con forma de JWT y vencimiento, que la librería sabe leer. MOCK: no lo firma nadie. */
 function permisoDeInvitado() {
@@ -36,6 +36,8 @@ function permisoDeInvitado() {
 export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: string; abrir: AbrirInteraccion; avisar: (texto: string) => void }) {
   const lugar = useRef<HTMLDivElement>(null);
   const caja = useRef<HTMLDivElement>(null);
+  // Lo que el tablero pidió hacer sobre un agente: la ventana va en Olimpo, sobre toda la pantalla.
+  const [pedido, setPedido] = useState<{ accion: AccionAgente; agente: { id: string; nombre: string } } | null>(null);
   // La ventana ocupa lo que queda de pantalla y el tablero se desplaza adentro, como se embebe Superset:
   // la ruedita del mouse no pasa de una ventana embebida a la página.
   const [alto, setAlto] = useState(600);
@@ -69,6 +71,7 @@ export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: strin
       if (e.origin !== window.location.origin || !e.data?.atlasMock) return;
       if (e.data.tipo === "abrir") abrir(e.data.id, e.data.aparte);
       if (e.data.tipo === "avisar") avisar(e.data.texto);
+      if (e.data.tipo === "agente") setPedido({ accion: e.data.accion, agente: e.data.agente });
     }
     window.addEventListener("message", recibir);
     return () => window.removeEventListener("message", recibir);
@@ -78,6 +81,7 @@ export function TableroEmbebido({ tableroId, abrir, avisar }: { tableroId: strin
   return (
     <div ref={caja} className="[&_iframe]:block [&_iframe]:h-(--alto) [&_iframe]:w-full [&_iframe]:border-0" style={{ ["--alto" as string]: `${alto}px` }} data-testid="superset-embebido">
       <div ref={lugar} />
+      {pedido && <DialogoAgente agente={pedido.agente} accion={pedido.accion} avisar={avisar} onCerrar={() => setPedido(null)} />}
     </div>
   );
 }
@@ -118,6 +122,7 @@ function Pagina({ tablero }: { tablero: NonNullable<ReturnType<typeof useReporte
 
   return (
     <div className="h-dvh overflow-y-auto bg-background p-px">
+      <PedirAOlimpo.Provider value={(accion, agente) => aOlimpo({ atlasMock: true, tipo: "agente", accion, agente })}>
       <SupersetEmbebido
         tablero={tablero}
         filtros={filtros}
@@ -132,6 +137,7 @@ function Pagina({ tablero }: { tablero: NonNullable<ReturnType<typeof useReporte
           aOlimpo({ atlasMock: true, tipo: "avisar", texto });
         }}
       />
+      </PedirAOlimpo.Provider>
       {nodo}
     </div>
   );

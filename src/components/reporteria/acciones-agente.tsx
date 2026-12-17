@@ -6,7 +6,7 @@
 // controlar que la persona supervise a ese agente y que la acción siga disponible, y la registra.
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useState, type MouseEvent, type ReactNode } from "react";
 import { Info, LogOut, Megaphone, MonitorPlay } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,14 @@ import type { FilaAgente } from "@/lib/mock-reporteria";
 /** `aparte`: en otra pestaña, a pantalla completa. */
 export type AbrirInteraccion = (id: string, aparte?: boolean) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
+/** Lo que se hace sobre un agente desde una fila, con su ventana. */
+export type AccionAgente = "verPantalla" | "notificar" | "desloguear";
+type AgenteDeLaAccion = { id: string; nombre: string };
+/**
+ * Dentro de un tablero embebido, las ventanas de las acciones no se abren ahí: se le pide a Olimpo,
+ * que las muestra sobre toda la pantalla, como Monitorear y Ver detalle.
+ */
+export const PedirAOlimpo = createContext<((accion: AccionAgente, agente: AgenteDeLaAccion) => void) | null>(null);
 
 /**
  * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
@@ -32,12 +40,12 @@ type Confirmable = "intervenir" | "tomar" | "desloguear";
  */
 export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir, comoLinks }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion; /** Dentro de un tablero de Superset: links de texto, como los dibuja su tabla. */ comoLinks?: boolean }) {
   const t = useT();
-  const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
-  const [dialogo, setDialogo] = useState<"notificar" | "verPantalla" | null>(null);
-  const [mensaje, setMensaje] = useState("");
+  const [accion, setAccion] = useState<AccionAgente | null>(null);
+  const pedirAOlimpo = useContext(PedirAOlimpo);
   // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
   const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
+  const hacer = (a: AccionAgente) => (pedirAOlimpo ? pedirAOlimpo(a, { id: agente.id, nombre }) : setAccion(a));
   // Monitorear también se abre aparte con Ctrl+clic o con la ruedita, como un link.
   const boton = (accion: string, icono: ReactNode, hacer: (e: MouseEvent) => void, className?: string) => {
     const conRuedita = accion === "monitorear" ? (e: MouseEvent) => e.button === 1 && hacer(e) : undefined;
@@ -57,23 +65,35 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
   return (
     <>
       <span className={cn("inline-flex items-center", comoLinks ? "gap-1" : "gap-0.5")} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
-        {abrir && boton("monitorear", <MonitorPlay />, (e) => (interaccionId ? abrir(interaccionId, esAparte(e)) : setDialogo("verPantalla")))}
-        {boton("notificar", <Megaphone />, () => setDialogo("notificar"))}
-        {boton("desloguear", <LogOut />, () => setConfirmar("desloguear"), "hover:text-destructive")}
+        {abrir && boton("monitorear", <MonitorPlay />, (e) => (interaccionId ? abrir(interaccionId, esAparte(e)) : hacer("verPantalla")))}
+        {boton("notificar", <Megaphone />, () => hacer("notificar"))}
+        {boton("desloguear", <LogOut />, () => hacer("desloguear"), "hover:text-destructive")}
       </span>
 
+      <DialogoAgente agente={{ id: agente.id, nombre }} accion={accion} avisar={avisar} onCerrar={() => setAccion(null)} />
+    </>
+  );
+}
+
+/** Las ventanas de Ver pantalla, Notificar y Cerrar sesión sobre un agente. */
+export function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: AgenteDeLaAccion; accion: AccionAgente | null; avisar: (texto: string) => void; onCerrar: () => void }) {
+  const t = useT();
+  const [mensaje, setMensaje] = useState("");
+  const nombre = agente.nombre;
+  return (
+    <>
       <ConfirmarAccion
-        accion={confirmar}
+        accion={accion === "desloguear" ? "desloguear" : null}
         nombre={nombre}
-        onCancelar={() => setConfirmar(null)}
+        onCancelar={onCerrar}
         onConfirmar={() => {
-          setConfirmar(null);
+          onCerrar();
           avisar(t("reporteria.sup.hecho.desloguear", { nombre }));
         }}
       />
 
       {/* Sin una interacción en curso solo hay pantalla para ver. */}
-      <Dialog open={dialogo === "verPantalla"} onOpenChange={(v) => !v && setDialogo(null)}>
+      <Dialog open={accion === "verPantalla"} onOpenChange={(v) => !v && onCerrar()}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("reporteria.sup.pantalla.titulo", { nombre })}</DialogTitle>
@@ -83,7 +103,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialogo === "notificar"} onOpenChange={(v) => !v && setDialogo(null)}>
+      <Dialog open={accion === "notificar"} onOpenChange={(v) => !v && onCerrar()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("reporteria.sup.notificar.titulo", { nombre })}</DialogTitle>
@@ -99,7 +119,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
             <Button
               disabled={!mensaje.trim()}
               onClick={() => {
-                setDialogo(null);
+                onCerrar();
                 setMensaje("");
                 avisar(t("reporteria.sup.hecho.notificar", { nombre }));
               }}
