@@ -145,8 +145,12 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
                   entrada: se muestra con la casilla que lo pide, para que el tenant
                   confirme solo la suya. */}
               {cuenta.email.linkReenvio && (
-                <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="email-confirmacion-reenvio">
-                  <p className="text-sm">{t("cuentas.email.linkReenvio", { casilla: cuenta.email.linkReenvio.casilla })}</p>
+                <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="email-reenvio-link">
+                  <p className="text-sm">
+                    {cuenta.email.linkReenvio.casilla
+                      ? t("cuentas.email.linkReenvio", { casilla: cuenta.email.linkReenvio.casilla })
+                      : t("cuentas.email.linkReenvioSinCasilla")}
+                  </p>
                   <Button asChild size="sm" variant="outline" className="self-start">
                     <a href={cuenta.email.linkReenvio.url} target="_blank" rel="noopener noreferrer" data-testid="email-confirmar-reenvio">
                       {t("cuentas.email.confirmarReenvio")}
@@ -154,7 +158,7 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
                   </Button>
                 </div>
               )}
-              {/* Antes Gmail mandaba un código: se muestra para pegarlo en Gmail. */}
+              {/* Un código guardado se muestra para pegarlo en Gmail. */}
               {cuenta.email.confirmacionReenvio && (
                 <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="email-confirmacion-reenvio">
                   <p className="text-sm">{t("cuentas.email.confirmacionReenvio")}</p>

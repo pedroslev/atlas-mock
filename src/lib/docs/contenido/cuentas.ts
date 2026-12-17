@@ -74,7 +74,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Agregá el dominio (por ejemplo tuempresa.com). Aparece «Pendiente» con los registros DNS a cargar: tres de firma (DKIM) y, si tu dominio no tiene, uno de política (DMARC).",
               "Pedile a quien administra el DNS de tu dominio que cargue esos registros. La plataforma los verifica sola; con «Verificar ahora» lo hace en el momento. Con todos encontrados, el dominio queda «Verificado».",
-              "Creá la cuenta de email con ese dominio y configurá en tu casilla un reenvío de todos los mails a la dirección de entrada de la cuenta. Si usás Gmail, la cuenta te muestra un botón para confirmar el reenvío y la casilla que lo pide; en Microsoft 365, el administrador tiene que permitir el reenvío a direcciones externas.",
+              "Creá la cuenta de email con ese dominio y configurá en tu casilla un reenvío de todos los mails a la dirección de entrada de la cuenta. Si usás Gmail, la cuenta te muestra un botón para confirmar el reenvío, con la casilla que lo pide si Gmail la indica; en Microsoft 365, el administrador tiene que permitir el reenvío a direcciones externas.",
             ],
           },
           {
@@ -393,7 +393,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Add the domain (for example yourcompany.com). It shows «Pending» with the DNS records to add: three signature records (DKIM) and, if your domain has none, a policy record (DMARC).",
               "Ask whoever manages your domain DNS to add those records. The platform checks them on its own; «Verify now» checks right away. With all of them found, the domain becomes «Verified».",
-              "Create the email account with that domain and set up in your mailbox a forward of all mails to the account inbound address. If you use Gmail, the account shows a button to confirm the forwarding and the mailbox that asks for it; in Microsoft 365, the administrator has to allow forwarding to external addresses.",
+              "Create the email account with that domain and set up in your mailbox a forward of all mails to the account inbound address. If you use Gmail, the account shows a button to confirm the forwarding, with the mailbox that asks for it if Gmail gives it; in Microsoft 365, the administrator has to allow forwarding to external addresses.",
             ],
           },
           {
@@ -711,7 +711,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Adicione o domínio (por exemplo suaempresa.com). Ele aparece «Pendente» com os registros DNS a cadastrar: três de assinatura (DKIM) e, se o seu domínio não tiver, um de política (DMARC).",
               "Peça a quem administra o DNS do seu domínio que cadastre esses registros. A plataforma os verifica sozinha; com «Verificar agora» isso é feito na hora. Com todos encontrados, o domínio fica «Verificado».",
-              "Crie a conta de e-mail com esse domínio e configure na sua caixa um encaminhamento de todos os e-mails para o endereço de entrada da conta. Se você usa o Gmail, a conta mostra um botão para confirmar o encaminhamento e a caixa que o pede; no Microsoft 365, o administrador precisa permitir o encaminhamento para endereços externos.",
+              "Crie a conta de e-mail com esse domínio e configure na sua caixa um encaminhamento de todos os e-mails para o endereço de entrada da conta. Se você usa o Gmail, a conta mostra um botão para confirmar o encaminhamento, com a caixa que o pede se o Gmail a indicar; no Microsoft 365, o administrador precisa permitir o encaminhamento para endereços externos.",
             ],
           },
           {
@@ -1030,7 +1030,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Afegeix el domini (per exemple latevaempresa.com). Apareix «Pendent» amb els registres DNS que cal carregar: tres de signatura (DKIM) i, si el teu domini no en té, un de política (DMARC).",
               "Demana a qui administra el DNS del teu domini que carregui aquests registres. La plataforma els verifica sola; amb «Verifica ara» ho fa en el moment. Amb tots trobats, el domini queda «Verificat».",
-              "Crea el compte de correu amb aquest domini i configura a la teva bústia un reenviament de tots els correus a l'adreça d'entrada del compte. Si fas servir Gmail, el compte et mostra un botó per confirmar el reenviament i la bústia que el demana; a Microsoft 365, l'administrador ha de permetre el reenviament a adreces externes.",
+              "Crea el compte de correu amb aquest domini i configura a la teva bústia un reenviament de tots els correus a l'adreça d'entrada del compte. Si fas servir Gmail, el compte et mostra un botó per confirmar el reenviament, amb la bústia que el demana si Gmail la indica; a Microsoft 365, l'administrador ha de permetre el reenviament a adreces externes.",
             ],
           },
           {

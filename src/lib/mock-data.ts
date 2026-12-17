@@ -309,9 +309,9 @@ export type Cuenta = {
     firma?: string; // HTML saneado que se agrega al final de cada respuesta
     entrada?: string; // dirección de entrada; se genera al crear la cuenta
     ultimoRecibido?: string; // último mail recibido por la dirección de entrada
-    confirmacionReenvio?: string; // código que mandó Gmail para confirmar el reenvío (formato anterior)
-    // Link con el que Gmail pide confirmar el reenvío y la casilla que lo pide.
-    linkReenvio?: { url: string; casilla: string };
+    confirmacionReenvio?: string; // código guardado para confirmar el reenvío en Gmail
+    // Link con el que Gmail pide confirmar el reenvío y la casilla que lo pide, si la indica.
+    linkReenvio?: { url: string; casilla?: string };
   };
   // Capacidad del asesor: cada uno tiene 100. Voz, webcall y videollamada ocupan los 100
   // (una a la vez) y no lo piden. En chat el tenant define el cupo y el máximo
@@ -863,7 +863,7 @@ export const cuentas: Cuenta[] = [
     provisioningLock: 0,
   },
   {
-    // Recién creada: Gmail mandó el código para confirmar el reenvío.
+    // Recién creada: Gmail pide confirmar el reenvío con un link.
     id: "acc-3b",
     nombre: "Email Soporte",
     tipo: "Email",
