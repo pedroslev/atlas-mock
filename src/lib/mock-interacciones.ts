@@ -187,7 +187,7 @@ const extra: Interaccion[] = Array.from({ length: 38 }, (_, n) => {
     chat: canal === "chat" ? conversacion(guion(textos, paso), agentes.find((a) => a.id === agenteId)?.nombre ?? "") : undefined,
   };
 });
-// Chats que ingresan mientras se monitorea: uno a Julián y varios a Rocío, para ver crecer la fila.
+// Chats que ingresan mientras se monitorea: uno a Julián, varios a Rocío y uno a Lucía.
 const INGRESOS: [cliente: string, agenteId: string, campaniaId: string, llega: number][] = [
   ["Agustina Peralta", "ag-2", "camp-2", 12],
   ["Tomás Arce", "ag-3", "camp-3", 10],
@@ -195,6 +195,8 @@ const INGRESOS: [cliente: string, agenteId: string, campaniaId: string, llega: n
   ["Sofía Ibarra", "ag-3", "camp-3", 26],
   ["Ramiro Costa", "ag-3", "camp-4", 34],
   ["Paula Giménez", "ag-3", "camp-3", 42],
+  // A Lucía, que no atiende nada: monitoreándola, a los 20 segundos le ingresa uno y se pasa a él.
+  ["Hernán Ruiz", "ag-5", "camp-4", 20],
 ];
 const ingresos: Interaccion[] = INGRESOS.map(([cliente, agenteId, campaniaId, llega], n) => ({
   id: `int-10${20 + n}`, canal: "chat", sentido: "entrante", fase: "curso", cliente, contacto: `${cliente.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(" ", ".")}@example.com`,
@@ -225,7 +227,7 @@ export const enCursoDe = (agenteId: string, seg = 0) =>
  * mientras atiende chats, que no se graban.
  * MOCK: Valentina Ríos (ag-7) no comparte pantalla. REAL: los que declara Hermes; pide el permiso Ver pantalla.
  */
-const MONITORES: Record<string, number> = { "ag-2": 2, "ag-3": 2, "ag-6": 1, "ag-8": 1 };
+const MONITORES: Record<string, number> = { "ag-2": 2, "ag-3": 2, "ag-5": 1, "ag-6": 1, "ag-8": 1 };
 export const pantallasDe = (agenteId: string): Fuente[] =>
   Array.from({ length: MONITORES[agenteId] ?? 0 }, (_, n): Fuente => ({ id: `monitor-${n + 1}`, tipo: "monitor", de: "agente", n: n + 1 }));
 

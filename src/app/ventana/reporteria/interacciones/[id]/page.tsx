@@ -2,7 +2,7 @@
 
 import { use, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { marcarVentana } from "@/lib/ventana";
+import { direccionDe, marcarVentana } from "@/lib/ventana";
 
 // Lo que abre «Abrir en otra pestaña»: marca la pestaña y pasa a la dirección de siempre.
 export default function AbrirEnVentana({ params }: { params: Promise<{ id: string }> }) {
@@ -10,7 +10,7 @@ export default function AbrirEnVentana({ params }: { params: Promise<{ id: strin
   const router = useRouter();
   useEffect(() => {
     marcarVentana();
-    router.replace(`/reporteria/interacciones/${id}`);
+    router.replace(direccionDe(id));
   }, [id, router]);
   return null;
 }

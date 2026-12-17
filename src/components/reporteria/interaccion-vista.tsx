@@ -38,10 +38,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/lib/i18n";
 import { enCursoDe, fichaDe, fuentesDe, getInteraccion, nombreAgente, nombreCampania, pantallasDe, SEG_PROCESO, type FaseInteraccion, type Frase, type Interaccion, type Mensaje } from "@/lib/mock-interacciones";
-import { campanias } from "@/lib/mock-data";
+import { agentes, campanias } from "@/lib/mock-data";
 import { corto, reloj, YO } from "@/lib/mock-reporteria";
 import { createMockStore } from "@/lib/mock-store";
-import { ABRIR_EN_VENTANA, abrirAparte, enVentana } from "@/lib/ventana";
+import { ABRIR_EN_VENTANA, abrirAparte, agenteDeSesion, direccionDe, enVentana, esDeAgente, esDeMonitoreo, sesionDeAgente } from "@/lib/ventana";
 import { cn } from "@/lib/utils";
 
 export function FaseBadge({ fase }: { fase: FaseInteraccion }) {
@@ -170,12 +170,15 @@ function AvisoDeCorte({ accion, nombre, seguir, onQuedarme, onSeguir, onMinimiza
 }
 
 // En otra pestaña (`enVentana`) no hay adónde volver ni dónde minimizarla: se cierra la pestaña.
-const direccion = (id: string) => `/reporteria/interacciones/${id}`;
-/** Es la misma, u otra de las que atiende ahora el mismo agente. */
+// Lo abierto es una interacción o, si el agente no atiende nada, el agente (`esDeAgente`).
+const direccion = direccionDe;
+/** De quién es lo que se mira en vivo: el agente monitoreado, o el de una interacción en curso. */
+const agenteEnVivo = (id: string) => (esDeAgente(id) ? agenteDeSesion(id) : getInteraccion(id)?.fase === "curso" ? getInteraccion(id)!.agenteId : null);
+/** Es la misma, u otra de lo que mira ahora del mismo agente. */
 function delMismoAgente(a: string, b: string) {
-  const x = getInteraccion(a);
-  const y = getInteraccion(b);
-  return !!x && !!y && (x.id === y.id || (x.fase === "curso" && y.fase === "curso" && x.agenteId === y.agenteId));
+  if (a === b) return !!getInteraccion(a) || esDeAgente(a);
+  const x = agenteEnVivo(a);
+  return !!x && x === agenteEnVivo(b);
 }
 
 /** Desde dónde se abrió, para volver igual. */
@@ -191,7 +194,7 @@ const leerVuelta = (): Vuelta | null => {
 };
 const anotarVuelta = (v: Vuelta) => window.sessionStorage.setItem(CLAVE_VUELTA, JSON.stringify(v));
 /** Por un link directo no hay de dónde volver: va al tablero donde está ese tipo de interacción. */
-const adondeVolver = (i?: Interaccion) => leerVuelta()?.direccion ?? `/reporteria/tableros/${i?.fase === "curso" ? "supervision-en-vivo" : "interacciones"}`;
+const adondeVolver = (id?: string) => leerVuelta()?.direccion ?? `/reporteria/tableros/${id && agenteEnVivo(id) ? "supervision-en-vivo" : "interacciones"}`;
 export const ultimoPunto = () => [...document.querySelectorAll("main")].at(-1);
 /** Al volver a la pantalla de origen, queda a la altura en la que estaba. */
 export function useVolverAlPunto() {
@@ -236,7 +239,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
   }
   function abrir(id: string, aparte?: boolean) {
     if (aparte) return void abrirAparte(id);
-    if (!window.location.pathname.startsWith("/reporteria/interacciones/")) {
+    if (!esDeMonitoreo(window.location.pathname)) {
       anotarVuelta({ direccion: window.location.pathname, scroll: ultimoPunto()?.scrollTop ?? 0 });
     }
     // Otra del mismo agente no reemplaza: se pasa a esa sin cortar nada.
@@ -244,9 +247,10 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
     else if (participando.current) setPendiente({ id, accion: participando.current });
     else abrirYa(id);
   }
-  function cambiar(id: string) {
+  /** `seg`: al pasar del agente a lo que le ingresó, o al revés, el guion sigue desde ahí. */
+  function cambiar(id: string, seg?: number) {
     const foto = lectorRef.current?.();
-    setAbierta((x) => x && { ...x, ...guardar(x, foto), id });
+    setAbierta((x) => x && { ...x, ...guardar(x, foto), id, ...(seg === undefined ? {} : { seg }) });
     // La dirección es la de la que se está mirando.
     window.history.replaceState(null, "", direccion(id));
   }
@@ -254,7 +258,7 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
     lectorRef.current = null;
     if (enVentana()) return window.close();
     setAbierta(null);
-    if (hueco) router.push(adondeVolver(i ?? undefined));
+    if (hueco) router.push(adondeVolver(abierta?.id));
   }
   const lugar: Lugar = {
     entrar: (id, donde) => {
@@ -269,6 +273,8 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
       setHueco(null);
       setAbierta((x) => {
         if (!x) return null;
+        // Al agente se lo sigue mirando en el cuadro flotante, como a una interacción en curso.
+        if (esDeAgente(x.id)) return { ...x, pip: true };
         // Todavía no se dibujó: no hay nada que minimizar ni que cerrar.
         if (!foto && !aPip) return x;
         // Una terminada que no se está reproduciendo no tiene nada para seguir.
@@ -281,20 +287,20 @@ export function InteraccionProvider({ children }: { children: ReactNode }) {
     <AbrirContext.Provider value={abrir}>
       <LugarContext.Provider value={lugar}>
         {children}
-        {abierta && i && (
+        {abierta && (i || esDeAgente(abierta.id)) && (
           <SesionVista
             key={abierta.n} sesion={abierta} modo={hueco ? "pagina" : abierta.pip ? "pip" : "espera"} hueco={hueco} lectorRef={lectorRef}
             onCambiar={cambiar} onVolver={() => router.push(direccion(abierta.id))} onCerrar={cerrar}
             onPip={() => {
               if (enVentana()) return;
               pidioPip.current = true;
-              router.push(adondeVolver(i));
+              router.push(adondeVolver(abierta.id));
             }}
             onParticipar={(x) => { participando.current = x; }}
           />
         )}
         <AvisoDeCorte
-          accion={pendiente?.accion ?? null} nombre={i ? nombreAgente(i.agenteId) : ""} seguir={t("reporteria.corte.abrir")}
+          accion={pendiente?.accion ?? null} nombre={abierta ? nombreAgente(esDeAgente(abierta.id) ? agenteDeSesion(abierta.id) : (i?.agenteId ?? "")) : ""} seguir={t("reporteria.corte.abrir")}
           onQuedarme={() => setPendiente(null)}
           onSeguir={() => {
             const p = pendiente;
@@ -318,7 +324,7 @@ export function InteraccionPagina({ id }: { id: string }) {
   const t = useT();
   const montado = useMontado();
   if (!montado) return null;
-  if (!getInteraccion(id)) return <NoEsta texto={t("reporteria.int.noEsta")} />;
+  if (!getInteraccion(id) && !(esDeAgente(id) && agentes.some((a) => a.id === agenteDeSesion(id)))) return <NoEsta texto={t("reporteria.int.noEsta")} />;
   return <Hueco key={id} id={id} />;
 }
 
@@ -337,20 +343,23 @@ function Hueco({ id }: { id: string }) {
  * Lo que se está mirando de un agente: una interacción o, si atiende varias a la vez, todas. Pasar
  * de una a otra no corta la escucha ni la participación. Las que le ingresan se suman solas.
  */
-function SesionVista({
-  sesion, modo, hueco, lectorRef, onCambiar, onPip, onVolver, onCerrar, onParticipar,
-}: {
+type PropsSesion = {
   sesion: Sesion;
   /** `espera`: mientras se abre su pantalla. */
   modo: "pagina" | "pip" | "espera";
   hueco: HTMLElement | null;
   lectorRef: RefObject<Lector | null>;
-  onCambiar: (id: string) => void;
+  onCambiar: (id: string, seg?: number) => void;
   onPip: () => void;
   onVolver: () => void;
   onCerrar: () => void;
   onParticipar: (accion: string | null) => void;
-}) {
+};
+function SesionVista(props: PropsSesion) {
+  return esDeAgente(props.sesion.id) ? <SesionAgente {...props} /> : <SesionInteraccion {...props} />;
+}
+
+function SesionInteraccion({ sesion, modo, hueco, lectorRef, onCambiar, onPip, onVolver, onCerrar, onParticipar }: PropsSesion) {
   const t = useT();
   const i = getInteraccion(sesion.id)!;
   const viva = i.fase === "curso";
@@ -375,6 +384,8 @@ function SesionVista({
     if (!terminadas.includes(i)) return;
     const sigue = todas.find((x) => !terminadas.includes(x));
     if (sigue) onCambiar(sigue.id);
+    // Sin nada que atienda, se lo sigue mirando por su pantalla.
+    else if (viva) onCambiar(sesionDeAgente(i.agenteId), seg);
     else onCerrar();
   }
   function cambiarSolas(v: boolean) {
@@ -641,6 +652,87 @@ function FilaDeInteracciones({
       </div>
       {flecha("despues")}
     </nav>
+  );
+}
+
+/**
+ * Un agente que no atiende nada, por su pantalla en vivo. Es la misma pantalla de monitoreo: lo que le
+ * ingresa se abre acá mismo, sin cambiar de lugar.
+ */
+function SesionAgente({ sesion, modo, hueco, lectorRef, onCambiar, onPip, onVolver, onCerrar }: PropsSesion) {
+  const t = useT();
+  const agenteId = agenteDeSesion(sesion.id);
+  const agente = nombreAgente(agenteId);
+  const seg = useSegundos() + useState(sesion.seg)[0];
+  const { avisar, nodo } = useAviso();
+  const seccion = useRef<HTMLElement>(null);
+  const visor = useVisor(pantallasDe(agenteId), 0, sesion.pantalla);
+  const mantener = useMantener(() => {}, false);
+  const ingreso = enCursoDe(agenteId, seg).find((x) => estadoDe(x, seg).fase === "curso");
+  useEffect(() => {
+    lectorRef.current = null;
+    if (ingreso) onCambiar(ingreso.id, seg);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando le ingresa algo
+  }, [ingreso?.id]);
+  useAtajosDeMonitoreo(modo === "pagina");
+  if (modo === "espera") return null;
+  const nombres = { cliente: "", agente };
+  if (modo === "pip" || !hueco) return <PipAgente agente={agente} visor={visor} nombres={nombres} onVolver={onVolver} onCerrar={onCerrar} />;
+  function pantallaCompleta() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else seccion.current?.requestFullscreen().catch(() => {});
+  }
+  const enOtra = enVentana();
+  return createPortal(
+    <div className="@container flex flex-col gap-4" data-testid="monitoreo-agente">
+      <PageHeader
+        enLinea onBack={enOtra ? undefined : onCerrar}
+        title={<span className="inline-flex items-center gap-2"><Headset aria-hidden className="size-5 shrink-0 text-chart-1" />{t("reporteria.varias.monitoreando", { nombre: agente })}</span>}
+        description={t("reporteria.varias.sinCurso")}
+        actions={
+          <div className="flex items-center gap-2">
+            <AccionesAgente agente={{ id: agenteId, nombre: agente, yo: false, enCurso: [] }} avisar={avisar} />
+            {!enOtra && <span aria-hidden className="h-5 w-px bg-border" />}
+            <div role="group" aria-label={t("reporteria.varias.controles")} className="flex items-center gap-0.5">
+              <OtraPestania id={sesion.id} onClick={() => { abrirAparte(sesion.id); onCerrar(); }} />
+              <Minimizar onClick={onPip} />
+            </div>
+          </div>
+        }
+      />
+      <section ref={seccion} className="mx-auto flex w-full max-w-5xl flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 [--resto:14rem] fullscreen:max-w-none fullscreen:justify-center fullscreen:rounded-none fullscreen:[--resto:6rem]">
+        {visor.principal ? (
+          <VisorVideo visor={visor} nombres={nombres} mantener={mantener} rapida={null} pausado={false} />
+        ) : (
+          <div className="flex aspect-video items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground" data-testid="sin-pantalla">{t("reporteria.varias.sinPantalla")}</div>
+        )}
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="inline-flex items-center gap-2" data-testid="pantalla-en-vivo"><PuntoEnVivo />{t("reporteria.vivo.pantalla", { nombre: agente })}</span>
+          <ControlesVisor visor={visor} pantallaCompleta={pantallaCompleta} />
+        </div>
+      </section>
+      {nodo}
+    </div>,
+    hueco
+  );
+}
+
+/** El agente minimizado: si le ingresa algo, el cuadro pasa a mostrar eso. */
+function PipAgente({ agente, visor, nombres, onVolver, onCerrar }: { agente: string; visor: Visor; nombres: Nombres; onVolver: () => void; onCerrar: () => void }) {
+  const t = useT();
+  const [pos] = useState(lugarDelCuadro);
+  return (
+    <div role="dialog" aria-label={t("reporteria.varias.monitoreando", { nombre: agente })} style={pos} data-testid="pip" className="fixed z-40 w-72 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl">
+      <div className="flex items-center gap-1.5 px-2 py-1 text-xs">
+        <Rol quien="agente" className="min-w-0 flex-1 truncate font-medium">{agente}</Rol>
+        <Button variant="ghost" size="icon-xs" aria-label={t("reporteria.pip.cerrarMonitoreo")} title={t("reporteria.pip.cerrarMonitoreo")} onClick={onCerrar}><X /></Button>
+      </div>
+      <button type="button" onClick={onVolver} aria-label={t("reporteria.pip.volverMonitoreo")} data-testid="pip-volver" className="group relative block aspect-video w-full overflow-hidden bg-muted/50 text-left">
+        {visor.principal && <Imagen fuente={visor.principal} nombres={nombres} chica />}
+        <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1.5 text-xs font-medium text-white group-hover:bg-black/75"><Maximize2 className="size-3.5" />{t("reporteria.pip.volverMonitoreo")}</span>
+      </button>
+      <p className="px-3 py-1.5 text-xs text-muted-foreground">{t("reporteria.varias.sinCurso")}</p>
+    </div>
   );
 }
 

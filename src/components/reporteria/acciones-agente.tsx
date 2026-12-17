@@ -13,12 +13,11 @@ import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PantallaSimulada } from "@/components/reporteria/pantalla-simulada";
 import { cn } from "@/lib/utils";
-import { esAparte } from "@/lib/ventana";
+import { esAparte, sesionDeAgente } from "@/lib/ventana";
 import { useT } from "@/lib/i18n";
 import type { FilaAgente } from "@/lib/mock-reporteria";
 
@@ -26,7 +25,7 @@ import type { FilaAgente } from "@/lib/mock-reporteria";
 export type AbrirInteraccion = (id: string, aparte?: boolean) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
 /** Lo que se hace sobre un agente desde una fila, con su ventana. */
-export type AccionAgente = "verPantalla" | "notificar" | "desloguear";
+export type AccionAgente = "notificar" | "desloguear";
 type AgenteDeLaAccion = { id: string; nombre: string };
 /**
  * Dentro de un tablero embebido, las ventanas de las acciones no se abren ahí: se le pide a Olimpo,
@@ -65,7 +64,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
   return (
     <>
       <span className={cn("inline-flex items-center", comoLinks ? "gap-1" : "gap-0.5")} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
-        {abrir && boton("monitorear", <MonitorPlay />, (e) => (interaccionId ? abrir(interaccionId, esAparte(e)) : hacer("verPantalla")))}
+        {abrir && boton("monitorear", <MonitorPlay />, (e) => abrir(interaccionId ?? sesionDeAgente(agente.id), esAparte(e)))}
         {boton("notificar", <Megaphone />, () => hacer("notificar"))}
         {boton("desloguear", <LogOut />, () => hacer("desloguear"), "hover:text-destructive")}
       </span>
@@ -75,7 +74,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
   );
 }
 
-/** Las ventanas de Ver pantalla, Notificar y Cerrar sesión sobre un agente. */
+/** Las ventanas de Notificar y Cerrar sesión sobre un agente. */
 export function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: AgenteDeLaAccion; accion: AccionAgente | null; avisar: (texto: string) => void; onCerrar: () => void }) {
   const t = useT();
   const [mensaje, setMensaje] = useState("");
@@ -91,17 +90,6 @@ export function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: Ag
           avisar(t("reporteria.sup.hecho.desloguear", { nombre }));
         }}
       />
-
-      {/* Sin una interacción en curso solo hay pantalla para ver. */}
-      <Dialog open={accion === "verPantalla"} onOpenChange={(v) => !v && onCerrar()}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{t("reporteria.sup.pantalla.titulo", { nombre })}</DialogTitle>
-            <DialogDescription>{t("reporteria.sup.pantalla.desc")}</DialogDescription>
-          </DialogHeader>
-          <PantallaSimulada />
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={accion === "notificar"} onOpenChange={(v) => !v && onCerrar()}>
         <DialogContent className="sm:max-w-md">
