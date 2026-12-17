@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -65,7 +64,7 @@ import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 // Lo que el editor le inyecta a cada nodo: la data propia del nodo más los
 // handlers para cambiarla o quitarlo.
 type Comun = {
-  // Canal email (lo pone el editor): IF y CASE ofrecen además los datos del mail.
+  // Canal email (lo pone el editor): los campos con variables ofrecen además los datos del mail.
   email?: boolean;
   // Título que le puso el usuario. En el documento del workflow es el
   // `ui.name` del nodo (propuesta §4): metadata visual, no cambia la lógica.
@@ -1688,6 +1687,7 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             placeholder="https://api.cliente.com/saldo/{{ documento }}"
             value={data.url ?? ""}
             data-testid={`http-${id}-url`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(url) => data.onChange({ url })}
           />
         </Campo>
@@ -1710,6 +1710,7 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             placeholder="Bearer …"
             value={h.valor}
             data-testid={`http-${id}-encabezado-${h.id}-valor`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(valor) => editar(h.id, { valor })}
           />
           <ActionTooltip label={t("cuentas.flujo.http.quitarEncabezado")}>
@@ -1747,6 +1748,7 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             placeholder='{"documento": "{{ documento }}"}'
             value={data.cuerpo ?? ""}
             data-testid={`http-${id}-cuerpo`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(cuerpo) => data.onChange({ cuerpo })}
           />
         </Campo>
@@ -1850,6 +1852,7 @@ export function CalcularNode({ id, data }: NodeProps & { data: CalcularData }) {
             placeholder="int(saldo) - int(pago)"
             value={a.expresion}
             data-testid={`calcular-${id}-${a.id}-expresion`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(expresion) => editar(a.id, { expresion })}
           />
         </div>
