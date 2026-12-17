@@ -124,7 +124,7 @@ export default function CampaniasPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div data-tour="campanias-intro">
         <PageHeader
           title={t("campanias.titulo")}
@@ -148,7 +148,7 @@ export default function CampaniasPage() {
         />
       </div>
 
-      <div data-tour="campanias-tabla">
+      <div data-tour="campanias-tabla" className="flex min-h-0 flex-1 flex-col">
         <MitrolTable
           columns={columns}
           data={filas}
@@ -176,7 +176,10 @@ export default function CampaniasPage() {
                       label: t("campanias.accion.asignarUsuarios"),
                       href: `/campanias/${row.original.id}?tab=usuarios`,
                     },
-                    { label: t("campanias.accion.duplicar") },
+                    {
+                      label: t("campanias.accion.duplicar"),
+                      href: `/campanias/nueva?duplicar=${row.original.id}`,
+                    },
                     {
                       label: t("common.acciones.eliminar"),
                       destructive: true,

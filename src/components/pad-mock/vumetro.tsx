@@ -39,11 +39,14 @@ export function Vumetro({ activo }: { activo: boolean }) {
   return (
     <div aria-hidden className="flex h-10 items-center gap-1">
       {mostrados.map((n, i) => (
+        // Alto fijo (h-full) y el nivel como scaleY desde el centro (las
+        // barras están centradas): anima transform, que no recalcula layout
+        // en cada tick como animar height.
         <span
           key={i}
-          style={{ height: `${Math.round(n * 100)}%` }}
+          style={{ transform: `scaleY(${n.toFixed(2)})` }}
           className={cn(
-            "w-1.5 rounded-full transition-[height] duration-100 ease-out",
+            "h-full w-1.5 origin-center rounded-full transition-transform duration-100 ease-out",
             activo ? "bg-success" : "bg-muted-foreground/30"
           )}
         />
@@ -133,11 +136,12 @@ export function IndicadorHabla({
     <span aria-hidden className="flex h-3.5 shrink-0 items-center gap-0.5">
       <Mic className={cn("size-3.5", hablando ? "text-success" : claro ? "text-white/60" : "text-muted-foreground")} />
       {[0.6, 1, 0.75].map((f, i) => (
+        // Igual que Vumetro: alto fijo y el nivel como scaleY desde el centro.
         <span
           key={i}
-          style={{ height: `${Math.round(Math.max(0.2, hablando ? nivel * f : 0.2) * 100)}%` }}
+          style={{ transform: `scaleY(${Math.max(0.2, hablando ? nivel * f : 0.2).toFixed(2)})` }}
           className={cn(
-            "w-0.5 rounded-full transition-[height] duration-100",
+            "h-full w-0.5 origin-center rounded-full transition-transform duration-100",
             hablando ? "bg-success" : claro ? "bg-white/40" : "bg-muted-foreground/40"
           )}
         />

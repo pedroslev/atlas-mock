@@ -1,15 +1,38 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Headset, Link2, MessageSquareText, MonitorUp, Phone, Video } from "lucide-react";
+import { ExternalLink, Headset, Link2, Mail, MessageSquareText, MessagesSquare, MonitorUp, Phone, Video } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { ConversationPanel, formatoTamano, type AdjuntoExterno } from "@/components/pad-mock/conversation-panel";
 import { ExternalPagePanel } from "@/components/pad-mock/external-page-panel";
 import { InteractionControls } from "@/components/pad-mock/call-controls";
+import {
+  AvisoConferencia,
+  ConferenciaPanel,
+  SumarAlguienDialog,
+  useConferencia,
+  type ConferenciaGuardada,
+} from "@/components/pad-mock/conferencia";
+import { Button } from "@/components/ui/button";
+import { IconoRol } from "@/components/pad-mock/icono-rol";
+import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
+import { ConsultaEscrita } from "@/components/pad-mock/consulta-escrita";
+import { ConferenciaRecuadros, useParticipantes } from "@/components/pad-mock/conferencia-recuadros";
+import { controlesCampaniaMock } from "@/lib/pad-mock/conferencia-data";
 import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
 import { PantallaClientePanel, VideoPanel, capturarCliente, type FuenteVideo } from "@/components/pad-mock/video-panel";
-import { paginasExternas, type InteraccionEntrante, type PaginaExterna, type Tipificacion } from "@/lib/pad-mock/data";
+import {
+  FIRMA_MAIL_EJEMPLO,
+  paginasExternas,
+  type CuentaSaliente,
+  type DatosMail,
+  type InteraccionEntrante,
+  type PaginaExterna,
+  type Tipificacion,
+} from "@/lib/pad-mock/data";
+import { ConversacionMail } from "@/components/pad-mock/conversacion-mail";
 import { ALTO_CABECERA_COLUMNA } from "@/lib/pad-mock/layout";
 import { useT } from "@/lib/i18n";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
@@ -59,6 +82,7 @@ const SIN_PAGINAS: PaginaExterna[] = [];
 // hay cliente sobre el que trabajar.
 export function CenterColumn({
   tipificaciones,
+  tipificacionObligatoria = true,
   enEspera,
   holdStartedAt,
   onToggleEspera,
@@ -82,8 +106,17 @@ export function CenterColumn({
   onFijar,
   finalizada = false,
   onFinalizar,
+  nombreCliente,
+  mailSaliente,
+  conferencia,
+  onConferencia,
+  onChatear,
+  onRespondeLuego,
+  sinSaludo,
 }: {
   tipificaciones: Tipificacion[];
+  /** La campaña exige tipificar antes de cerrar (badge Obligatoria/Opcional). */
+  tipificacionObligatoria?: boolean;
   enEspera: boolean;
   holdStartedAt: number | null;
   onToggleEspera: () => void;
@@ -118,12 +151,40 @@ export function CenterColumn({
    *  apaga la ventanita, el Picture-in-Picture y lo compartido). */
   finalizada?: boolean;
   onFinalizar?: () => void;
+  /** Número o nombre del cliente de una llamada (en chat, webcall y
+   *  videollamada sale de entrante). Lo usa la conferencia (ATLAS-1639). */
+  nombreCliente?: string;
+  /** Consulta o conferencia en curso: vive en pad-mock-shell.tsx para no
+   *  perderse al ir a Inicio o a otra interacción. */
+  conferencia?: ConferenciaGuardada;
+  onConferencia?: (c: ConferenciaGuardada) => void;
+  /** Abre el chat interno con alguien de la llamada, de ese lado. */
+  onChatear?: (nombre: string, junto: "izquierda" | "derecha") => void;
+  /** Solo para probar el mock: el consultado responde en unos segundos. */
+  onRespondeLuego?: () => void;
+  /** Se la pasó otro asesor: la conversación ya venía empezada. */
+  sinSaludo?: boolean;
+  /** Mail saliente manual: la cuenta de email de la campaña y la dirección del cliente. */
+  mailSaliente?: { cuenta: CuentaSaliente; para: string };
 }) {
   const t = useT();
   const isMac = useIsMac();
   const chat = entrante?.canal === "chat";
   const webcall = entrante?.canal === "webcall";
   const video = entrante?.canal === "videollamada";
+  // Mail: el entrante trae su hilo; el saliente manual arranca sin hilo, desde
+  // la cuenta de email elegida en la campaña.
+  const datosMail: DatosMail | undefined =
+    entrante?.mail ??
+    (mailSaliente && {
+      casilla: mailSaliente.cuenta.identificador,
+      remitente: mailSaliente.cuenta.nombre,
+      firma: FIRMA_MAIL_EJEMPLO,
+      hilo: [],
+      errorEnvio: mailSaliente.cuenta.errorEnvio,
+    });
+  const mail = datosMail !== undefined;
+  const paraMail = mailSaliente?.para ?? entrante?.datosCliente?.["cliente.email"] ?? "";
   // La solapa muestra el chat en un chat y en una webcall cuya cuenta suma
   // chat durante la llamada; si no, el cuerpo de una llamada. En la
   // videollamada el chat va en su propia solapa.
@@ -135,7 +196,37 @@ export function CenterColumn({
   // ocupa la primera solapa en lugar del cuerpo de la llamada. El chat solo
   // no comparte pantalla: no tiene Room.
   const solapaPantalla = webcall && clienteComparte && conChat;
+
+  // ATLAS-1639: conferencia. Llamadas, internas, webcall y videollamada son
+  // voz; el chat es digital. Si la campaña no la permite en este tipo de
+  // contacto, el botón no ofrece agregar.
+  // Mail: no se agrega a nadie; se consulta a otra persona o se transfiere.
+  const medioConferencia = chat || mail ? "digital" : "voz";
+  const conferenciaPermitida = controlesCampaniaMock.allowConference && !mail;
+  // Transferencia: no aplica a la llamada interna, que no tiene cliente.
+  const transferenciaPermitida = controlesCampaniaMock.allowTransfer && !interno;
+  const nombreOtro = (interno ? nombreInterno : entrante?.nombre ?? (mail ? paraMail : nombreCliente)) ?? "";
+  const conf = useConferencia({
+    nombreOtro,
+    interno,
+    medio: medioConferencia,
+    permiteConferencia: conferenciaPermitida,
+    permiteTransferencia: transferenciaPermitida,
+    permiteRetirarse: controlesCampaniaMock.allowTransfer,
+    enEspera,
+    onToggleEspera,
+    onFinalizar: interno ? onCerrarInteraccion : onFinalizar,
+    guardada: conferencia,
+    onCambio: onConferencia,
+    onChatear: onChatear && ((nombre) => onChatear(nombre, video ? "izquierda" : "derecha")),
+  });
   const pantallaEnPrimera = webcall && clienteComparte && !conChat;
+  // Consulta en un chat o un mail: la conversación con el consultado va en la
+  // ventana del chat interno. Se abre al
+  // aceptar, sin sacarle el foco a lo que se está escribiendo.
+  const [consultaMinimizada, setConsultaMinimizada] = useState(false);
+  const consultaEscrita =
+    medioConferencia === "digital" && !finalizada && conf.consulta?.estado === "hablando" ? conf.consulta : undefined;
   const fijas = solapaChat || solapaPantalla ? 2 : 1;
   // Captura de imagen (solo videollamada con chat): destella el video, queda
   // adjunta en el redactor del chat como "Captura-HH:MM" y lleva a la solapa
@@ -163,9 +254,50 @@ export function CenterColumn({
   // sonido de cada lado. Silenciar vive acá para mostrarlo al lado.
   const [silenciado, setSilenciado] = useState(false);
   const habla = useQuienHabla((webcall || video) && !enEspera && !finalizada, silenciado);
+  // Recuadros de la consulta o la conferencia de voz: en el centro cuando la
+  // solapa a la vista es la de la llamada; si la ocupa otra cosa (chat, video,
+  // CRM), compactos en la franja de abajo.
+  const conRecuadros = medioConferencia === "voz" && !finalizada && (!!conf.consulta || conf.terceros.length > 0);
+  const recuadrosEnElCentro = conRecuadros && tab === "conversacion" && !conChat && !video && !pantallaEnPrimera;
+  // Las páginas externas necesitan el lugar: ahí solo queda lo que dice la
+  // solapa de la interacción.
+  const enPaginaExterna = paginasExternas.some((x) => x.id === tab);
+  const participantes = useParticipantes({
+    conf,
+    activo: conRecuadros,
+    nombreCliente: nombreOtro,
+    interno,
+    silenciado,
+    holdStartedAt,
+  });
+  const recuadros = { conf, participantes, nombreCliente: nombreOtro };
+  // Videollamada: los demás participantes se ven con su cámara en el video.
+  const { turno } = participantes;
+  const invitados = conRecuadros
+    ? [...participantes.conversando, ...participantes.enPausa]
+        .filter((x) => x.tipo !== "usted" && x.tipo !== "cliente")
+        .map((x) => ({ ...x, nivel: turno.id === x.id ? turno.nivel : 0 }))
+    : [];
+  const clienteEnLlamada = [...participantes.conversando, ...participantes.enPausa].find((x) => x.id === "cliente");
+  const hablaVideo = conRecuadros
+    ? {
+        cliente: turno.id === "cliente" ? turno.nivel : 0,
+        asesor: turno.id === "usted" ? turno.nivel : 0,
+      }
+    : habla;
   // Si el cliente deja de compartir con su solapa a la vista, vuelve a la
   // primera.
   if (tab === "pantalla" && !solapaPantalla) setTab("conversacion");
+  if (consultaMinimizada && !consultaEscrita) setConsultaMinimizada(false);
+  // Mensajes del consultado que todavía no se vieron: en el botón "Ver consulta"
+  // y en la fila de la interacción (left-nav.tsx).
+  const mensajesSinLeer = consultaEscrita ? consultaEscrita.mensajes.length - (consultaEscrita.vistos ?? 0) : 0;
+  if (mensajesSinLeer > 0 && !consultaMinimizada) conf.marcarConsultaVista();
+  const sinLeer = mensajesSinLeer > 0 && (
+    <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[0.65rem] font-semibold text-primary-foreground">
+      {mensajesSinLeer}
+    </span>
+  );
   // Arranca desde el último pedido ya atendido (no desde el actual): si la
   // columna se vuelve a armar por un pedido (por ejemplo, "Volver a la
   // pantalla" desde Inicio), lo atiende igual.
@@ -235,7 +367,7 @@ export function CenterColumn({
   const shortcutMod = isMac ? "⌘⌥" : "Ctrl Alt";
 
   return (
-    <div className="flex h-full min-h-0 w-0 flex-1 flex-col bg-background">
+    <div className="relative flex h-full min-h-0 w-0 flex-1 flex-col bg-background">
       <Tabs value={tab} onValueChange={setTab} className="min-h-0 w-full flex-1 gap-0">
         {/* ALTO_CABECERA_COLUMNA: mismo alto que la cabecera "Contexto" de
             ContextColumn (fuente única compartida — ver layout.ts), para
@@ -276,7 +408,9 @@ export function CenterColumn({
             value="conversacion"
             className="sticky left-0 z-10 flex-none gap-2 bg-background! py-3 pr-4 pl-7 text-sm"
           >
-            {chat ? (
+            {mail ? (
+              <Mail className="size-5" />
+            ) : chat ? (
               <MessageSquareText className="size-5" />
             ) : video ? (
               <Video className="size-5" />
@@ -285,7 +419,11 @@ export function CenterColumn({
             ) : (
               <Phone className="size-5" />
             )}
-            {chat
+            <span className="flex flex-col items-start gap-0.5">
+            <span className="flex items-center gap-2">
+            {mail
+              ? t("padMock.centerColumn.mail")
+              : chat
               ? t("padMock.centerColumn.conversacion")
               : video
                 ? t("padMock.centerColumn.video")
@@ -294,13 +432,22 @@ export function CenterColumn({
                 : interno
                   ? t("padMock.llamadaInterna.titulo")
                   : t("padMock.centerColumn.llamada")}
+            {/* min-w-[5ch]: la solapa no cambia de ancho al pasar de "—"
+                (sonando) a "0:00" ni de "9:59" a "10:00". */}
             <span
               className={cn(
-                "font-mono text-sm font-bold tabular-nums",
+                "min-w-[5ch] font-mono text-sm font-bold tabular-nums",
                 enEspera ? "text-warning" : "text-foreground"
               )}
             >
               {sonando ? "—" : formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
+            </span>
+            </span>
+            {conf.resumen && !finalizada && (
+              <Badge role="status" variant={conf.resumen.tono} className="h-4.5 max-w-44 px-1.5 text-[0.65rem]">
+                <span className="truncate">{conf.resumen.texto}</span>
+              </Badge>
+            )}
             </span>
             <Kbd className="ml-1">{shortcutMod} 1</Kbd>
           </TabsTrigger>
@@ -349,8 +496,22 @@ export function CenterColumn({
           )}
         </TabsList>
 
-        <TabsContent value="conversacion" className="min-h-0 flex-1 overflow-hidden">
-          {video && entrante && finalizada ? (
+        {/* Chat y mail no se desmontan al pasar a otra solapa: se conserva lo
+            que se estaba escribiendo. */}
+        <TabsContent
+          value="conversacion"
+          forceMount={chat || mail ? true : undefined}
+          className="min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden"
+        >
+          {mail && datosMail ? (
+            <ConversacionMail
+              mail={datosMail}
+              para={paraMail}
+              datosCliente={entrante?.datosCliente}
+              campania={entrante?.campania}
+              finalizada={finalizada}
+            />
+          ) : video && entrante && finalizada ? (
             <ConversationPanel
               tiempo={formatDuration(elapsedTotal)}
               enEspera={false}
@@ -368,8 +529,12 @@ export function CenterColumn({
               pip={pip?.activo ?? false}
               onCerrarPip={() => pip?.alternar()}
               flash={flash}
-              habla={habla}
+              habla={hablaVideo}
               asesorSilenciado={silenciado}
+              invitados={invitados}
+              clienteEnEspera={enEspera || (conRecuadros && clienteEnLlamada?.estado === "espera")}
+              cliente={conRecuadros ? clienteEnLlamada : undefined}
+              consultadoId={conRecuadros && participantes.aparte ? conf.consulta?.destino.id : undefined}
             />
           ) : pantallaEnPrimera && entrante ? (
             <PantallaClientePanel
@@ -381,7 +546,7 @@ export function CenterColumn({
             <div className="flex h-full min-h-0 flex-col">
               {/* Webcall con chat: la llamada no se ve en la solapa (la ocupa
                   el chat), así que una barra arriba muestra quién habla. */}
-              {webcall && conChat && entrante && (
+              {webcall && conChat && entrante && !conRecuadros && (
                 <div className="flex shrink-0 items-center gap-4 border-b border-border px-4 py-2 text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
                     <Headset className="size-4" />
@@ -396,16 +561,23 @@ export function CenterColumn({
                     <IndicadorHabla nivel={habla.cliente} />
                   </span>
                   <span className="flex items-center gap-1.5">
+                    <IconoRol tipo="usted" className="size-3.5 text-primary" />
                     {t("padMock.video.tuCamara")}
                     <IndicadorHabla nivel={habla.asesor} silenciado={silenciado} />
                   </span>
                 </div>
               )}
               <div className="min-h-0 flex-1">
+                {recuadrosEnElCentro ? (
+                  <ConferenciaRecuadros {...recuadros} />
+                ) : (
                 <ConversationPanel
                   tiempo={formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
                   enEspera={enEspera}
                   mensajesChat={conChat ? entrante?.mensajes : undefined}
+                  enElChat={conf.enElChat}
+                  sinSaludo={sinSaludo}
+                  nombreCliente={nombreOtro}
                   datosCliente={entrante?.datosCliente}
                   interno={interno}
                   sonando={sonando}
@@ -415,6 +587,7 @@ export function CenterColumn({
                   webcall={webcall}
                   finalizada={finalizada}
                 />
+                )}
               </div>
             </div>
           )}
@@ -429,6 +602,9 @@ export function CenterColumn({
               tiempo={formatDuration(enEspera && !finalizada ? elapsedHold : elapsedTotal)}
               enEspera={enEspera}
               mensajesChat={entrante?.mensajes}
+              enElChat={conf.enElChat}
+              sinSaludo={sinSaludo}
+              nombreCliente={nombreOtro}
               datosCliente={entrante?.datosCliente}
               adjuntoNuevo={captura}
               finalizada={finalizada}
@@ -469,14 +645,77 @@ export function CenterColumn({
         </div>
       )}
 
+      {(conferenciaPermitida || transferenciaPermitida) && (
+        <>
+          <AvisoConferencia conf={conf} aLaVista={!enPaginaExterna} />
+          <ConferenciaPanel
+            conf={conf}
+            nombreCliente={nombreOtro}
+            finalizada={finalizada}
+            detalle={!recuadrosEnElCentro && !enPaginaExterna}
+            simulador={!enPaginaExterna}
+            onRespondeLuego={onRespondeLuego}
+            verConsulta={
+              consultaEscrita &&
+              consultaMinimizada && (
+                <Button size="sm" variant="outline" onClick={() => setConsultaMinimizada(false)}>
+                  <MessagesSquare className="size-3.5" />
+                  {t("conferencia.hermes.consultaVer")}
+                  {sinLeer}
+                </Button>
+              )
+            }
+          >
+            {conRecuadros && !video && <ConferenciaRecuadros {...recuadros} compacto />}
+          </ConferenciaPanel>
+          {consultaEscrita && (
+            <ChatInternoVentana
+              nombre={consultaEscrita.destino.nombre}
+              subtitulo={t("conferencia.hermes.consultaSubtitulo", { cliente: nombreOtro })}
+              finalizadoPorElOtro={false}
+              minimizada={consultaMinimizada}
+              orden={0}
+              capa={30}
+              junto="derecha"
+              onEnfocar={() => {}}
+              onMinimizar={() => setConsultaMinimizada(true)}
+              onFinalizar={() => {}}
+            >
+              <ConsultaEscrita
+                nombre={consultaEscrita.destino.nombre}
+                nombreCliente={nombreOtro}
+                mensajes={consultaEscrita.mensajes}
+                onEnviar={conf.enviarConsulta}
+              />
+            </ChatInternoVentana>
+          )}
+          <SumarAlguienDialog
+            conf={conf}
+            yaEnLlamada={interno ? nombreInterno : undefined}
+            canal={interno ? undefined : entrante?.canal ?? (mail ? "mail" : "llamada")}
+          />
+        </>
+      )}
+
       <InteractionControls
         tipificaciones={tipificaciones}
+        tipificacionObligatoria={tipificacionObligatoria}
         enEspera={enEspera}
-        onToggleEspera={onToggleEspera}
+        enConsulta={!!conf.consulta && medioConferencia === "voz"}
+        etiquetaEspera={
+          conf.hablarCon
+            ? [conf.hablarCon.texto, conf.hablarCon.rol].filter(Boolean).join(" · ")
+            : conf.hayConectados && !conf.consulta
+              ? t(enEspera ? "conferencia.hermes.retomarTodos" : "conferencia.hermes.esperaTodos")
+              : undefined
+        }
+        alSalir={finalizada ? undefined : conf.alSalir}
+        onToggleEspera={medioConferencia === "voz" && conf.consulta?.estado === "atendio" ? conf.alternar : onToggleEspera}
         onCerrarInteraccion={onCerrarInteraccion}
-        chat={chat}
+        chat={chat || mail}
+        mail={mail}
         llamadaWeb={webcall || video}
-        {...((webcall || video) && { silenciado, onToggleSilenciado: () => setSilenciado((v) => !v) })}
+        {...(medioConferencia === "voz" && { silenciado, onToggleSilenciado: () => setSilenciado((v) => !v) })}
         video={
           webcall || video
             ? {
@@ -493,6 +732,17 @@ export function CenterColumn({
         }
         interno={interno}
         sonando={sonando}
+        {...((conferenciaPermitida || transferenciaPermitida) &&
+          !sonando && {
+            derivar: {
+              label: conf.etiqueta,
+              soloTransferir: !conferenciaPermitida,
+              onClick: () => conf.setDialogAbierto(true),
+              disabledReason: conf.motivoNoAbrir,
+              atajoUnir: conf.atajoUnir,
+              atajoTransferir: conf.atajoTransferir,
+            },
+          })}
         {...(!interno && onFinalizar && { cortada: finalizada, onCortar: onFinalizar })}
       />
 

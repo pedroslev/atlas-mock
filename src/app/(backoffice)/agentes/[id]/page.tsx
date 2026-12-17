@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BotonConfirmar, CamposUnicos } from "@/components/layout/campos-unicos";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,8 +20,10 @@ import {
   getGruposDeUsuario,
   getOverrideDeUsuario,
   getEstadoAuxiliar,
+  partirNombre,
 } from "@/lib/mock-data";
 import { AgenteEliminar } from "./agente-eliminar";
+import { QueSupervisaUsuario } from "@/components/supervision/quien-supervisa";
 
 // Los módulos de permiso viven en mock-data en español (no se toca ese
 // archivo): acá se mapean a claves de traducción. Los nombres coinciden con
@@ -28,6 +31,7 @@ import { AgenteEliminar } from "./agente-eliminar";
 const MODULO_KEYS: Record<string, string> = {
   "Proyectos": "common.nav.proyectos",
   "Campañas": "common.nav.campanias",
+  "Clientes": "common.nav.clientes",
   "Cuentas": "common.nav.cuentas",
   "Clasificaciones": "common.nav.clasificaciones",
   "Marcas": "common.nav.marcas",
@@ -36,6 +40,7 @@ const MODULO_KEYS: Record<string, string> = {
   "Agentes y roles": "common.nav.usuarios",
   "Grupos de trabajo": "common.nav.gruposRoles",
   "Estados auxiliares": "common.nav.estadosAuxiliares",
+  Supervisión: "supervision.titulo",
 };
 
 export function generateStaticParams() {
@@ -53,6 +58,8 @@ export default async function EditarAgentePage({
 
   const grupos = getGruposDeUsuario(agente.id);
   const override = getOverrideDeUsuario(agente.id);
+  // Nombre/s y Apellido/s separados, como los guarda identity-api.
+  const [nombres, apellidos] = partirNombre(agente.nombre);
 
   // Efectivo = unión de lo que dan los grupos + overrides propios del
   // usuario (aditivo, nunca reemplazo — ver ADR-FUNDAMENTOS-007).
@@ -72,6 +79,7 @@ export default async function EditarAgentePage({
   ]);
 
   return (
+    <CamposUnicos>
     <div className="flex flex-col gap-6">
       <PageHeader
         title={agente.nombre}
@@ -84,9 +92,9 @@ export default async function EditarAgentePage({
                 <T k="common.acciones.cancelar" />
               </Link>
             </Button>
-            <Button atajo="confirmar">
+            <BotonConfirmar>
               <T k="common.acciones.guardar" />
-            </Button>
+            </BotonConfirmar>
           </>
         }
       />
@@ -100,16 +108,26 @@ export default async function EditarAgentePage({
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="nombre">
-                <T k="common.comunes.nombre" />
+              <Label htmlFor="nombres">
+                <T k="usuarios.form.nombres" />
               </Label>
-              <Input id="nombre" defaultValue={agente.nombre} />
+              <Input id="nombres" defaultValue={nombres} required autoComplete="given-name" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="apellidos">
+                <T k="usuarios.form.apellidos" />
+              </Label>
+              <Input id="apellidos" defaultValue={apellidos} required autoComplete="family-name" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="email">
                 <T k="usuarios.email" />
               </Label>
-              <Input id="email" defaultValue={agente.email} />
+              {/* Solo lectura (ATLAS-192): es con lo que la persona inicia sesión. */}
+              <Input id="email" value={agente.email} readOnly disabled />
+              <p className="text-xs text-muted-foreground">
+                <T k="usuarios.detalle.emailAyuda" />
+              </p>
             </div>
             <div className="flex flex-col gap-2 rounded-lg p-3 ring-1 ring-foreground/10">
               <div className="flex items-center justify-between">
@@ -201,6 +219,8 @@ export default async function EditarAgentePage({
         </Card>
       </div>
 
+      <QueSupervisaUsuario usuarioId={agente.id} />
+
       <Card>
         <CardHeader>
           <CardTitle>
@@ -215,5 +235,6 @@ export default async function EditarAgentePage({
         </CardContent>
       </Card>
     </div>
+    </CamposUnicos>
   );
 }

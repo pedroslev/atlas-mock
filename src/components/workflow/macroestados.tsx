@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
   Handle,
   Position,
@@ -8,6 +8,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import {
+  Mail,
   MessageSquare,
   Volume2,
   Keyboard,
@@ -43,8 +44,14 @@ import {
 } from "@/components/ui/select";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import type { NombreAtajo } from "@/lib/atajos";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
+import { CampoConVariables } from "@/components/workflow/campo-con-variables";
+import { plantillas } from "@/lib/mock-data";
+import { DialogoPlantillas } from "@/components/plantillas/dialogo-plantillas";
+import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 
 // Los macroestados del editor: la derivación a campaña, el primer set de la
 // Fase 1 — PLAY, COLLECT, IF y CASE — y las herramientas HTTP y Calcular
@@ -58,6 +65,8 @@ import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
 // Lo que el editor le inyecta a cada nodo: la data propia del nodo más los
 // handlers para cambiarla o quitarlo.
 type Comun = {
+  // Canal email (lo pone el editor): IF y CASE ofrecen además los datos del mail.
+  email?: boolean;
   // Título que le puso el usuario. En el documento del workflow es el
   // `ui.name` del nodo (propuesta §4): metadata visual, no cambia la lógica.
   titulo?: string;
@@ -67,11 +76,27 @@ type Comun = {
   // en una misma derivación, así que el nodo ofrece la salida "Fuera de
   // horario" (propuesta §4.2).
   fueraDeHorario?: boolean;
+  // El editor lo marca cuando se tocó «Confirmar» y este nodo tiene una salida
+  // obligatoria sin conectar o no le llega ninguna conexión: borde rojo, sin
+  // más detalle (quien arma el flujo no conoce ids de nodos).
+  sinConectar?: boolean;
+  // Solo lectura: sin las acciones del encabezado.
+  soloLectura?: boolean;
   onChange: (patch: Record<string, unknown>) => void;
   onDelete: () => void;
   onDuplicate: () => void;
   onRemoveExit: (handleId: string) => void;
 };
+
+// Con el nodo contraído las salidas se dibujan solo como puntos, apilados a la
+// derecha del cuadrado; el nombre de cada una aparece al pasar el mouse.
+const Compacto = createContext(false);
+
+// Puntos de conexión grandes (16px, feedback 2026-11: los de 8px eran incómodos
+// de agarrar) con borde del color de la tarjeta para que se despeguen de ella.
+const PUNTO_ENTRADA = "!size-4 !border-2 !border-card !bg-secondary hover:!bg-primary";
+const PUNTO_SALIDA =
+  "!static !size-4 !transform-none !border-2 !border-card hover:!bg-primary";
 
 // Marco común de los macroestados: entrada a la izquierda; encabezado con
 // ícono, título editable y acciones; el formulario del nodo (que se puede
@@ -123,9 +148,65 @@ function NodoMacroestado({
     </ActionTooltip>
   );
 
+  // Contraído: un cuadrado con el ícono, la entrada arriba y las salidas como
+  // puntos a la derecha (feedback 2026-11, como en n8n). Lo que configura el
+  // nodo se ve al dejar el mouse encima; el botón de la esquina lo expande.
+  if (data.colapsado) {
+    return (
+      <Compacto.Provider value={true}>
+        <HoverCard openDelay={600} closeDelay={100}>
+          <HoverCardTrigger asChild>
+            <div
+              data-fila
+              data-testid="nodo-contraido"
+              className={cn(
+                // El alto crece con la cantidad de salidas: los puntos van sobre
+                // el borde derecho, nunca por fuera del recuadro.
+                "group relative flex min-h-16 items-center rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10",
+                data.sinConectar && "ring-2 ring-destructive",
+              )}
+            >
+              <Handle type="target" position={Position.Top} className={PUNTO_ENTRADA} />
+              <span className="flex size-16 shrink-0 items-center justify-center [&>svg]:size-7">
+                {icono}
+              </span>
+              <div className="-mr-2 flex flex-col gap-1 py-2">
+                {salidas}
+                {data.fueraDeHorario && <SalidaFueraDeHorario />}
+              </div>
+              <div className="absolute -bottom-2 -left-2 rounded-full bg-card opacity-0 ring-1 ring-foreground/10 group-hover:opacity-100">
+                {accion(
+                  t("cuentas.flujo.mostrarOpciones"),
+                  () => data.onChange({ colapsado: false }),
+                  <ChevronDown className="size-3.5" />,
+                  false,
+                  "contraerNodo",
+                )}
+              </div>
+            </div>
+          </HoverCardTrigger>
+          <HoverCardContent side="right" className="flex flex-col gap-1">
+            <p className="font-medium">{titulo}</p>
+            {/* Con título propio se recuerda qué macroestado es; sin él, alcanza con la descripción. */}
+            <p className="text-xs text-muted-foreground">
+              {titulo === tituloPorDefecto ? descripcion : `${tituloPorDefecto}: ${descripcion}`}
+            </p>
+            {resumen && <p className="truncate text-xs">{resumen}</p>}
+          </HoverCardContent>
+        </HoverCard>
+      </Compacto.Provider>
+    );
+  }
+
   return (
-    <div data-fila className="flex w-72 flex-col gap-2 rounded-xl bg-card p-3 text-card-foreground ring-1 ring-foreground/10">
-      <Handle type="target" position={Position.Top} className="!bg-secondary" />
+    <div
+      data-fila
+      className={cn(
+        "flex w-72 flex-col gap-2 rounded-xl bg-card p-3 text-card-foreground ring-1 ring-foreground/10",
+        data.sinConectar && "ring-2 ring-destructive",
+      )}
+    >
+      <Handle type="target" position={Position.Top} className={PUNTO_ENTRADA} />
       <div className="flex items-center justify-between gap-1">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {/* El ícono recuerda qué macroestado es aunque el título se haya cambiado. */}
@@ -164,6 +245,7 @@ function NodoMacroestado({
             </ActionTooltip>
           )}
         </span>
+        {!data.soloLectura && (
         <span className="flex shrink-0 items-center">
           {accionesExtra}
           {/* Va a la documentación en otra pestaña: el flujo es estado local
@@ -182,21 +264,18 @@ function NodoMacroestado({
           </ActionTooltip>
           {accion(t("cuentas.flujo.duplicar"), data.onDuplicate, <Copy className="size-3.5" />, false, "copiar")}
           {accion(
-            t(data.colapsado ? "cuentas.flujo.mostrarOpciones" : "cuentas.flujo.ocultarOpciones"),
-            () => data.onChange({ colapsado: !data.colapsado }),
-            data.colapsado ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />,
+            t("cuentas.flujo.ocultarOpciones"),
+            () => data.onChange({ colapsado: true }),
+            <ChevronUp className="size-3.5" />,
             false,
             "contraerNodo",
           )}
           {accion(t("cuentas.flujo.quitarNodo"), data.onDelete, <Trash2 className="size-3.5" />, true, "eliminar")}
         </span>
+        )}
       </div>
-      {data.colapsado ? (
-        resumen && <p className="truncate text-xs text-muted-foreground">{resumen}</p>
-      ) : (
-        // nodrag: los controles del formulario no arrastran el nodo.
-        <div className="nodrag flex flex-col gap-2">{children}</div>
-      )}
+      {/* nodrag: los controles del formulario no arrastran el nodo. */}
+      <div className="nodrag flex flex-col gap-2">{children}</div>
       {(salidas || data.fueraDeHorario) && (
         <div className="flex flex-col gap-1 border-t border-border pt-2">
           {salidas}
@@ -210,15 +289,20 @@ function NodoMacroestado({
 // Una salida con nombre: la etiqueta a la derecha y el punto de conexión al
 // lado.
 function Salida({ id, etiqueta }: { id: string; etiqueta: string }) {
+  const compacto = useContext(Compacto);
+  if (compacto) {
+    return (
+      <ActionTooltip label={etiqueta} side="right">
+        <span className="flex">
+          <Handle type="source" id={id} position={Position.Right} className={cn(PUNTO_SALIDA, "!bg-secondary")} />
+        </span>
+      </ActionTooltip>
+    );
+  }
   return (
     <div className="relative flex items-center justify-end gap-1.5 pr-1 text-xs text-muted-foreground">
       <span>{etiqueta}</span>
-      <Handle
-        type="source"
-        id={id}
-        position={Position.Right}
-        className="!static !size-2 !translate-x-0 !translate-y-0 !bg-secondary"
-      />
+      <Handle type="source" id={id} position={Position.Right} className={cn(PUNTO_SALIDA, "!bg-secondary")} />
     </div>
   );
 }
@@ -229,17 +313,28 @@ function Salida({ id, etiqueta }: { id: string; etiqueta: string }) {
 // excepción, no el camino principal.
 export function SalidaFueraDeHorario() {
   const t = useT();
+  const compacto = useContext(Compacto);
+  const punto = (
+    <Handle
+      type="source"
+      id="out_of_hours"
+      position={Position.Right}
+      className={cn(PUNTO_SALIDA, "!bg-muted-foreground")}
+    />
+  );
+  if (compacto) {
+    return (
+      <ActionTooltip label={t("cuentas.flujo.outOfHours")} side="right">
+        <span className="flex">{punto}</span>
+      </ActionTooltip>
+    );
+  }
   return (
     <ActionTooltip label={t("cuentas.flujo.outOfHoursAyuda")}>
       <div className="relative flex items-center justify-end gap-1.5 pr-1 text-xs text-muted-foreground">
         <Moon className="size-3.5" />
         <span>{t("cuentas.flujo.outOfHours")}</span>
-        <Handle
-          type="source"
-          id="out_of_hours"
-          position={Position.Right}
-          className="!static !size-2 !translate-x-0 !translate-y-0 !bg-muted-foreground"
-        />
+        {punto}
       </div>
     </ActionTooltip>
   );
@@ -274,6 +369,11 @@ export type PlayData = Comun & {
   texto?: string; // mensaje que se envía (fuente "texto")
   // Chat, videollamada y webcall: el PLAY envía mensajes de texto, sin audio ni TTS.
   soloTexto: boolean;
+  // Canal email (`email` de Comun): el PLAY es «Responder email» (ver ResponderEmail).
+  emailContenido?: "escrito" | "plantilla"; // por defecto "escrito"
+  plantillaId?: string; // plantilla de email (contenido "plantilla")
+  asunto?: string; // por defecto ASUNTO_RESPUESTA
+  conFirma?: boolean; // agrega la firma de la cuenta; por defecto sí
   // Tipo de mensaje que se envía en cuentas de texto (propuesta-mensajes-enriquecidos
   // §2); sin valor es "texto", como antes de que existieran los demás.
   tipoMensaje?: TipoMensaje;
@@ -289,7 +389,8 @@ export type PlayData = Comun & {
   onSubirAudio: (archivo: File) => { archivo: string; nombre: string; url: string };
 };
 
-export type TipoMensaje = "texto" | "botones" | "lista" | "carrusel" | "adjunto";
+// "plantilla": una plantilla de mensajes de canal chat (su texto y sus archivos).
+export type TipoMensaje = "texto" | "botones" | "lista" | "carrusel" | "adjunto" | "plantilla";
 export type AdjuntoTipo = "image" | "document";
 // `id` lo genera el editor y no se muestra: identifica la salida de la opción y es lo
 // que el canal devuelve cuando la persona elige. `titulo` es lo que lee la persona.
@@ -302,7 +403,7 @@ export type TarjetaMensaje = {
   botones: OpcionMensaje[];
 };
 
-const TIPOS_MENSAJE: TipoMensaje[] = ["texto", "botones", "lista", "carrusel", "adjunto"];
+const TIPOS_MENSAJE: TipoMensaje[] = ["texto", "plantilla", "botones", "lista", "carrusel", "adjunto"];
 const TIPOS_ADJUNTO: AdjuntoTipo[] = ["image", "document"];
 const ACEPTA_ADJUNTO: Record<AdjuntoTipo, string> = {
   image: ".jpg,.jpeg,.png",
@@ -589,6 +690,9 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
     data.onChange({ tipoMensaje: nuevo });
   };
 
+  // Canal email: el nodo es otro (asunto, cuerpo o plantilla, firma).
+  if (data.email) return <ResponderEmail id={id} data={data} />;
+
   return (
     <NodoMacroestado
       icono={
@@ -606,7 +710,9 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
         data.soloTexto
           ? tipoMensaje === "texto"
             ? data.texto
-            : t(`cuentas.flujo.play.tipo.${tipoMensaje}`)
+            : tipoMensaje === "plantilla"
+              ? plantillas.find((p) => p.id === data.plantillaId)?.nombre
+              : t(`cuentas.flujo.play.tipo.${tipoMensaje}`)
           : data.audioNombre
       }
       salidas={
@@ -679,17 +785,24 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
         </Campo>
       )}
 
+      {/* Plantilla: una de las plantillas activas de canal chat, con su texto
+          y sus archivos; las variables se resuelven al enviar. */}
+      {fuente === "texto" && tipoMensaje === "plantilla" && (
+        <SelectorPlantilla id={id} canal="chat" valor={data.plantillaId} onChange={(plantillaId) => data.onChange({ plantillaId })} />
+      )}
+
       {/* Texto del mensaje: el propio mensaje (texto) o el cuerpo que acompaña
           a los botones y a la lista. */}
       {fuente === "texto" && (tipoMensaje === "texto" || tipoMensaje === "botones" || tipoMensaje === "lista" || tipoMensaje === "carrusel") && (
         <Campo id={`${id}-texto`} label={t("cuentas.flujo.play.texto")}>
-          <Textarea
+          <CampoConVariables
+            multilinea
             id={`${id}-texto`}
             rows={3}
             value={data.texto ?? ""}
             placeholder={t("cuentas.flujo.play.textoPlaceholder")}
             data-testid={`play-${id}-texto`}
-            onChange={(e) => data.onChange({ texto: e.target.value })}
+            onChange={(texto) => data.onChange({ texto })}
           />
         </Campo>
       )}
@@ -760,13 +873,14 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
                   </Button>
                   </ActionTooltip>
                 </div>
-                <Textarea
+                <CampoConVariables
+                  multilinea
                   rows={2}
                   aria-label={t("cuentas.flujo.play.tarjeta.texto")}
                   placeholder={t("cuentas.flujo.play.tarjeta.texto")}
                   value={tarjeta.texto ?? ""}
                   data-testid={`play-${id}-tarjeta-${i}-texto`}
-                  onChange={(e) => cambiarTarjeta({ texto: e.target.value })}
+                  onChange={(texto) => cambiarTarjeta({ texto })}
                 />
                 <SubirArchivo
                   testid={`play-${id}-tarjeta-${i}-imagen`}
@@ -936,6 +1050,149 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
   );
 }
 
+// Selector de plantilla de mensajes (catálogo de Plantillas de mensajes): un
+// botón con la elegida que abre la lista con búsqueda y vista previa (solo las
+// activas del canal). Lo usan Enviar mensaje (chat) y Responder email.
+function SelectorPlantilla({
+  id,
+  canal,
+  valor,
+  onChange,
+}: {
+  id: string;
+  canal: "chat" | "email";
+  valor?: string;
+  onChange: (plantillaId: string) => void;
+}) {
+  const t = useT();
+  const [abierto, setAbierto] = useState(false);
+  const elegida = plantillas.find((p) => p.id === valor);
+  const hay = plantillas.some((p) => p.activa && p.canales.includes(canal));
+  return (
+    <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
+      {!hay ? (
+        <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.sinPlantillas")}</p>
+      ) : (
+        <>
+          <Button
+            id={`${id}-plantilla`}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 w-full justify-start truncate font-normal"
+            onClick={() => setAbierto(true)}
+            data-testid={`play-${id}-plantilla`}
+          >
+            {elegida ? elegida.nombre : <span className="text-muted-foreground">{t("cuentas.flujo.play.elegirPlantilla")}</span>}
+          </Button>
+          {abierto && (
+            <DialogoPlantillas
+              canal={canal}
+              open={abierto}
+              onOpenChange={setAbierto}
+              seleccionadaId={valor}
+              onElegir={(p) => onChange(p.id)}
+            />
+          )}
+        </>
+      )}
+    </Campo>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// RESPONDER EMAIL — el PLAY del canal email. Responde en el mismo hilo, desde
+// la casilla de la cuenta (ADR-IDIGITALES-001 §Email): una respuesta
+// automática escrita en el nodo o una plantilla de email (texto o HTML, con
+// sus adjuntos). La firma de la cuenta se agrega al final.
+
+/** Asunto por defecto: el del mail del cliente con «Re:», así sigue en el mismo hilo. */
+export const ASUNTO_RESPUESTA = "Re: {{email.asunto}}";
+
+// Variables del mail que entró, además de las del cliente.
+const VARIABLES_EMAIL = [...variablesEmail, ...variablesPlantilla.filter((v) => v.origen.startsWith("cliente"))];
+
+function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
+  const t = useT();
+  const contenido = data.emailContenido ?? "escrito";
+  const plantilla = plantillas.find((p) => p.id === data.plantillaId);
+
+  return (
+    <NodoMacroestado
+      icono={<Mail className="size-4 text-secondary" />}
+      tituloPorDefecto={t("cuentas.flujo.play.email.titulo")}
+      descripcion={t("cuentas.flujo.play.email.descripcion")}
+      ayuda="reproducir"
+      data={data}
+      resumen={contenido === "plantilla" ? plantilla?.nombre : data.texto}
+      salidas={
+        <>
+          <Salida id="next" etiqueta={t("cuentas.flujo.salida.next")} />
+          <Salida id="error" etiqueta={t("cuentas.flujo.salida.error")} />
+        </>
+      }
+    >
+      <Campo id={`${id}-contenido`} label={t("cuentas.flujo.play.email.contenido")}>
+        <Select
+          value={contenido}
+          onValueChange={(v) => data.onChange({ emailContenido: v as "escrito" | "plantilla" })}
+        >
+          <SelectTrigger id={`${id}-contenido`} size="sm" className="w-full" data-testid={`email-${id}-contenido`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="escrito">{t("cuentas.flujo.play.email.escrito")}</SelectItem>
+            <SelectItem value="plantilla">{t("cuentas.flujo.play.email.plantilla")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </Campo>
+
+      {contenido === "plantilla" ? (
+        <SelectorPlantilla id={id} canal="email" valor={data.plantillaId} onChange={(plantillaId) => data.onChange({ plantillaId })} />
+      ) : (
+        <>
+          <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>
+            <CampoConVariables
+              id={`${id}-asunto`}
+              className="h-7 text-xs"
+              value={data.asunto ?? ASUNTO_RESPUESTA}
+              onChange={(v) => data.onChange({ asunto: v })}
+              variables={VARIABLES_EMAIL}
+              data-testid={`email-${id}-asunto`}
+            />
+          </Campo>
+          <Campo id={`${id}-texto`} label={t("cuentas.flujo.play.email.cuerpo")}>
+            <CampoConVariables
+              multilinea
+              id={`${id}-texto`}
+              rows={5}
+              className="text-xs"
+              placeholder={t("cuentas.flujo.play.email.cuerpoPlaceholder")}
+              value={data.texto ?? ""}
+              onChange={(v) => data.onChange({ texto: v })}
+              variables={VARIABLES_EMAIL}
+              data-testid={`email-${id}-cuerpo`}
+            />
+          </Campo>
+        </>
+      )}
+
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={`${id}-firma`}
+          className="mt-0.5"
+          checked={data.conFirma ?? true}
+          onCheckedChange={(v) => data.onChange({ conFirma: v === true })}
+          data-testid={`email-${id}-firma`}
+        />
+        <Label htmlFor={`${id}-firma`} className="text-xs">
+          {t("cuentas.flujo.play.email.firma")}
+        </Label>
+      </div>
+    </NodoMacroestado>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // COLLECT — captura un dato del cliente y lo guarda en una variable. Mismo
 // nodo en todos los canales, propiedades según la cuenta:
@@ -1078,21 +1335,26 @@ function ExpresionCel({
   valor,
   placeholder,
   onChange,
+  email,
 }: {
   id: string;
   valor?: string;
   placeholder: string;
   onChange: (v: string) => void;
+  email?: boolean;
 }) {
   const t = useT();
   return (
     <Campo id={`${id}-cel`} label={t("cuentas.flujo.condicion.expresion")}>
-      <Textarea
+      <CampoConVariables
+        multilinea
+        cel
         id={`${id}-cel`}
         className="min-h-12 font-mono text-xs"
         placeholder={placeholder}
         value={valor ?? ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
+        variables={email ? VARIABLES_EMAIL : undefined}
       />
     </Campo>
   );
@@ -1136,12 +1398,14 @@ export function IfNode({ id, data }: NodeProps & { data: IfData }) {
       {modo === "simple" ? (
         <div className="grid grid-cols-[1fr_auto_1fr] gap-2">
           <Campo id={`${id}-variable`} label={t("cuentas.flujo.condicion.variable")}>
-            <Input
+            <CampoConVariables
+              cel
               id={`${id}-variable`}
               className="h-7 font-mono text-xs"
               placeholder="opcion"
               value={data.variable ?? ""}
-              onChange={(e) => data.onChange({ variable: e.target.value })}
+              onChange={(variable) => data.onChange({ variable })}
+              variables={data.email ? VARIABLES_EMAIL : undefined}
             />
           </Campo>
           <Campo id={`${id}-operador`} label={t("cuentas.flujo.condicion.operador")}>
@@ -1173,6 +1437,7 @@ export function IfNode({ id, data }: NodeProps & { data: IfData }) {
         </div>
       ) : (
         <ExpresionCel
+          email={data.email}
           id={id}
           valor={data.cel}
           placeholder='opcion == "1" && intentos < 3'
@@ -1235,16 +1500,19 @@ export function CaseNode({ id, data }: NodeProps & { data: CaseData }) {
       <SelectorModo id={id} modo={modo} onChange={(m) => data.onChange({ modo: m })} />
       {modo === "simple" ? (
         <Campo id={`${id}-variable`} label={t("cuentas.flujo.condicion.variable")}>
-          <Input
+          <CampoConVariables
+            cel
             id={`${id}-variable`}
             className="h-7 font-mono text-xs"
             placeholder="opcion"
             value={data.variable ?? ""}
-            onChange={(e) => data.onChange({ variable: e.target.value })}
+            onChange={(variable) => data.onChange({ variable })}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
           />
         </Campo>
       ) : (
         <ExpresionCel
+          email={data.email}
           id={id}
           valor={data.cel}
           placeholder="int(opcion) % 3"
@@ -1406,13 +1674,13 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
           </Select>
         </Campo>
         <Campo id={`${id}-url`} label={t("cuentas.flujo.http.url")}>
-          <Input
+          <CampoConVariables
             id={`${id}-url`}
             className="h-7 font-mono text-xs"
             placeholder="https://api.cliente.com/saldo/{{ documento }}"
             value={data.url ?? ""}
             data-testid={`http-${id}-url`}
-            onChange={(e) => data.onChange({ url: e.target.value })}
+            onChange={(url) => data.onChange({ url })}
           />
         </Campo>
       </div>
@@ -1428,13 +1696,13 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             data-testid={`http-${id}-encabezado-${h.id}-nombre`}
             onChange={(e) => editar(h.id, { nombre: e.target.value })}
           />
-          <Input
+          <CampoConVariables
             aria-label={t("cuentas.flujo.http.encabezadoValor")}
             className="h-7 font-mono text-xs"
             placeholder="Bearer …"
             value={h.valor}
             data-testid={`http-${id}-encabezado-${h.id}-valor`}
-            onChange={(e) => editar(h.id, { valor: e.target.value })}
+            onChange={(valor) => editar(h.id, { valor })}
           />
           <ActionTooltip label={t("cuentas.flujo.http.quitarEncabezado")} atajo="eliminar" fila>
             <button
@@ -1464,13 +1732,14 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
 
       {METODOS_CON_CUERPO.includes(metodo) && (
         <Campo id={`${id}-cuerpo`} label={t("cuentas.flujo.http.cuerpo")}>
-          <Textarea
+          <CampoConVariables
+            multilinea
             id={`${id}-cuerpo`}
             className="min-h-16 font-mono text-xs"
             placeholder='{"documento": "{{ documento }}"}'
             value={data.cuerpo ?? ""}
             data-testid={`http-${id}-cuerpo`}
-            onChange={(e) => data.onChange({ cuerpo: e.target.value })}
+            onChange={(cuerpo) => data.onChange({ cuerpo })}
           />
         </Campo>
       )}
@@ -1565,13 +1834,15 @@ export function CalcularNode({ id, data }: NodeProps & { data: CalcularData }) {
               </button>
             </ActionTooltip>
           </div>
-          <Textarea
+          <CampoConVariables
+            multilinea
+            cel
             aria-label={`${t("cuentas.flujo.condicion.expresion")} ${i + 1}`}
             className="min-h-10 font-mono text-xs"
             placeholder="int(saldo) - int(pago)"
             value={a.expresion}
             data-testid={`calcular-${id}-${a.id}-expresion`}
-            onChange={(e) => editar(a.id, { expresion: e.target.value })}
+            onChange={(expresion) => editar(a.id, { expresion })}
           />
         </div>
       ))}

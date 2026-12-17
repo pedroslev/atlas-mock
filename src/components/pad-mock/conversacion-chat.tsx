@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FileText, MessageCircle, Square, Volume2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { IconoRol } from "@/components/pad-mock/icono-rol";
 import { cn } from "@/lib/utils";
 import type { AdjuntoChat, MensajeChat } from "@/lib/pad-mock/data";
 import { segmentar, tipoDeLinea } from "@/lib/pad-mock/formato-chat";
@@ -69,10 +70,12 @@ function AdjuntoEnMensaje({
   adjunto,
   deAgente,
   onAbrir,
+  onImagenCargada,
 }: {
   adjunto: AdjuntoChat;
   deAgente: boolean;
   onAbrir: () => void;
+  onImagenCargada?: () => void;
 }) {
   const t = useT();
   // Nota de voz: se escucha en la burbuja. Sin archivo real (las del cliente
@@ -99,8 +102,17 @@ function AdjuntoEnMensaje({
         aria-label={t("padMock.visor.abrir", { nombre: adjunto.nombre })}
         className="block cursor-zoom-in overflow-hidden rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
+        {/* Caja de tamaño fijo (el adjunto no trae sus dimensiones): la
+            burbuja mide lo mismo antes y después de que cargue la imagen, así
+            el hilo no salta. object-cover recorta para llenar la miniatura. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={adjunto.url} alt={adjunto.nombre} className="max-h-48 object-cover" />
+        <img
+          src={adjunto.url}
+          alt={adjunto.nombre}
+          data-testid="chat-adjunto-imagen"
+          onLoad={onImagenCargada}
+          className="h-48 w-64 max-w-full object-cover"
+        />
       </button>
     );
   }
@@ -131,14 +143,30 @@ function AdjuntoEnMensaje({
 //
 // escuchar (chat en curso): al lado de cada mensaje del cliente con texto,
 // un botón lo lee en voz alta (otra vez, lo detiene). De a uno por vez.
-export function MensajesChat({ mensajes, escuchar = false }: { mensajes: MensajeChat[]; escuchar?: boolean }) {
+//
+// onImagenCargada: avisa cuando termina de cargar la imagen de un adjunto,
+// para que el hilo en vivo vuelva a quedar abajo si estaba ahí.
+export function MensajesChat({
+  mensajes,
+  escuchar = false,
+  onImagenCargada,
+}: {
+  mensajes: MensajeChat[];
+  escuchar?: boolean;
+  onImagenCargada?: () => void;
+}) {
   const t = useT();
   const voz = useLeerEnVozAlta();
   const [visor, setVisor] = useState<{ adjunto: AdjuntoChat; deCliente: boolean } | null>(null);
   return (
     <div className="flex flex-col gap-2.5">
       <VisorAdjunto adjunto={visor?.adjunto ?? null} deCliente={visor?.deCliente ?? false} onClose={() => setVisor(null)} />
-      {mensajes.map((m, i) => (
+      {mensajes.map((m, i) =>
+        m.autor === "sistema" ? (
+        <p key={i} className="self-center rounded-full bg-muted px-3 py-1 text-center text-xs text-muted-foreground">
+          {m.texto}
+        </p>
+        ) : (
         <div
           key={i}
           className={cn("group flex items-end gap-1", m.autor === "agente" ? "justify-end" : "justify-start")}
@@ -146,11 +174,19 @@ export function MensajesChat({ mensajes, escuchar = false }: { mensajes: Mensaje
           <div
             className={cn(
               "max-w-[75%] rounded-2xl px-3 py-2 text-sm leading-relaxed",
-              m.autor === "agente"
+              m.nombreAgente
+                ? "rounded-br-sm bg-primary/15 text-foreground"
+                : m.autor === "agente"
                 ? "rounded-br-sm bg-primary text-primary-foreground"
                 : "rounded-bl-sm bg-muted text-foreground"
             )}
           >
+            {m.nombreAgente && (
+              <p className="flex items-center gap-1 text-xs font-medium text-primary">
+                <IconoRol tipo="agente" className="size-3" />
+                {m.nombreAgente}
+              </p>
+            )}
             {m.adjuntos && m.adjuntos.length > 0 && (
               <div className={cn("flex flex-col gap-1.5", m.texto && "mb-1.5")}>
                 {m.adjuntos.map((a, j) => (
@@ -159,6 +195,7 @@ export function MensajesChat({ mensajes, escuchar = false }: { mensajes: Mensaje
                     adjunto={a}
                     deAgente={m.autor === "agente"}
                     onAbrir={() => setVisor({ adjunto: a, deCliente: m.autor === "cliente" })}
+                    onImagenCargada={onImagenCargada}
                   />
                 ))}
               </div>
@@ -167,7 +204,7 @@ export function MensajesChat({ mensajes, escuchar = false }: { mensajes: Mensaje
             <p
               className={cn(
                 "mt-0.5 text-right font-mono text-[0.65rem]",
-                m.autor === "agente" ? "text-primary-foreground/70" : "text-muted-foreground"
+                m.autor === "agente" && !m.nombreAgente ? "text-primary-foreground/70" : "text-muted-foreground"
               )}
             >
               {m.hora}
@@ -188,7 +225,8 @@ export function MensajesChat({ mensajes, escuchar = false }: { mensajes: Mensaje
             </button>
           )}
         </div>
-      ))}
+        )
+      )}
     </div>
   );
 }

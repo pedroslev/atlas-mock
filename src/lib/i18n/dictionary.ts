@@ -15,6 +15,7 @@ import { grabacion } from "@/lib/i18n/dict/grabacion";
 import { estados } from "@/lib/i18n/dict/estados";
 import { proyectos } from "@/lib/i18n/dict/proyectos";
 import { padMock } from "@/lib/i18n/dict/pad-mock";
+import { conferencia } from "@/lib/i18n/dict/conferencia";
 import { admin } from "@/lib/i18n/dict/admin";
 import { staff } from "@/lib/i18n/dict/staff";
 import { perfil } from "@/lib/i18n/dict/perfil";
@@ -22,8 +23,15 @@ import { login } from "@/lib/i18n/dict/login";
 import { inicio } from "@/lib/i18n/dict/inicio";
 import { tour } from "@/lib/i18n/dict/tour";
 import { clientes } from "@/lib/i18n/dict/clientes";
+import { filtro } from "@/lib/i18n/dict/filtro";
 import { clavesApi } from "@/lib/i18n/dict/claves-api";
 import { documentacion } from "@/lib/i18n/dict/documentacion";
+import { asignacion } from "@/lib/i18n/dict/asignacion";
+import { workflows } from "@/lib/i18n/dict/workflows";
+import { sdk } from "@/lib/i18n/dict/sdk";
+import { notificaciones } from "@/lib/i18n/dict/notificaciones";
+import { audio } from "@/lib/i18n/dict/audio";
+import { supervision } from "@/lib/i18n/dict/supervision";
 
 // Registro de diccionarios. La clave del objeto es el PREFIJO de la clave de
 // traducción: `t("campanias.titulo")` busca "titulo" dentro de `campanias`.
@@ -42,6 +50,7 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   estados,
   proyectos,
   padMock,
+  conferencia,
   admin,
   staff,
   perfil,
@@ -49,8 +58,15 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   inicio,
   tour,
   clientes,
+  filtro,
   clavesApi,
   documentacion,
+  asignacion,
+  workflows,
+  sdk,
+  notificaciones,
+  audio,
+  supervision,
 };
 
 /**

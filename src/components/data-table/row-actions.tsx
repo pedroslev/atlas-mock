@@ -32,6 +32,8 @@ export type RowAction = {
   separatorBefore?: boolean;
   /** Copy de la confirmación para acciones destructivas. Lo traduce la pantalla que lo pasa; si no se pasa, se usa el genérico de `common`. */
   confirmDescription?: string;
+  /** Título de la confirmación cuando la acción no es una eliminación (ej. "¿Deshabilitar a {nombre}?"). Si no se pasa, se usa el genérico de eliminación. */
+  confirmTitle?: string;
 };
 
 // Ancla siempre sobre el ícono que lo dispara (Radix Popper) — nunca al costado de
@@ -60,7 +62,11 @@ export function RowActions({ actions }: { actions: RowAction[] }) {
             </button>
           </DropdownMenuTrigger>
         </ActionTooltip>
-        <DropdownMenuContent align="end">
+        {/* stopPropagation también acá: el menú se renderiza en un Portal, pero el
+            evento sintético de React sube igual hasta el onClick de la fila
+            (verificado en el navegador: elegir una acción navegaba al detalle). */}
+        {/* w-max: las acciones largas no se parten en dos renglones. */}
+        <DropdownMenuContent align="end" className="w-max" onClick={(event) => event.stopPropagation()}>
           {actions.map((action) => (
             <Fragment key={action.label}>
               {action.separatorBefore && <DropdownMenuSeparator />}
@@ -93,10 +99,10 @@ export function RowActions({ actions }: { actions: RowAction[] }) {
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent onClick={(event) => event.stopPropagation()}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("common.comunes.eliminarTitulo")}
+              {confirming?.confirmTitle ?? t("common.comunes.eliminarTitulo")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.confirmDescription ??

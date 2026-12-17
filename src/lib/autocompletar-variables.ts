@@ -2,8 +2,8 @@
 // REAL: igual en producción; no depende del backend. Los prefijos por idioma salen de i18n y
 // el prefijo canónico "cliente." vale siempre.
 
-// Utilidades puras del autocompletado de variables de cliente en el editor de
-// plantillas: detectar qué se está escribiendo y calcular dónde mostrar la lista.
+// Utilidades puras del autocompletado de variables (plantillas, flujos y URLs
+// de Hermes): detectar qué se está escribiendo y calcular dónde mostrar la lista.
 
 /** Lo que el usuario está escribiendo y puede completarse como variable. */
 export type DisparoVariable = {
@@ -11,33 +11,46 @@ export type DisparoVariable = {
   inicio: number;
   /** Posición del cursor: lo que se reemplaza es [inicio, fin). */
   fin: number;
-  /** Lo escrito después del punto del prefijo (para filtrar). */
+  /** Lo escrito después del punto del prefijo, o después de "{{" (para filtrar). */
   consulta: string;
+  /**
+   * true si se disparó por "{{" a secas: se ofrecen todas las variables.
+   * false si se disparó por el prefijo del cliente: solo las de cliente.
+   */
+  todas: boolean;
 };
 
 // Al comienzo de una palabra, un "{{" opcional, el prefijo ("cliente.") y lo
 // que se lleva escrito de la clave, todo pegado al cursor.
 const RE_DISPARO = /(?:^|[^\w.])(\{\{\s*)?(\w+\.)(\w*)$/;
 
+// "{{" al comienzo de una palabra (no pegado a letras, números, punto u otra
+// llave) y lo que se lleva escrito de la clave, con puntos (asesor.no).
+const RE_LLAVES = /(?<![\w.{])\{\{\s*([\w.]*)$/;
+
 /**
- * Detecta, justo antes del cursor, un prefijo de cliente (alguno de
- * `prefijos`, sin distinguir mayúsculas) opcionalmente precedido por "{{".
- * Devuelve null si no hay nada que autocompletar.
+ * Detecta, justo antes del cursor, lo que se puede completar como variable:
+ * 1. un prefijo de cliente (alguno de `prefijos`, sin distinguir mayúsculas)
+ *    opcionalmente precedido por "{{" → solo variables de cliente;
+ * 2. con `conLlaves`, "{{" al comienzo de una palabra → todas las variables.
+ * El prefijo de cliente tiene prioridad. Devuelve null si no hay nada.
  */
 export function detectarDisparo(
   texto: string,
   cursor: number,
-  prefijos: string[]
+  prefijos: string[],
+  conLlaves = false
 ): DisparoVariable | null {
   const antes = texto.slice(0, cursor);
   const m = RE_DISPARO.exec(antes);
-  if (!m) return null;
-  const llaves = m[1] ?? "";
-  const prefijo = m[2];
-  const consulta = m[3];
-  if (!prefijos.some((p) => p.toLowerCase() === prefijo.toLowerCase())) return null;
-  const largo = llaves.length + prefijo.length + consulta.length;
-  return { inicio: cursor - largo, fin: cursor, consulta };
+  if (m && prefijos.some((p) => p.toLowerCase() === m[2].toLowerCase())) {
+    const largo = (m[1] ?? "").length + m[2].length + m[3].length;
+    return { inicio: cursor - largo, fin: cursor, consulta: m[3], todas: false };
+  }
+  if (!conLlaves) return null;
+  const l = RE_LLAVES.exec(antes);
+  if (!l) return null;
+  return { inicio: l.index, fin: cursor, consulta: l[1], todas: true };
 }
 
 /**

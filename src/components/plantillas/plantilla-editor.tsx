@@ -75,7 +75,10 @@ import {
   type FormatoCuerpo,
   type Plantilla,
   type TipoRender,
+  plantillas,
 } from "@/lib/mock-data";
+import { seRepite } from "@/lib/campos-unicos";
+import { MensajeRepetido } from "@/components/layout/campos-unicos";
 import {
   datosEjemplo,
   marcaArchivo,
@@ -89,6 +92,7 @@ import {
   type OrigenVariable,
   type VariablePlantilla,
 } from "@/lib/plantillas";
+import { useCambiosDeValor } from "@/components/layout/aviso-cambios";
 import { useLocale, useT } from "@/lib/i18n";
 import { contarParaCanal, type ConteoCanal, MAX_SEGMENTOS_SMS } from "@/lib/limites-canal";
 import { validarEmail, resumirHallazgos, type Hallazgo } from "@/lib/validar-email";
@@ -113,7 +117,13 @@ import {
 // lo recibe el cliente según el tipo de canal (chat y redes, email, SMS). Si
 // un dato falta, la variable queda visible tal cual: el asesor la completa.
 // Se carga solo al abrir el selector: el listado completo de emojis es pesado.
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
+// Mientras baja el chunk, un hueco del mismo tamaño con que se usa el
+// selector (width/height={300} abajo): el popover no cambia de tamaño al
+// aparecer la grilla de emojis.
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+  ssr: false,
+  loading: () => <div data-testid="emoji-picker-cargando" className="h-[300px] w-[300px]" />,
+});
 
 // Categorías del selector de emojis, en el orden en que se muestran; el
 // nombre visible sale del diccionario (idioma del aplicativo).
@@ -135,23 +145,31 @@ function formatoTamano(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function PlantillaEditor({ initial }: { initial: Plantilla | null }) {
+export function PlantillaEditor({
+  initial,
+  duplicarDe,
+}: {
+  initial: Plantilla | null;
+  /** Abre el alta con los datos de esta plantilla (ATLAS-1291). */
+  duplicarDe?: Plantilla;
+}) {
   const t = useT();
-  const [nombre, setNombre] = useState(initial?.nombre ?? "");
-  const [descripcion, setDescripcion] = useState(initial?.descripcion ?? "");
-  const [activa, setActiva] = useState(initial?.activa ?? true);
+  const base = initial ?? duplicarDe;
+  const [nombre, setNombre] = useState(base?.nombre ?? "");
+  const [descripcion, setDescripcion] = useState(base?.descripcion ?? "");
+  const [activa, setActiva] = useState(base?.activa ?? true);
   const [canales, setCanales] = useState<CanalPlantilla[]>(
-    initial?.canales ?? [...CANALES_MENSAJERIA]
+    base?.canales ?? [...CANALES_MENSAJERIA]
   );
   // Solo email: el cuerpo es texto plano (por defecto) o código HTML.
-  const [bodyFormat, setBodyFormat] = useState<FormatoCuerpo>(initial?.bodyFormat ?? "texto");
+  const [bodyFormat, setBodyFormat] = useState<FormatoCuerpo>(base?.bodyFormat ?? "texto");
   // Solo email con cuerpo HTML: el CSS se carga aparte, en su propia pestaña.
-  const [cuerpoCss, setCuerpoCss] = useState(initial?.cuerpoCss ?? "");
+  const [cuerpoCss, setCuerpoCss] = useState(base?.cuerpoCss ?? "");
   const [cuerpoTab, setCuerpoTab] = useState<"html" | "css">("html");
-  const [asunto, setAsunto] = useState(initial?.asunto ?? "");
-  const [contenido, setContenido] = useState(initial?.contenido ?? "");
+  const [asunto, setAsunto] = useState(base?.asunto ?? "");
+  const [contenido, setContenido] = useState(base?.contenido ?? "");
   const [adjuntos, setAdjuntos] = useState<AdjuntoPlantilla[]>(
-    initial?.adjuntos ?? []
+    base?.adjuntos ?? []
   );
   const [variablesOpen, setVariablesOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -224,8 +242,13 @@ export function PlantillaEditor({ initial }: { initial: Plantilla | null }) {
   const nombresExcedidos = excedidos.map((l) => t(`plantillas.canal.${l.canal}`)).join(", ");
 
   // Guardar queda bloqueado por canales excedidos o por errores del HTML/CSS.
-  const razonBloqueo =
-    excedidos.length > 0
+  const nombreRepetido = seRepite(
+    nombre,
+    plantillas.filter((p) => p.id !== initial?.id).map((p) => p.nombre)
+  );
+  const razonBloqueo = nombreRepetido
+    ? t("common.repetido.nombre")
+    : excedidos.length > 0
       ? t("plantillas.bloqueo.limites", { canales: nombresExcedidos })
       : errores > 0
         ? t("plantillas.bloqueo.errores", { n: errores })
@@ -418,33 +441,45 @@ export function PlantillaEditor({ initial }: { initial: Plantilla | null }) {
       clienteAdicional: [],
       campania: [],
       asesor: [],
+      interaccion: [],
+      email: [], // solo flujos de email, no plantillas
     };
     for (const v of variablesVisiblesPara(usuarioActualId)) grupos[v.origen].push(v);
     return grupos;
   }, []);
 
-  // Autocompletado al escribir el prefijo del cliente: usa las mismas variables
-  // (ya filtradas por el permiso Ver) que "Insertar variable" ofrece en los
-  // grupos "Cliente ·". Una instancia para el mensaje y otra para el asunto.
-  const variablesCliente = useMemo(
-    () => [...porOrigen.clienteBasicos, ...porOrigen.clienteContacto, ...porOrigen.clienteAdicional],
-    [porOrigen]
-  );
+  // Autocompletado: las mismas variables (las de cliente, ya filtradas por el
+  // permiso Ver) que ofrece "Insertar variable", en el mismo orden. El prefijo
+  // del cliente muestra solo las de cliente; "{{", todas. Una instancia para
+  // el mensaje y otra para el asunto.
+  const variablesVisibles = useMemo(() => Object.values(porOrigen).flat(), [porOrigen]);
   const autoMensaje = useAutocompletadoVariables({
     setValor: setContenido,
-    variables: variablesCliente,
+    variables: variablesVisibles,
     // Que "Insertar variable" siga insertando donde quedó el cursor.
     alElegir: (cursor) => (cursorRef.current = { a: cursor, b: cursor }),
   });
   const autoAsunto = useAutocompletadoVariables({
     setValor: setAsunto,
-    variables: variablesCliente,
+    variables: variablesVisibles,
+  });
+
+  useCambiosDeValor("plantilla", {
+    nombre,
+    descripcion,
+    activa,
+    canales,
+    bodyFormat,
+    cuerpoCss,
+    asunto,
+    contenido,
+    adjuntos,
   });
 
   return (
     // min-h-0 + flex-1: el editor ocupa el alto del <main> y nunca lo desborda;
     // lo que no entra se desplaza dentro de cada recuadro.
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div data-no-vigilar className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title={initial ? initial.nombre : t("plantillas.editor.nueva")}
         description={t("plantillas.editor.subtitulo")}
@@ -457,6 +492,7 @@ export function PlantillaEditor({ initial }: { initial: Plantilla | null }) {
             <Button atajo="confirmar" asChild disabled={!puedeConfirmar} className={cn(!puedeConfirmar && "cursor-not-allowed opacity-50")}>
               <Link
                 href="/plantillas"
+                data-guarda-cambios
                 aria-disabled={!puedeConfirmar}
                 data-testid="plantilla-guardar"
                 title={razonBloqueo ?? undefined}
@@ -505,7 +541,9 @@ export function PlantillaEditor({ initial }: { initial: Plantilla | null }) {
                     onChange={(e) => setNombre(e.target.value)}
                     placeholder={t("plantillas.editor.placeholderNombre")}
                     autoFocus={!initial}
+                    aria-invalid={nombreRepetido}
                   />
+                  {nombreRepetido && <MensajeRepetido />}
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="pl-activa">{t("plantillas.editor.activa")}</Label>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { agentes, gruposTrabajo, type PermisoClaveApi } from "@/lib/mock-data";
+import { agentes, gruposTrabajo, usuarioOverrides, type PermisoAccion, type PermisoClaveApi } from "@/lib/mock-data";
 import { createMockStore } from "@/lib/mock-store";
 
 // Datos mock de las claves de acceso API del tenant (Olimpo → Configuración
@@ -141,6 +141,19 @@ export const clavesApi: ClaveApi[] = [
     venceEl: "2027-08-12",
   },
   {
+    id: "key-widget-atencion",
+    nombre: "Widget de atención del sitio (chat, webcall y video)",
+    clavePublica: "atl_pub_b81f3d6a0c27e94b5d1a8f3e60c2b7d49e0a5f18",
+    finalizacionSecreta: "3b6a",
+    capacidades: ["chat", "videollamada", "webcall"],
+    dominiosPermitidos: ["https://www.bancosur.com.ar"],
+    creadaPor: "ag-1",
+    creadaEl: "2026-11-02T09:10:00-03:00",
+    ultimoUso: "2026-11-30T18:05:00-03:00",
+    revocada: null,
+    venceEl: "2027-11-02",
+  },
+  {
     id: "key-crm",
     nombre: "CRM comercial · Customer360",
     clavePublica: "atl_pub_e04b7d2c91a85f36b0d4e7a29c1f83d56b2a07e9",
@@ -221,6 +234,27 @@ const permisosClavesUsuario = new Set<PermisoClaveApi>(
 
 export function puedeClaves(permiso: PermisoClaveApi) {
   return permisosClavesUsuario.has(permiso);
+}
+
+// Conectar con IA (ia.conectar): lo tiene si alguno de sus grupos lo tiene.
+const accesoIaUsuario = gruposTrabajo.some(
+  (g) => g.usuarioIds.includes(usuarioActual.id) && g.accesoIa
+);
+
+export function puedeConectarIa() {
+  return accesoIaUsuario;
+}
+
+// Permisos del usuario por módulo de Olimpo (Grupos y roles → Permisos): la
+// unión de los de sus grupos y sus permisos individuales.
+const permisosModuloUsuario = [
+  ...gruposTrabajo.filter((g) => g.usuarioIds.includes(usuarioActual.id)).flatMap((g) => g.permisos),
+  ...(usuarioOverrides.find((o) => o.usuarioId === usuarioActual.id)?.permisosExtra ?? []),
+];
+
+/** ¿El usuario tiene `accion` en `modulo`? (por ejemplo «Flujos», «lectura»). */
+export function puedeModulo(modulo: string, accion: PermisoAccion) {
+  return permisosModuloUsuario.some((p) => p.modulo === modulo && p.acciones.includes(accion));
 }
 
 export function nombreUsuario(id: string) {

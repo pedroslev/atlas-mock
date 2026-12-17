@@ -5,6 +5,7 @@ import type { NamespaceDict } from "@/lib/i18n/dict/types";
 // de mock-data (el dato queda en castellano; se mapea en el punto de render).
 export const clasificaciones: NamespaceDict = {
   es: {
+    "nuevoGrupo.placeholder": "Ej: Ventas",
     "titulo": "Clasificaciones",
     "descripcion":
       "Definí con qué resultados se cierra cada gestión y agrupalos para asignarlos a tus campañas. Una clasificación puede reutilizarse en varios grupos.",
@@ -55,6 +56,8 @@ export const clasificaciones: NamespaceDict = {
     "miembros.descripcion":
       "Se agregan desde el catálogo. Una misma clasificación puede estar en varios grupos; quitarla de este grupo no la elimina del catálogo.",
     "miembros.agregar": "Agregar del catálogo",
+    "miembros.padreSinHijas": "Sin sus hijas: el agente cierra con esta clasificación.",
+    "miembros.agregarAyuda": "Agregar una hija trae también a su clasificación padre. Agregar un padre no trae a sus hijas: el padre solo también es un resultado con el que el agente puede cerrar. Para sumarlas, usá \"Marcar sus hijas\".",
     "miembros.sinDisponibles":
       "No quedan clasificaciones sin asignar. Creá nuevas desde el catálogo en Clasificaciones.",
     "miembros.vacio": "Este grupo todavía no tiene clasificaciones.",
@@ -77,6 +80,9 @@ export const clasificaciones: NamespaceDict = {
     "miembros.sistemaNota": "Las clasificaciones de sistema no se agregan a grupos: aplican solas en todas las campañas.",
   },
   en: {
+    "miembros.padreSinHijas": "Without its children: the agent closes with this classification.",
+    "miembros.agregarAyuda": "Adding a child also brings in its parent classification. Adding a parent doesn't bring in its children: the parent alone is also a result the agent can close with. To add them, use \"Select its children\".",
+    "nuevoGrupo.placeholder": "E.g.: Sales",
     "titulo": "Classifications",
     "descripcion":
       "Define the outcomes each interaction is closed with and group them to assign them to your campaigns. A classification can be reused in several groups.",
@@ -149,13 +155,16 @@ export const clasificaciones: NamespaceDict = {
     "miembros.sistemaNota": "System classifications aren't added to groups: they apply automatically in every campaign.",
   },
   pt: {
+    "miembros.padreSinHijas": "Sem as filhas: o agente encerra com esta classificação.",
+    "miembros.agregarAyuda": "Adicionar uma filha também traz a classificação pai. Adicionar um pai não traz as filhas: o pai sozinho também é um resultado com o qual o agente pode encerrar. Para incluí-las, use \"Marcar as filhas\".",
+    "nuevoGrupo.placeholder": "Ex.: Vendas",
     "titulo": "Classificações",
     "descripcion":
       "Defina com quais resultados cada atendimento é encerrado e agrupe-os para atribuí-los às suas campanhas. Uma classificação pode ser reutilizada em vários grupos.",
 
     "tab.grupos": "Grupos",
     "tab.catalogo": "Catálogo",
-    "tab.sistema": "De sistema",
+    "tab.sistema": "Do sistema",
 
     "nuevoGrupo": "Novo grupo",
     "nuevaClasificacion": "Nova classificação",
@@ -221,6 +230,9 @@ export const clasificaciones: NamespaceDict = {
     "miembros.sistemaNota": "As classificações de sistema não são adicionadas a grupos: aplicam-se sozinhas em todas as campanhas.",
   },
   ca: {
+    "miembros.padreSinHijas": "Sense les filles: l'agent tanca amb aquesta classificació.",
+    "miembros.agregarAyuda": "Afegir una filla també n'afegeix la classificació pare. Afegir un pare no n'afegeix les filles: el pare sol també és un resultat amb què l'agent pot tancar. Per sumar-les, fes servir \"Marca'n les filles\".",
+    "nuevoGrupo.placeholder": "Ex.: Vendes",
     "titulo": "Classificacions",
     "descripcion":
       "Defineix amb quins resultats es tanca cada gestió i agrupa'ls per assignar-los a les teves campanyes. Una classificació es pot reutilitzar en diversos grups.",

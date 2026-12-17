@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { MRT_RowSelectionState } from "material-react-table";
+import { columnaGrupos, opcionesDeSeleccion } from "@/components/asignacion/catalogo";
+import { AsignarAGruposDialog } from "@/components/asignacion/asignar-a-grupos";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -34,6 +37,8 @@ import {
 } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 import { MarcadorDialog } from "./marcador-dialog";
+import { MensajeRepetido } from "@/components/layout/campos-unicos";
+import { seRepite } from "@/lib/campos-unicos";
 
 function nombreSugerido(base: string, existentes: string[]) {
   if (!existentes.includes(base)) return base;
@@ -50,10 +55,21 @@ export default function MarcadoresPage() {
   const t = useT();
   const [items, setItems] = useState<Marcador[]>(marcadoresIniciales);
   const [grupos, setGrupos] = useState<MarcadorGrupo[]>(marcadorGrupos);
+  // Asignación masiva desde el catálogo (ATLAS-1353).
+  const [seleccion, setSeleccion] = useState<MRT_RowSelectionState>({});
+  const [accionGrupo, setAccionGrupo] = useState<"agregar" | "quitar" | null>(null);
+  const gruposDeCatalogo = useMemo(
+    () => grupos.map((g) => ({ id: g.id, nombre: g.nombre, ids: g.marcadorIds })),
+    [grupos]
+  );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Marcador | null>(null);
+  const [duplicando, setDuplicando] = useState<Marcador | null>(null);
   const [grupoDialogOpen, setGrupoDialogOpen] = useState(false);
   const [grupoNombre, setGrupoNombre] = useState("");
+  // Grupo de origen al duplicar: la copia apunta a las mismas marcas del pool.
+  const [grupoOrigen, setGrupoOrigen] = useState<MarcadorGrupo | null>(null);
+  const grupoRepetido = seRepite(grupoNombre, grupos.map((g) => g.nombre));
 
   const columnasGrupos = useMemo<MRT_ColumnDef<MarcadorGrupo>[]>(
     () => [
@@ -101,8 +117,9 @@ export default function MarcadoresPage() {
           </span>
         ),
       },
+      columnaGrupos<Marcador>(t, gruposDeCatalogo),
     ],
-    [t]
+    [t, gruposDeCatalogo]
   );
 
   function guardarMarcador(marcador: Marcador) {
@@ -124,7 +141,14 @@ export default function MarcadoresPage() {
     );
   }
 
+  function abrirDuplicarGrupo(grupo: MarcadorGrupo) {
+    setGrupoOrigen(grupo);
+    setGrupoNombre(grupo.nombre);
+    setGrupoDialogOpen(true);
+  }
+
   function abrirNuevoGrupo() {
+    setGrupoOrigen(null);
     setGrupoNombre(
       nombreSugerido(
         t("marcas.nuevoGrupo"),
@@ -135,20 +159,20 @@ export default function MarcadoresPage() {
   }
 
   function crearGrupo() {
-    if (!grupoNombre.trim()) return;
+    if (!grupoNombre.trim() || grupoRepetido) return;
     setGrupos((prev) => [
       ...prev,
       {
         id: `bg-${prev.length + 1}-${grupoNombre.trim().toLowerCase().replace(/\s+/g, "-")}`,
         nombre: grupoNombre.trim(),
-        marcadorIds: [],
+        marcadorIds: grupoOrigen?.marcadorIds ?? [],
       },
     ]);
     setGrupoDialogOpen(false);
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.marcas")}
         description={t("marcas.descripcion")}
@@ -157,7 +181,7 @@ export default function MarcadoresPage() {
       {/* Solapas en vez de dos tablas apiladas (feedback 2026-07-16): se ve
           una sola tabla por vez. La acción de alta de cada solapa queda a la
           derecha de la lista de tabs para no perderla. */}
-      <Tabs defaultValue="grupos" className="gap-4">
+      <Tabs defaultValue="grupos" className="min-h-0 flex-1 gap-4">
         <div className="flex items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="grupos">{t("marcas.tabs.grupos")}</TabsTrigger>
@@ -174,6 +198,7 @@ export default function MarcadoresPage() {
               variant="outline"
               onClick={() => {
                 setEditing(null);
+                setDuplicando(null);
                 setDialogOpen(true);
               }}
             >
@@ -183,7 +208,7 @@ export default function MarcadoresPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={grupos}
@@ -195,6 +220,10 @@ export default function MarcadoresPage() {
                     {
                       label: t("common.acciones.editar"),
                       href: `/marcadores/${row.original.id}`,
+                    },
+                    {
+                      label: t("common.acciones.duplicar"),
+                      onSelect: () => abrirDuplicarGrupo(row.original),
                     },
                     {
                       label: t("common.acciones.eliminar"),
@@ -213,11 +242,12 @@ export default function MarcadoresPage() {
           />
         </TabsContent>
 
-        <TabsContent value="pool">
+        <TabsContent value="pool" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasPool}
             data={items}
             options={{
+              ...opcionesDeSeleccion<Marcador>({ t, seleccion, setSeleccion, onAccion: setAccionGrupo }),
               enableRowActions: true,
               renderRowActions: ({ row }) => (
                 <RowActions
@@ -226,6 +256,15 @@ export default function MarcadoresPage() {
                       label: t("common.acciones.editar"),
                       onSelect: () => {
                         setEditing(row.original);
+                        setDuplicando(null);
+                        setDialogOpen(true);
+                      },
+                    },
+                    {
+                      label: t("common.acciones.duplicar"),
+                      onSelect: () => {
+                        setEditing(null);
+                        setDuplicando(row.original);
                         setDialogOpen(true);
                       },
                     },
@@ -241,6 +280,21 @@ export default function MarcadoresPage() {
               ),
             }}
           />
+          {accionGrupo && (
+            <AsignarAGruposDialog
+              modo={accionGrupo}
+              elementoIds={Object.keys(seleccion).filter((id) => seleccion[id])}
+              nombreDe={(id) => items.find((x) => x.id === id)?.nombre ?? id}
+              todosLosIds={items.map((x) => x.id)}
+              grupos={gruposDeCatalogo}
+              onAplicar={(nuevos) =>
+                setGrupos((prev) =>
+                  prev.map((g) => ({ ...g, marcadorIds: nuevos.find((n) => n.id === g.id)?.ids ?? g.marcadorIds }))
+                )
+              }
+              onClose={() => setAccionGrupo(null)}
+            />
+          )}
         </TabsContent>
       </Tabs>
 
@@ -248,7 +302,8 @@ export default function MarcadoresPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         initial={editing}
-        poolSize={items.length}
+        duplicarDe={duplicando}
+        pool={items}
         onSave={guardarMarcador}
       />
 
@@ -266,14 +321,17 @@ export default function MarcadoresPage() {
               id="grupo-nombre"
               value={grupoNombre}
               onChange={(e) => setGrupoNombre(e.target.value)}
+              placeholder={t("marcas.dialogoGrupo.placeholder")}
               autoFocus
+              aria-invalid={grupoRepetido}
             />
+            {grupoRepetido && <MensajeRepetido />}
           </div>
           <DialogFooter>
             <Button atajo="cancelar" variant="outline" onClick={() => setGrupoDialogOpen(false)}>
               {t("common.acciones.cancelar")}
             </Button>
-            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim()}>
+            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
               {t("marcas.crearGrupo")}
             </Button>
           </DialogFooter>

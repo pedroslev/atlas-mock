@@ -14,7 +14,6 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { useT } from "@/lib/i18n";
-import { feriados, clasificacionGrupos } from "@/lib/mock-data";
 import { ProyectoHerencia } from "../[id]/proyecto-herencia";
 import { BusinessHoursEditor } from "../business-hours-editor";
 
@@ -31,7 +30,7 @@ export default function NuevoProyectoPage() {
             <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/campanias">{t("common.acciones.cancelar")}</Link>
             </Button>
-            <Button atajo="confirmar" asChild>
+            <Button atajo="confirmar" asChild data-guarda-cambios>
               <Link href="/campanias">{t("proyectos.nuevo.crear")}</Link>
             </Button>
           </>
@@ -75,10 +74,7 @@ export default function NuevoProyectoPage() {
             </CardContent>
           </Card>
 
-          <ProyectoHerencia
-            gruposClasificacion={clasificacionGrupos}
-            feriados={feriados}
-          />
+          <ProyectoHerencia />
         </div>
 
         <Card>

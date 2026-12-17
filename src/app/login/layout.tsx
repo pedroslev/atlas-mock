@@ -7,7 +7,9 @@ export default function LoginLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-background">
+    // [scrollbar-gutter:stable]: lugar de la barra de scroll reservado aunque
+    // el contenido no scrollee, así el ancho no salta.
+    <div className="flex h-full flex-col overflow-y-auto [scrollbar-gutter:stable] bg-background">
       {children}
     </div>
   );

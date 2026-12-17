@@ -51,7 +51,7 @@ export default function ListasDeExclusionPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.listasExclusion")}
         description={t("listas.descripcion")}
@@ -76,6 +76,10 @@ export default function ListasDeExclusionPage() {
                 {
                   label: t("common.acciones.editar"),
                   href: `/listas-de-exclusion/${row.original.id}`,
+                },
+                {
+                  label: t("common.acciones.duplicar"),
+                  href: `/listas-de-exclusion/nueva?duplicar=${row.original.id}`,
                 },
                 { label: t("listas.descargar") },
                 {

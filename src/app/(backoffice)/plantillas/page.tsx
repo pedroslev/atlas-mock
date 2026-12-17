@@ -6,6 +6,9 @@
 // edición, aislado por tenant); eliminar una plantilla la quita también de todos los grupos.
 
 import { useMemo, useState } from "react";
+import type { MRT_RowSelectionState } from "material-react-table";
+import { columnaGrupos, opcionesDeSeleccion } from "@/components/asignacion/catalogo";
+import { AsignarAGruposDialog } from "@/components/asignacion/asignar-a-grupos";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -39,6 +42,9 @@ import {
   type PlantillaGrupo,
 } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
+import { flujosQueUsanPlantilla, useWorkflows } from "@/lib/mock-workflows";
+import { MensajeRepetido } from "@/components/layout/campos-unicos";
+import { seRepite } from "@/lib/campos-unicos";
 import { CanalBadges } from "@/components/plantillas/mensaje-renderizado";
 
 function nombreSugerido(base: string, existentes: string[]) {
@@ -55,10 +61,22 @@ function nombreSugerido(base: string, existentes: string[]) {
 // adjuntos y vista previa: no entra en un modal).
 export default function PlantillasPage() {
   const t = useT();
+  // Flujos del tenant: una plantilla que usan no se puede eliminar.
+  const flujos = useWorkflows();
   const [items, setItems] = useState<Plantilla[]>(plantillasIniciales);
   const [grupos, setGrupos] = useState<PlantillaGrupo[]>(plantillaGrupos);
+  // Asignación masiva desde el catálogo (ATLAS-1353).
+  const [seleccion, setSeleccion] = useState<MRT_RowSelectionState>({});
+  const [accionGrupo, setAccionGrupo] = useState<"agregar" | "quitar" | null>(null);
+  const gruposDeCatalogo = useMemo(
+    () => grupos.map((g) => ({ id: g.id, nombre: g.nombre, ids: g.plantillaIds })),
+    [grupos]
+  );
   const [grupoDialogOpen, setGrupoDialogOpen] = useState(false);
   const [grupoNombre, setGrupoNombre] = useState("");
+  // Grupo de origen al duplicar: la copia apunta a las mismas plantillas del catálogo.
+  const [grupoOrigen, setGrupoOrigen] = useState<PlantillaGrupo | null>(null);
+  const grupoRepetido = seRepite(grupoNombre, grupos.map((g) => g.nombre));
 
   const columnasGrupos = useMemo<MRT_ColumnDef<PlantillaGrupo>[]>(
     () => [
@@ -143,8 +161,9 @@ export default function PlantillasPage() {
             <Badge variant="secondary">{t("common.comunes.inactivo")}</Badge>
           ),
       },
+      columnaGrupos<Plantilla>(t, gruposDeCatalogo),
     ],
-    [t]
+    [t, gruposDeCatalogo]
   );
 
   function eliminarPlantilla(id: string) {
@@ -157,7 +176,14 @@ export default function PlantillasPage() {
     );
   }
 
+  function abrirDuplicarGrupo(grupo: PlantillaGrupo) {
+    setGrupoOrigen(grupo);
+    setGrupoNombre(grupo.nombre);
+    setGrupoDialogOpen(true);
+  }
+
   function abrirNuevoGrupo() {
+    setGrupoOrigen(null);
     setGrupoNombre(
       nombreSugerido(
         t("plantillas.nuevoGrupo"),
@@ -168,26 +194,27 @@ export default function PlantillasPage() {
   }
 
   function crearGrupo() {
-    if (!grupoNombre.trim()) return;
+    if (!grupoNombre.trim() || grupoRepetido) return;
     setGrupos((prev) => [
       ...prev,
       {
         id: `pg-${prev.length + 1}-${grupoNombre.trim().toLowerCase().replace(/\s+/g, "-")}`,
         nombre: grupoNombre.trim(),
-        plantillaIds: [],
+        descripcion: grupoOrigen?.descripcion,
+        plantillaIds: grupoOrigen?.plantillaIds ?? [],
       },
     ]);
     setGrupoDialogOpen(false);
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.plantillas")}
         description={t("plantillas.descripcion")}
       />
 
-      <Tabs defaultValue="grupos" className="gap-4">
+      <Tabs defaultValue="grupos" className="min-h-0 flex-1 gap-4">
         <div className="flex items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="grupos">{t("plantillas.tabs.grupos")}</TabsTrigger>
@@ -209,7 +236,7 @@ export default function PlantillasPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={grupos}
@@ -221,6 +248,10 @@ export default function PlantillasPage() {
                     {
                       label: t("common.acciones.editar"),
                       href: `/plantillas/grupos/${row.original.id}`,
+                    },
+                    {
+                      label: t("common.acciones.duplicar"),
+                      onSelect: () => abrirDuplicarGrupo(row.original),
                     },
                     {
                       label: t("common.acciones.eliminar"),
@@ -239,11 +270,12 @@ export default function PlantillasPage() {
           />
         </TabsContent>
 
-        <TabsContent value="catalogo">
+        <TabsContent value="catalogo" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasCatalogo}
             data={items}
             options={{
+              ...opcionesDeSeleccion<Plantilla>({ t, seleccion, setSeleccion, onAccion: setAccionGrupo }),
               enableRowActions: true,
               renderRowActions: ({ row }) => (
                 <RowActions
@@ -253,17 +285,48 @@ export default function PlantillasPage() {
                       href: `/plantillas/catalogo/${row.original.id}`,
                     },
                     {
-                      label: t("common.acciones.eliminar"),
-                      destructive: true,
-                      separatorBefore: true,
-                      confirmDescription: t("plantillas.eliminarPlantilla"),
-                      onSelect: () => eliminarPlantilla(row.original.id),
+                      label: t("common.acciones.duplicar"),
+                      href: `/plantillas/catalogo/nueva?duplicar=${row.original.id}`,
                     },
+                    // Una plantilla que usa un flujo no se elimina: la acción
+                    // queda bloqueada y dice en cuántos flujos está.
+                    (() => {
+                      const enUso = flujosQueUsanPlantilla(flujos, row.original.id).length;
+                      return enUso > 0
+                        ? {
+                            label: t("plantillas.enUsoEnFlujos", { n: enUso }),
+                            destructive: true,
+                            separatorBefore: true,
+                            disabled: true,
+                          }
+                        : {
+                            label: t("common.acciones.eliminar"),
+                            destructive: true,
+                            separatorBefore: true,
+                            confirmDescription: t("plantillas.eliminarPlantilla"),
+                            onSelect: () => eliminarPlantilla(row.original.id),
+                          };
+                    })(),
                   ]}
                 />
               ),
             }}
           />
+          {accionGrupo && (
+            <AsignarAGruposDialog
+              modo={accionGrupo}
+              elementoIds={Object.keys(seleccion).filter((id) => seleccion[id])}
+              nombreDe={(id) => items.find((x) => x.id === id)?.nombre ?? id}
+              todosLosIds={items.map((x) => x.id)}
+              grupos={gruposDeCatalogo}
+              onAplicar={(nuevos) =>
+                setGrupos((prev) =>
+                  prev.map((g) => ({ ...g, plantillaIds: nuevos.find((n) => n.id === g.id)?.ids ?? g.plantillaIds }))
+                )
+              }
+              onClose={() => setAccionGrupo(null)}
+            />
+          )}
         </TabsContent>
       </Tabs>
 
@@ -281,14 +344,17 @@ export default function PlantillasPage() {
               id="grupo-nombre"
               value={grupoNombre}
               onChange={(e) => setGrupoNombre(e.target.value)}
+              placeholder={t("plantillas.dialogoGrupo.placeholder")}
               autoFocus
+              aria-invalid={grupoRepetido}
             />
+            {grupoRepetido && <MensajeRepetido />}
           </div>
           <DialogFooter>
             <Button atajo="cancelar" variant="outline" onClick={() => setGrupoDialogOpen(false)}>
               {t("common.acciones.cancelar")}
             </Button>
-            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim()}>
+            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
               {t("plantillas.crearGrupo")}
             </Button>
           </DialogFooter>

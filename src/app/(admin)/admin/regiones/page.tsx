@@ -69,7 +69,7 @@ export default function RegionesPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("admin.regiones.titulo")}
         description={t("admin.regiones.descripcion")}

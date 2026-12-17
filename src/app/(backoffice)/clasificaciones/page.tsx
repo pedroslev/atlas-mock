@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { MRT_RowSelectionState } from "material-react-table";
+import { columnaGrupos, opcionesDeSeleccion } from "@/components/asignacion/catalogo";
+import { AsignarAGruposDialog } from "@/components/asignacion/asignar-a-grupos";
 import Link from "next/link";
 import { Lock, Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -20,8 +23,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DialogConAviso } from "@/components/layout/aviso-cambios";
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -29,6 +33,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
+import { MensajeRepetido } from "@/components/layout/campos-unicos";
+import { seRepite } from "@/lib/campos-unicos";
 import {
   clasificaciones as clasificacionesIniciales,
   clasificacionGrupos,
@@ -77,11 +83,22 @@ export default function ClasificacionesPage() {
   const pool = items.filter((c) => !c.sistema);
   const deSistema = items.filter((c) => c.sistema);
   const [grupos, setGrupos] = useState<ClasificacionGrupo[]>(clasificacionGrupos);
+  // Asignación masiva desde el catálogo (ATLAS-1353).
+  const [seleccion, setSeleccion] = useState<MRT_RowSelectionState>({});
+  const [accionGrupo, setAccionGrupo] = useState<"agregar" | "quitar" | null>(null);
+  const gruposDeCatalogo = useMemo(
+    () => grupos.map((g) => ({ id: g.id, nombre: g.nombre, ids: g.clasificacionIds })),
+    [grupos]
+  );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Clasificacion | null>(null);
+  const [duplicando, setDuplicando] = useState<Clasificacion | null>(null);
   const [grupoDialogOpen, setGrupoDialogOpen] = useState(false);
   const [grupoNombre, setGrupoNombre] = useState("");
   const [grupoDescripcion, setGrupoDescripcion] = useState("");
+  // Grupo de origen al duplicar: la copia apunta a las mismas clasificaciones del pool.
+  const [grupoOrigen, setGrupoOrigen] = useState<ClasificacionGrupo | null>(null);
+  const grupoRepetido = seRepite(grupoNombre, grupos.map((g) => g.nombre));
 
   const columnasGrupos = useMemo<MRT_ColumnDef<ClasificacionGrupo>[]>(
     () => [
@@ -160,8 +177,9 @@ export default function ClasificacionesPage() {
         ),
       },
       columnaEfecto,
+      columnaGrupos<Clasificacion>(t, gruposDeCatalogo),
     ],
-    [t, columnaEfecto]
+    [t, columnaEfecto, gruposDeCatalogo]
   );
 
   const columnasSistema = useMemo<MRT_ColumnDef<Clasificacion>[]>(
@@ -210,7 +228,15 @@ export default function ClasificacionesPage() {
     );
   }
 
+  function abrirDuplicarGrupo(grupo: ClasificacionGrupo) {
+    setGrupoOrigen(grupo);
+    setGrupoNombre(grupo.nombre);
+    setGrupoDescripcion(grupo.descripcion ?? "");
+    setGrupoDialogOpen(true);
+  }
+
   function abrirNuevoGrupo() {
+    setGrupoOrigen(null);
     setGrupoNombre(
       nombreSugerido(
         t("clasificaciones.nuevoGrupo"),
@@ -222,21 +248,21 @@ export default function ClasificacionesPage() {
   }
 
   function crearGrupo() {
-    if (!grupoNombre.trim()) return;
+    if (!grupoNombre.trim() || grupoRepetido) return;
     setGrupos((prev) => [
       ...prev,
       {
         id: `cg-${prev.length + 1}-${grupoNombre.trim().toLowerCase().replace(/\s+/g, "-")}`,
         nombre: grupoNombre.trim(),
         descripcion: grupoDescripcion.trim() || undefined,
-        clasificacionIds: [],
+        clasificacionIds: grupoOrigen?.clasificacionIds ?? [],
       },
     ]);
     setGrupoDialogOpen(false);
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("clasificaciones.titulo")}
         description={t("clasificaciones.descripcion")}
@@ -245,7 +271,7 @@ export default function ClasificacionesPage() {
       {/* Solapas en vez de dos tablas apiladas (feedback 2026-07-16): se ve
           una sola tabla por vez. La acción de alta de cada solapa queda a la
           derecha de la lista de tabs para no perderla. */}
-      <Tabs defaultValue="grupos" className="gap-4">
+      <Tabs defaultValue="grupos" className="min-h-0 flex-1 gap-4">
         <div className="flex items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="grupos">
@@ -269,6 +295,7 @@ export default function ClasificacionesPage() {
               variant="outline"
               onClick={() => {
                 setEditing(null);
+                setDuplicando(null);
                 setDialogOpen(true);
               }}
             >
@@ -278,7 +305,7 @@ export default function ClasificacionesPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={grupos}
@@ -290,6 +317,10 @@ export default function ClasificacionesPage() {
                     {
                       label: t("common.acciones.editar"),
                       href: `/clasificaciones/${row.original.id}`,
+                    },
+                    {
+                      label: t("common.acciones.duplicar"),
+                      onSelect: () => abrirDuplicarGrupo(row.original),
                     },
                     {
                       label: t("common.acciones.eliminar"),
@@ -310,11 +341,12 @@ export default function ClasificacionesPage() {
           />
         </TabsContent>
 
-        <TabsContent value="pool">
+        <TabsContent value="pool" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasPool}
             data={pool}
             options={{
+              ...opcionesDeSeleccion<Clasificacion>({ t, seleccion, setSeleccion, onAccion: setAccionGrupo }),
               enableRowActions: true,
               renderRowActions: ({ row }) => (
                 <RowActions
@@ -323,6 +355,15 @@ export default function ClasificacionesPage() {
                       label: t("common.acciones.editar"),
                       onSelect: () => {
                         setEditing(row.original);
+                        setDuplicando(null);
+                        setDialogOpen(true);
+                      },
+                    },
+                    {
+                      label: t("common.acciones.duplicar"),
+                      onSelect: () => {
+                        setEditing(null);
+                        setDuplicando(row.original);
                         setDialogOpen(true);
                       },
                     },
@@ -340,9 +381,25 @@ export default function ClasificacionesPage() {
               ),
             }}
           />
+          {accionGrupo && (
+            <AsignarAGruposDialog
+              modo={accionGrupo}
+              elementoIds={Object.keys(seleccion).filter((id) => seleccion[id])}
+              nombreDe={(id) => pool.find((x) => x.id === id)?.nombre ?? id}
+              todosLosIds={pool.map((x) => x.id)}
+              grupos={gruposDeCatalogo}
+                padreDe={(id) => pool.find((c) => c.id === id)?.parentId}
+              onAplicar={(nuevos) =>
+                setGrupos((prev) =>
+                  prev.map((g) => ({ ...g, clasificacionIds: nuevos.find((n) => n.id === g.id)?.ids ?? g.clasificacionIds }))
+                )
+              }
+              onClose={() => setAccionGrupo(null)}
+            />
+          )}
         </TabsContent>
 
-        <TabsContent value="sistema" className="flex flex-col gap-4">
+        <TabsContent value="sistema" className="flex min-h-0 flex-col gap-4">
           <p className="text-sm text-muted-foreground">
             {t("clasificaciones.sistema.intro")}
           </p>
@@ -355,11 +412,12 @@ export default function ClasificacionesPage() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         initial={editing}
+        duplicarDe={duplicando}
         pool={pool}
         onSave={guardarClasificacion}
       />
 
-      <Dialog open={grupoDialogOpen} onOpenChange={setGrupoDialogOpen}>
+      <DialogConAviso open={grupoDialogOpen} onOpenChange={setGrupoDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("clasificaciones.nuevoGrupo.titulo")}</DialogTitle>
@@ -374,8 +432,11 @@ export default function ClasificacionesPage() {
                 id="grupo-nombre"
                 value={grupoNombre}
                 onChange={(e) => setGrupoNombre(e.target.value)}
+                placeholder={t("clasificaciones.nuevoGrupo.placeholder")}
                 autoFocus
+                aria-invalid={grupoRepetido}
               />
+              {grupoRepetido && <MensajeRepetido />}
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="grupo-descripcion">
@@ -391,15 +452,17 @@ export default function ClasificacionesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button atajo="cancelar" variant="outline" onClick={() => setGrupoDialogOpen(false)}>
+            <DialogClose asChild>
+              <Button atajo="cancelar" variant="outline">
               {t("common.acciones.cancelar")}
             </Button>
-            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim()}>
+            </DialogClose>
+            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
               {t("clasificaciones.nuevoGrupo.crear")}
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </DialogConAviso>
     </div>
   );
 }

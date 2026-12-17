@@ -20,21 +20,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Con ⌘K (o Ctrl+K) puedes llegar a cualquier sección o encontrar un registro puntual por su nombre, sin importar dónde estés.",
 
-    "orientacion.temaToggle.titulo": "Modo claro u oscuro",
-    "orientacion.temaToggle.descripcion":
-      "Elige cómo se ve la interfaz. Pruébalo — el cambio es inmediato y se guarda para la próxima vez que entres.",
-
-    "orientacion.idioma.titulo": "Idioma",
-    "orientacion.idioma.descripcion":
-      "Olimpo está disponible en español, inglés, portugués y catalán. Abre el menú y elige el que prefieras — se aplica al instante, solo para ti, sin afectar a nadie más.",
-
     "orientacion.apps.titulo": "Más que Olimpo",
     "orientacion.apps.descripcion":
       "Este ícono abre el selector de aplicaciones de Atlas: hoy incluye Olimpo (donde estás) y Hermes, el PAD del agente. Ábrelo para ver cómo se pasa de una a otra sin cerrar sesión.",
 
     "orientacion.usuario.titulo": "Tu cuenta",
     "orientacion.usuario.descripcion":
-      "Tu perfil y la opción para cerrar sesión están siempre aquí, en cualquier aplicación de Atlas.",
+      "Aquí están tu perfil, el idioma, el tema y la opción para cerrar sesión, en cualquier aplicación de Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contrae el menú cuando quieras",
     "orientacion.sidebarToggle.descripcion":
@@ -43,6 +35,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Cuentas",
     "orientacion.cuentas.descripcion":
       "El punto de partida de toda operación: las líneas por las que se reciben y hacen llamadas, WhatsApp, SMS o correo.",
+    "orientacion.flujos.titulo": "Flujos",
+    "orientacion.flujos.descripcion":
+      "Lo que pasa con cada interacción que entra: se arman acá, se publican y cada cuenta elige uno de su canal.",
 
     "orientacion.clasificaciones.titulo": "Clasificaciones",
     "orientacion.clasificaciones.descripcion":
@@ -71,6 +66,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.descripcion":
       "Aquí organizas a esas personas en equipos: qué pueden hacer, qué estados auxiliares tienen disponibles y quiénes lo integran.",
 
+    "orientacion.supervision.titulo": "Supervisión",
+    "orientacion.supervision.descripcion":
+      "Aquí defines quién supervisa a quiénes y en qué campañas.",
+
     "orientacion.estadosAuxiliares.titulo": "Estados auxiliares",
     "orientacion.estadosAuxiliares.descripcion":
       'El catálogo de estados en los que un agente puede estar cuando no está atendiendo, como "Almuerzo" o "Capacitación". Cada grupo de trabajo elige cuáles habilita.',
@@ -96,21 +95,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Press ⌘K (or Ctrl+K) to jump to any section or find a specific record by name, no matter where you are.",
 
-    "orientacion.temaToggle.titulo": "Light or dark mode",
-    "orientacion.temaToggle.descripcion":
-      "Choose how the interface looks. Give it a try — the change is instant and saved for your next visit.",
-
-    "orientacion.idioma.titulo": "Language",
-    "orientacion.idioma.descripcion":
-      "Olimpo is available in Spanish, English, Portuguese, and Catalan. Open the menu and pick the one you prefer — it applies instantly, just for you, without affecting anyone else.",
-
     "orientacion.apps.titulo": "More than Olimpo",
     "orientacion.apps.descripcion":
       "This icon opens the Atlas app switcher: today it includes Olimpo (where you are) and Hermes, the agent's PAD. Open it to see how you move between them without signing out.",
 
     "orientacion.usuario.titulo": "Your account",
     "orientacion.usuario.descripcion":
-      "Your profile and the sign-out option always live here, in any Atlas app.",
+      "Your profile, language, theme and the sign-out option live here, in any Atlas app.",
 
     "orientacion.sidebarToggle.titulo": "Collapse the menu anytime",
     "orientacion.sidebarToggle.descripcion":
@@ -119,6 +110,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Accounts",
     "orientacion.cuentas.descripcion":
       "The starting point of every operation: the lines used to receive and make calls, WhatsApp, SMS, or email.",
+    "orientacion.flujos.titulo": "Flows",
+    "orientacion.flujos.descripcion":
+      "What happens with each incoming interaction: they are built here, published, and each account picks one of its channel.",
 
     "orientacion.clasificaciones.titulo": "Classifications",
     "orientacion.clasificaciones.descripcion":
@@ -147,6 +141,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.descripcion":
       "Here you organize those people into teams: what they can do, which auxiliary states are available to them, and who's part of each one.",
 
+    "orientacion.supervision.titulo": "Supervision",
+    "orientacion.supervision.descripcion":
+      "Here you set who supervises whom, and in which campaigns.",
+
     "orientacion.estadosAuxiliares.titulo": "Auxiliary states",
     "orientacion.estadosAuxiliares.descripcion":
       'The catalog of states an agent can be in when not handling an interaction, like "Lunch" or "Training". Each work group chooses which ones to enable.',
@@ -172,21 +170,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Com ⌘K (ou Ctrl+K) você chega a qualquer seção ou encontra um registro específico pelo nome, não importa onde esteja.",
 
-    "orientacion.temaToggle.titulo": "Modo claro ou escuro",
-    "orientacion.temaToggle.descripcion":
-      "Escolha como a interface aparece. Experimente — a mudança é imediata e fica salva para a próxima vez que você entrar.",
-
-    "orientacion.idioma.titulo": "Idioma",
-    "orientacion.idioma.descripcion":
-      "O Olimpo está disponível em espanhol, inglês, português e catalão. Abra o menu e escolha o que preferir — a mudança é aplicada na hora, só para você, sem afetar mais ninguém.",
-
     "orientacion.apps.titulo": "Mais do que o Olimpo",
     "orientacion.apps.descripcion":
       "Este ícone abre o seletor de aplicativos do Atlas: hoje inclui o Olimpo (onde você está) e o Hermes, o PAD do agente. Abra para ver como alternar entre eles sem sair da sessão.",
 
     "orientacion.usuario.titulo": "Sua conta",
     "orientacion.usuario.descripcion":
-      "Seu perfil e a opção de sair estão sempre aqui, em qualquer aplicativo do Atlas.",
+      "Aqui estão seu perfil, o idioma, o tema e a opção de sair, em qualquer aplicativo do Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Recolha o menu quando quiser",
     "orientacion.sidebarToggle.descripcion":
@@ -195,6 +185,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Contas",
     "orientacion.cuentas.descripcion":
       "O ponto de partida de toda operação: as linhas usadas para receber e fazer ligações, WhatsApp, SMS ou e-mail.",
+    "orientacion.flujos.titulo": "Fluxos",
+    "orientacion.flujos.descripcion":
+      "O que acontece com cada interação que entra: são montados aqui, publicados, e cada conta escolhe um do seu canal.",
 
     "orientacion.clasificaciones.titulo": "Classificações",
     "orientacion.clasificaciones.descripcion":
@@ -223,6 +216,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.descripcion":
       "Aqui você organiza essas pessoas em equipes: o que podem fazer, quais estados auxiliares têm disponíveis e quem faz parte de cada uma.",
 
+    "orientacion.supervision.titulo": "Supervisão",
+    "orientacion.supervision.descripcion":
+      "Aqui você define quem supervisiona quem e em quais campanhas.",
+
     "orientacion.estadosAuxiliares.titulo": "Estados auxiliares",
     "orientacion.estadosAuxiliares.descripcion":
       'O catálogo de estados em que um agente pode estar quando não está atendendo, como "Almoço" ou "Treinamento". Cada grupo de trabalho escolhe quais habilitar.',
@@ -248,21 +245,13 @@ export const tour: NamespaceDict = {
     "orientacion.search.descripcion":
       "Amb ⌘K (o Ctrl+K) pots arribar a qualsevol secció o trobar un registre concret pel seu nom, sigui on siguis.",
 
-    "orientacion.temaToggle.titulo": "Mode clar o fosc",
-    "orientacion.temaToggle.descripcion":
-      "Tria com es veu la interfície. Prova-ho — el canvi és immediat i es desa per a la propera vegada que entris.",
-
-    "orientacion.idioma.titulo": "Idioma",
-    "orientacion.idioma.descripcion":
-      "L'Olimpo està disponible en espanyol, anglès, portuguès i català. Obre el menú i tria el que prefereixis — s'aplica a l'instant, només per a tu, sense afectar ningú més.",
-
     "orientacion.apps.titulo": "Més que l'Olimpo",
     "orientacion.apps.descripcion":
       "Aquesta icona obre el selector d'aplicacions d'Atlas: avui inclou l'Olimpo (on ets) i l'Hermes, el PAD de l'agent. Obre-la per veure com es canvia d'una a l'altra sense tancar la sessió.",
 
     "orientacion.usuario.titulo": "El teu compte",
     "orientacion.usuario.descripcion":
-      "El teu perfil i l'opció per tancar la sessió sempre hi són aquí, a qualsevol aplicació d'Atlas.",
+      "Aquí tens el teu perfil, l'idioma, el tema i l'opció per tancar la sessió, a qualsevol aplicació d'Atlas.",
 
     "orientacion.sidebarToggle.titulo": "Contreu el menú quan vulguis",
     "orientacion.sidebarToggle.descripcion":
@@ -271,6 +260,9 @@ export const tour: NamespaceDict = {
     "orientacion.cuentas.titulo": "Comptes",
     "orientacion.cuentas.descripcion":
       "El punt de partida de tota operació: les línies per les quals es reben i es fan trucades, WhatsApp, SMS o correu.",
+    "orientacion.flujos.titulo": "Fluxos",
+    "orientacion.flujos.descripcion":
+      "El que passa amb cada interacció que entra: es munten aquí, es publiquen i cada compte en tria un del seu canal.",
 
     "orientacion.clasificaciones.titulo": "Classificacions",
     "orientacion.clasificaciones.descripcion":
@@ -298,6 +290,10 @@ export const tour: NamespaceDict = {
     "orientacion.gruposTrabajo.titulo": "Grups i rols",
     "orientacion.gruposTrabajo.descripcion":
       "Aquí organitzes aquestes persones en equips: què poden fer, quins estats auxiliars tenen disponibles i qui en forma part.",
+
+    "orientacion.supervision.titulo": "Supervisió",
+    "orientacion.supervision.descripcion":
+      "Aquí defineixes qui supervisa qui i en quines campanyes.",
 
     "orientacion.estadosAuxiliares.titulo": "Estats auxiliars",
     "orientacion.estadosAuxiliares.descripcion":

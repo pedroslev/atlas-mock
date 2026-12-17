@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Input } from "@/components/ui/input";
+import { CampoUnico } from "@/components/layout/campos-unicos";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -17,6 +17,8 @@ import { GrupoMiembros } from "./grupo-miembros";
 import { GrupoPermisos } from "./grupo-permisos";
 import { GrupoConfigHermesTab } from "../grupo-config-hermes";
 import { GrupoFichaClienteTab } from "../grupo-ficha-cliente";
+import { CampoArea } from "@/components/supervision/campo-area";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 
 // Solapas del detalle de grupo. Componente cliente porque la solapa
 // "Config. Hermes" solo tiene sentido si el grupo tiene acceso a Hermes (ver
@@ -26,9 +28,11 @@ import { GrupoFichaClienteTab } from "../grupo-ficha-cliente";
 export function GrupoDetalleTabs({
   grupo,
   agentes,
+  nombresExistentes,
 }: {
   grupo: GrupoTrabajo;
   agentes: Agente[];
+  nombresExistentes: string[];
 }) {
   const [accesoHermes, setAccesoHermes] = useState(grupo.accesoHermes);
   const [tab, setTab] = useState("general");
@@ -56,9 +60,14 @@ export function GrupoDetalleTabs({
             <T k="clientes.grupo.tab" />
           </TabsTrigger>
         )}
+        <TabsTrigger value="supervisores">
+          <T k="supervision.tab" />
+        </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="general" className="flex flex-col gap-6">
+      {/* forceMount: el nombre conserva lo escrito y sigue bloqueando Confirmar
+          aunque se pase a otra solapa. */}
+      <TabsContent value="general" forceMount className="flex flex-col gap-6 data-[state=inactive]:hidden">
         <Card>
           <CardHeader>
             <CardTitle>
@@ -70,7 +79,12 @@ export function GrupoDetalleTabs({
               <Label htmlFor="nombre">
                 <T k="common.comunes.nombre" />
               </Label>
-              <Input id="nombre" defaultValue={grupo.nombre} />
+              <CampoUnico
+                id="nombre"
+                existentes={nombresExistentes}
+                defaultValue={grupo.nombre}
+                obligatorio
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="descripcion">
@@ -78,23 +92,26 @@ export function GrupoDetalleTabs({
               </Label>
               <Textarea id="descripcion" defaultValue={grupo.descripcion} rows={3} />
             </div>
+            <CampoArea grupoId={grupo.id} />
           </CardContent>
         </Card>
 
-        <GrupoMiembros agentes={agentes} initialUsuarioIds={grupo.usuarioIds} />
+        <GrupoMiembros grupoId={grupo.id} agentes={agentes} initialUsuarioIds={grupo.usuarioIds} />
       </TabsContent>
 
-      <TabsContent value="permisos">
+      <TabsContent forceMount value="permisos" className="data-[state=inactive]:hidden">
         <GrupoPermisos
           initialPermisos={grupo.permisos}
           accesoHermes={accesoHermes}
           onAccesoHermesChange={setAccesoHermes}
           initialPermisosClavesApi={grupo.permisosClavesApi}
+          initialAccesoIa={grupo.accesoIa}
+          initialPermisosSupervision={grupo.permisosSupervision ?? []}
         />
       </TabsContent>
 
       {accesoHermes && (
-        <TabsContent value="config-hermes">
+        <TabsContent forceMount value="config-hermes" className="data-[state=inactive]:hidden">
           <GrupoConfigHermesTab
             initialEstadosAuxiliares={grupo.estadosAuxiliares}
             initialHistoryLookbackDays={grupo.historyLookbackDays}
@@ -106,10 +123,14 @@ export function GrupoDetalleTabs({
 
       {/* Qué ve y modifica el grupo en la ficha del cliente (2026-10-15). */}
       {accesoHermes && (
-        <TabsContent value="ficha-cliente">
+        <TabsContent forceMount value="ficha-cliente" className="data-[state=inactive]:hidden">
           <GrupoFichaClienteTab grupoId={grupo.id} />
         </TabsContent>
       )}
+
+      <TabsContent forceMount value="supervisores" className="data-[state=inactive]:hidden">
+        <QuienSupervisa tipo="grupo" destinoId={grupo.id} />
+      </TabsContent>
     </Tabs>
   );
 }

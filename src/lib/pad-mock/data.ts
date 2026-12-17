@@ -19,11 +19,14 @@ import {
   Utensils,
   GraduationCap,
   Coffee,
+  Loader,
+  PhoneCall,
+  ClipboardCheck,
 } from "lucide-react";
 
-// whatsapp/mail/sms todavía no tienen pantalla de interacción activa:
-// aparecen en historial y en el armado de campañas salientes. "chat" sí
-// tiene su pantalla (conversation-panel.tsx).
+// whatsapp y sms todavía no tienen pantalla de interacción activa: aparecen
+// en historial. "chat" tiene su pantalla (conversation-panel.tsx) y "mail" la
+// suya (conversacion-mail.tsx): el hilo entrante y el mail nuevo saliente.
 export type CanalMock = "llamada" | "webcall" | "videollamada" | "chat" | "whatsapp" | "mail" | "sms";
 
 export const CANAL_ICON: Record<CanalMock, LucideIcon> = {
@@ -52,12 +55,18 @@ export const CANAL_LABEL: Record<CanalMock, string> = {
 // (mismo criterio que el resto de pad-mock: separado del pad real). Cada
 // campaña trae sus propias cuentas salientes; el modal las filtra según la
 // campaña elegida, no muestra todas las cuentas del tenant.
-export type CuentaSaliente = { id: string; nombre: string; canal: CanalMock; identificador: string };
+export type CuentaSaliente = {
+  id: string;
+  nombre: string;
+  canal: CanalMock;
+  identificador: string;
+  /** Mail: motivo por el que la cuenta no puede enviar (ej. dominio sin verificar). */
+  errorEnvio?: string;
+};
 export type CampaniaSaliente = { id: string; nombre: string; cuentas: CuentaSaliente[] };
 
-// Solo cuentas de llamada: es el único canal en el que el agente inicia la
-// interacción (el chat siempre lo inicia el cliente — ver
-// entrantesMock). camp-4 (Soporte técnico) solo atiende chats, así que
+// Cuentas de llamada y de email: los canales en los que el agente inicia la
+// interacción (el chat siempre lo inicia el cliente — ver entrantesMock). camp-4 (Soporte técnico) solo atiende chats, así que
 // no figura acá — sigue en campaniasAgenteMock ("Mi turno").
 export const campaniasSalientesMock: CampaniaSaliente[] = [
   {
@@ -72,6 +81,16 @@ export const campaniasSalientesMock: CampaniaSaliente[] = [
     nombre: "Lanzamiento Tarjeta Plus",
     cuentas: [
       { id: "acc-3", nombre: "Línea Ventas", canal: "llamada", identificador: "+54 11 4900-3000" },
+      // Cuenta de email como saliente manual de la campaña: el asesor escribe un mail nuevo.
+      { id: "acc-email-ventas", nombre: "Email Ventas", canal: "mail", identificador: "ventas@bancosur.com" },
+      // Dominio todavía sin verificar: el envío falla y el hilo lo muestra.
+      {
+        id: "acc-email-promos",
+        nombre: "Email Promociones",
+        canal: "mail",
+        identificador: "novedades@promos.bancosur.com",
+        errorEnvio: "El dominio promos.bancosur.com todavía no está verificado.",
+      },
     ],
   },
 ];
@@ -104,6 +123,17 @@ export const campaniasAgenteMock: CampaniaAgente[] = [
 // falta el ida-y-vuelta "datasetId" que distinguía escenario A (llamada) de
 // B (chat) — sacado el chat, todo mapea al único cliente/guion que queda
 // (clienteMock, tipificaciones), así que se sacó la indirección.
+/** Consulta que otro asesor le hace a este (ATLAS-1639): el cliente sigue siendo
+ *  de quien consulta. */
+export type ConsultaDe = {
+  nombre: string;
+  fase: "esperando" | "consulta" | "conferencia";
+  /** Chat y mail: lo escrito con quien consulta ("cliente" es el otro lado) y
+   *  cuántos mensajes ya se vieron. */
+  mensajes: MensajeChat[];
+  vistos: number;
+};
+
 export type FilaCola = {
   id: string;
   numeroCliente: string;
@@ -113,13 +143,31 @@ export type FilaCola = {
   interno?: boolean;
   /** Llamada interna saliente que todavía no atendió el otro agente. */
   sonando?: boolean;
+  /** Chat interno con otro agente (va junto con interno y canal "chat"). No
+   *  ocupa al asesor: no cambia su estado ni frena lo que le llega, y se
+   *  puede iniciar y recibir en cualquier estado. */
+  chatInterno?: boolean;
+  /** Chat interno que otro agente le inició y el asesor todavía no abrió: la
+   *  fila titila hasta que la toca (no se le abre la ventana sola). */
+  chatSinVer?: boolean;
+  /** Chat interno abierto desde una llamada: de qué lado va la ventana. */
+  chatJunto?: "izquierda" | "derecha";
+  /** Chat interno que el otro agente ya finalizó: queda de solo lectura. */
+  finalizadoPorElOtro?: boolean;
   /** Momento en que la llamada interna quedó en espera sin estar activa
    *  (la puso en Hold una entrante con atención forzada). */
   retenidaDesde?: number;
   /** Momento en que arrancó — para la duración que queda en el historial. */
   iniciadaEn?: number;
-  /** Chat, webcall o videollamada: id en entrantesMock. */
+  /** Chat, webcall, videollamada o mail entrante: id en entrantesMock. */
   entranteId?: string;
+  /** Mail saliente manual: cuenta de email de la campaña desde la que se escribe. */
+  cuentaSaliente?: CuentaSaliente;
+  /** Consulta recibida de otro asesor: va entre las interacciones, con su
+   *  etiqueta. Sin esto, el cliente es de este asesor. */
+  consultaDe?: ConsultaDe;
+  /** Se la pasó otro asesor: sin saludo precargado en el chat. */
+  recibidaDeOtro?: boolean;
   /** Entrante sin atención forzada que el agente todavía no aceptó/atendió. */
   porAceptar?: boolean;
 };
@@ -150,7 +198,10 @@ export type AdjuntoChat = {
 };
 
 export type MensajeChat = {
-  autor: "cliente" | "agente";
+  /** sistema: aviso de quién entró o salió del chat (ATLAS-1639). */
+  autor: "cliente" | "agente" | "sistema";
+  /** Otro asesor sumado a la conversación: quién escribió (ATLAS-1639). */
+  nombreAgente?: string;
   texto: string;
   hora: string;
   adjuntos?: AdjuntoChat[];
@@ -178,9 +229,34 @@ export const ADJUNTOS_CHAT = {
 // Videollamada: mismos controles que la webcall, más los de video. El video
 // va en su solapa y, si la cuenta tiene "Chat durante la llamada", el chat en
 // otra solapa al lado.
+// Un mail del hilo. `automatica`: la respuesta automática del flujo de la cuenta.
+export type MensajeMail = {
+  autor: "cliente" | "agente";
+  de: string;
+  para: string;
+  asunto: string;
+  texto: string;
+  fecha: string;
+  adjuntos?: AdjuntoChat[];
+  automatica?: boolean;
+  /** Saliente que no se pudo enviar: el motivo. */
+  fallido?: string;
+};
+
+// Lo propio de una interacción de email: la casilla de la cuenta, el
+// remitente y la firma (Olimpo → Cuentas) y el hilo hasta que llega al asesor.
+export type DatosMail = {
+  casilla: string;
+  remitente: string;
+  firma: string;
+  hilo: MensajeMail[];
+  /** Motivo por el que la cuenta no puede enviar; cada envío queda fallido. */
+  errorEnvio?: string;
+};
+
 export type InteraccionEntrante = {
   id: string;
-  canal: "llamada" | "chat" | "webcall" | "videollamada";
+  canal: "llamada" | "chat" | "webcall" | "videollamada" | "mail";
   nombre: string;
   campania: string;
   /** Cuenta por la que entra (Olimpo → Cuentas). */
@@ -188,6 +264,8 @@ export type InteraccionEntrante = {
   atencionForzada: boolean;
   /** Webcall o videollamada: la cuenta suma chat durante la llamada. */
   chatEnLlamada?: boolean;
+  /** La campaña no exige tipificar para cerrar (badge "Opcional" en la barra). */
+  tipificacionOpcional?: boolean;
   /** Clave en historialPorCliente. */
   claveHistorial: string;
   // MOCK: los datos del cliente están escritos en cada entrante de ejemplo.
@@ -201,7 +279,13 @@ export type InteraccionEntrante = {
   datosCliente?: Record<string, string>;
   /** Lo conversado por chat hasta que llega al agente. */
   mensajes: MensajeChat[];
+  /** Solo mail. */
+  mail?: DatosMail;
 };
+
+/** Firma de ejemplo de las cuentas de email de Banco Sur (HTML saneado). */
+export const FIRMA_MAIL_EJEMPLO =
+  '<p><strong>Equipo de Atención</strong><br>Banco Sur · <a href="https://www.bancosur.com">bancosur.com</a></p>';
 
 export const entrantesMock: InteraccionEntrante[] = [
   // Llamadas de cliente (para probar el mock desde Inicio).
@@ -282,6 +366,8 @@ export const entrantesMock: InteraccionEntrante[] = [
   },
   {
     id: "wc-2",
+    // Ejemplo de campaña que no exige tipificar: la barra muestra "Opcional".
+    tipificacionOpcional: true,
     canal: "webcall",
     nombre: "Martín Sosa",
     campania: "Soporte técnico Nivel 1",
@@ -330,9 +416,59 @@ export const entrantesMock: InteraccionEntrante[] = [
       { autor: "cliente", texto: "Buenas, ¿alguien me puede ayudar con una consulta?", hora: "15:40:21" },
     ],
   },
+  {
+    // Mail entrante: entró por el reenvío de soporte@bancosur.com, el flujo
+    // de la cuenta mandó la respuesta automática y lo derivó a la campaña.
+    // El segundo mail del cliente es del mismo hilo: se sumó a la
+    // interacción sin otra respuesta automática.
+    id: "ml-1",
+    canal: "mail",
+    nombre: "Juan García",
+    campania: "Soporte técnico Nivel 1",
+    cuenta: "Email Soporte",
+    atencionForzada: true,
+    claveHistorial: "juan-garcia",
+    datosCliente: { "cliente.nombre": "Juan", "cliente.apellido": "García", "cliente.email": "juan.garcia@empresa.com" },
+    mensajes: [],
+    mail: {
+      casilla: "soporte@bancosur.com",
+      remitente: "Soporte Banco Sur",
+      firma: FIRMA_MAIL_EJEMPLO,
+      hilo: [
+        {
+          autor: "cliente",
+          de: "Juan García <juan.garcia@empresa.com>",
+          para: "soporte@bancosur.com",
+          asunto: "Consulta sobre mi factura de noviembre",
+          texto:
+            "Buen día,\n\nEn la factura de noviembre me aparece un cargo de mantenimiento que no reconozco. Les adjunto el comprobante.\n\n¿Me pueden explicar de qué se trata?\n\nGracias,\nJuan",
+          fecha: "10/12 09:12",
+          adjuntos: [{ nombre: "comprobante-48213.pdf", tamano: "64 KB", esImagen: false, url: "/pad-mock/comprobante-48213.pdf" }],
+        },
+        {
+          autor: "agente",
+          automatica: true,
+          de: "Soporte Banco Sur <soporte@bancosur.com>",
+          para: "juan.garcia@empresa.com",
+          asunto: "Re: Consulta sobre mi factura de noviembre",
+          texto: "Hola Juan, recibimos tu mail y en breve te responde un asesor.",
+          fecha: "10/12 09:12",
+        },
+        {
+          autor: "cliente",
+          de: "Juan García <juan.garcia@empresa.com>",
+          para: "soporte@bancosur.com",
+          asunto: "Re: Consulta sobre mi factura de noviembre",
+          texto: "Les agrego mi número de cliente: 3345789.",
+          fecha: "10/12 09:20",
+        },
+      ],
+    },
+  },
 ];
 
 // Llamada, webcall y videollamada ocupan al asesor entero (Olimpo → Cuentas).
+// El mail, como el chat, no.
 export function ocupaAlAsesorEntero(canal: CanalMock) {
   return canal === "llamada" || canal === "webcall" || canal === "videollamada";
 }
@@ -414,6 +550,8 @@ export type HistorialEntrada = {
   hilo: { autor: "cliente" | "agente"; texto: string }[];
   /** Chat: lo conversado, para el modal "Ver conversación". */
   conversacion?: MensajeChat[];
+  /** Mail: la conversación completa (todas sus interacciones, por conversation_ref). */
+  hiloMail?: MensajeMail[];
 };
 
 export const historialPorCliente: Record<string, HistorialEntrada[]> = {
@@ -472,6 +610,11 @@ export const historialPorCliente: Record<string, HistorialEntrada[]> = {
       resumenIA:
         "La clienta reportó por mail un cobro duplicado del servicio adicional. Se le pidió el número de comprobante para investigar y no volvió a responder. Reclamo quedó abierto.",
       duracion: "—",
+      hiloMail: [
+        { autor: "cliente", de: "Laura Gómez <laura.gomez@mail.com>", para: "soporte@bancosur.com", asunto: "Cobro duplicado", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen.", fecha: "03/06 10:02" },
+        { autor: "agente", automatica: true, de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Hola Laura, recibimos tu mail y en breve te responde un asesor.", fecha: "03/06 10:02" },
+        { autor: "agente", de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?", fecha: "03/06 11:15" },
+      ],
       hilo: [
         { autor: "cliente", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen." },
         { autor: "agente", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?" },
@@ -586,18 +729,23 @@ export type HistorialAgenteEntrada = {
   nombreCliente?: string;
   duracion: string;
   tipificacion: string;
+  /** Campaña por la que entró o salió la interacción; vacía en las internas. */
+  campania?: string;
   /** Llamada interna: numeroCliente lleva el nombre del otro agente y no hay
    *  tipificación. */
   interno?: boolean;
   /** Chat: lo conversado, para el modal "Ver conversación". */
   conversacion?: MensajeChat[];
+  /** Mail: la conversación completa (todas sus interacciones, por conversation_ref). */
+  hiloMail?: MensajeMail[];
 };
 
 export const historialAgenteMock: HistorialAgenteEntrada[] = [
   { id: "ha-0", fecha: "18/08/2026", hora: "14:05", canal: "llamada", numeroCliente: "Lucas Ferreyra", duracion: "1:12", tipificacion: "—", interno: true },
-  { id: "ha-1", fecha: "18/08/2026", hora: "13:52", canal: "llamada", numeroCliente: "4498812", nombreCliente: "Elena Rivas", duracion: "3:34", tipificacion: "Reclamo resuelto" },
+  { id: "ha-1", fecha: "18/08/2026", hora: "13:52", canal: "llamada", numeroCliente: "4498812", nombreCliente: "Elena Rivas", campania: "Reclamos facturación", duracion: "3:34", tipificacion: "Reclamo resuelto" },
   {
     id: "ha-chat-1",
+    campania: "Atención web",
     fecha: "18/08/2026",
     hora: "13:44",
     canal: "chat",
@@ -613,11 +761,21 @@ export const historialAgenteMock: HistorialAgenteEntrada[] = [
       { autor: "cliente", texto: "Genial, muchas gracias.", hora: "13:46:02" },
     ],
   },
-  { id: "ha-2", fecha: "18/08/2026", hora: "13:35", canal: "whatsapp", numeroCliente: "8871023", nombreCliente: "Nicolás Aguirre", duracion: "6:12", tipificacion: "Consulta resuelta" },
-  { id: "ha-3", fecha: "18/08/2026", hora: "13:18", canal: "whatsapp", numeroCliente: "5512980", duracion: "4:02", tipificacion: "Deriva a Logística" },
-  { id: "ha-4", fecha: "18/08/2026", hora: "12:59", canal: "mail", numeroCliente: "6603317", nombreCliente: "Diego Peralta", duracion: "—", tipificacion: "Sin resolución" },
-  { id: "ha-5", fecha: "18/08/2026", hora: "12:41", canal: "llamada", numeroCliente: "3345789", nombreCliente: "Valentina Ibarra", duracion: "5:56", tipificacion: "Cargo a revisar por Facturación" },
-  { id: "ha-6", fecha: "18/08/2026", hora: "12:20", canal: "llamada", numeroCliente: "7729015", duracion: "1:01", tipificacion: "Cliente solicita rellamado" },
+  { id: "ha-2", fecha: "18/08/2026", hora: "13:35", canal: "whatsapp", numeroCliente: "8871023", nombreCliente: "Nicolás Aguirre", campania: "Soporte WhatsApp", duracion: "6:12", tipificacion: "Consulta resuelta" },
+  { id: "ha-3", fecha: "18/08/2026", hora: "13:18", canal: "whatsapp", numeroCliente: "5512980", campania: "Soporte WhatsApp", duracion: "4:02", tipificacion: "Deriva a Logística" },
+  {
+    id: "ha-4", fecha: "18/08/2026", hora: "12:59", canal: "mail", numeroCliente: "6603317", nombreCliente: "Diego Peralta", campania: "Consultas por mail", duracion: "—", tipificacion: "Sin resolución",
+    // Dos interacciones de la misma conversación: la segunda empezó cuando el
+    // cliente respondió con la primera ya cerrada (sin otra respuesta automática).
+    hiloMail: [
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Consulta por tarjeta adicional", texto: "Hola, ¿cómo pido una tarjeta adicional para mi hija?", fecha: "15/08 09:40" },
+      { autor: "agente", automatica: true, de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, recibimos tu mail y en breve te responde un asesor.", fecha: "15/08 09:40" },
+      { autor: "agente", de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, la pedís desde Home Banking → Tarjetas → Adicionales. ¿Necesitás algo más?", fecha: "15/08 10:05" },
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Re: Consulta por tarjeta adicional", texto: "No me aparece la opción Adicionales.", fecha: "18/08 12:59" },
+    ],
+  },
+  { id: "ha-5", fecha: "18/08/2026", hora: "12:41", canal: "llamada", numeroCliente: "3345789", nombreCliente: "Valentina Ibarra", campania: "Reclamos facturación", duracion: "5:56", tipificacion: "Cargo a revisar por Facturación" },
+  { id: "ha-6", fecha: "18/08/2026", hora: "12:20", canal: "llamada", numeroCliente: "7729015", campania: "Cobranzas tempranas", duracion: "1:01", tipificacion: "Cliente solicita rellamado" },
 ];
 
 // --- Estado del agente (selector del menú izquierdo) ------------------------
@@ -627,16 +785,47 @@ export type EstadoAgenteMock = {
   grupo: "principal" | "auxiliar";
   icon: LucideIcon;
   dotClass: string;
+  /** false: lo pone el sistema (Ausente cuando el asesor no está presente) y
+   *  no aparece en el selector. */
+  elegible?: false;
 };
 
 export const estadosAgenteDisponibles: EstadoAgenteMock[] = [
   { id: "disponible", nombre: "Disponible", grupo: "principal", icon: CircleCheck, dotClass: "bg-success" },
   { id: "no-disponible", nombre: "No disponible", grupo: "principal", icon: CircleSlash, dotClass: "bg-destructive" },
-  { id: "ausente", nombre: "Ausente", grupo: "principal", icon: PowerOff, dotClass: "bg-muted-foreground" },
+  { id: "ausente", nombre: "Ausente", grupo: "principal", icon: PowerOff, dotClass: "bg-muted-foreground", elegible: false },
   { id: "almuerzo", nombre: "Almuerzo", grupo: "auxiliar", icon: Utensils, dotClass: "bg-warning" },
   { id: "capacitacion", nombre: "Capacitación", grupo: "auxiliar", icon: GraduationCap, dotClass: "bg-info" },
   { id: "descanso", nombre: "Descanso", grupo: "auxiliar", icon: Coffee, dotClass: "bg-secondary" },
 ];
+
+// Estados forzados por la interacción (ADR-BD-004 §call_status, ATLAS-736):
+// los impone el sistema según lo que la interacción está haciendo. Conectando
+// está bloqueado del todo (candado). En Conectado y ACW el selector no cambia
+// el estado actual sino el de DESPUÉS de la interacción ("Después: Almuerzo"),
+// igual que hermes-front (eligeEstadoSiguiente). Un chat atendido también
+// pone Conectado (ADR-IDIGITALES-007: el asesor deja de estar Disponible aunque
+// le quede capacidad para otro chat), pero sin llamada que cerrar el selector
+// cambia el estado actual, no el de después. Rótulos y colores como el front
+// (pad.estado.conectando/conectado/acw).
+export type EstadoForzado = {
+  nombre: string;
+  dotClass: string;
+  icon: LucideIcon;
+  /** true: el agente no puede elegir nada mientras dura (candado). */
+  bloqueado: boolean;
+};
+export const estadosForzados = {
+  /** Interacción sonando o marcando (Ringing/Dialing): transición, LOCKED. */
+  conectando: { nombre: "Conectando", dotClass: "bg-info", icon: Loader, bloqueado: true } satisfies EstadoForzado,
+  /** Interacción de voz en curso (Connected), también la llamada interna. */
+  conectado: { nombre: "Conectado", dotClass: "bg-primary", icon: PhoneCall, bloqueado: false } satisfies EstadoForzado,
+  /** After-call work: la interacción terminó y falta tipificar y cerrar. */
+  acw: { nombre: "ACW", dotClass: "bg-secondary", icon: ClipboardCheck, bloqueado: false } satisfies EstadoForzado,
+  /** Sin micrófono o sin parlante y nada en curso (ATLAS-1713): Ausente forzado,
+   *  LOCKED hasta conectar lo que falta; ahí vuelve solo al estado anterior. */
+  ausenteSinAudio: { nombre: "Ausente", dotClass: "bg-muted-foreground", icon: PowerOff, bloqueado: true } satisfies EstadoForzado,
+} as const;
 
 export const estadoAgenteMock = {
   nombre: "Marina Acosta",
@@ -664,12 +853,18 @@ export const ESTADOS_DIRECTORIO: Record<string, EstadoDirectorio> = {
   "no-disponible": { nombre: "No disponible", dotClass: "bg-destructive", llamable: false },
   almuerzo: { nombre: "Almuerzo", dotClass: "bg-warning", llamable: false },
   descanso: { nombre: "Descanso", dotClass: "bg-secondary", llamable: false },
+  gestion: { nombre: "Gestión interna", dotClass: "bg-secondary", llamable: false },
 };
 
 export type AgenteDirectorio = {
   id: string;
   nombre: string;
   estadoId: keyof typeof ESTADOS_DIRECTORIO;
+  /** Permiso del grupo de quien mira el directorio: llamadas y chats se
+   *  configuran por separado, así que un agente puede venir con uno solo.
+   *  Ausente = permitido. REAL: can_call / can_chat de GET /api/agent/agents. */
+  puedeLlamar?: boolean;
+  puedeChatear?: boolean;
 };
 
 export const agentesDirectorioMock: AgenteDirectorio[] = [
@@ -678,19 +873,17 @@ export const agentesDirectorioMock: AgenteDirectorio[] = [
   { id: "ad-3", nombre: "Julián Pereyra", estadoId: "disponible" },
   { id: "ad-4", nombre: "Carla Domínguez", estadoId: "acw" },
   { id: "ad-5", nombre: "Tomás Giménez", estadoId: "almuerzo" },
-  { id: "ad-6", nombre: "Florencia Rivas", estadoId: "disponible" },
+  { id: "ad-6", nombre: "Florencia Rivas", estadoId: "disponible", puedeLlamar: false },
+  { id: "ad-10", nombre: "Diego Acosta", estadoId: "disponible" },
   { id: "ad-7", nombre: "Martín Sosa", estadoId: "no-disponible" },
   { id: "ad-8", nombre: "Agustina López", estadoId: "descanso" },
-  { id: "ad-9", nombre: "Paula Herrera", estadoId: "en-llamada-interna" },
+  { id: "ad-9", nombre: "Paula Herrera", estadoId: "en-llamada-interna", puedeChatear: false },
 ];
-
-// Estado que muestra el propio agente mientras está en una llamada interna.
-// No se elige a mano (no está en estadosAgenteDisponibles): lo pone el
-// sistema mientras dura la llamada.
-export const estadoLlamadaInterna = { nombre: "En llamada interna", dotClass: "bg-primary" };
 
 // Quién llama cuando se simula una llamada interna entrante.
 export const agenteLlamadaEntrante: AgenteDirectorio = agentesDirectorioMock[2];
+// Quién consulta cuando se simula una consulta recibida (ATLAS-1639).
+export const agenteQueConsulta: AgenteDirectorio = agentesDirectorioMock[1];
 
 export function formatEspera(seg: number) {
   const m = Math.floor(seg / 60);

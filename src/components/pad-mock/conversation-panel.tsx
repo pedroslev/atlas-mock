@@ -8,6 +8,7 @@ import {
   ArrowDown,
   Bold,
   CaseSensitive,
+  Eye,
   FileText,
   Headset,
   Info,
@@ -67,6 +68,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
+import { useVariablesHermes } from "@/components/pad-mock/variables-hermes";
 
 // Chat: hilo de mensajes arriba (cliente a la izquierda, asesor a la
 // derecha) con "Volver al vivo", y el redactor abajo. Traído de la branch
@@ -77,7 +79,7 @@ const UMBRAL_VIVO_PX = 48;
 // con el foco en el cuadro de texto, y solo actúa si el vivo está perdido.
 const ATAJO_VIVO: AtajoFormato = { shift: true, code: "ArrowDown", tecla: "↓" };
 
-function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
+export function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
   const t = useT();
   const isMac = useIsMac();
   const hiloRef = useRef<HTMLDivElement>(null);
@@ -117,7 +119,15 @@ function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={hiloRef} onScroll={actualizarVivo} className="h-full overflow-y-auto p-4">
-        <MensajesChat mensajes={mensajes} escuchar />
+        <MensajesChat
+          mensajes={mensajes}
+          escuchar
+          onImagenCargada={() => {
+            // Si el asesor estaba en el vivo, una imagen que termina de cargar
+            // no lo saca de ahí: se vuelve a bajar al último mensaje.
+            if (!fueraDelVivo) hiloRef.current?.scrollTo({ top: hiloRef.current.scrollHeight });
+          }}
+        />
       </div>
 
       {fueraDelVivo && (
@@ -139,7 +149,13 @@ function HiloChat({ mensajes }: { mensajes: MensajeChat[] }) {
 // Se carga solo al abrir el selector: el listado completo de emojis es
 // pesado. Misma librería y configuración que el editor de plantillas de
 // Olimpo (ATLAS-1191), para que los dos selectores se vean igual.
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false });
+// Mientras baja el chunk, un hueco del mismo tamaño con que se usa el
+// selector (width/height={300} abajo): el popover no cambia de tamaño al
+// aparecer la grilla de emojis.
+const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+  ssr: false,
+  loading: () => <div data-testid="emoji-picker-cargando" className="h-[300px] w-[300px]" />,
+});
 
 // Categorías del selector de emojis, en el orden en que se muestran; el
 // nombre visible sale del diccionario (idioma del aplicativo).
@@ -347,15 +363,24 @@ function tramosDeEnvio(
   return tramos;
 }
 
-function Redactor({
+export function Redactor({
   onEnviar,
   adjuntoNuevo,
   datosCliente,
+  sinPlantillas = false,
+  sinSaludo = false,
 }: {
   onEnviar: (texto: string, adjuntos: AdjuntoChat[]) => void;
   adjuntoNuevo?: AdjuntoExterno;
   /** Datos conocidos del cliente (claves de variable); lo que falta queda como [NOMBRE]. */
   datosCliente?: DatosVariables;
+  /** Chat interno: no hay campaña ni cliente, así que no hay plantillas (ni
+   *  la precargada, ni el selector, ni el atajo "/"). El resto es igual:
+   *  texto con formato, emojis, archivos y notas de voz. */
+  sinPlantillas?: boolean;
+  /** Se suma a una conversación ya empezada (ATLAS-1639): sin la plantilla
+   *  precargada; las demás se pueden elegir igual. */
+  sinSaludo?: boolean;
 }) {
   const t = useT();
   const isMac = useIsMac();
@@ -370,6 +395,7 @@ function Redactor({
     [datosCliente]
   );
   const precargada = useMemo(() => {
+    if (sinPlantillas || sinSaludo) return null;
     const p = getPlantilla(PLANTILLA_DEFAULT_CHAT_MOCK);
     return p ? { plantilla: p, ...renderizarParaCanal(p, CANAL_PLANTILLAS, datos) } : null;
     // Solo al abrir el redactor: la plantilla por defecto viene precargada una vez.
@@ -389,6 +415,9 @@ function Redactor({
   // Una variable sin dato queda como [NOMBRE] en el texto; mientras quede
   // alguna, no se puede enviar: el asesor la completa a mano y el chip desaparece.
   const sinDato = variablesPendientes(texto, datos);
+  // «{{» escribe el dato del cliente (o su marcador si falta). No en el chat
+  // interno, que no tiene cliente.
+  const vars = useVariablesHermes(datos, setTexto);
   // El tooltip del primer chip se abre solo la primera vez que se carga una
   // plantilla con faltantes; después solo con hover o foco.
   const [tooltipAbierto, setTooltipAbierto] = useState<string | null>(precargada?.sinDato[0] ?? null);
@@ -643,14 +672,16 @@ function Redactor({
         >
           <CaseSensitive className="size-4" />
         </Button>
-        <SelectorPlantillas
-          grupoId={GRUPO_PLANTILLAS_MOCK}
-          canal={CANAL_PLANTILLAS}
-          datos={datos}
-          open={selectorOpen}
-          onOpenChange={setSelectorOpen}
-          onElegir={elegirPlantilla}
-        />
+        {!sinPlantillas && (
+          <SelectorPlantillas
+            grupoId={GRUPO_PLANTILLAS_MOCK}
+            canal={CANAL_PLANTILLAS}
+            datos={datos}
+            open={selectorOpen}
+            onOpenChange={setSelectorOpen}
+            onElegir={elegirPlantilla}
+          />
+        )}
         <Button size="sm" onClick={enviar} disabled={envioBloqueado} className="shrink-0 gap-1.5">
           {t("padMock.conversationPanel.enviar")}
           <Kbd className="bg-primary-foreground/15 text-primary-foreground">Enter</Kbd>
@@ -801,16 +832,23 @@ function Redactor({
           ))}
         </div>
       )}
+      <div className="relative">
       <Textarea
         ref={textareaRef}
         value={texto}
         onChange={(e) => {
           setTexto(e.target.value);
           if (aviso === "precargada") setAviso(null);
+          if (!sinPlantillas) vars.evaluar(e.currentTarget);
         }}
+        onSelect={(e) => !sinPlantillas && vars.evaluar(e.currentTarget)}
+        onBlur={vars.cerrar}
         onKeyDown={(e) => {
+          // Con la lista de variables abierta, las flechas, Enter y Tab son de la lista.
+          vars.onKeyDown(e);
+          if (e.defaultPrevented) return;
           // "/" con el cuadro vacío abre el selector de plantillas.
-          if (e.key === "/" && texto.trim() === "") {
+          if (!sinPlantillas && e.key === "/" && texto.trim() === "") {
             e.preventDefault();
             setSelectorOpen(true);
             return;
@@ -825,10 +863,16 @@ function Redactor({
             enviar();
           }
         }}
-        placeholder={`${t("padMock.conversationPanel.placeholder")} · ${t("plantillas.selector.atajo")}`}
+        placeholder={
+          sinPlantillas
+            ? t("padMock.chatInterno.placeholder")
+            : `${t("padMock.conversationPanel.placeholder")} · ${t("plantillas.selector.atajo")}`
+        }
         rows={3}
         className="resize-none"
       />
+      {vars.lista}
+      </div>
 
       {adjuntosPlantilla.length > 0 && (
         <div className="flex flex-col gap-1">
@@ -920,6 +964,10 @@ function Redactor({
   );
 }
 
+/** Compañeros en el chat del cliente (ATLAS-1639): quiénes se sumaron, que leen
+ *  y escriben, y quién solo lo lee porque se lo está consultando. */
+export type EnElChat = { escriben: string[]; lee?: string };
+
 // Chat en curso: el hilo arriba y el redactor abajo. Lo que envía el asesor
 // se suma al hilo (con su formato) — en el mock no hay cliente del otro lado.
 function ChatPanel({
@@ -927,7 +975,15 @@ function ChatPanel({
   adjuntoNuevo,
   datosCliente,
   finalizada = false,
+  enElChat,
+  nombreCliente = "",
+  soloLectura,
+  sinSaludo,
 }: {
+  soloLectura?: string;
+  sinSaludo?: boolean;
+  enElChat?: EnElChat;
+  nombreCliente?: string;
   mensajesIniciales: MensajeChat[];
   adjuntoNuevo?: AdjuntoExterno;
   datosCliente?: DatosVariables;
@@ -935,6 +991,40 @@ function ChatPanel({
 }) {
   const t = useT();
   const [mensajes, setMensajes] = useState(mensajesIniciales);
+  // Cuando alguien se suma a la conferencia o sale, queda un aviso en la
+  // conversación: lo ve también el cliente. La consulta no deja rastro.
+  const sumados = enElChat?.escriben ?? [];
+  const [sumadosVistos, setSumadosVistos] = useState(sumados);
+  if (!finalizada && sumados.join("|") !== sumadosVistos.join("|")) {
+    const aviso = (clave: string, nombre: string): MensajeChat => ({
+      autor: "sistema",
+      texto: t(`conferencia.hermes.${clave}`, { nombre }),
+      hora: "",
+    });
+    const nuevos = [
+      ...sumados.filter((x) => !sumadosVistos.includes(x)).map((x) => aviso("chatSeSumo", x)),
+      ...sumadosVistos.filter((x) => !sumados.includes(x)).map((x) => aviso("chatSalio", x)),
+    ];
+    setSumadosVistos(sumados);
+    setMensajes((cur) => [...cur, ...nuevos]);
+  }
+  const lee = enElChat?.lee;
+  // Quién lee lo que se escribe, para no mandar ahí algo interno.
+  const audiencia =
+    sumados.length > 0 || lee
+      ? [
+          sumados.length > 0
+            ? t("conferencia.hermes.chatLoVen", { cliente: nombreCliente, nombres: sumados.join(", ") })
+            : t("conferencia.hermes.chatLoVeCliente"),
+          lee && t("conferencia.hermes.chatLoLee", { nombre: lee }),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : undefined;
+  function simularSumado(nombre: string) {
+    const hora = new Date().toLocaleTimeString("es-AR", { hour12: false });
+    setMensajes((cur) => [...cur, { autor: "agente", nombreAgente: nombre, texto: t("conferencia.simular.mensaje"), hora }]);
+  }
   function enviar(texto: string, adjuntos: AdjuntoChat[]) {
     const hora = new Date().toLocaleTimeString("es-AR", { hour12: false });
     setMensajes((cur) => [
@@ -951,8 +1041,30 @@ function ChatPanel({
         <p className="shrink-0 border-t border-border px-4 py-3 text-center text-sm text-muted-foreground">
           {t("padMock.conversationPanel.chatFinalizado")}
         </p>
+      ) : soloLectura ? (
+        <p className="shrink-0 border-t border-border px-4 py-3 text-center text-sm text-muted-foreground">{soloLectura}</p>
       ) : (
-        <Redactor onEnviar={enviar} adjuntoNuevo={adjuntoNuevo} datosCliente={datosCliente} />
+        <>
+          {audiencia && (
+            <p className="flex shrink-0 items-center gap-1.5 border-t border-border bg-info/10 px-3 py-1.5 text-xs">
+              <Eye className="size-3.5 shrink-0" />
+              {audiencia}
+            </p>
+          )}
+          <Redactor onEnviar={enviar} adjuntoNuevo={adjuntoNuevo} datosCliente={datosCliente} sinSaludo={sinSaludo} />
+          {sumados.length > 0 && (
+            <p className="flex shrink-0 items-center gap-3 border-t border-dashed border-border px-4 py-1.5 text-xs text-muted-foreground">
+              {t("conferencia.simular.titulo")}
+              <button
+                type="button"
+                onClick={() => simularSumado(sumados[0])}
+                className="underline-offset-2 hover:text-foreground hover:underline"
+              >
+                {t("conferencia.simular.escribe", { nombre: sumados[0] })}
+              </button>
+            </p>
+          )}
+        </>
       )}
     </div>
   );
@@ -984,7 +1096,17 @@ export function ConversationPanel({
   webcall = false,
   videollamada = false,
   finalizada = false,
+  enElChat,
+  nombreCliente,
+  soloLectura,
+  sinSaludo,
 }: {
+  sinSaludo?: boolean;
+  /** Chat: no se puede escribir, y por qué (consulta recibida, ATLAS-1639). */
+  soloLectura?: string;
+  /** Chat: compañeros que lo ven, en una consulta o conferencia. */
+  enElChat?: EnElChat;
+  nombreCliente?: string;
   tiempo: string;
   enEspera: boolean;
   /** Chat: lo conversado hasta ahora. Sin esto, es una llamada. */
@@ -1013,6 +1135,10 @@ export function ConversationPanel({
         adjuntoNuevo={adjuntoNuevo}
         datosCliente={datosCliente}
         finalizada={finalizada}
+        enElChat={enElChat}
+        nombreCliente={nombreCliente}
+        soloLectura={soloLectura}
+        sinSaludo={sinSaludo}
       />;
   }
   if (interno) {
@@ -1036,9 +1162,11 @@ export function ConversationPanel({
           <>
             <IconoEnCurso icono={Phone} activo={!enEspera} />
             <p className="text-sm">{t("padMock.llamadaInterna.enCursoCon", { nombre: nombreInterno ?? "" })}</p>
+            {/* min-w-[5ch]: el cronómetro centrado no cambia de ancho al pasar de
+                "9:59" a "10:00" (con tabular-nums y mono, 5ch alcanza para mm:ss). */}
             <span
               className={cn(
-                "font-mono text-2xl font-bold tabular-nums",
+                "min-w-[5ch] font-mono text-2xl font-bold tabular-nums",
                 enEspera ? "text-warning" : "text-foreground"
               )}
             >
@@ -1075,9 +1203,11 @@ export function ConversationPanel({
               ? t("padMock.conversationPanel.webcallEnCurso")
               : t("padMock.conversationPanel.llamadaEnCurso")}
       </p>
+      {/* min-w-[5ch]: el cronómetro centrado no cambia de ancho al pasar de
+          "9:59" a "10:00" (con tabular-nums y mono, 5ch alcanza para mm:ss). */}
       <span
         className={cn(
-          "font-mono text-2xl font-bold tabular-nums",
+          "min-w-[5ch] font-mono text-2xl font-bold tabular-nums",
           enEspera && !finalizada ? "text-warning" : "text-foreground"
         )}
       >

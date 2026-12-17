@@ -13,7 +13,10 @@ import { cn } from "@/lib/utils";
 import { NuevaInteraccionForm } from "@/components/pad-mock/nueva-interaccion-form";
 import { LlamadaInternaDirectorio } from "@/components/pad-mock/llamada-interna-directorio";
 import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat";
+import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cambiarPermisoNotificar, usePuedeNotificar } from "@/lib/notificaciones";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import {
   CANAL_ICON,
@@ -50,9 +53,12 @@ export function InicioPanel({
   cuentaIdInicial,
   onContactar,
   onLlamarInterno,
+  onChatearInterno,
   onSimularEntrante,
+  onSimularChatEntrante,
   entrantesSimulables = [],
   onSimularEntranteCliente,
+  onSimularConsulta,
   historial,
 }: {
   estadoAgenteId: string;
@@ -62,15 +68,20 @@ export function InicioPanel({
   cuentaIdInicial?: string;
   onContactar: (campania: CampaniaSaliente, cuenta: CuentaSaliente, numero: string) => void;
   onLlamarInterno: (agente: AgenteDirectorio) => void;
+  onChatearInterno: (agente: AgenteDirectorio) => void;
   onSimularEntrante: () => void;
+  onSimularChatEntrante: () => void;
   /** Botones temporales del mock: cada interacción que el sistema puede
    *  derivar, y si hoy podría llegar (capacidad del asesor). */
   entrantesSimulables?: { entrante: InteraccionEntrante; disponible: boolean }[];
   onSimularEntranteCliente?: (id: string) => void;
+  /** Otro asesor lo consulta por esa interacción (ATLAS-1639). */
+  onSimularConsulta?: (id: string) => void;
   /** Vive en pad-mock-shell.tsx: las llamadas internas que terminan se suman acá. */
   historial: HistorialAgenteEntrada[];
 }) {
   const t = useT();
+  const puedeNotificar = usePuedeNotificar();
   const estado =
     estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId) ?? estadosAgenteDisponibles[0];
   const disponible = estado.id === "disponible";
@@ -101,7 +112,8 @@ export function InicioPanel({
         id: "fecha",
         header: t("padMock.inicio.colFecha"),
         size: 150,
-        accessorFn: (h) => `${h.fecha} ${h.hora}`,
+        // Clave ordenable (aaaa-mm-dd hh:mm): la tabla arranca por la más reciente.
+        accessorFn: (h) => `${h.fecha.split("/").reverse().join("-")} ${h.hora}`,
         Cell: ({ row }) => (
           <span className="flex flex-col font-mono text-xs tabular-nums">
             <span>{row.original.fecha}</span>
@@ -132,6 +144,19 @@ export function InicioPanel({
           ),
       },
       {
+        // Tomada de hermes-front: la campaña por la que pasó la interacción.
+        id: "campania",
+        header: t("padMock.inicio.colCampania"),
+        accessorFn: (h) => h.campania ?? "",
+        filterVariant: "select",
+        Cell: ({ row }) =>
+          row.original.campania ? (
+            <span className="text-sm">{row.original.campania}</span>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      },
+      {
         accessorKey: "duracion",
         header: t("padMock.inicio.colDuracion"),
         size: 130,
@@ -158,7 +183,8 @@ export function InicioPanel({
         enableColumnFilter: false,
         enableColumnActions: false,
         Cell: ({ row }) =>
-          row.original.canal === "chat" && row.original.conversacion ? (
+          (row.original.canal === "chat" && row.original.conversacion) ||
+          (row.original.canal === "mail" && row.original.hiloMail) ? (
             <button
               type="button"
               onClick={() => setConversacionId(row.original.id)}
@@ -253,8 +279,58 @@ export function InicioPanel({
                   );
                 })}
               </div>
+              {onSimularConsulta && (
+                <>
+                  <span className="text-xs font-medium text-muted-foreground">{t("conferencia.recibida.simularTitulo")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {entrantesSimulables
+                      // Una de cada tipo de contacto, con y sin chat.
+                      .filter(
+                        ({ entrante: e }, i) =>
+                          entrantesSimulables.findIndex(
+                            ({ entrante: x }) => x.canal === e.canal && !!x.chatEnLlamada === !!e.chatEnLlamada
+                          ) === i
+                      )
+                      .map(({ entrante: e, disponible: puede }) => {
+                        const Icono = CANAL_ICON[e.canal];
+                        return (
+                          <Button
+                            key={e.id}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!puede}
+                            title={puede ? undefined : t("padMock.inicio.simularOcupado")}
+                            onClick={() => onSimularConsulta(e.id)}
+                            className="gap-1.5"
+                          >
+                            <Icono className="size-3.5" />
+                            {t("conferencia.recibida.simularPor", { canal: CANAL_LABEL[e.canal] })}
+                            {(e.canal === "webcall" || e.canal === "videollamada") && (
+                              <span className="text-muted-foreground">
+                                · {e.chatEnLlamada ? t("padMock.inicio.simularConChat") : t("padMock.inicio.simularSinChat")}
+                              </span>
+                            )}
+                          </Button>
+                        );
+                      })}
+                  </div>
+                </>
+              )}
             </div>
           )}
+
+          {/* Solo para probar el mock: ver Hermes como agente o como
+              supervisor con permiso para enviar notificaciones. */}
+          <label className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={puedeNotificar}
+              onCheckedChange={cambiarPermisoNotificar}
+              data-testid="mock-permiso-notificar"
+            />
+            {t("notificaciones.simularPermiso")}
+          </label>
 
           {/* 2. Nueva interacción saliente — misma lógica que el modal del
               "+", en una barra ancha en vez de una card angosta. Foco en
@@ -283,7 +359,9 @@ export function InicioPanel({
                   <LlamadaInternaDirectorio
                     compacto
                     onLlamar={onLlamarInterno}
+                    onChatear={onChatearInterno}
                     onSimularEntrante={onSimularEntrante}
+                    onSimularChatEntrante={onSimularChatEntrante}
                   />
                 </TabsContent>
               </Tabs>
@@ -338,8 +416,18 @@ export function InicioPanel({
             options={{
               enableStickyHeader: false,
               muiTableContainerProps: { sx: {} },
+              // Lo más reciente arriba (tomado de hermes-front).
+              initialState: { sorting: [{ id: "fecha", desc: true }] },
             }}
           />
+          {conversacion?.hiloMail && (
+            <ConversacionMailDialog
+              open
+              onOpenChange={(o) => !o && setConversacionId(null)}
+              titulo={`${t("padMock.centerColumn.mail")} · ${conversacion.fecha} ${conversacion.hora} · ${conversacion.nombreCliente ?? conversacion.numeroCliente}`}
+              hilo={conversacion.hiloMail}
+            />
+          )}
           {conversacion?.conversacion && (
             <ConversacionChatDialog
               open

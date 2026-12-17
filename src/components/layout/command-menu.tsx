@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useNavegarConAviso } from "@/components/layout/aviso-cambios";
 import {
   Command,
   CommandDialog,
@@ -13,9 +13,10 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { KeyRound } from "lucide-react";
-import { navItems } from "@/lib/nav";
-import { puedeClaves } from "@/lib/mock-claves-api";
+import {
+  AtSign, KeyRound, Sparkles } from "lucide-react";
+import { navItemVisible, navItems } from "@/lib/nav";
+import { puedeClaves, puedeConectarIa, puedeModulo } from "@/lib/mock-claves-api";
 import { campanias, proyectos, cuentas, getProyecto } from "@/lib/mock-data";
 import { useT } from "@/lib/i18n";
 
@@ -29,7 +30,7 @@ export function CommandMenu({
   children?: (open: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
-  const router = useRouter();
+  const navegar = useNavegarConAviso();
   const t = useT();
 
   React.useEffect(() => {
@@ -45,7 +46,7 @@ export function CommandMenu({
 
   const go = (href: string) => {
     setOpen(false);
-    router.push(href);
+    navegar(href);
   };
 
   return (
@@ -91,7 +92,7 @@ export function CommandMenu({
           <CommandList>
             <CommandEmpty>{t("common.comunes.sinResultados")}</CommandEmpty>
             <CommandGroup heading={t("common.buscador.secciones")}>
-              {navItems.map((item) => (
+              {navItems.filter(navItemVisible).map((item) => (
                 <CommandItem key={item.href} onSelect={() => go(item.href)}>
                   <item.icon />
                   {t(item.labelKey)}
@@ -109,6 +110,30 @@ export function CommandMenu({
                 >
                   <KeyRound />
                   {t("common.nav.clavesApi")}
+                  <CommandShortcut>{t("common.nav.configuracion")}</CommandShortcut>
+                </CommandItem>
+              )}
+              {/* Dominios de email: mismo permiso que la pantalla (Dominios de email.lectura). */}
+              {puedeModulo("Dominios de email", "lectura") && (
+                <CommandItem
+                  onSelect={() => go("/configuracion/dominios-email")}
+                  keywords={["email", "mail", "correo", "dominio", "domain", "dns", "dkim", "configuración", "settings"]}
+                  data-testid="buscador-dominios-email"
+                >
+                  <AtSign />
+                  {t("common.nav.dominiosEmail")}
+                  <CommandShortcut>{t("common.nav.configuracion")}</CommandShortcut>
+                </CommandItem>
+              )}
+              {/* Conectar con IA: mismo permiso que la pantalla (ia.conectar). */}
+              {puedeConectarIa() && (
+                <CommandItem
+                  onSelect={() => go("/configuracion/conectar-ia")}
+                  keywords={["ia", "ai", "mcp", "claude", "chatgpt", "codex", "gemini", "asistente", "integraciones", "configuración"]}
+                  data-testid="buscador-conectar-ia"
+                >
+                  <Sparkles />
+                  {t("common.nav.conectarIa")}
                   <CommandShortcut>{t("common.nav.configuracion")}</CommandShortcut>
                 </CommandItem>
               )}

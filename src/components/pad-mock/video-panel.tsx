@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GripHorizontal, Maximize2, PictureInPicture2, Pin, ScreenShare, User } from "lucide-react";
+import { GripHorizontal, Maximize2, MessagesSquare, Pause, PhoneCall, PictureInPicture2, Pin, Play, ScreenShare, User, VideoOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import type { Participante } from "@/components/pad-mock/conferencia-recuadros";
+import { IconoRol } from "@/components/pad-mock/icono-rol";
 import { IndicadorHabla } from "@/components/pad-mock/vumetro";
 
 function iniciales(nombre: string) {
@@ -95,6 +97,102 @@ function ContenidoFuente({
   );
 }
 
+// Cámara de quien se consulta o se suma a la videollamada. Un número externo
+// entra solo con audio. Mientras no atiende, se ve que está sonando.
+function ImagenInvitado({ p, chica }: { p: Participante; chica: boolean }) {
+  const t = useT();
+  const sonando = p.estado === "llamando" || p.estado === "cola";
+  if (sonando || p.tipo === "numero") {
+    const Icono = sonando ? PhoneCall : VideoOff;
+    return (
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-800 text-white/80">
+        <Icono className={cn(chica ? "size-5" : "size-12", sonando && "animate-pulse motion-reduce:animate-none")} />
+        <span className={chica ? "text-[0.65rem]" : "text-sm"}>
+          {sonando
+            ? t(p.estado === "cola" ? "conferencia.hermes.enCola" : "conferencia.hermes.llamando")
+            : t("conferencia.hermes.soloAudio")}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-teal-700 via-teal-800 to-slate-900">
+      <span
+        className={cn(
+          "flex items-center justify-center rounded-full bg-white/15 font-heading font-semibold text-white",
+          chica ? "size-8 text-xs" : "size-28 text-4xl"
+        )}
+      >
+        {iniciales(p.nombre)}
+      </span>
+    </div>
+  );
+}
+
+// Encima del video de quien espera: se lo ve, pero no escucha ni lo escuchan.
+function EnEsperaEncima({ chica }: { chica: boolean }) {
+  const t = useT();
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-black/55">
+      <span
+        className={cn(
+          "flex items-center gap-1 rounded-md bg-warning font-medium text-slate-900",
+          chica ? "px-1.5 py-0.5 text-[0.65rem]" : "px-3 py-1.5 text-sm"
+        )}
+      >
+        <Pause className={chica ? "size-3" : "size-4"} />
+        {t("conferencia.hermes.enEsperaEstado")}
+      </span>
+    </div>
+  );
+}
+
+// Chat interno con un compañero de la videollamada, desde su video: el cliente
+// no lo ve. En el recuadro grande va con texto.
+function BotonChatear({ p, grande = false }: { p: Participante; grande?: boolean }) {
+  const t = useT();
+  if (!p.onChatear) return null;
+  const texto = t("conferencia.hermes.chatearCon", { nombre: p.nombre });
+  return (
+    <button
+      type="button"
+      onClick={p.onChatear}
+      aria-label={texto}
+      title={texto}
+      className={cn(
+        "flex items-center justify-center gap-1.5 rounded-md bg-black/50 text-white hover:bg-black/75",
+        grande ? "h-7 px-2.5 text-xs font-medium" : "size-6"
+      )}
+    >
+      <MessagesSquare className="size-3.5" />
+      {grande && t("conferencia.hermes.chatear")}
+    </button>
+  );
+}
+
+// Poner en espera o retomar a uno solo, desde su video.
+function BotonEspera({ p, nombre }: { p?: Pick<Participante, "estado" | "onEspera">; nombre: string }) {
+  const t = useT();
+  if (!p?.onEspera) return null;
+  const enEspera = p.estado === "espera";
+  const texto = t(enEspera ? "conferencia.hermes.retomarA" : "conferencia.hermes.esperaA", { nombre });
+  return (
+    <button
+      type="button"
+      onClick={p.onEspera}
+      aria-label={texto}
+      aria-pressed={enEspera}
+      title={texto}
+      className={cn(
+        "flex size-6 items-center justify-center rounded-md text-white",
+        enEspera ? "bg-warning hover:bg-warning/90" : "bg-black/50 hover:bg-black/75"
+      )}
+    >
+      {enEspera ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+    </button>
+  );
+}
+
 // Solapa "Video" de una videollamada: un recuadro grande y, apilados arriba
 // a la derecha, los recuadros chicos del resto — la cámara del asesor (o su pantalla, si
 // la está compartiendo) y, cuando el cliente comparte la suya, su cámara o
@@ -106,6 +204,11 @@ function ContenidoFuente({
 // los de la llamada. La ventanita y el Picture-in-Picture muestran lo
 // fijado en grande; mientras está en el Picture-in-Picture, el recuadro
 // grande lo indica en su lugar y los chicos siguen igual.
+//
+// Consulta o conferencia (ATLAS-1639): cada persona suma su cámara a los
+// recuadros chicos y también se puede fijar. Durante la consulta pasa al grande
+// el consultado, y el video de quien espera queda marcado. Qué invitado está en
+// grande vive acá: la ventanita y el Picture-in-Picture siguen con el cliente.
 export function VideoPanel({
   nombre,
   compartiendo,
@@ -118,6 +221,10 @@ export function VideoPanel({
   flash,
   habla,
   asesorSilenciado,
+  invitados = [],
+  clienteEnEspera = false,
+  cliente,
+  consultadoId,
 }: {
   nombre: string;
   compartiendo: boolean;
@@ -133,8 +240,24 @@ export function VideoPanel({
   /** Nivel de voz de cada lado (0 = callado) y si el asesor está silenciado. */
   habla: { cliente: number; asesor: number };
   asesorSilenciado: boolean;
+  /** A quién se consulta y quién se sumó, con su nivel de voz. */
+  invitados?: (Participante & { nivel: number })[];
+  clienteEnEspera?: boolean;
+  /** En una conferencia: para ponerlo en espera solo a él. */
+  cliente?: Participante;
+  /** Con quién se habla a solas: va en grande salvo que se fije otro. */
+  consultadoId?: string;
 }) {
   const t = useT();
+  // Lo que el asesor fijó vale hasta que cambia con quién está hablando.
+  const [eleccion, setEleccion] = useState<{ fase?: string; id: string } | null>(null);
+  const elegida = eleccion && eleccion.fase === consultadoId ? eleccion.id : (consultadoId ?? fijado);
+  const invitado = invitados.find((x) => x.id === elegida);
+  const enGrande: string = invitado ? invitado.id : elegida === consultadoId ? fijado : elegida;
+  function fijar(f: FuenteVideo) {
+    setEleccion({ fase: consultadoId, id: f });
+    onFijar(f);
+  }
   // Quién habla: recuadro con borde verde y, en su etiqueta, el micrófono con
   // el nivel de voz (la pantalla compartida no habla).
   const nivel = (f: FuenteVideo) => (f === "cliente" ? habla.cliente : f === "asesor" ? habla.asesor : 0);
@@ -166,7 +289,7 @@ export function VideoPanel({
       <div
         className={cn(
           "relative min-h-0 flex-1 overflow-hidden rounded-xl bg-slate-900 ring-inset transition-shadow",
-          !pip && nivel(fijado) > 0 && "ring-3 ring-success"
+          !pip && (invitado ? invitado.nivel : nivel(enGrande as FuenteVideo)) > 0 && "ring-3 ring-success"
         )}
       >
         {/* Con el Picture-in-Picture abierto, solo el recuadro grande se
@@ -174,39 +297,104 @@ export function VideoPanel({
         {pip ? (
           <EnPip onCerrarPip={onCerrarPip} />
         ) : (
-          <ContenidoFuente fuente={fijado} nombre={nombre} compartiendo={compartiendo} chica={false} />
+          <>
+            {invitado ? (
+              <ImagenInvitado p={invitado} chica={false} />
+            ) : (
+              <ContenidoFuente fuente={enGrande as FuenteVideo} nombre={nombre} compartiendo={compartiendo} chica={false} />
+            )}
+            {(invitado ? invitado.estado === "espera" : clienteEnEspera && enGrande !== "asesor") && (
+              <EnEsperaEncima chica={false} />
+            )}
+          </>
         )}
-        <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-black/50 px-2 py-1 text-xs font-medium text-white">
+        <div className="absolute bottom-3 left-3 flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 rounded-md bg-black/50 px-2 py-1 text-xs font-medium text-white">
           <Pin className="size-3" />
-          {etiqueta(fijado)}
-          {indicador(fijado)}
+          <IconoRol tipo={invitado ? invitado.tipo : enGrande === "asesor" ? "usted" : "cliente"} atendio />
+          {invitado ? invitado.nombre : etiqueta(enGrande as FuenteVideo)}
+          {invitado ? <IndicadorHabla nivel={invitado.nivel} claro /> : indicador(enGrande as FuenteVideo)}
         </span>
+          <BotonEspera
+            p={invitado ?? (enGrande === "cliente" ? cliente : undefined)}
+            nombre={invitado ? invitado.nombre : nombre}
+          />
+          {invitado && <BotonChatear p={invitado} grande />}
+        </div>
         {/* Los recuadros chicos, apilados arriba a la derecha. */}
-        <div className="absolute top-3 right-3 flex flex-col gap-2">
+        <div className="absolute top-3 right-3 flex max-h-[calc(100%-1.5rem)] flex-col gap-2 overflow-y-auto">
           {fuentes
-            .filter((f) => f !== fijado)
+            .filter((f) => f !== enGrande)
             .map((f) => (
               <div
                 key={f}
                 className={cn(
-                  "group relative aspect-video w-40 overflow-hidden rounded-lg border border-white/20 transition-shadow",
+                  "group relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg border border-white/20 transition-shadow",
                   nivel(f) > 0 && "ring-2 ring-success"
                 )}
               >
                 <ContenidoFuente fuente={f} nombre={nombre} compartiendo={compartiendo} chica />
+                {clienteEnEspera && f !== "asesor" && <EnEsperaEncima chica />}
                 <span className="absolute bottom-1 left-1.5 flex max-w-[85%] items-center gap-1 rounded bg-black/40 px-1 text-[0.65rem] text-white">
+                  {f === "asesor" && <IconoRol tipo="usted" className="size-3" />}
                   <span className="truncate">{etiqueta(f)}</span>
                   {indicador(f)}
                 </span>
+                <div className="absolute top-1 right-1 flex gap-1">
+                {f === "cliente" && <BotonEspera p={cliente} nombre={nombre} />}
                 <button
                   type="button"
-                  onClick={() => onFijar(f)}
+                  onClick={() => fijar(f)}
                   aria-label={t("padMock.video.fijar", { fuente: etiqueta(f) })}
                   title={t("padMock.video.fijar", { fuente: etiqueta(f) })}
-                  className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/75"
+                  className="flex size-6 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/75"
                 >
                   <Pin className="size-3.5" />
                 </button>
+                </div>
+              </div>
+            ))}
+          {invitados
+            .filter((x) => x.id !== enGrande)
+            .map((x) => (
+              <div
+                key={x.id}
+                className={cn(
+                  "relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg border border-white/20 transition-shadow",
+                  x.nivel > 0 && "ring-2 ring-success"
+                )}
+              >
+                <ImagenInvitado p={x} chica />
+                {x.estado === "espera" && <EnEsperaEncima chica />}
+                <span className="absolute bottom-1 left-1.5 flex max-w-[85%] items-center gap-1 rounded bg-black/40 px-1 text-[0.65rem] text-white">
+                  <IconoRol tipo={x.tipo} atendio={x.estado !== "cola"} className="size-3" />
+                  <span className="truncate">{x.nombre}</span>
+                  {x.estado === "activo" && <IndicadorHabla nivel={x.nivel} claro />}
+                </span>
+                <div className="absolute top-1 right-1 flex gap-1">
+                  <BotonChatear p={x} />
+                  <BotonEspera p={x} nombre={x.nombre} />
+                  <button
+                    type="button"
+                    onClick={() => setEleccion({ fase: consultadoId, id: x.id })}
+                    aria-label={t("padMock.video.fijar", { fuente: x.nombre })}
+                    title={t("padMock.video.fijar", { fuente: x.nombre })}
+                    className="flex size-6 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/75"
+                  >
+                    <Pin className="size-3.5" />
+                  </button>
+                  {x.onSacar && (
+                    <button
+                      type="button"
+                      onClick={x.onSacar}
+                      aria-label={t("conferencia.hermes.sacarA", { nombre: x.nombre })}
+                      title={t("conferencia.hermes.sacarA", { nombre: x.nombre })}
+                      className="flex size-6 items-center justify-center rounded-md bg-black/50 text-white hover:bg-black/75"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
         </div>
@@ -356,12 +544,14 @@ export function VentanitaVideo({
   nombre,
   fuente,
   webcall = false,
+  enEspera = false,
   onVolver,
 }: {
   nombre: string;
   fuente: FuenteVideo;
   /** Webcall: el botón vuelve a la solapa "Pantalla del cliente". */
   webcall?: boolean;
+  enEspera?: boolean;
   onVolver: () => void;
 }) {
   const t = useT();
@@ -409,6 +599,7 @@ export function VentanitaVideo({
         aria-label={volver}
       >
         <ContenidoFuente fuente={fuente} nombre={nombre} compartiendo={false} chica />
+        {enEspera && fuente !== "asesor" && <EnEsperaEncima chica />}
         <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/55 py-1.5 text-xs font-medium text-white group-hover:bg-black/70">
           <Maximize2 className="size-3.5" />
           {volver}

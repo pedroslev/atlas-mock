@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Mic,
@@ -20,6 +20,9 @@ import {
   ScreenShareOff,
   Camera,
   PictureInPicture2,
+  UserPlus,
+  Forward,
+  ArrowRightLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,13 +38,20 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { OpcionSalir } from "@/components/pad-mock/conferencia";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { InfoHint } from "@/components/pad-mock/info-hint";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
-import { marcasDisponibles, type Tipificacion } from "@/lib/pad-mock/data";
+import { formatEspera, marcasDisponibles, type Tipificacion } from "@/lib/pad-mock/data";
 import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 
 type ActionTone = "success" | "destructive" | "neutral" | "active";
@@ -59,9 +69,15 @@ const SHORTCUTS = {
   marcar: "B",
   cerrar: "E",
   dialpad: "D",
+  // Con Shift: Ctrl+S es "Cambiar estado" en hermes-front (decisión ATLAS-1329).
   compartir: "S",
   captura: "I",
   pip: "P",
+  // Con Shift (ATLAS-1639): Transferir o agregar. En una consulta, unir.
+  participante: "P",
+  // Con Shift (ATLAS-1639): transferir al consultado, solo en una consulta. No Ctrl+Shift+T: el navegador lo usa
+  // para reabrir pestañas y no se puede pisar.
+  transferir: "X",
 } as const;
 
 const TECLAS_DIALPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
@@ -70,7 +86,7 @@ const TECLAS_DIALPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "
 // debajo de cada botón) — mismo patrón que los íconos del header real
 // (ActionTooltip), pensado para una barra que ahora está siempre visible y
 // tiene que ser compacta.
-function ControlButton({
+export function ControlButton({
   icon: Icon,
   label,
   shortcutKey,
@@ -79,24 +95,31 @@ function ControlButton({
   onClick,
   pressed,
   disabled,
+  shift = false,
 }: {
   icon: LucideIcon;
   label: string;
-  shortcutKey: string;
+  /** Sin atajo, el tooltip muestra solo el nombre. */
+  shortcutKey?: string;
   isMac: boolean;
   tone: ActionTone;
   onClick?: () => void;
   pressed?: boolean;
   disabled?: boolean;
+  /** El atajo lleva Shift además del modificador. */
+  shift?: boolean;
 }) {
   return (
-    <ActionTooltip label={label} shortcut={[isMac ? "⌘" : "Ctrl", shortcutKey]}>
+    <ActionTooltip
+      label={label}
+      shortcut={!shortcutKey ? undefined : shift ? [isMac ? "⌘" : "Ctrl", "Shift", shortcutKey] : [isMac ? "⌘" : "Ctrl", shortcutKey]}
+    >
       <button
         type="button"
         onClick={onClick}
         disabled={disabled}
         aria-label={label}
-        aria-keyshortcuts={`${isMac ? "Meta" : "Control"}+${shortcutKey}`}
+        aria-keyshortcuts={shortcutKey ? `${isMac ? "Meta" : "Control"}+${shift ? "Shift+" : ""}${shortcutKey}` : undefined}
         aria-pressed={pressed}
         className={cn(
           "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-40",
@@ -106,6 +129,47 @@ function ControlButton({
         <Icon className="size-[1.15rem]" />
       </button>
     </ActionTooltip>
+  );
+}
+
+// Botón rojo con más de dos personas: retirarse (o terminar la consulta) y
+// cortar para todos, una al lado de la otra y con lo que pasa en cada caso. Sin
+// opciones, el botón hace lo de siempre.
+function MenuSalir({
+  opciones,
+  abierto,
+  onAbierto,
+  children,
+}: {
+  opciones?: OpcionSalir[];
+  abierto: boolean;
+  onAbierto: (v: boolean) => void;
+  children: ReactNode;
+}) {
+  if (!opciones) return children;
+  return (
+    <DropdownMenu open={abierto} onOpenChange={onAbierto}>
+      {/* El clic lo toma el menú: el botón de adentro no llega a cortar. */}
+      <DropdownMenuTrigger asChild>
+        <div className="rounded-full" onClickCapture={(e) => e.stopPropagation()}>
+          {children}
+        </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-72">
+        {opciones.map((o) => (
+          <DropdownMenuItem
+            key={o.id}
+            disabled={o.disabled}
+            variant={o.destructiva ? "destructive" : "default"}
+            onSelect={o.onClick}
+            className="flex-col items-start gap-0.5 py-2"
+          >
+            <span className="font-medium">{o.label}</span>
+            <span className="text-xs text-muted-foreground">{o.desc}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -169,7 +233,10 @@ function TipificacionSelector({
   );
 }
 
-type MarcaAgregada = { marca: string; comentario?: string };
+// `segundo`: momento de la interacción en que se puso la marca (tomado de
+// hermes-front: "si pongo un bookmark tiene que aparecer con el timestamp").
+// Después la revisa calidad sobre la grabación.
+type MarcaAgregada = { marca: string; comentario?: string; segundo: number };
 
 // Barra de controles de la interacción activa — vive en CenterColumn, FUERA
 // del Tabs, para quedar visible sin importar qué solapa esté mirando el
@@ -198,10 +265,15 @@ type MarcaAgregada = { marca: string; comentario?: string };
 // tipificación que cargar). Mientras suena (sonando), cortar la cancela.
 export function InteractionControls({
   tipificaciones,
+  tipificacionObligatoria = true,
   enEspera,
+  enConsulta = false,
+  etiquetaEspera,
+  alSalir,
   onToggleEspera,
   onCerrarInteraccion,
   chat = false,
+  mail = false,
   llamadaWeb = false,
   video,
   interno = false,
@@ -210,12 +282,27 @@ export function InteractionControls({
   onToggleSilenciado,
   cortada: cortadaProp,
   onCortar,
+  derivar,
 }: {
   tipificaciones: Tipificacion[];
+  /** La campaña exige tipificar para cerrar. Si no, Cerrar interacción se
+   *  habilita sin tipificación y la barra lo muestra como "Opcional". */
+  tipificacionObligatoria?: boolean;
   enEspera: boolean;
+  /** ATLAS-1639: la espera es por una consulta; se muestra y se cuenta aparte. */
+  enConsulta?: boolean;
+  /** Consulta en curso: la espera cambia con quién se habla, y el botón lo
+   *  dice ("Hablar con …") en lugar de Espera o Retomar. En una conferencia
+   *  aclara que es para todos. */
+  etiquetaEspera?: string;
+  /** Consulta o conferencia: el botón rojo abre estas opciones en lugar de
+   *  cortar, para no terminar la llamada del cliente queriendo retirarse. */
+  alSalir?: OpcionSalir[];
   onToggleEspera: () => void;
   onCerrarInteraccion: () => void;
   chat?: boolean;
+  /** Mail: se maneja como el chat; el primer paso del botón es «Finalizar mail». */
+  mail?: boolean;
   /** Webcall o videollamada. */
   llamadaWeb?: boolean;
   /** Compartir pantalla (webcall y videollamada) y, solo en videollamada,
@@ -239,6 +326,18 @@ export function InteractionControls({
    *  Picture-in-Picture). Sin esto, es local. */
   cortada?: boolean;
   onCortar?: () => void;
+  /** ATLAS-1639: "Transferir o agregar", un solo botón. La etiqueta dice lo
+   *  que permite la campaña; sin ninguno de los dos permisos, no aparece.
+   *  Deshabilitado con motivo (consulta en curso); ahí los atajos terminan la
+   *  consulta. */
+  derivar?: {
+    label: string;
+    soloTransferir: boolean;
+    onClick: () => void;
+    disabledReason?: string;
+    atajoUnir?: () => void;
+    atajoTransferir?: () => void;
+  };
 }) {
   const t = useT();
   const isMac = useIsMac();
@@ -246,13 +345,16 @@ export function InteractionControls({
   const silenciado = silenciadoProp ?? silenciadoLocal;
   const alternarSilencioLocal = useCallback(() => setSilenciadoLocal((v) => !v), []);
   const alternarSilencio = onToggleSilenciado ?? alternarSilencioLocal;
+  const [salirAbierto, setSalirAbierto] = useState(false);
   const [marcas, setMarcas] = useState<MarcaAgregada[]>([]);
+  // Inicio de la interacción, para el segundo de cada marca (montaje ≈ inicio).
+  const [inicioMs] = useState(() => Date.now());
   const [marcarAbierto, setMarcarAbierto] = useState(false);
   const [marcaSeleccionada, setMarcaSeleccionada] = useState<string | null>(null);
   const [comentarioMarca, setComentarioMarca] = useState("");
   const [dialpadAbierto, setDialpadAbierto] = useState(false);
   const [digitosMarcados, setDigitosMarcados] = useState("");
-  // Flujo a pedido: Corto → tipifico → recién ahí se habilita Cerrar
+  // Flujo a pedido: Corto → (tipificación elegida antes o ahora) → Cerrar
   // interacción. El botón de la derecha es el mismo, cambia
   // de rol según "cortada".
   const [cortadaLocal, setCortadaLocal] = useState(false);
@@ -261,7 +363,12 @@ export function InteractionControls({
     (v: boolean) => (onCortar && v ? onCortar() : setCortadaLocal(v)),
     [onCortar]
   );
-  const [tipSeleccionada, setTipSeleccionada] = useState(tipificaciones[0]?.id);
+  // Sin preselección. Se puede elegir durante la interacción, pero queda solo
+  // en el PAD: se envía al cerrar la interacción, en ACW (el worker toma la
+  // tipificación en ACW, no durante la llamada).
+  const [tipSeleccionada, setTipSeleccionada] = useState<string | undefined>(undefined);
+  // Con tipificación opcional se puede cerrar sin elegir ninguna.
+  const puedeCerrar = !tipificacionObligatoria || !!tipSeleccionada;
 
   function cerrarMarcar(next: boolean) {
     setMarcarAbierto(next);
@@ -276,7 +383,11 @@ export function InteractionControls({
     if (!marca) return;
     setMarcas((cur) => [
       ...cur,
-      { marca: marca.nombre, comentario: comentarioMarca.trim() || undefined },
+      {
+        marca: marca.nombre,
+        comentario: comentarioMarca.trim() || undefined,
+        segundo: Math.max(0, Math.floor((Date.now() - inicioMs) / 1000)),
+      },
     ]);
     cerrarMarcar(false);
   }
@@ -284,7 +395,7 @@ export function InteractionControls({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const mod = e.ctrlKey || e.metaKey;
-      if (!mod || e.altKey || e.shiftKey || e.repeat) return;
+      if (!mod || e.altKey || e.repeat) return;
       const el = e.target as HTMLElement | null;
       if (
         el &&
@@ -296,6 +407,27 @@ export function InteractionControls({
         return;
       }
       const key = e.key.toLowerCase();
+      // Con Shift solo existe Compartir pantalla (Ctrl+Shift+S); el resto de
+      // los atajos van sin Shift.
+      if (e.shiftKey) {
+        if (key === SHORTCUTS.compartir.toLowerCase() && !cortada && video) {
+          e.preventDefault();
+          video.onToggleCompartir();
+        } else if (key === SHORTCUTS.participante.toLowerCase() && !cortada && derivar && (derivar.atajoUnir || !derivar.disabledReason)) {
+          e.preventDefault();
+          (derivar.atajoUnir ?? derivar.onClick)();
+        } else if (key === SHORTCUTS.transferir.toLowerCase() && !cortada && derivar?.atajoTransferir) {
+          e.preventDefault();
+          derivar.atajoTransferir();
+        }
+        return;
+      }
+      // Con más gente en la llamada, el atajo de cortar abre las opciones.
+      if (alSalir && !cortada && key === SHORTCUTS.cerrar.toLowerCase()) {
+        e.preventDefault();
+        setSalirAbierto(true);
+        return;
+      }
       if (interno) {
         if (key === SHORTCUTS.cerrar.toLowerCase()) {
           e.preventDefault();
@@ -321,12 +453,6 @@ export function InteractionControls({
           if (!cortada && !chat) {
             e.preventDefault();
             alternarSilencio();
-          }
-          break;
-        case SHORTCUTS.compartir.toLowerCase():
-          if (!cortada && video) {
-            e.preventDefault();
-            video.onToggleCompartir();
           }
           break;
         case SHORTCUTS.captura.toLowerCase():
@@ -359,7 +485,7 @@ export function InteractionControls({
           // elegida, cerrar de verdad la interacción.
           if (!cortada) {
             setCortada(true);
-          } else if (tipSeleccionada) {
+          } else if (puedeCerrar) {
             onCerrarInteraccion();
           }
           break;
@@ -367,7 +493,7 @@ export function InteractionControls({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cortada, setCortada, tipSeleccionada, onToggleEspera, onCerrarInteraccion, chat, llamadaWeb, video, interno, sonando, alternarSilencio]);
+  }, [cortada, setCortada, puedeCerrar, onToggleEspera, onCerrarInteraccion, chat, llamadaWeb, video, interno, sonando, alternarSilencio, derivar, alSalir]);
 
   if (interno) {
     return (
@@ -375,13 +501,13 @@ export function InteractionControls({
         {enEspera && (
           <Badge variant="warning" className="shrink-0 gap-1">
             <Pause className="size-2.5" />
-            {t("padMock.callControls.espera")}
+            {enConsulta ? t("conferencia.hermes.enConsulta") : t("padMock.callControls.espera")}
           </Badge>
         )}
         <div className="ml-auto flex min-w-0 items-center gap-2">
           <ControlButton
-            icon={enEspera ? Play : Pause}
-            label={enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera")}
+            icon={enConsulta && etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
+            label={etiquetaEspera ?? (enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera"))}
             shortcutKey={SHORTCUTS.espera}
             isMac={isMac}
             tone={enEspera ? "active" : "neutral"}
@@ -399,6 +525,19 @@ export function InteractionControls({
             disabled={sonando}
             onClick={alternarSilencio}
           />
+{derivar && (
+            <ControlButton
+              icon={derivar.soloTransferir ? Forward : UserPlus}
+              label={derivar.disabledReason ?? derivar.label}
+              shortcutKey={derivar.disabledReason ? undefined : SHORTCUTS.participante}
+              shift
+              isMac={isMac}
+              tone="neutral"
+              disabled={!!derivar.disabledReason}
+              onClick={derivar.onClick}
+            />
+          )}
+          <MenuSalir opciones={alSalir} abierto={salirAbierto} onAbierto={setSalirAbierto}>
           <ControlButton
             icon={PhoneOff}
             label={t("padMock.callControls.cortar")}
@@ -407,6 +546,7 @@ export function InteractionControls({
             tone="destructive"
             onClick={onCerrarInteraccion}
           />
+          </MenuSalir>
         </div>
       </div>
     );
@@ -419,17 +559,22 @@ export function InteractionControls({
         value={tipSeleccionada}
         onChange={setTipSeleccionada}
       />
+      {/* Si la campaña exige tipificar (tomado de hermes-front, acw-panel). */}
+      <Badge variant={tipificacionObligatoria ? "warning" : "neutral"} className="shrink-0">
+        {tipificacionObligatoria ? t("padMock.callControls.tipificacionObligatoria") : t("padMock.callControls.tipificacionOpcional")}
+      </Badge>
 
       {enEspera && (
         <Badge variant="warning" className="shrink-0 gap-1">
           <Pause className="size-2.5" />
-          {t("padMock.callControls.espera")}
+          {enConsulta ? t("conferencia.hermes.enConsulta") : t("padMock.callControls.espera")}
         </Badge>
       )}
       {marcas.map((m, i) => {
         const badge = (
           <Badge variant="neutral" className="shrink-0 gap-1">
             <Bookmark className="size-2.5" />
+            <span className="font-mono tabular-nums">{formatEspera(m.segundo)}</span>
             {m.marca}
           </Badge>
         );
@@ -445,8 +590,8 @@ export function InteractionControls({
         {!chat && (
           <>
             <ControlButton
-              icon={enEspera ? Play : Pause}
-              label={enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera")}
+              icon={enConsulta && etiquetaEspera ? ArrowRightLeft : enEspera ? Play : Pause}
+              label={etiquetaEspera ?? (enEspera ? t("padMock.callControls.retomar") : t("padMock.callControls.espera"))}
               shortcutKey={SHORTCUTS.espera}
               isMac={isMac}
               tone={enEspera ? "active" : "neutral"}
@@ -518,6 +663,7 @@ export function InteractionControls({
             icon={video.compartiendo ? ScreenShareOff : ScreenShare}
             label={video.compartiendo ? t("padMock.callControls.dejarDeCompartir") : t("padMock.callControls.compartirPantalla")}
             shortcutKey={SHORTCUTS.compartir}
+            shift
             isMac={isMac}
             tone={video.compartiendo ? "active" : "neutral"}
             pressed={video.compartiendo}
@@ -553,7 +699,19 @@ export function InteractionControls({
           />
         )}
 
-        <Popover open={marcarAbierto} onOpenChange={cerrarMarcar}>
+{derivar && (
+          <ControlButton
+            icon={derivar.soloTransferir ? Forward : UserPlus}
+            label={derivar.disabledReason ?? derivar.label}
+            shortcutKey={derivar.disabledReason ? undefined : SHORTCUTS.participante}
+            shift
+            isMac={isMac}
+            tone="neutral"
+            disabled={cortada || !!derivar.disabledReason}
+            onClick={derivar.onClick}
+          />
+        )}
+                <Popover open={marcarAbierto} onOpenChange={cerrarMarcar}>
           <PopoverTrigger asChild>
             <div>
               <ControlButton
@@ -609,30 +767,34 @@ export function InteractionControls({
           </PopoverContent>
         </Popover>
 
-        {/* Flujo de dos pasos a pedido: primero cortar, después tipificar,
-            y recién ahí el mismo botón cierra la interacción de verdad
-            (deshabilitado hasta que haya tipificación elegida). */}
+        {/* Flujo de dos pasos a pedido: primero cortar y recién ahí el mismo
+            botón cierra la interacción de verdad, enviando la tipificación
+            (deshabilitado hasta que haya una elegida, antes o después de cortar). */}
+        <MenuSalir opciones={alSalir} abierto={salirAbierto} onAbierto={setSalirAbierto}>
         <ControlButton
           icon={cortada ? X : chat ? CircleX : PhoneOff}
           label={
             cortada
               ? t("padMock.callControls.cerrarInteraccion")
-              : chat
+              : mail
+                ? t("padMock.callControls.finalizarMail")
+                : chat
                 ? t("padMock.callControls.finalizarChat")
                 : t("padMock.callControls.cortar")
           }
           shortcutKey={SHORTCUTS.cerrar}
           isMac={isMac}
           tone="destructive"
-          disabled={cortada && !tipSeleccionada}
+          disabled={cortada && !puedeCerrar}
           onClick={() => {
             if (!cortada) {
               setCortada(true);
               return;
             }
-            if (tipSeleccionada) onCerrarInteraccion();
+            if (puedeCerrar) onCerrarInteraccion();
           }}
         />
+        </MenuSalir>
       </div>
     </div>
   );

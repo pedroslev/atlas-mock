@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { configuracionItems, configuracionNav } from "@/lib/nav";
-import { puedeClaves } from "@/lib/mock-claves-api";
+import { configItemVisible, configuracionItems, configuracionNav } from "@/lib/nav";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -18,10 +17,10 @@ export default function ConfiguracionLayout({
 }) {
   const t = useT();
   const pathname = usePathname();
-  const items = configuracionItems.filter((item) => puedeClaves(item.permiso));
+  const items = configuracionItems.filter(configItemVisible);
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <nav
         aria-label={t(configuracionNav.labelKey)}
         // El <main> no tiene padding arriba (lo pone el PageHeader): acá se
@@ -55,7 +54,7 @@ export default function ConfiguracionLayout({
           })}
         </ul>
       </nav>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

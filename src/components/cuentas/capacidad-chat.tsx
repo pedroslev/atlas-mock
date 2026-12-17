@@ -34,12 +34,15 @@ export const cupoOtrasCuentas = (idActual?: string) =>
 // Capacidad del asesor para una cuenta de chat. Telefonía y videollamada no lo
 // piden: ocupan al asesor entero.
 export function CapacidadChat({
+  unidad = "chat",
   limitar,
   cupo,
   simultaneas,
   otrosCupo,
   onChange,
 }: {
+  /** Chat o email: cambia «chats» por «mails» en los textos. */
+  unidad?: "chat" | "mail";
   limitar: boolean;
   cupo: number;
   simultaneas: number;
@@ -51,6 +54,8 @@ export function CapacidadChat({
   }) => void;
 }) {
   const t = useT();
+  // Textos que nombran la unidad: en una cuenta de email hablan de mails.
+  const tu = (clave: string) => t(unidad === "mail" ? clave.replace("cuentas.capacidad.", "cuentas.capacidad.mail.") : clave);
   // El texto de cada input se guarda aparte del número: así se puede borrar y
   // reescribir sin que el campo vuelva a "0"; el valor se valida después.
   const [textoSimultaneas, setTextoSimultaneas] = useState(String(simultaneas));
@@ -82,7 +87,7 @@ export function CapacidadChat({
             onCheckedChange={(v) => onChange({ limitar: v === true })}
           />
           <Label htmlFor="limitar-chats">
-            {t("cuentas.capacidad.limitar")}
+            {tu("cuentas.capacidad.limitar")}
           </Label>
         </div>
 
@@ -91,7 +96,7 @@ export function CapacidadChat({
             className="text-sm text-muted-foreground"
             data-testid="capacidad-ilimitada"
           >
-            {reemplazar(t("cuentas.capacidad.ilimitada"), {
+            {reemplazar(tu("cuentas.capacidad.ilimitada"), {
               valor: VALOR_SIN_LIMITE,
               n: 100 / VALOR_SIN_LIMITE,
             })}
@@ -103,7 +108,7 @@ export function CapacidadChat({
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="chats-simultaneos">
-                  {t("cuentas.capacidad.chats")}
+                  {tu("cuentas.capacidad.chats")}
                 </Label>
                 <Input
                   id="chats-simultaneos"
@@ -143,7 +148,7 @@ export function CapacidadChat({
                 className="text-sm text-muted-foreground"
                 data-testid="capacidad-explicacion"
               >
-                {reemplazar(t("cuentas.capacidad.explicacion"), {
+                {reemplazar(tu("cuentas.capacidad.explicacion"), {
                   n: simultaneas,
                   cupo,
                   valor: valorDeInteraccion(cupo, simultaneas),
@@ -161,7 +166,9 @@ export function CapacidadChat({
                     ? "cuentas.capacidad.vacio"
                     : excede
                       ? "cuentas.capacidad.excede"
-                      : "cuentas.capacidad.sinLugar",
+                      : unidad === "mail"
+                        ? "cuentas.capacidad.mail.sinLugar"
+                        : "cuentas.capacidad.sinLugar",
                 )}
               </p>
             )}

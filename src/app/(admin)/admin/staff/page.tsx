@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { EtiquetaAlternada } from "@/components/layout/etiqueta-alternada";
 import { RowActions } from "@/components/data-table/row-actions";
 import { MitrolTable, type MRT_ColumnDef } from "@/components/data-table/mitrol-table";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,10 @@ import { useT } from "@/lib/i18n";
 // directorio LDAP de Mitrol en cada sincronización (solo lectura), con su
 // estado en Zeus. Quien deja de estar activo en el directorio desaparece de la
 // lista: el job de sincronización revoca su acceso en el realm `mitrol`.
-// La sincronización corre una vez por noche. Deshabilitar =
+// La sincronización corre una vez por noche y además se puede pedir a mano con
+// el botón "Sincronizar con el directorio" (ver `sincronizar` abajo). No hay
+// alta desde un selector: se habilita desde la fila o el detalle de cada
+// persona No habilitada. Deshabilitar =
 // POST /staff-users/{directoryId}/disable. GET /staff-groups y
 // DELETE /staff-groups/{id} para los grupos: 409 `group_has_members` si el
 // grupo tiene personas asignadas (hay que reasignarlas primero). Listar requiere `zeus.staff.read`; modificar `zeus.staff.write`
@@ -53,6 +57,31 @@ export default function StaffPage() {
   const [efectivosDe, setEfectivosDe] = useState<StaffUser | null>(null);
   // Grupo que no se pudo borrar por tener personas asignadas.
   const [bloqueado, setBloqueado] = useState<PermissionGroup | null>(null);
+  // Sincronización manual: en curso, y su resultado (personas sincronizadas o error).
+  const [sincronizando, setSincronizando] = useState(false);
+  const [resultadoSync, setResultadoSync] = useState<{ ok: true; n: number } | { ok: false } | null>(null);
+
+  // MOCK: espera un momento y responde al azar; 1 de cada 4 veces simula que el
+  // directorio no respondió. Si sale bien, solo cambia "Última sincronización".
+  // REAL: POST /staff-users/sync (`zeus.staff.write`), síncrono: corre la misma
+  // sincronización que la nocturna y responde 200 { lastSuccessAt, userCount };
+  // después se vuelve a pedir GET /staff-users. 502 `directory_sync_failed` si
+  // el directorio no respondió o devolvió una lista anómala (nadie pierde el
+  // acceso); 409 `sync_in_progress` si ya hay una corriendo.
+  function sincronizar() {
+    setSincronizando(true);
+    setTimeout(() => {
+      if (Math.random() < 0.25) {
+        setResultadoSync({ ok: false });
+      } else {
+        const d = new Date();
+        const dos = (n: number) => String(n).padStart(2, "0");
+        const cuando = `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+        setResultadoSync({ ok: true, n: staffActions.syncDirectory(cuando) });
+      }
+      setSincronizando(false);
+    }, 1200);
+  }
 
   const columnasPersonas = useMemo<MRT_ColumnDef<StaffUser>[]>(() => {
     const groupName = (id: string) => groups.find((g) => g.id === id)?.name;
@@ -117,9 +146,12 @@ export default function StaffPage() {
 
   const columnasGrupos = useMemo<MRT_ColumnDef<PermissionGroup>[]>(
     () => [
+      // Anchos fijados para que la tabla entre en el ancho del contenido sin
+      // scroll horizontal (el default de 180 px por columna la desbordaba).
       {
         accessorKey: "name",
         header: t("staff.grupos.col.nombre"),
+        size: 220,
         Cell: ({ row }) => (
           <Link
             href={`/admin/staff/grupos/${row.original.id}`}
@@ -133,6 +165,7 @@ export default function StaffPage() {
       {
         accessorKey: "description",
         header: t("staff.grupos.col.descripcion"),
+        size: 360,
         Cell: ({ cell }) => (
           <span className="text-muted-foreground">{cell.getValue<string>()}</span>
         ),
@@ -140,16 +173,19 @@ export default function StaffPage() {
       {
         id: "permisos",
         header: t("staff.grupos.col.permisos"),
+        size: 110,
         accessorFn: (g) => g.permissions.length,
       },
       {
         id: "personas",
         header: t("staff.grupos.col.usuarios"),
+        size: 110,
         accessorFn: (g) => users.filter((u) => u.groupId === g.id).length,
       },
       {
         id: "alcance",
         header: t("staff.grupos.col.alcance"),
+        size: 170,
         enableColumnFilter: false,
         accessorFn: (g) => (g.defaultScope === "all" ? 0 : g.defaultScope.length),
         Cell: ({ row }) => <ScopeBadge scope={row.original.defaultScope} />,
@@ -159,7 +195,7 @@ export default function StaffPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader title={t("staff.titulo")} description={t("staff.descripcion")} />
 
       {/* Una sola tabla por vez; la acción de alta de cada pestaña queda a la
@@ -167,7 +203,7 @@ export default function StaffPage() {
       <Tabs
         value={tab}
         onValueChange={(v) => staffActions.setTab(v as StaffTab)}
-        className="gap-4"
+        className="min-h-0 flex-1 gap-4"
       >
         <div className="flex items-center justify-between gap-3">
           <TabsList>
@@ -179,11 +215,14 @@ export default function StaffPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="personas" className="contents">
-            <Button asChild data-testid="staff-habilitar-persona">
-              <Link href="/admin/staff/habilitar">
-                <Plus />
-                {t("staff.habilitarPersona")}
-              </Link>
+            <Button data-testid="staff-sincronizar" disabled={sincronizando} onClick={sincronizar}>
+              <RefreshCw className={sincronizando ? "animate-spin" : undefined} />
+              {/* Ancho fijo al pasar a "En curso" (ver EtiquetaAlternada). */}
+              <EtiquetaAlternada
+                activa={sincronizando}
+                si={t("staff.sync.enCurso")}
+                no={t("staff.sync.boton")}
+              />
             </Button>
           </TabsContent>
           <TabsContent value="grupos" className="contents">
@@ -196,7 +235,7 @@ export default function StaffPage() {
           </TabsContent>
         </div>
 
-        <TabsContent value="personas">
+        <TabsContent value="personas" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasPersonas}
             data={users}
@@ -224,6 +263,8 @@ export default function StaffPage() {
                               label: t("staff.accion.deshabilitar"),
                               destructive: true,
                               separatorBefore: true,
+                              // Misma confirmación que al apagar el interruptor en el detalle.
+                              confirmTitle: t("staff.accion.deshabilitarTitulo", { nombre: u.name }),
                               confirmDescription: t("staff.accion.deshabilitarDescripcion", {
                                 nombre: u.name,
                               }),
@@ -240,7 +281,7 @@ export default function StaffPage() {
           />
         </TabsContent>
 
-        <TabsContent value="grupos">
+        <TabsContent value="grupos" className="flex min-h-0 flex-col">
           <MitrolTable
             columns={columnasGrupos}
             data={groups}
@@ -291,6 +332,25 @@ export default function StaffPage() {
           </DialogHeader>
           <DialogFooter>
             <Button onClick={() => setBloqueado(null)}>{t("common.acciones.cerrar")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Resultado de la sincronización manual (bien o mal). */}
+      <Dialog open={resultadoSync !== null} onOpenChange={(open) => !open && setResultadoSync(null)}>
+        <DialogContent data-testid="staff-sync-resultado">
+          <DialogHeader>
+            <DialogTitle>{t(resultadoSync?.ok ? "staff.sync.okTitulo" : "staff.sync.errorTitulo")}</DialogTitle>
+            <DialogDescription>
+              {resultadoSync?.ok
+                ? t("staff.sync.ok", { n: resultadoSync.n })
+                : t("staff.sync.error")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button data-testid="staff-sync-cerrar" onClick={() => setResultadoSync(null)}>
+              {t("common.acciones.cerrar")}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

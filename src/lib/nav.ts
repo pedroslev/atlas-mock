@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Eye,
   Megaphone,
   Landmark,
   Tags,
@@ -13,16 +14,24 @@ import {
   Contact,
   Settings,
   KeyRound,
+  AtSign,
   BookOpen,
+  Sparkles,
+  Workflow,
 } from "lucide-react";
-import type { PermisoClaveApi } from "@/lib/mock-data";
+import { puedeClaves, puedeConectarIa, puedeModulo } from "@/lib/mock-claves-api";
 
 export type NavItem = {
   href: string;
   /** Clave de traducción del rótulo (ver src/lib/i18n/dict/common.ts). */
   labelKey: string;
   icon: LucideIcon;
+  /** Si el ítem depende de un permiso: se muestra solo si lo tiene. */
+  visible?: () => boolean;
 };
+
+/** El ítem del menú (y del buscador) se ve si no pide permiso o si lo tiene. */
+export const navItemVisible = (item: NavItem) => item.visible?.() ?? true;
 
 // Orden por frecuencia de uso — igual al contrato de fronted/README.md,
 // con Proyectos antes que Campañas porque las campañas dependen del proyecto.
@@ -39,6 +48,10 @@ export const navItems: NavItem[] = [
   // base de clientes por proyecto, compartible con otros proyectos.
   { href: "/clientes", labelKey: "common.nav.clientes", icon: Contact },
   { href: "/cuentas", labelKey: "common.nav.cuentas", icon: Landmark },
+  // Workflows: catálogo propio del tenant (análisis «Workflows como catálogo
+  // propio»). Cada cuenta elige uno publicado de su canal.
+  // Solo con Flujos.lectura (menú y buscador).
+  { href: "/flujos", labelKey: "common.nav.workflows", icon: Workflow, visible: () => puedeModulo("Flujos", "lectura") },
   { href: "/clasificaciones", labelKey: "common.nav.clasificaciones", icon: Tags },
   { href: "/marcadores", labelKey: "common.nav.marcas", icon: Bookmark },
   // Plantillas de mensajes (ATLAS-1191): catálogo + grupos, como Marcas.
@@ -47,6 +60,8 @@ export const navItems: NavItem[] = [
   { href: "/listas-de-exclusion", labelKey: "common.nav.listasExclusion", icon: ShieldOff },
   { href: "/agentes", labelKey: "common.nav.usuarios", icon: Users },
   { href: "/grupos-de-trabajo", labelKey: "common.nav.gruposRoles", icon: UsersRound },
+  // La supervisión se asigna en una sola pantalla del menú (ATLAS-1620).
+  { href: "/supervision", labelKey: "supervision.titulo", icon: Eye, visible: () => puedeModulo("Supervisión", "lectura") },
   { href: "/estados-auxiliares", labelKey: "common.nav.estadosAuxiliares", icon: CircleDot },
 ];
 
@@ -68,15 +83,33 @@ export const documentacionNav: NavItem = {
 };
 
 export type ConfigItem = NavItem & {
-  /** Permiso que hace falta para ver el ítem (y la pantalla). */
-  permiso: PermisoClaveApi;
+  /** Si el usuario tiene el permiso del ítem (y de la pantalla). */
+  visible: () => boolean;
 };
+
+/** El ítem de Configuración se ve si el usuario tiene su permiso. */
+export function configItemVisible(item: ConfigItem) {
+  return item.visible();
+}
 
 export const configuracionItems: ConfigItem[] = [
   {
     href: "/configuracion/claves-api",
     labelKey: "common.nav.clavesApi",
     icon: KeyRound,
-    permiso: "ver",
+    visible: () => puedeClaves("ver"),
+  },
+  {
+    // Dominios de envío de las cuentas de email: solo con Dominios de email.lectura.
+    href: "/configuracion/dominios-email",
+    labelKey: "common.nav.dominiosEmail",
+    icon: AtSign,
+    visible: () => puedeModulo("Dominios de email", "lectura"),
+  },
+  {
+    href: "/configuracion/conectar-ia",
+    labelKey: "common.nav.conectarIa",
+    icon: Sparkles,
+    visible: puedeConectarIa,
   },
 ];

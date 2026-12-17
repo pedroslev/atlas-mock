@@ -14,15 +14,11 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { T } from "@/lib/i18n";
-import {
-  proyectos,
-  getProyecto,
-  feriados,
-  clasificacionGrupos,
-} from "@/lib/mock-data";
+import { proyectos, getProyecto } from "@/lib/mock-data";
 import { ProyectoHerencia } from "./proyecto-herencia";
 import { ProyectoEliminar } from "./proyecto-eliminar";
 import { BusinessHoursEditor } from "../business-hours-editor";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 
 export function generateStaticParams() {
   return proyectos.map((p) => ({ id: p.id }));
@@ -50,7 +46,7 @@ export default async function EditarProyectoPage({
                 <T k="common.acciones.cancelar" />
               </Link>
             </Button>
-            <Button atajo="confirmar" asChild>
+            <Button atajo="confirmar" asChild data-guarda-cambios>
               <Link href="/campanias">
                 <T k="common.acciones.confirmar" />
               </Link>
@@ -124,9 +120,10 @@ export default async function EditarProyectoPage({
 
           <ProyectoHerencia
             initialGrupoClasificacionId={proyecto.grupoClasificacionId}
+            initialGrupoBookmarksId={proyecto.grupoBookmarksId}
+            initialGrupoPlantillasId={proyecto.grupoPlantillasId}
             initialFeriadosId={proyecto.feriadosId}
-            gruposClasificacion={clasificacionGrupos}
-            feriados={feriados}
+            initialListaExclusionId={proyecto.listaExclusionId}
           />
         </div>
 
@@ -144,6 +141,8 @@ export default async function EditarProyectoPage({
           </CardContent>
         </Card>
       </div>
+
+      <QuienSupervisa tipo="proyecto" destinoId={proyecto.id} />
 
       <ProyectoEliminar nombre={proyecto.nombre} proyectoId={proyecto.id} />
     </div>

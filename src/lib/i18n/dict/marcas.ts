@@ -5,6 +5,7 @@ import type { NamespaceDict } from "@/lib/i18n/dict/types";
 // `common.nav.marcas`; acá va solo lo propio de estas pantallas.
 export const marcas: NamespaceDict = {
   es: {
+    "dialogoGrupo.placeholder": "Ej: Clientes prioritarios",
     descripcion:
       "Definí las marcas que los asesores pueden dejar sobre una gestión y agrupalas para asignarlas a tus campañas. Una marca puede reutilizarse en varios grupos.",
 
@@ -49,50 +50,52 @@ export const marcas: NamespaceDict = {
     "miembros.quitarAria": "Quitar {nombre} del grupo",
   },
   en: {
+    "dialogoGrupo.placeholder": "E.g.: Priority customers",
     descripcion:
-      "Define the marks that agents can leave on an interaction and group them to assign them to your campaigns. A mark can be reused in several groups.",
+      "Define the bookmarks that agents can leave on an interaction and group them to assign them to your campaigns. A bookmark can be reused in several groups.",
 
     "tabs.grupos": "Groups",
     "tabs.catalogo": "Catalog",
 
     nuevoGrupo: "New group",
-    nuevaMarca: "New mark",
+    nuevaMarca: "New bookmark",
     crearGrupo: "Create group",
-    crearMarca: "Create mark",
+    crearMarca: "Create bookmark",
 
     "col.grupo": "Group",
-    "col.marca": "Mark",
+    "col.marca": "Bookmark",
 
     eliminarGrupo:
-      "The group is deleted. The marks in the catalog are not removed.",
+      "The group is deleted. The bookmarks in the catalog are not removed.",
     eliminarMarca:
       "It is removed from the catalog and from every group that uses it.",
 
-    "dialogoGrupo.titulo": "New mark group",
+    "dialogoGrupo.titulo": "New bookmark group",
     "dialogoGrupo.descripcion":
-      "You can assign marks from the catalog later, from the group's edit screen.",
+      "You can assign bookmarks from the catalog later, from the group's edit screen.",
 
     "dialogo.editar": "Edit {nombre}",
     "dialogo.descripcion":
-      "Marks are reusable: you can assign them to several groups from each group.",
+      "Bookmarks are reusable: you can assign them to several groups from each group.",
     "dialogo.placeholderNombre": "E.g.: Cliente VIP",
     "dialogo.prompt": "Instructions for AI assistance",
 
-    "detalle.subtitulo": "Mark group",
+    "detalle.subtitulo": "Bookmark group",
     "detalle.datos": "Group details",
 
-    "miembros.titulo": "Marks in this group",
+    "miembros.titulo": "Bookmarks in this group",
     "miembros.descripcion":
-      "They are added from the catalog. The same mark can belong to several groups; removing it from this group does not delete it from the catalog.",
+      "They are added from the catalog. The same bookmark can belong to several groups; removing it from this group does not delete it from the catalog.",
     "miembros.agregar": "Add from catalog",
-    "miembros.buscar": "Search mark…",
+    "miembros.buscar": "Search bookmark…",
     "miembros.sinDisponibles":
-      "There are no unassigned marks left. Create new ones from the catalog in Marks.",
-    "miembros.vacio": "This group has no marks yet.",
+      "There are no unassigned bookmarks left. Create new ones from the catalog in Bookmarks.",
+    "miembros.vacio": "This group has no bookmarks yet.",
     "miembros.quitar": "Remove from group",
     "miembros.quitarAria": "Remove {nombre} from the group",
   },
   pt: {
+    "dialogoGrupo.placeholder": "Ex.: Clientes prioritários",
     descripcion:
       "Defina as marcas que os atendentes podem deixar em um atendimento e agrupe-as para atribuí-las às suas campanhas. Uma marca pode ser reutilizada em vários grupos.",
 
@@ -137,6 +140,7 @@ export const marcas: NamespaceDict = {
     "miembros.quitarAria": "Remover {nombre} do grupo",
   },
   ca: {
+    "dialogoGrupo.placeholder": "Ex.: Clients prioritaris",
     descripcion:
       "Defineix les marques que els agents poden deixar sobre una gestió i agrupa-les per assignar-les a les teves campanyes. Una marca es pot reutilitzar en diversos grups.",
 

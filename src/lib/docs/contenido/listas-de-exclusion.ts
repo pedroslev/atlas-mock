@@ -115,7 +115,7 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "Dónde se usa — En «Campañas»: una lista por campaña. A diferencia de clasificaciones y feriados, el campo no hereda del proyecto.",
+              "Dónde se usa — En «Proyectos» y en «Campañas»: una lista en cada uno. La campaña puede heredar la del proyecto o elegir otra.",
               "La descripción de la lista no se edita en estas pantallas.",
             ],
           },
@@ -236,8 +236,250 @@ export const contenido: ContenidoPagina = {
           {
             tipo: "lista",
             items: [
-              "Where it is used — In «Campaigns»: one list per campaign. Unlike classifications and holidays, the field does not inherit from the project.",
+              "Where it is used — In «Projects» and in «Campaigns»: one list in each. A campaign can inherit the project's list or choose another one.",
               "The list's description is not edited on these screens.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  pt: {
+    titulo: "Listas de exclusão",
+    resumen:
+      "Como gerenciar os contatos que não devem ser contatados nas suas campanhas, seja por decisão própria ou por registros oficiais de não perturbe.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "O que é uma lista de exclusão",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Uma lista de exclusão reúne telefones, WhatsApp ou e-mails que não devem ser contatados. Cada lista tem um «Tipo»:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Exclusão de tarefas — Uma lista própria: por exemplo, contatos que pediram para não receber ligações neste trimestre.",
+              "Governamental — Um registro oficial de não perturbe.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "É atribuída em «Campanhas», no campo «Lista de exclusão». Cada campanha usa uma única lista e, se você não escolher nenhuma, fica «Sem atribuição».",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "A listagem",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Nome da lista. Ao clicar, abre a edição dela.",
+              "Tipo — «Exclusão de tarefas» ou «Governamental». É possível filtrar por tipo.",
+              "Contatos — Quantidade de contatos excluídos.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Acima da tabela há uma busca, e os cabeçalhos permitem ordenar e filtrar. O botão «Nova lista» fica no canto superior direito. O menu de cada linha (os três pontos) oferece «Editar», «Baixar» e «Excluir» (em vermelho, com confirmação). Não há ações em massa.",
+          },
+        ],
+      },
+      {
+        id: "crear-editar",
+        titulo: "Criar e editar uma lista",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "Clique em «Nova lista». Para editar uma existente, clique no nome dela ou em «Editar».",
+              "Em «Dados da lista», digite o «Nome» e escolha o «Tipo».",
+              "Clique em «Criar lista» (ou «Confirmar» se estiver editando). «Cancelar» sai sem salvar.",
+              "Carregue os contatos excluídos na edição da lista (veja a seção seguinte).",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Ex.: «Excluidos Cobranzas Q4». É o que você vai escolher depois na campanha.",
+              "Tipo — «Exclusão de tarefas» ou «Governamental». Por padrão, «Exclusão de tarefas».",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "A tela de cadastro pede só esses dois dados: os contatos são adicionados depois, abrindo a lista.",
+          },
+        ],
+      },
+      {
+        id: "contactos",
+        titulo: "Os contatos excluídos",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Na edição da lista, o cartão «Contatos excluídos» mostra quantos há («1 contato excluído», «2 contatos excluídos») e uma tabela com «Contato» e «Tipo». Se a lista estiver vazia, aparece «Ainda não há contatos excluídos nesta lista.».",
+          },
+          {
+            tipo: "pasos",
+            items: [
+              "Clique em «Adicionar contato».",
+              "Digite o «Contato»: um telefone (+54 11 4000-0000) ou um e-mail (email@ejemplo.com).",
+              "Escolha o «Tipo»: «Chamada», «WhatsApp» ou «E-mail». Por padrão, «Chamada».",
+              "Clique em «Adicionar». O botão fica desativado enquanto o contato estiver vazio.",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Pesquisar — A busca «Pesquisar por contato ou tipo…» filtra a tabela enquanto você digita. Se nada corresponder, aparece «Nenhum contato corresponde a» o que você digitou. Só aparece quando a lista tem contatos.",
+              "Remover — O X vermelho «Remover contato» de cada linha tira o contato da lista, sem pedir confirmação.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "O tipo do contato é você quem escolhe: a tela não verifica se o texto combina com o tipo (por exemplo, um e-mail marcado como «Chamada») nem se o contato está repetido.",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regras e relações",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Onde é usada — Em «Projetos» e em «Campanhas»: uma lista em cada um. A campanha pode herdar a do projeto ou escolher outra.",
+              "A descrição da lista não é editada nessas telas.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  ca: {
+    titulo: "Llistes d'exclusió",
+    resumen:
+      "Com gestionar els contactes que no s'han de contactar a les teves campanyes, ja sigui per decisió pròpia o per registres oficials de no trucar.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "Què és una llista d'exclusió",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Una llista d'exclusió reuneix telèfons, WhatsApp o correus als quals no s'ha de contactar. Cada llista té un «Tipus»:",
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Exclusió de tasques — Una llista pròpia: per exemple, contactes que han demanat que no se'ls truqui aquest trimestre.",
+              "Governamental — Un registre oficial de no trucar.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "S'assigna a «Campanyes», al camp «Llista d'exclusió». Cada campanya fa servir una sola llista i, si no en tries cap, queda «Sense assignar».",
+          },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "El llistat",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Nom de la llista. En fer-hi clic s'obre la seva edició.",
+              "Tipus — «Exclusió de tasques» o «Governamental». Es pot filtrar per tipus.",
+              "Contactes — Quantitat de contactes exclosos.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "A sobre de la taula hi ha un cercador, i les capçaleres permeten ordenar i filtrar. El botó «Nova llista» és a dalt a la dreta. El menú de cada fila (els tres punts) ofereix «Edita», «Descarrega» i «Elimina» (en vermell, amb confirmació). No hi ha accions massives.",
+          },
+        ],
+      },
+      {
+        id: "crear-editar",
+        titulo: "Crear i editar una llista",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "Fes clic a «Nova llista». Per editar-ne una d'existent, fes clic al seu nom o a «Edita».",
+              "A «Dades de la llista», escriu el «Nom» i tria el «Tipus».",
+              "Fes clic a «Crea la llista» (o «Confirma» si estàs editant). «Cancel·la» surt sense desar.",
+              "Carrega els contactes exclosos des de l'edició de la llista (consulta la secció següent).",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Ex.: «Excluidos Cobranzas Q4». És el que triaràs després a la campanya.",
+              "Tipus — «Exclusió de tasques» o «Governamental». Per defecte, «Exclusió de tasques».",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "La pantalla d'alta només demana aquestes dues dades: els contactes s'afegeixen després, obrint la llista.",
+          },
+        ],
+      },
+      {
+        id: "contactos",
+        titulo: "Els contactes exclosos",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "A l'edició de la llista, la targeta «Contactes exclosos» mostra quants n'hi ha («1 contacte exclòs», «2 contactes exclosos») i una taula amb «Contacte» i «Tipus». Si la llista és buida, diu «Encara no hi ha contactes exclosos en aquesta llista.».",
+          },
+          {
+            tipo: "pasos",
+            items: [
+              "Fes clic a «Afegeix un contacte».",
+              "Escriu el «Contacte»: un telèfon (+54 11 4000-0000) o un correu (email@ejemplo.com).",
+              "Tria el «Tipus»: «Trucada», «WhatsApp» o «Correu». Per defecte, «Trucada».",
+              "Fes clic a «Afegeix». El botó està desactivat mentre el contacte estigui buit.",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Cercar — El cercador «Cerca per contacte o tipus…» filtra la taula mentre escrius. Si no hi coincideix res, diu «Cap contacte no coincideix amb» el que has escrit. Només apareix quan la llista té contactes.",
+              "Treure — La creu vermella «Treu el contacte» de cada fila el treu de la llista, sense demanar confirmació.",
+            ],
+          },
+          {
+            tipo: "nota",
+            texto:
+              "El tipus del contacte el tries tu: la pantalla no comprova que el text sigui coherent amb el tipus (per exemple, un correu marcat com a «Trucada») ni que el contacte no estigui repetit.",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regles i relacions",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "On es fa servir — A «Projectes» i a «Campanyes»: una llista a cadascun. La campanya pot heretar la del projecte o triar-ne una altra.",
+              "La descripció de la llista no s'edita en aquestes pantalles.",
             ],
           },
         ],

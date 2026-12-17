@@ -11,8 +11,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { DialogConAviso } from "@/components/layout/aviso-cambios";
 import {
-  Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -40,6 +43,14 @@ export default function EstadosAuxiliaresPage() {
   // El ícono se guarda como nombre técnico (ej. "graduation-cap") pero se elige
   // desde un selector visual; nunca se tipea el slug (feedback 2026-07-16).
   const [icono, setIcono] = useState("circle");
+  // MOCK: el check solo cambia la fila del listado (estado local).
+  // REAL: olimpo-api guarda aux_agent_status.productive (BOOL, default false) y
+  // lo devuelve en ListAgentAuxStatuses; hermes-worker lo usa para decidir qué
+  // hace cuando el asesor bloquea la PC (ver
+  // documentacion/producto/funcionalidades/estados-auxiliares-productivos/).
+  const [productivo, setProductivo] = useState(false);
+  // ATLAS-1639: transferencias y conferencias de otro asesor (no es ruteo).
+  const [admiteTransferencias, setAdmiteTransferencias] = useState(false);
 
   function abrir(estado: EstadoAuxiliar | null) {
     setEditing(estado);
@@ -47,6 +58,8 @@ export default function EstadosAuxiliaresPage() {
     // Default = --primary (#0074B5); el input nativo de color exige hex literal.
     setColor(estado?.color ?? "#0074B5");
     setIcono(estado?.icono ?? "circle");
+    setProductivo(estado?.productivo ?? false);
+    setAdmiteTransferencias(estado?.admiteTransferencias ?? false);
     setDialogOpen(true);
   }
 
@@ -56,7 +69,7 @@ export default function EstadosAuxiliaresPage() {
       setEstados((prev) =>
         prev.map((e) =>
           e.id === editing.id
-            ? { ...e, nombre: nombre.trim(), color, icono }
+            ? { ...e, nombre: nombre.trim(), color, icono, productivo, admiteTransferencias }
             : e
         )
       );
@@ -68,6 +81,8 @@ export default function EstadosAuxiliaresPage() {
           nombre: nombre.trim(),
           color,
           icono: icono || "circle",
+          productivo,
+          admiteTransferencias,
         },
       ]);
     }
@@ -116,12 +131,43 @@ export default function EstadosAuxiliaresPage() {
           );
         },
       },
+      {
+        accessorKey: "productivo",
+        header: t("estados.col.productivo"),
+        enableColumnFilter: false,
+        // Sí resaltado, No apagado: lo que importa ubicar son los productivos.
+        Cell: ({ row }) => (
+          <Badge
+            variant={row.original.productivo ? "default" : "outline"}
+            data-testid={`aux-productivo-${row.original.id}`}
+          >
+            {row.original.productivo
+              ? t("estados.productivo.si")
+              : t("estados.productivo.no")}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "admiteTransferencias",
+        header: t("estados.col.admiteTransferencias"),
+        enableColumnFilter: false,
+        Cell: ({ row }) => (
+          <Badge
+            variant={row.original.admiteTransferencias ? "default" : "outline"}
+            data-testid={`aux-admite-transferencias-${row.original.id}`}
+          >
+            {row.original.admiteTransferencias
+              ? t("estados.productivo.si")
+              : t("estados.productivo.no")}
+          </Badge>
+        ),
+      },
     ],
     [t]
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title={t("common.nav.estadosAuxiliares")}
         description={t("estados.descripcion")}
@@ -160,8 +206,9 @@ export default function EstadosAuxiliaresPage() {
         }}
       />
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <DialogConAviso open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
+          <span hidden data-valor-vigilado={`${color}|${icono}|${productivo}|${admiteTransferencias}`} />
           <DialogHeader>
             <DialogTitle>
               {editing
@@ -229,17 +276,55 @@ export default function EstadosAuxiliaresPage() {
                 })}
               </div>
             </div>
+            {/* Estado productivo: va último porque no cambia cómo se ve el
+                estado, sino cómo se comporta Hermes ante el bloqueo de la PC. */}
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="aux-productivo"
+                data-testid="aux-productivo"
+                className="mt-0.5"
+                checked={productivo}
+                onCheckedChange={(v) => setProductivo(v === true)}
+              />
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="aux-productivo">
+                  {t("estados.dialogo.productivo")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("estados.dialogo.productivoAyuda")}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="aux-admite-transferencias"
+                data-testid="aux-admite-transferencias"
+                className="mt-0.5"
+                checked={admiteTransferencias}
+                onCheckedChange={(v) => setAdmiteTransferencias(v === true)}
+              />
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="aux-admite-transferencias">
+                  {t("estados.dialogo.admiteTransferencias")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("estados.dialogo.admiteTransferenciasAyuda")}
+                </p>
+              </div>
+            </div>
           </div>
           <DialogFooter>
-            <Button atajo="cancelar" variant="outline" onClick={() => setDialogOpen(false)}>
+            <DialogClose asChild>
+              <Button atajo="cancelar" variant="outline">
               {t("common.acciones.cancelar")}
             </Button>
+            </DialogClose>
             <Button atajo="confirmar" onClick={guardar} disabled={!nombre.trim()}>
               {editing ? t("common.acciones.guardar") : t("estados.crearEstado")}
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </DialogConAviso>
     </div>
   );
 }
