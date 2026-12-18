@@ -250,43 +250,43 @@ export function ConversacionMail({
             <span className="text-xs">{mail.remitente} &lt;{mail.casilla}&gt;</span>
             <span className="text-xs text-muted-foreground">{t("padMock.mail.para")}</span>
             <span className="text-xs" data-testid="mail-para">{para}</span>
-            <Label htmlFor="mail-asunto" className="text-xs font-normal text-muted-foreground">
-              {t("padMock.mail.asunto")}
-            </Label>
-            <div className="relative">
-              {nuevo ? (
-                <Input
-                  id="mail-asunto"
-                  className="h-8"
-                  value={asunto}
-                  onChange={(e) => {
-                    setAsunto(e.target.value);
-                    varsAsunto.evaluar(e.currentTarget);
-                  }}
-                  onKeyDown={(e) => {
-                    varsAsunto.onKeyDown(e);
-                    // Enter en el asunto no envía: se envía con el botón.
-                    if (!e.defaultPrevented && e.key === "Enter") e.preventDefault();
-                  }}
-                  onSelect={(e) => varsAsunto.evaluar(e.currentTarget)}
-                  onBlur={varsAsunto.cerrar}
-                  placeholder={t("padMock.mail.asuntoPlaceholder")}
-                  data-testid="mail-asunto"
-                />
-              ) : (
-                // En un hilo el asunto es fijo: se ve, no se edita (un mail sin asunto se
-                // responde sin asunto).
-                <Input
-                  id="mail-asunto"
-                  className="h-8"
-                  value={asunto}
-                  readOnly
-                  placeholder={t("padMock.mail.sinAsunto")}
-                  data-testid="mail-asunto"
-                />
-              )}
-              {nuevo && varsAsunto.lista}
-            </div>
+            {nuevo ? (
+              <>
+                <Label htmlFor="mail-asunto" className="text-xs font-normal text-muted-foreground">
+                  {t("padMock.mail.asunto")}
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="mail-asunto"
+                    className="h-8"
+                    value={asunto}
+                    onChange={(e) => {
+                      setAsunto(e.target.value);
+                      varsAsunto.evaluar(e.currentTarget);
+                    }}
+                    onKeyDown={(e) => {
+                      varsAsunto.onKeyDown(e);
+                      // Enter en el asunto no envía: se envía con el botón.
+                      if (!e.defaultPrevented && e.key === "Enter") e.preventDefault();
+                    }}
+                    onSelect={(e) => varsAsunto.evaluar(e.currentTarget)}
+                    onBlur={varsAsunto.cerrar}
+                    placeholder={t("padMock.mail.asuntoPlaceholder")}
+                    data-testid="mail-asunto"
+                  />
+                  {varsAsunto.lista}
+                </div>
+              </>
+            ) : (
+              // En un hilo el asunto es fijo, como De y Para: texto, no un campo (un mail sin
+              // asunto se responde sin asunto).
+              <>
+                <span className="text-xs text-muted-foreground">{t("padMock.mail.asunto")}</span>
+                <span className={cn("text-xs", !asunto && "text-muted-foreground")} data-testid="mail-asunto">
+                  {asunto || t("padMock.mail.sinAsunto")}
+                </span>
+              </>
+            )}
           </div>
 
           {plantillaHtml ? (
