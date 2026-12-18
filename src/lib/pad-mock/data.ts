@@ -450,7 +450,7 @@ export const entrantesMock: InteraccionEntrante[] = [
           automatica: true,
           de: "Soporte Banco Sur <soporte@bancosur.com>",
           para: "juan.garcia@empresa.com",
-          asunto: "Re: Consulta sobre mi factura de noviembre",
+          asunto: "Consulta sobre mi factura de noviembre",
           texto: "Hola Juan, recibimos tu mail y en breve te responde un asesor.",
           fecha: "10/12 09:12",
         },
@@ -612,8 +612,8 @@ export const historialPorCliente: Record<string, HistorialEntrada[]> = {
       duracion: "—",
       hiloMail: [
         { autor: "cliente", de: "Laura Gómez <laura.gomez@mail.com>", para: "soporte@bancosur.com", asunto: "Cobro duplicado", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen.", fecha: "03/06 10:02" },
-        { autor: "agente", automatica: true, de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Hola Laura, recibimos tu mail y en breve te responde un asesor.", fecha: "03/06 10:02" },
-        { autor: "agente", de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Re: Cobro duplicado", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?", fecha: "03/06 11:15" },
+        { autor: "agente", automatica: true, de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Cobro duplicado", texto: "Hola Laura, recibimos tu mail y en breve te responde un asesor.", fecha: "03/06 10:02" },
+        { autor: "agente", de: "Soporte Banco Sur <soporte@bancosur.com>", para: "laura.gomez@mail.com", asunto: "Cobro duplicado", texto: "Gracias por avisar. ¿Me podés pasar el número de comprobante de cada cobro para investigar?", fecha: "03/06 11:15" },
       ],
       hilo: [
         { autor: "cliente", texto: "Me cobraron dos veces el mismo servicio este mes, adjunto el resumen." },
@@ -769,9 +769,9 @@ export const historialAgenteMock: HistorialAgenteEntrada[] = [
     // cliente respondió con la primera ya cerrada (sin otra respuesta automática).
     hiloMail: [
       { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Consulta por tarjeta adicional", texto: "Hola, ¿cómo pido una tarjeta adicional para mi hija?", fecha: "15/08 09:40" },
-      { autor: "agente", automatica: true, de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, recibimos tu mail y en breve te responde un asesor.", fecha: "15/08 09:40" },
-      { autor: "agente", de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Re: Consulta por tarjeta adicional", texto: "Hola Diego, la pedís desde Home Banking → Tarjetas → Adicionales. ¿Necesitás algo más?", fecha: "15/08 10:05" },
-      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Re: Consulta por tarjeta adicional", texto: "No me aparece la opción Adicionales.", fecha: "18/08 12:59" },
+      { autor: "agente", automatica: true, de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Consulta por tarjeta adicional", texto: "Hola Diego, recibimos tu mail y en breve te responde un asesor.", fecha: "15/08 09:40" },
+      { autor: "agente", de: "Consultas Banco Sur <consultas@bancosur.com>", para: "diego.peralta@mail.com", asunto: "Consulta por tarjeta adicional", texto: "Hola Diego, la pedís desde Home Banking → Tarjetas → Adicionales. ¿Necesitás algo más?", fecha: "15/08 10:05" },
+      { autor: "cliente", de: "Diego Peralta <diego.peralta@mail.com>", para: "consultas@bancosur.com", asunto: "Consulta por tarjeta adicional", texto: "No me aparece la opción Adicionales.", fecha: "18/08 12:59" },
     ],
   },
   { id: "ha-5", fecha: "18/08/2026", hora: "12:41", canal: "llamada", numeroCliente: "3345789", nombreCliente: "Valentina Ibarra", campania: "Reclamos facturación", duracion: "5:56", tipificacion: "Cargo a revisar por Facturación" },

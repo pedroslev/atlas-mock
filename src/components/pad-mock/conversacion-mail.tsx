@@ -30,16 +30,6 @@ import type { AdjuntoChat, DatosMail, MensajeMail } from "@/lib/pad-mock/data";
 // nombre y tamaño. REAL: hermes-worker publica el mensaje saliente y lo envía
 // atlas-gateway por SES.
 
-/** «Re: » + el asunto, sin repetir «Re:». */
-function conRe(asunto: string) {
-  return /^re:/i.test(asunto.trim()) ? asunto.trim() : `Re: ${asunto.trim()}`;
-}
-
-/** Asunto de la respuesta: el del primer mail del hilo, con «Re:». */
-function asuntoRespuesta(hilo: MensajeMail[]) {
-  return conRe(hilo[0]?.asunto ?? "");
-}
-
 // MOCK: el grupo de plantillas de la campaña de ejemplo. REAL: el de la campaña
 // de la interacción (ListAgentCampaigns), como en el chat.
 const GRUPO_PLANTILLAS_MAIL_MOCK = "pg-email-comercial";
@@ -143,7 +133,11 @@ export function ConversacionMail({
   const t = useT();
   const [hilo, setHilo] = useState<MensajeMail[]>(mail.hilo);
   const nuevo = hilo.length === 0;
-  const [asunto, setAsunto] = useState(() => (nuevo ? "" : asuntoRespuesta(mail.hilo)));
+  // El asunto no cambia, para que el mail quede en la conversación del cliente: una
+  // respuesta lleva el del primer mail del hilo, tal cual. Solo un mail nuevo lo
+  // elige, hasta enviarlo; ese envío abre el hilo y desde ahí queda fijo.
+  const [asuntoNuevo, setAsunto] = useState("");
+  const asunto = nuevo ? asuntoNuevo : (hilo[0]?.asunto ?? "");
   const [texto, setTexto] = useState("");
   // Plantilla de email elegida: con cuerpo HTML se envía su HTML (vista previa
   // abajo) en lugar del texto; con texto plano, se vuelca en el cuerpo.
@@ -166,7 +160,7 @@ export function ConversacionMail({
   const varsTexto = useVariablesHermes(datos, setTexto);
   const sinDato = [
     ...new Set([
-      ...variablesPendientes(asunto, datos),
+      ...(nuevo ? variablesPendientes(asunto, datos) : []),
       ...variablesPendientes(texto, datos),
       // Plantilla HTML: lo que le falta también bloquea Enviar.
       ...(plantillaHtml ? variablesPendientes(resolverVariables(plantillaHtml.contenido, datos, { faltante }).texto, datos) : []),
@@ -194,7 +188,10 @@ export function ConversacionMail({
     ? quitarArchivos(resolverVariables(plantillaHtml.contenido, datos, { transformar: escaparHtml }).texto)
     : "";
   const puedeEnviar =
-    !finalizada && sinDato.length === 0 && asunto.trim() !== "" && (texto.trim() !== "" || plantillaHtml !== undefined);
+    !finalizada &&
+    sinDato.length === 0 &&
+    (!nuevo || asunto.trim() !== "") &&
+    (texto.trim() !== "" || plantillaHtml !== undefined);
 
   const enviar = () => {
     if (!puedeEnviar) return;
@@ -215,7 +212,6 @@ export function ConversacionMail({
         fallido: mail.errorEnvio,
       },
     ]);
-    setAsunto((a) => (nuevo ? conRe(a) : a));
     setTexto("");
     setPlantillaHtmlId(null);
     setAdjuntos([]);
@@ -258,25 +254,38 @@ export function ConversacionMail({
               {t("padMock.mail.asunto")}
             </Label>
             <div className="relative">
-              <Input
-                id="mail-asunto"
-                className="h-8"
-                value={asunto}
-                onChange={(e) => {
-                  setAsunto(e.target.value);
-                  varsAsunto.evaluar(e.currentTarget);
-                }}
-                onKeyDown={(e) => {
-                  varsAsunto.onKeyDown(e);
-                  // Enter en el asunto no envía: se envía con el botón.
-                  if (!e.defaultPrevented && e.key === "Enter") e.preventDefault();
-                }}
-                onSelect={(e) => varsAsunto.evaluar(e.currentTarget)}
-                onBlur={varsAsunto.cerrar}
-                placeholder={t("padMock.mail.asuntoPlaceholder")}
-                data-testid="mail-asunto"
-              />
-              {varsAsunto.lista}
+              {nuevo ? (
+                <Input
+                  id="mail-asunto"
+                  className="h-8"
+                  value={asunto}
+                  onChange={(e) => {
+                    setAsunto(e.target.value);
+                    varsAsunto.evaluar(e.currentTarget);
+                  }}
+                  onKeyDown={(e) => {
+                    varsAsunto.onKeyDown(e);
+                    // Enter en el asunto no envía: se envía con el botón.
+                    if (!e.defaultPrevented && e.key === "Enter") e.preventDefault();
+                  }}
+                  onSelect={(e) => varsAsunto.evaluar(e.currentTarget)}
+                  onBlur={varsAsunto.cerrar}
+                  placeholder={t("padMock.mail.asuntoPlaceholder")}
+                  data-testid="mail-asunto"
+                />
+              ) : (
+                // En un hilo el asunto es fijo: se ve, no se edita (un mail sin asunto se
+                // responde sin asunto).
+                <Input
+                  id="mail-asunto"
+                  className="h-8"
+                  value={asunto}
+                  readOnly
+                  placeholder={t("padMock.mail.sinAsunto")}
+                  data-testid="mail-asunto"
+                />
+              )}
+              {nuevo && varsAsunto.lista}
             </div>
           </div>
 
