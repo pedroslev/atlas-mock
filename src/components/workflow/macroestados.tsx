@@ -361,7 +361,6 @@ export type PlayData = Comun & {
   // Canal email (`email` de Comun): el PLAY es «Responder email» (ver ResponderEmail).
   emailContenido?: "escrito" | "plantilla"; // por defecto "escrito"
   plantillaId?: string; // plantilla de email (contenido "plantilla")
-  asunto?: string; // por defecto ASUNTO_RESPUESTA
   conFirma?: boolean; // agrega la firma de la cuenta; por defecto sí
   // Tipo de mensaje que se envía en cuentas de texto (propuesta-mensajes-enriquecidos
   // §2); sin valor es "texto", como antes de que existieran los demás.
@@ -675,7 +674,7 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
     data.onChange({ tipoMensaje: nuevo });
   };
 
-  // Canal email: el nodo es otro (asunto, cuerpo o plantilla, firma).
+  // Canal email: el nodo es otro (cuerpo o plantilla, firma); el asunto es el del mail.
   if (data.email) return <ResponderEmail id={id} data={data} />;
 
   return (
@@ -1109,10 +1108,8 @@ function SelectorPlantilla({
 // RESPONDER EMAIL — el PLAY del canal email. Responde en el mismo hilo, desde
 // la casilla de la cuenta (ADR-IDIGITALES-001 §Email): una respuesta
 // automática escrita en el nodo o una plantilla de email (texto o HTML, con
-// sus adjuntos). La firma de la cuenta se agrega al final.
-
-/** Asunto por defecto: el del mail del cliente con «Re:», así sigue en el mismo hilo. */
-export const ASUNTO_RESPUESTA = "Re: {{email.asunto}}";
+// sus adjuntos). La firma de la cuenta se agrega al final. El asunto no se
+// elige: es el mismo del mail del cliente, para que quede en su conversación.
 
 // Variables del mail que entró, además de las del cliente.
 const VARIABLES_EMAIL = [...variablesEmail, ...variablesPlantilla.filter((v) => v.origen.startsWith("cliente"))];
@@ -1150,18 +1147,6 @@ function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
             <SelectItem value="plantilla">{t("cuentas.flujo.play.email.plantilla")}</SelectItem>
           </SelectContent>
         </Select>
-      </Campo>
-
-      {/* Asunto con las dos opciones: con plantilla también vale este, no el de la plantilla. */}
-      <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>
-        <CampoConVariables
-          id={`${id}-asunto`}
-          className="h-7 text-xs"
-          value={data.asunto ?? ASUNTO_RESPUESTA}
-          onChange={(v) => data.onChange({ asunto: v })}
-          variables={VARIABLES_EMAIL}
-          data-testid={`email-${id}-asunto`}
-        />
       </Campo>
 
       {contenido === "plantilla" ? (
