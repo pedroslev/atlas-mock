@@ -73,6 +73,16 @@ export function editarNotificacion(n: Notificacion) {
   window.dispatchEvent(new CustomEvent(EVENTO_EDITAR, { detail: n }));
 }
 
+/**
+ * Abre el envío con una persona ya elegida como destinataria. La usan las acciones de supervisión
+ * sobre un agente (Notificar, en los tableros y en el monitoreo). Si hay una a medio escribir, se
+ * retoma esa en vez de pisarla.
+ */
+const EVENTO_NOTIFICAR_A = "atlas-notificar-a";
+export function notificarA(usuarioId: string) {
+  window.dispatchEvent(new CustomEvent(EVENTO_NOTIFICAR_A, { detail: usuarioId }));
+}
+
 /** La avisa Hermes cuando entra una interacción: la ventana deja lugar. */
 const EVENTO_INTERACCION = "atlas-interaccion-entrante";
 export function avisarInteraccionEntrante() {
@@ -102,13 +112,16 @@ export function useEnvioEnCurso() {
 // Hermes. Solo con el permiso Notificar.
 // `enHermes`: la atención sigue por detrás, así que la ventana no tapa con fondo
 // ni se cierra al tocar afuera, y se minimiza sola cuando entra una interacción.
+// `sinBoton`: solo la ventana, para una interacción abierta en otra pestaña, que no tiene barra.
 // MOCK: lo minimizado se pierde al recargar o salir de Hermes.
-export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean }) {
+export function EnviarNotificacion({ enHermes = false, sinBoton = false }: { enHermes?: boolean; sinBoton?: boolean }) {
   const t = useT();
   const puede = usePuedeNotificar();
   const [abierto, setAbierto] = useState(false);
   const [minimizada, setMinimizada] = useState(false);
   const [editando, setEditando] = useState<Notificacion | null>(null);
+  // La persona elegida de antemano al abrir desde Notificar sobre un agente.
+  const [para, setPara] = useState<string | null>(null);
   const hayAlgo = useRef(false);
   const alCambiarContenido = useCallback((v: boolean) => {
     hayAlgo.current = v;
@@ -120,12 +133,23 @@ export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean })
       setMinimizada(false);
       setAbierto(true);
     };
+    const notificar = (e: Event) => {
+      // Lo ya escrito no se pierde: se vuelve a mostrar esa.
+      if (!hayAlgo.current) {
+        setEditando(null);
+        setPara((e as CustomEvent<string>).detail);
+      }
+      setMinimizada(false);
+      setAbierto(true);
+    };
     // Sin nada escrito no hay qué guardar: se cierra.
     const interaccion = () => (hayAlgo.current ? setMinimizada(true) : setAbierto(false));
     window.addEventListener(EVENTO_EDITAR, editar);
+    window.addEventListener(EVENTO_NOTIFICAR_A, notificar);
     if (enHermes) window.addEventListener(EVENTO_INTERACCION, interaccion);
     return () => {
       window.removeEventListener(EVENTO_EDITAR, editar);
+      window.removeEventListener(EVENTO_NOTIFICAR_A, notificar);
       window.removeEventListener(EVENTO_INTERACCION, interaccion);
     };
   }, [enHermes]);
@@ -141,11 +165,15 @@ export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean })
   return (
     <>
       {/* El atajo solo actúa en Olimpo: Hermes no monta AtajosDeBotones. */}
+      {!sinBoton && (
       <ActionTooltip label={etiqueta} atajo="enviarNotificacion">
         <button
           type="button"
           onClick={() => {
-            if (!abierto) setEditando(null);
+            if (!abierto) {
+              setEditando(null);
+              setPara(null);
+            }
             setMinimizada(false);
             setAbierto(true);
           }}
@@ -162,11 +190,15 @@ export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean })
           )}
         </button>
       </ActionTooltip>
+      )}
       <DialogConAviso open={abierto} onOpenChange={setAbierto} modal={!enHermes}>
         {/* Se monta al abrir: cada vez arranca vacía, o con la que se edita. */}
         {abierto && (
           <Formulario
+            // Otra persona elegida con la ventana abierta y vacía: arranca de nuevo con esa.
+            key={para ?? ""}
             editando={editando}
+            para={para}
             enHermes={enHermes}
             minimizada={minimizada}
             onMinimizar={() => setMinimizada(true)}
@@ -181,6 +213,7 @@ export function EnviarNotificacion({ enHermes = false }: { enHermes?: boolean })
 
 function Formulario({
   editando,
+  para,
   enHermes,
   minimizada,
   onMinimizar,
@@ -189,6 +222,8 @@ function Formulario({
 }: {
   /** La programada que se está editando. */
   editando: Notificacion | null;
+  /** La persona ya elegida como destinataria. */
+  para: string | null;
   enHermes: boolean;
   minimizada: boolean;
   onMinimizar: () => void;
@@ -197,7 +232,7 @@ function Formulario({
 }) {
   const t = useT();
   const [tipo, setTipo] = useState<TipoDestino>(editando?.destino.tipo ?? "personas");
-  const [ids, setIds] = useState<string[]>(editando?.destino.ids ?? []);
+  const [ids, setIds] = useState<string[]>(editando?.destino.ids ?? (para ? [para] : []));
   const [asunto, setAsunto] = useState(editando?.asunto ?? "");
   const [criticidad, setCriticidad] = useState<Criticidad>(editando?.criticidad ?? "informativa");
   const [mensaje, setMensaje] = useState({

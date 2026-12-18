@@ -1,6 +1,7 @@
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
+import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
 import { AtajosDeBotones } from "@/components/layout/atajos-de-botones";
 import { FueraDeVentana } from "@/components/layout/fuera-de-ventana";
 import { AvisoCambiosProvider } from "@/components/layout/aviso-cambios";
@@ -23,7 +24,8 @@ export default function BackofficeLayout({
       {/* La interacción abierta vive acá para seguir en un cuadro flotante al cambiar de pantalla. */}
       <InteraccionProvider>
       <SidebarProvider className="h-dvh w-full flex-col">
-        <FueraDeVentana><AppHeader /></FueraDeVentana>
+        {/* Sin barra, la ventana de Notificar sobre un agente se monta sola. */}
+        <FueraDeVentana sino={<EnviarNotificacion sinBoton />}><AppHeader /></FueraDeVentana>
         <div className="flex min-h-0 flex-1">
           <FueraDeVentana><AppSidebar /></FueraDeVentana>
           {/* min-w-0: sin esto una tabla ancha (ej. Objetivos de contacto)

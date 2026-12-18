@@ -6,16 +6,14 @@
 // controlar que la persona supervise a ese agente y que la acción siga disponible, y la registra.
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
-import { createContext, useContext, useState, type MouseEvent, type ReactNode } from "react";
-import { Info, LogOut, Megaphone, MonitorPlay } from "lucide-react";
+import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { LogOut, Megaphone, MonitorPlay } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { notificarA } from "@/components/notificaciones/enviar-notificacion";
 import { cn } from "@/lib/utils";
 import { esAparte, sesionDeAgente } from "@/lib/ventana";
 import { useT } from "@/lib/i18n";
@@ -74,11 +72,16 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
   );
 }
 
-/** Las ventanas de Notificar y Cerrar sesión sobre un agente. */
+/** La ventana de Cerrar sesión sobre un agente; Notificar abre el envío de Notificaciones. */
 export function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: AgenteDeLaAccion; accion: AccionAgente | null; avisar: (texto: string) => void; onCerrar: () => void }) {
   const t = useT();
-  const [mensaje, setMensaje] = useState("");
   const nombre = agente.nombre;
+  // Notificar no tiene ventana propia: abre el envío de Notificaciones con este agente ya elegido.
+  useEffect(() => {
+    if (accion !== "notificar") return;
+    notificarA(agente.id);
+    onCerrar();
+  }, [accion, agente.id, onCerrar]);
   return (
     <>
       <ConfirmarAccion
@@ -91,32 +94,6 @@ export function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: Ag
         }}
       />
 
-      <Dialog open={accion === "notificar"} onOpenChange={(v) => !v && onCerrar()}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("reporteria.sup.notificar.titulo", { nombre })}</DialogTitle>
-          </DialogHeader>
-          {/* MOCK: un mensaje simple. REAL: el formulario de Notificaciones con este agente ya elegido. */}
-          <p className="flex items-start gap-2 rounded-lg bg-info-tint px-3 py-2 text-sm" data-testid="notificar-spike"><Info className="mt-0.5 size-4 shrink-0" />{t("reporteria.sup.notificar.spike")}</p>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={`msj-${agente.id}`}>{t("reporteria.sup.notificar.mensaje")}</Label>
-            <Textarea id={`msj-${agente.id}`} value={mensaje} onChange={(e) => setMensaje(e.target.value)} rows={4} />
-          </div>
-          <DialogFooter>
-            <DialogClose asChild><Button variant="outline">{t("common.acciones.cancelar")}</Button></DialogClose>
-            <Button
-              disabled={!mensaje.trim()}
-              onClick={() => {
-                onCerrar();
-                setMensaje("");
-                avisar(t("reporteria.sup.hecho.notificar", { nombre }));
-              }}
-            >
-              {t("reporteria.sup.notificar.enviar")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
