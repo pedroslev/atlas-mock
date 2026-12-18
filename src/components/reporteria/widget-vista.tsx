@@ -17,7 +17,7 @@ import {
   agentesEnVivo, bajarArchivo, celda, formatear, indicadorDe, reloj, serieDe,
   type EstadoAgente, type FilaAgente, type Filtros, type Widget,
 } from "@/lib/mock-reporteria";
-import { atencionDe, exitoPorAgente, jornadasDe, lineaDeTiempo, rankingDeClasificaciones, TIPOS, tiposPorCampania } from "@/lib/mock-tableros-sistema";
+import { exitoPorAgente, jornadasDe, lineaDeTiempo, rankingDeClasificaciones, TIPOS, tiposPorCampania } from "@/lib/mock-tableros-sistema";
 import { cn } from "@/lib/utils";
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -76,8 +76,8 @@ export function filasDeWidget(w: Widget, f: Filtros, seg: number, t: TranslateFn
     return [[t("reporteria.tabla.campania"), ...TIPOS.map((x) => t(`reporteria.res.tipo.${x}`))], ...tiposPorCampania(f).map((x) => [x.clave, ...x.tipos])];
   }
   if (w.forma === "tabla") {
-    // Primero lo que pide atención.
-    const filas = [...agentesEnVivo(seg, f)].sort((x, y) => Number(!atencionDe(x)) - Number(!atencionDe(y)) || y.segundos - x.segundos);
+    // Por más tiempo en el estado.
+    const filas = [...agentesEnVivo(seg, f)].sort((x, y) => y.segundos - x.segundos);
     if (w.indicador === "enCurso") {
       return [
         ["cliente", "canal", "agente", "tiempo", "campania"].map((c) => t(`reporteria.tabla.${c}`)),

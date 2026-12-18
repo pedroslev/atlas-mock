@@ -12,7 +12,6 @@ import { agentesEnVivo, azar, MIS_CAMPANIAS, type Filtros } from "@/lib/mock-rep
  * Desde cuándo algo pide atención. MOCK: bajos, para que se vea con los datos de ejemplo.
  * REAL: el auxiliar, a definir; la interacción, la alerta de duración de su campaña.
  */
-export const UMBRAL_AUXILIAR = 90;
 export const UMBRAL_INTERACCION = 240;
 export const enAuxiliar = (estado: string) => estado === "administrativo" || estado === "pausa";
 
@@ -125,8 +124,3 @@ export function exitoPorDia(f: Filtros) {
   });
 }
 
-/** Si un agente pide atención: un auxiliar largo. Las interacciones largas se marcan en su propia tabla. */
-export function atencionDe(a: { estado: string; segundos: number }): "auxiliar" | null {
-  if (enAuxiliar(a.estado) && a.segundos >= UMBRAL_AUXILIAR) return "auxiliar";
-  return null;
-}

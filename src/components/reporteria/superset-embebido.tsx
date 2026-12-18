@@ -24,7 +24,7 @@ import {
   agentesEnVivo, bajarArchivo, formatear, indicadorDe, MIS_CAMPANIAS, reloj, serieDe, SIN_DETALLE, SIN_FILTROS,
   type Filtros, type Punto, type Tablero, type Widget,
 } from "@/lib/mock-reporteria";
-import { atencionDe, enAuxiliar, lineaDeTiempo, TIPOS, tiposPorCampania, UMBRAL_INTERACCION } from "@/lib/mock-tableros-sistema";
+import { enAuxiliar, lineaDeTiempo, TIPOS, tiposPorCampania, UMBRAL_INTERACCION } from "@/lib/mock-tableros-sistema";
 import { cn } from "@/lib/utils";
 
 /** Los colores de Superset, no los de Olimpo: así se ve un tablero embebido. */
@@ -452,14 +452,13 @@ function TablaDeInteracciones({ f, abrir, t }: { f: Filtros; abrir: AbrirInterac
   return <Tabla cabecera={cabecera} filas={filas} antes={t("reporteria.detalle.ver")} t={t} />;
 }
 
-/** Los agentes, primero los que piden atención. Las acciones abren Olimpo. */
+/** Los agentes, por más tiempo en el estado. Las acciones abren Olimpo. */
 function TablaDeAgentes({ f, seg, abrir, avisar, t }: { f: Filtros; seg: number; abrir: AbrirInteraccion; avisar: (texto: string) => void; t: TranslateFn }) {
-  const agentes = [...agentesEnVivo(seg, f)].sort((x, y) => Number(!atencionDe(x)) - Number(!atencionDe(y)) || y.segundos - x.segundos);
+  const agentes = [...agentesEnVivo(seg, f)].sort((x, y) => y.segundos - x.segundos);
   const filas = agentes.map((a): Fila => ({
     clave: a.id,
     // En auxiliar se ve el motivo, que ya dice que es un auxiliar.
     valores: [a.nombre, t(`reporteria.estado.${a.estado}`), reloj(a.segundos), a.enCurso.length, nombreCampania(a.campaniaId)],
-    alerta: atencionDe(a) === "auxiliar" ? [1, 2] : [],
     despues: <AccionesAgente agente={a} avisar={avisar} abrir={abrir} comoLinks />,
   }));
   return <Tabla cabecera={[t("reporteria.tabla.agente"), t("reporteria.tabla.estado"), t("reporteria.ss.enElEstado"), t("reporteria.tabla.atendiendo"), t("reporteria.tabla.campania")]} filas={filas} despues={t("reporteria.tabla.acciones")} t={t} />;
