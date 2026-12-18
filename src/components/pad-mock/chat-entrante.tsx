@@ -1,6 +1,6 @@
 "use client";
 
-import { Headset, MessageCircle, Phone, PhoneOff, Video, X } from "lucide-react";
+import { Headset, Mail, MessageCircle, Phone, PhoneOff, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { Kbd } from "@/components/ui/kbd";
@@ -20,10 +20,13 @@ import type { InteraccionEntrante } from "@/lib/pad-mock/data";
 //   a la derecha (mismo lugar y forma que el de llamada interna entrante).
 export function ChatEntranteAviso({
   chat,
+  consultaDe,
   onAceptar,
   onRechazar,
 }: {
   chat: InteraccionEntrante;
+  /** Consulta de otro asesor (ATLAS-1639): quién la hace. */
+  consultaDe?: string;
   onAceptar: () => void;
   onRechazar: () => void;
 }) {
@@ -35,7 +38,7 @@ export function ChatEntranteAviso({
     <div
       role="alertdialog"
       aria-label={t("padMock.chatEntrante.titulo")}
-      className="fixed right-6 bottom-6 z-50 flex w-80 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-lg"
+      className="fixed right-6 bottom-6 z-60 flex w-80 flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-lg"
     >
       <div className="flex items-center gap-3">
         <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -43,7 +46,9 @@ export function ChatEntranteAviso({
           <MessageCircle className="size-5" />
         </span>
         <div className="flex min-w-0 flex-col">
-          <span className="text-xs text-muted-foreground">{t("padMock.chatEntrante.titulo")}</span>
+          <span className="text-xs text-muted-foreground">
+            {consultaDe ? t("conferencia.recibida.etiqueta", { nombre: consultaDe }) : t("padMock.chatEntrante.titulo")}
+          </span>
           <span className="truncate text-sm font-semibold">{chat.nombre}</span>
           <span className="truncate text-xs text-muted-foreground">{chat.campania}</span>
         </div>
@@ -77,10 +82,13 @@ export function ChatEntranteAviso({
 // IMR antes) queda por definir con el Architect.
 export function ChatEntrantePanel({
   chat,
+  consultaDe,
   onAceptar,
   onRechazar,
 }: {
   chat: InteraccionEntrante;
+  /** Consulta de otro asesor (ATLAS-1639): quién la hace. */
+  consultaDe?: string;
   onAceptar: () => void;
   onRechazar: () => void;
 }) {
@@ -88,9 +96,9 @@ export function ChatEntrantePanel({
   const isMac = useIsMac();
   useAtajosEntrante(onAceptar, onRechazar);
   // Llamada, webcall y videollamada se atienden como una llamada.
-  const webcall = chat.canal !== "chat";
+  const webcall = chat.canal !== "chat" && chat.canal !== "mail";
   const Icono =
-    chat.canal === "videollamada" ? Video : chat.canal === "webcall" ? Headset : webcall ? Phone : MessageCircle;
+    chat.canal === "videollamada" ? Video : chat.canal === "webcall" ? Headset : chat.canal === "mail" ? Mail : webcall ? Phone : MessageCircle;
   const primerMensaje = webcall ? undefined : chat.mensajes.find((m) => m.autor === "cliente");
   return (
     <div className="flex h-full min-h-0 w-0 flex-1 flex-col items-center justify-center gap-5 bg-background p-6 text-center">
@@ -100,7 +108,9 @@ export function ChatEntrantePanel({
       </span>
       <div className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">
-          {chat.canal === "videollamada"
+          {consultaDe
+            ? t("conferencia.recibida.etiqueta", { nombre: consultaDe })
+            : chat.canal === "videollamada"
             ? t("padMock.videollamadaEntrante.titulo")
             : chat.canal === "llamada"
               ? t("padMock.llamadaEntrante.titulo")
@@ -110,6 +120,9 @@ export function ChatEntrantePanel({
         </span>
         <span className="font-heading text-2xl font-semibold">{chat.nombre}</span>
         <span className="text-sm text-muted-foreground">{chat.campania}</span>
+        {consultaDe && (
+          <span className="mt-2 text-sm">{t("conferencia.recibida.sigueACargo", { nombre: consultaDe })}</span>
+        )}
       </div>
       {primerMensaje && (
         <p className="max-w-md rounded-2xl rounded-bl-sm bg-muted px-4 py-2.5 text-left text-sm leading-relaxed text-foreground">

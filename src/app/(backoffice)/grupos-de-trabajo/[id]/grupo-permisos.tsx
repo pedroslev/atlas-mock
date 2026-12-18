@@ -11,11 +11,13 @@ import {
 } from "@/components/ui/card";
 import { PermisosReporteria } from "@/components/reporteria/permisos-reporteria";
 import { useT } from "@/lib/i18n";
+import { PermisosSupervision } from "@/components/supervision/permisos-supervision";
 import {
   modulosPermisos,
   type Permiso,
   type PermisoAccion,
   type PermisoClaveApi,
+  type PermisoSupervision,
 } from "@/lib/mock-data";
 
 const ACCIONES: PermisoAccion[] = ["lectura", "escritura", "eliminacion"];
@@ -37,6 +39,7 @@ const MODULO_KEYS: Record<string, string> = {
   "Agentes y roles": "common.nav.usuarios",
   "Grupos de trabajo": "common.nav.gruposRoles",
   "Estados auxiliares": "common.nav.estadosAuxiliares",
+  Supervisión: "supervision.titulo",
 };
 
 // Árbol de checkboxes lectura/escritura/eliminación por módulo → construye el
@@ -61,12 +64,14 @@ export function GrupoPermisos({
   onAccesoHermesChange,
   initialPermisosClavesApi,
   initialAccesoIa,
+  initialPermisosSupervision,
 }: {
   initialPermisos: Permiso[];
   accesoHermes: boolean;
   onAccesoHermesChange: (v: boolean) => void;
   initialPermisosClavesApi: PermisoClaveApi[];
   initialAccesoIa: boolean;
+  initialPermisosSupervision: PermisoSupervision[];
 }) {
   const [permisos, setPermisos] = useState<Permiso[]>(initialPermisos);
   // Integración con IA: un check, ia.conectar (Conectar con IA por MCP).
@@ -164,6 +169,7 @@ export function GrupoPermisos({
           </div>
         </div>
 
+        <PermisosSupervision iniciales={initialPermisosSupervision} />
         <PermisosReporteria />
 
         <PermisoUnico

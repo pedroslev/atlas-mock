@@ -15,6 +15,7 @@ import { grabacion } from "@/lib/i18n/dict/grabacion";
 import { estados } from "@/lib/i18n/dict/estados";
 import { proyectos } from "@/lib/i18n/dict/proyectos";
 import { padMock } from "@/lib/i18n/dict/pad-mock";
+import { conferencia } from "@/lib/i18n/dict/conferencia";
 import { admin } from "@/lib/i18n/dict/admin";
 import { staff } from "@/lib/i18n/dict/staff";
 import { perfil } from "@/lib/i18n/dict/perfil";
@@ -28,6 +29,9 @@ import { documentacion } from "@/lib/i18n/dict/documentacion";
 import { asignacion } from "@/lib/i18n/dict/asignacion";
 import { workflows } from "@/lib/i18n/dict/workflows";
 import { sdk } from "@/lib/i18n/dict/sdk";
+import { notificaciones } from "@/lib/i18n/dict/notificaciones";
+import { audio } from "@/lib/i18n/dict/audio";
+import { supervision } from "@/lib/i18n/dict/supervision";
 import { reporteria } from "@/lib/i18n/dict/reporteria";
 
 // Registro de diccionarios. La clave del objeto es el PREFIJO de la clave de
@@ -47,6 +51,7 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   estados,
   proyectos,
   padMock,
+  conferencia,
   admin,
   staff,
   perfil,
@@ -60,6 +65,9 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   asignacion,
   workflows,
   sdk,
+  notificaciones,
+  audio,
+  supervision,
   reporteria,
 };
 

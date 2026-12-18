@@ -73,6 +73,13 @@ export type AgentControlsParams = {
   allowDownloadClientFiles: boolean;
   allowEmojiPicker: boolean;
   allowImageCapture: boolean;
+  // Conferencia y transferencia. No hay opciones por tipo de contacto ni por
+  // forma.
+  allowConference: boolean;
+  allowTransfer: boolean;
+  // Colas (campañas) que el asesor ve para transferir y consultar: las del
+  // proyecto de la campaña, las elegidas en campaignIds, o ninguna.
+  transferQueues: { mode: "proyecto" | "elegidas" | "ninguna"; campaignIds: string[] };
 };
 
 // ATLAS-1227: qué suena con el timbre. "propio" es un archivo que sube el
@@ -178,6 +185,9 @@ export function defaultParametros(): CampaniaParametros {
       allowDownloadClientFiles: true,
       allowEmojiPicker: true,
       allowImageCapture: true,
+      allowConference: true,
+      allowTransfer: true,
+      transferQueues: { mode: "proyecto", campaignIds: [] },
     },
     displaySettings: {
       allowRinging: true,
@@ -528,6 +538,24 @@ export type ShortcutButtonEntry = {
   sendAgentToken?: boolean;
 };
 
+// Permisos de supervisión (ATLAS-1620): qué puede hacer quien es miembro del
+// grupo sobre lo que supervisa. Ver en vivo no está: viene con la asignación.
+export type PermisoSupervision =
+  | "monitorear"
+  | "susurrar"
+  | "intervenir"
+  | "tomar"
+  | "marcar"
+  | "verPantalla"
+  | "notificar"
+  | "desloguear"
+  | "revisar";
+
+export const todosLosPermisosSupervision: PermisoSupervision[] = [
+  "monitorear", "susurrar", "intervenir", "tomar", "marcar",
+  "verPantalla", "notificar", "desloguear", "revisar",
+];
+
 export type GrupoTrabajo = {
   id: string;
   nombre: string;
@@ -536,6 +564,7 @@ export type GrupoTrabajo = {
   estadosAuxiliares: string[]; // working_groups.aux_statuses
   permisos: Permiso[]; // working_groups.permissions — Olimpo
   accesoHermes: boolean; // habilita al grupo a entrar al PAD (Hermes)
+  permisosSupervision?: PermisoSupervision[]; // working_groups.permissions — supervisión
   permisosClavesApi: PermisoClaveApi[]; // working_groups.permissions — claves de acceso API
   accesoIa: boolean; // working_groups.permissions["ia.conectar"] — Conectar con IA (MCP)
   shortcutButtons: ShortcutButtonEntry[]; // working_groups.shortcut_buttons
@@ -562,6 +591,10 @@ export type EstadoAuxiliar = {
   // aux_agent_status.productive: la persona sigue trabajando mientras está en
   // el estado (capacitación, atención desde otra herramienta).
   productivo: boolean;
+  // Otro asesor puede transferirle una interacción o agregarlo como
+  // participante mientras está en este estado. Independiente de productivo. No
+  // cambia el ruteo: el sistema no le deriva interacciones.
+  admiteTransferencias: boolean;
 };
 
 export const proyectos: Proyecto[] = [
@@ -1252,21 +1285,25 @@ export const agentes: Agente[] = [
   { id: "ag-18", nombre: "Ramiro Castro", email: "ramiro.castro@bancosur.com", habilitado: true },
   { id: "ag-19", nombre: "Paula Navarro", email: "paula.navarro@bancosur.com", habilitado: false },
   { id: "ag-20", nombre: "Gonzalo Peralta", email: "gonzalo.peralta@bancosur.com", habilitado: true },
+  // ATLAS-1620: una administradora y dos supervisores.
+  { id: "ag-21", nombre: "Ana Gómez", email: "ana.gomez@bancosur.com", habilitado: true },
+  { id: "ag-22", nombre: "Luis Pérez", email: "luis.perez@bancosur.com", habilitado: true },
+  { id: "ag-23", nombre: "Marta Ruiz", email: "marta.ruiz@bancosur.com", habilitado: true },
 ];
 
 // El catálogo de auxiliares puede crecer mucho por tenant (decenas o cientos):
 // toda UI que asigne auxiliares tiene que ser buscable, nunca una lista plana
 // de checkboxes (feedback de producto 2026-07-16).
 export const estadosAuxiliares: EstadoAuxiliar[] = [
-  { id: "aux-almuerzo", nombre: "Almuerzo", color: "#FFC107", icono: "utensils", productivo: false },
-  { id: "aux-capacitacion", nombre: "Capacitación", color: "#0074B5", icono: "graduation-cap", productivo: true },
-  { id: "aux-reunion", nombre: "Reunión", color: "#807CDB", icono: "users", productivo: true },
-  { id: "aux-descanso", nombre: "Descanso", color: "#28A745", icono: "coffee", productivo: false },
-  { id: "aux-bano", nombre: "Baño", color: "#17A2B8", icono: "door-open", productivo: false },
-  { id: "aux-gestion", nombre: "Gestión interna", color: "#6A6A6A", icono: "clipboard-list", productivo: true },
-  { id: "aux-feedback", nombre: "Feedback con supervisor", color: "#9C27B0", icono: "message-circle", productivo: true },
-  { id: "aux-tecnico", nombre: "Inconveniente técnico", color: "#D7373F", icono: "wrench", productivo: false },
-  { id: "aux-redes", nombre: "Redes", color: "#E1306C", icono: "message-circle", productivo: true },
+  { id: "aux-almuerzo", nombre: "Almuerzo", color: "#FFC107", icono: "utensils", productivo: false, admiteTransferencias: false },
+  { id: "aux-capacitacion", nombre: "Capacitación", color: "#0074B5", icono: "graduation-cap", productivo: true, admiteTransferencias: false },
+  { id: "aux-reunion", nombre: "Reunión", color: "#807CDB", icono: "users", productivo: true, admiteTransferencias: false },
+  { id: "aux-descanso", nombre: "Descanso", color: "#28A745", icono: "coffee", productivo: false, admiteTransferencias: false },
+  { id: "aux-bano", nombre: "Baño", color: "#17A2B8", icono: "door-open", productivo: false, admiteTransferencias: false },
+  { id: "aux-gestion", nombre: "Gestión interna", color: "#6A6A6A", icono: "clipboard-list", productivo: true, admiteTransferencias: true },
+  { id: "aux-feedback", nombre: "Feedback con supervisor", color: "#9C27B0", icono: "message-circle", productivo: true, admiteTransferencias: false },
+  { id: "aux-tecnico", nombre: "Inconveniente técnico", color: "#D7373F", icono: "wrench", productivo: false, admiteTransferencias: false },
+  { id: "aux-redes", nombre: "Redes", color: "#E1306C", icono: "message-circle", productivo: true, admiteTransferencias: true },
 ];
 
 // Catálogo de módulos para el árbol de permisos simplificado (working_groups.permissions).
@@ -1285,6 +1322,8 @@ export const modulosPermisos = [
   "Agentes y roles",
   "Grupos de trabajo",
   "Estados auxiliares",
+  // Quién ve y asigna en la pantalla Supervisión (ATLAS-1620).
+  "Supervisión",
 ] as const;
 
 export const gruposTrabajo: GrupoTrabajo[] = [
@@ -1301,6 +1340,8 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Dominios de email", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
+      { modulo: "Grupos de trabajo", acciones: ["lectura", "escritura", "eliminacion"] },
+      { modulo: "Supervisión", acciones: ["lectura", "escritura", "eliminacion"] },
     ],
     accesoHermes: true,
     permisosClavesApi: ["ver", "crear", "editar", "revocar"],
@@ -1396,6 +1437,37 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       recordAgentAudioDuringHold: true,
       recordAcw: true,
     },
+  },
+  // ATLAS-1620: grupo inicial Administradores y un grupo de supervisores.
+  {
+    id: "wg-admin",
+    nombre: "Administradores",
+    descripcion: "Administración de la plataforma",
+    usuarioIds: ["ag-20", "ag-21"],
+    estadosAuxiliares: [],
+    permisos: modulosPermisos.map((modulo) => ({ modulo, acciones: ["lectura", "escritura", "eliminacion"] })),
+    permisosSupervision: todosLosPermisosSupervision,
+    accesoHermes: false,
+    permisosClavesApi: ["ver", "crear", "editar", "revocar"],
+    accesoIa: true,
+    shortcutButtons: [],
+    historyLookbackDays: 30,
+    recordingSettings: { recordAudio: true, recordScreen: true, recordAgentAudioDuringHold: true, recordAcw: true },
+  },
+  {
+    id: "wg-supervisores",
+    nombre: "Supervisores",
+    descripcion: "Líderes de equipo",
+    usuarioIds: ["ag-22", "ag-23"],
+    estadosAuxiliares: ["aux-reunion"],
+    permisos: [{ modulo: "Campañas", acciones: ["lectura"] }],
+    permisosSupervision: ["monitorear", "susurrar", "intervenir", "verPantalla", "notificar", "revisar"],
+    accesoHermes: false,
+    permisosClavesApi: [],
+    accesoIa: false,
+    shortcutButtons: [],
+    historyLookbackDays: 30,
+    recordingSettings: { recordAudio: true, recordScreen: true, recordAgentAudioDuringHold: true, recordAcw: true },
   },
 ];
 

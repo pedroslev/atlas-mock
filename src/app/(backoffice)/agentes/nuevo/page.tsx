@@ -23,6 +23,8 @@ import { agentes, getGruposDeUsuario, gruposTrabajo, partirNombre } from "@/lib/
 // aparte, lo agrega a los mismos grupos y campañas del original; si un paso falla, avisa
 // qué quedó hecho y permite reintentar. Los permisos y estados vienen de los grupos.
 // La copia nace habilitada, como cualquier alta, aunque el original esté deshabilitado.
+// REAL (ATLAS-1620): la copia también queda supervisando lo mismo que el original, incluida la
+// supervisión general, con solo el permiso de crear usuarios.
 export default function NuevoAgentePage({
   searchParams,
 }: {
@@ -46,7 +48,7 @@ export default function NuevoAgentePage({
         backHref="/agentes"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/agentes">{t("common.acciones.cancelar")}</Link>
             </Button>
             <BotonConfirmar href="/agentes">{t("usuarios.crear")}</BotonConfirmar>

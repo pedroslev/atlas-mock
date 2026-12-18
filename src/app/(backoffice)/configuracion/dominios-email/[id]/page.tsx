@@ -67,7 +67,8 @@ export default function DominioEmailPage() {
         description={<EstadoDominioBadge estado={dominio.estado} />}
         backHref="/configuracion/dominios-email"
         actions={
-          <Button variant="outline" onClick={() => verificar(dominio.id)} data-testid="dominio-verificar">
+          // Nombre nuevo (⌘⌥V): Insertar variable no convive con esta pantalla.
+          <Button atajo="verificar" variant="outline" onClick={() => verificar(dominio.id)} data-testid="dominio-verificar">
             <RefreshCw />
             {t("cuentas.dominios.verificar")}
           </Button>

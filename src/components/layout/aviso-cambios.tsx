@@ -43,8 +43,9 @@ import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 // Pantallas que editan algo y guardan con un botón. Los listados no entran:
 // solo tienen sus modales, y esos usan DialogConAviso.
 const PANTALLAS_CON_AVISO = [
-  /^\/(agentes|campanias|clasificaciones|cuentas|feriados|grupos-de-trabajo|listas-de-exclusion|marcadores|proyectos|configuracion\/claves-api|plantillas\/catalogo|plantillas\/grupos)\/[^/]+$/,
+  /^\/(agentes|campanias|clasificaciones|cuentas|feriados|grupos-de-trabajo|listas-de-exclusion|marcadores|proyectos|supervision|configuracion\/claves-api|plantillas\/catalogo|plantillas\/grupos)\/[^/]+$/,
   /^\/clientes\/importar$/,
+  /^\/grupos-de-trabajo\/areas\/[^/]+$/,
   // Alta de flujo. El espacio de trabajo (/flujos/<id>) no entra: se guarda solo.
   /^\/flujos\/nuevo$/,
   // Alta y edición de tableros de Reportería. Ver un tablero no entra.
@@ -77,6 +78,8 @@ function fotoDeCampos(raiz: Element): string {
 function pantallaAnterior(pathname: string) {
   // /plantillas/catalogo y /plantillas/grupos no son pantallas.
   if (pathname.startsWith("/plantillas/")) return "/plantillas";
+  // Tampoco /grupos-de-trabajo/areas.
+  if (pathname.startsWith("/grupos-de-trabajo/areas/")) return "/grupos-de-trabajo";
   return pathname.split("/").slice(0, -1).join("/") || "/";
 }
 
@@ -338,10 +341,12 @@ export function useCambiosDeValor(id: string, valor: unknown, listo = true) {
 export function DialogConAviso({
   open,
   onOpenChange,
+  modal,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  modal?: boolean;
   children: React.ReactNode;
 }) {
   const [avisando, setAvisando] = React.useState(false);
@@ -376,7 +381,7 @@ export function DialogConAviso({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={alCambiar}>
+      <Dialog open={open} onOpenChange={alCambiar} modal={modal}>
         {children}
       </Dialog>
       <DialogoDeAviso

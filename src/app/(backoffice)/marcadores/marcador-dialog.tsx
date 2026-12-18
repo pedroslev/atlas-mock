@@ -127,11 +127,11 @@ export function MarcadorDialog({
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">
+            <Button atajo="cancelar" variant="outline">
             {t("common.acciones.cancelar")}
           </Button>
           </DialogClose>
-          <Button onClick={guardar} disabled={!nombre.trim() || nombreRepetido}>
+          <Button atajo="confirmar" onClick={guardar} disabled={!nombre.trim() || nombreRepetido}>
             {initial ? t("common.acciones.guardar") : t("marcas.crearMarca")}
           </Button>
         </DialogFooter>

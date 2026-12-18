@@ -50,7 +50,7 @@ export function GrupoMarcadores({ grupoId, initialIds }: { grupoId: string; init
             nombres={miembros.filter((m) => marcados.includes(m.id)).map((m) => m.nombre)}
             onConfirmar={() => quitar(marcados)}
           />
-          <Button variant="outline" onClick={() => setAgregando(true)}>
+          <Button atajo="agregar" variant="outline" onClick={() => setAgregando(true)}>
             <Plus />
             {t("marcas.miembros.agregar")}
           </Button>
@@ -86,7 +86,7 @@ export function GrupoMarcadores({ grupoId, initialIds }: { grupoId: string; init
                 )}
               </span>
             </span>
-            <ActionTooltip label={t("marcas.miembros.quitar")}>
+            <ActionTooltip label={t("marcas.miembros.quitar")} atajo="eliminar" fila>
               <button
                 type="button"
                 aria-label={t("marcas.miembros.quitarAria", {

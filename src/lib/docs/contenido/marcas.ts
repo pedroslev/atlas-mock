@@ -270,4 +270,272 @@ export const contenido: ContenidoPagina = {
       },
     ],
   },
+  pt: {
+    titulo: "Marcas",
+    resumen:
+      "Como definir as marcas que os atendentes podem deixar em um atendimento e agrupá-las para atribuí-las às suas campanhas.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "O que é uma marca",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Uma marca é uma etiqueta que os atendentes podem deixar em um atendimento para destacar algo do contato ou do caso: «Cliente VIP», «Reclamo activo», «Contacto sensible».",
+          },
+          {
+            tipo: "p",
+            texto:
+              "As marcas são criadas uma única vez no «Catálogo» e reutilizadas. Um grupo de marcas é o conjunto que você oferece para trabalhar, e o grupo é o que se atribui a um projeto ou a uma campanha: em «Projetos» e em «Campanhas», o campo «Grupo de marcas» permite escolhê-lo. Se a campanha não tiver um, herda o do projeto.",
+          },
+          { tipo: "p", texto: "A tela tem duas abas: «Grupos» e «Catálogo»." },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "As listagens",
+        bloques: [
+          { tipo: "sub", texto: "Aba «Grupos»" },
+          {
+            tipo: "lista",
+            items: [
+              "Grupo — Nome do grupo. Ao clicar, abre a edição.",
+              "Marcas — Quantas marcas o grupo tem.",
+            ],
+          },
+          { tipo: "sub", texto: "Aba «Catálogo»" },
+          {
+            tipo: "lista",
+            items: [
+              "Marca — Nome.",
+              "Descrição — O que você escreveu ao criá-la; se não tiver, mostra «—».",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Nas duas abas há um campo de pesquisa acima da tabela, e os cabeçalhos das colunas permitem ordenar e filtrar. A tabela mostra todas as linhas e rola se forem muitas.",
+          },
+          { tipo: "sub", texto: "Ações" },
+          {
+            tipo: "lista",
+            items: [
+              "«Novo grupo» — Botão no canto superior direito, na aba «Grupos».",
+              "«Nova marca» — Botão no canto superior direito, na aba «Catálogo».",
+              "Menu de cada linha (os três pontos) — «Editar» e «Excluir». «Excluir» pede confirmação.",
+            ],
+          },
+          { tipo: "p", texto: "Não há ações em massa." },
+        ],
+      },
+      {
+        id: "crear-marca",
+        titulo: "Criar e editar uma marca",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "Na aba «Catálogo», toque em «Nova marca». Para editar, abra o menu da linha e escolha «Editar».",
+              "Escreva o «Nome».",
+              "Se quiser, preencha «Descrição» e «Instruções para assistência com IA».",
+              "Toque em «Criar marca» (ou «Salvar» se estiver editando).",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Obrigatório; sem ele não é possível salvar. Ex.: «Cliente VIP».",
+              "Descrição — Opcional. Para explicar à equipe quando usá-la (por exemplo, «Requer atenção prioritária»).",
+              "Instruções para assistência com IA — Opcional. Texto livre onde você pode indicar como quer que a assistência automática entenda e use esta marca.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "A janela de criação não pergunta a qual grupo a marca pertence: isso se atribui a partir de cada grupo.",
+          },
+        ],
+      },
+      {
+        id: "crear-grupo",
+        titulo: "Criar um grupo e preenchê-lo",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "Na aba «Grupos», toque em «Novo grupo».",
+              "Escreva o «Nome». Vem sugerido como «Novo grupo» (se já existir, com um número: «Novo grupo (2)»).",
+              "Toque em «Criar grupo». Fica desabilitado enquanto o nome estiver vazio.",
+              "O grupo nasce vazio. Abra-o pelo nome ou por «Editar».",
+              "Em «Marcas do grupo», toque em «Adicionar do catálogo», pesquise com «Pesquisar marca…» e escolha. Repita com cada uma.",
+              "Para tirar uma marca do grupo, toque no X «Remover do grupo». Ela não é apagada do catálogo.",
+              "Toque em «Confirmar» (ou «Cancelar» para sair).",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nome — Obrigatório. É o que você vai escolher depois na campanha.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "Na lista do grupo, cada marca mostra o nome e, abaixo, a descrição. Em «Adicionar do catálogo» só aparecem as marcas que ainda não estão no grupo.",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regras e relações",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Reutilização — Uma marca pode estar em vários grupos; removê-la de um grupo não a apaga do catálogo.",
+              "Excluir um grupo — O grupo é excluído; as marcas do catálogo não são apagadas.",
+              "Excluir uma marca — É removida do catálogo e de todos os grupos que a utilizam.",
+              "Nomes — A tela não impede repetir um nome.",
+              "Onde é usado — O grupo de marcas é atribuído em «Projetos» e em «Campanhas». A campanha pode herdar o do projeto ou escolher outro.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  ca: {
+    titulo: "Marques",
+    resumen:
+      "Com definir les marques que els agents poden deixar sobre una gestió i agrupar-les per assignar-les a les teves campanyes.",
+    secciones: [
+      {
+        id: "que-es",
+        titulo: "Què és una marca",
+        bloques: [
+          {
+            tipo: "p",
+            texto:
+              "Una marca és una etiqueta que els agents poden deixar sobre una gestió per destacar alguna cosa del contacte o del cas: «Cliente VIP», «Reclamo activo», «Contacto sensible».",
+          },
+          {
+            tipo: "p",
+            texto:
+              "Les marques es creen una sola vegada al «Catàleg» i es reutilitzen. Un grup de marques és el conjunt que ofereixes per treballar, i el grup és el que s'assigna a un projecte o a una campanya: a «Projectes» i a «Campanyes», el camp «Grup de marques» et deixa triar-lo. Si la campanya no en té cap, hereta el del projecte.",
+          },
+          { tipo: "p", texto: "La pantalla té dues pestanyes: «Grups» i «Catàleg»." },
+        ],
+      },
+      {
+        id: "listado",
+        titulo: "Els llistats",
+        bloques: [
+          { tipo: "sub", texto: "Pestanya «Grups»" },
+          {
+            tipo: "lista",
+            items: [
+              "Grup — Nom del grup. En fer-hi clic s'obre la seva edició.",
+              "Marques — Quantes marques té el grup.",
+            ],
+          },
+          { tipo: "sub", texto: "Pestanya «Catàleg»" },
+          {
+            tipo: "lista",
+            items: [
+              "Marca — Nom.",
+              "Descripció — El que vas escriure en crear-la; si no en té, mostra «—».",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "A les dues pestanyes hi ha un cercador a sobre de la taula, i les capçaleres de columna permeten ordenar i filtrar. La taula mostra totes les files i es desplaça si n'hi ha moltes.",
+          },
+          { tipo: "sub", texto: "Accions" },
+          {
+            tipo: "lista",
+            items: [
+              "«Nou grup» — Botó a dalt a la dreta, a la pestanya «Grups».",
+              "«Nova marca» — Botó a dalt a la dreta, a la pestanya «Catàleg».",
+              "Menú de cada fila (els tres punts) — «Edita» i «Elimina». «Elimina» demana confirmació.",
+            ],
+          },
+          { tipo: "p", texto: "No hi ha accions massives." },
+        ],
+      },
+      {
+        id: "crear-marca",
+        titulo: "Crear i editar una marca",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "A la pestanya «Catàleg», toca «Nova marca». Per editar, obre el menú de la fila i tria «Edita».",
+              "Escriu el «Nom».",
+              "Si vols, completa «Descripció» i «Instruccions per a l'assistència amb IA».",
+              "Toca «Crea la marca» (o «Desa» si estàs editant).",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Obligatori; sense ell no es pot desar. Ex.: «Cliente VIP».",
+              "Descripció — Opcional. Per explicar a l'equip quan s'ha de fer servir (per exemple, «Requereix atenció prioritària»).",
+              "Instruccions per a l'assistència amb IA — Opcional. Text lliure on pots indicar com vols que l'assistència automàtica entengui i faci servir aquesta marca.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "La finestra d'alta no pregunta a quin grup pertany la marca: això s'assigna des de cada grup.",
+          },
+        ],
+      },
+      {
+        id: "crear-grupo",
+        titulo: "Crear un grup i completar-lo",
+        bloques: [
+          {
+            tipo: "pasos",
+            items: [
+              "A la pestanya «Grups», toca «Nou grup».",
+              "Escriu el «Nom». Ve suggerit com a «Nou grup» (si ja existeix, amb un número: «Nou grup (2)»).",
+              "Toca «Crea el grup». Està deshabilitat mentre el nom estigui buit.",
+              "El grup neix buit. Obre'l des del seu nom o des d'«Edita».",
+              "A «Marques del grup», toca «Afegeix del catàleg», cerca amb «Cerca una marca…» i tria. Repeteix-ho amb cadascuna.",
+              "Per treure una marca del grup, toca la creu «Treu del grup». No s'esborra del catàleg.",
+              "Toca «Confirma» (o «Cancel·la» per sortir).",
+            ],
+          },
+          {
+            tipo: "lista",
+            items: [
+              "Nom — Obligatori. És el que triaràs després a la campanya.",
+            ],
+          },
+          {
+            tipo: "p",
+            texto:
+              "A la llista del grup cada marca mostra el seu nom i, a sota, la seva descripció. A «Afegeix del catàleg» només hi apareixen les marques que encara no són al grup.",
+          },
+        ],
+      },
+      {
+        id: "reglas",
+        titulo: "Regles i relacions",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Reutilització — Una marca pot ser a diversos grups; treure-la d'un grup no l'esborra del catàleg.",
+              "Eliminar un grup — S'elimina el grup; les marques del catàleg no s'esborren.",
+              "Eliminar una marca — Es treu del catàleg i de tots els grups que la fan servir.",
+              "Noms — La pantalla no impedeix repetir un nom.",
+              "On es fa servir — El grup de marques s'assigna a «Projectes» i a «Campanyes». La campanya pot heretar el del projecte o triar-ne un altre.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
 };

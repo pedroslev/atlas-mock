@@ -42,10 +42,10 @@ export function NuevoWorkflowForm({ canalInicial }: { canalInicial?: CanalWorkfl
         backHref="/flujos"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/flujos">{t("common.acciones.cancelar")}</Link>
             </Button>
-            <Button onClick={crear} disabled={!listo} data-guarda-cambios data-testid="crear-flujo">
+            <Button atajo="confirmar" onClick={crear} disabled={!listo} data-guarda-cambios data-testid="crear-flujo">
               {t("workflows.crear")}
             </Button>
           </>

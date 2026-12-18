@@ -36,7 +36,7 @@ export default function NuevaListaExclusionPage({
         backHref="/listas-de-exclusion"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/listas-de-exclusion">
                 {t("common.acciones.cancelar")}
               </Link>

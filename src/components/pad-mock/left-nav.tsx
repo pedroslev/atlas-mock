@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ChevronsLeft, ChevronsRight, ExternalLink, Home, LayoutGrid, Link2, Plus } from "lucide-react";
+import { consultaSinLeer, resumirConferencia, type ConferenciaGuardada } from "@/components/pad-mock/conferencia";
+import { Badge } from "@/components/ui/badge";
 import { Kbd } from "@/components/ui/kbd";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -52,6 +54,8 @@ export function LeftNav({
   modo,
   onModo,
   cola,
+  conferencias,
+  finalizadas,
   chatsInternosAbiertos,
   interaccionActivaId,
   onSeleccionarInteraccion,
@@ -68,11 +72,15 @@ export function LeftNav({
   ultimaCampaniaId,
   ultimaCuentaId,
   estadoSistema,
+  sinNuevas = false,
 }: {
   modo: Modo;
   onModo: (m: Modo) => void;
   /** Ordenada: primero las interacciones de cliente, después las internas. */
   cola: FilaCola[];
+  /** Consulta o conferencia en curso de cada interacción. */
+  conferencias: Record<string, ConferenciaGuardada>;
+  finalizadas: string[];
   /** Chats internos con la ventana flotante abierta (no minimizada). */
   chatsInternosAbiertos: string[];
   interaccionActivaId: string | null;
@@ -90,11 +98,14 @@ export function LeftNav({
   ultimaCampaniaId?: string;
   ultimaCuentaId?: string;
   estadoSistema?: EstadoForzado & { desde?: number; eligeDespues?: boolean };
+  /** Sin micrófono o parlante no se puede iniciar ninguna interacción. */
+  sinNuevas?: boolean;
 }) {
   const t = useT();
   const [colapsado, setColapsado] = useState(false);
   const [ancho, setAncho] = useState(ANCHO_INICIAL);
   const [nuevaInteraccionAbierta, setNuevaInteraccionAbierta] = useState(false);
+  if (sinNuevas && nuevaInteraccionAbierta) setNuevaInteraccionAbierta(false);
   // Tickea siempre: lo usa tanto el cronómetro del estado del agente (arriba
   // del todo) como el tiempo en espera de la fila en Hold.
   const now = useNow(true);
@@ -145,11 +156,30 @@ export function LeftNav({
       ? chatsInternosAbiertos.includes(f.id)
       : accesoActivoId === null && modo === "interaccion" && f.id === interaccionActivaId;
 
+  // Consulta en un chat o un mail: mensajes sin leer, del lado de quien consulta
+  // y del de quien la recibe. La consulta no tiene fila propia: es parte de la
+  // interacción, así que se avisa en la suya.
+  const sinLeer = (f: FilaCola) => {
+    if (f.porAceptar || finalizadas.includes(f.id)) return 0;
+    if (f.consultaDe) return f.consultaDe.fase === "consulta" ? f.consultaDe.mensajes.length - f.consultaDe.vistos : 0;
+    return f.canal === "chat" || f.canal === "mail" ? consultaSinLeer(conferencias[f.id]) : 0;
+  };
+
   // Fila del menú expandido (la misma para las dos secciones).
   const filaExpandida = (f: FilaCola) => {
     const i = cola.indexOf(f);
     const Icon = CANAL_ICON[f.canal];
             const activa = esActiva(f);
+            const enCurso = finalizadas.includes(f.id) ? undefined : conferencias[f.id];
+            // Consulta recibida: a la par de las demás, con su etiqueta.
+            const recibida = f.consultaDe && {
+              texto: t(f.consultaDe.fase === "conferencia" ? "conferencia.hermes.corto.conferencia" : "conferencia.recibida.corto"),
+              tono: f.consultaDe.fase === "conferencia" ? ("success" as const) : ("info" as const),
+            };
+            const resumen =
+              recibida ??
+              (enCurso &&
+                resumirConferencia(t, enCurso, { digital: f.canal === "chat" || f.canal === "mail", corto: true }));
             // En espera: la activa con Hold, o una llamada interna que quedó
             // retenida por una entrante con atención forzada.
             const desdeHold = activa && enEspera ? holdStartedAt : (f.retenidaDesde ?? null);
@@ -176,9 +206,25 @@ export function LeftNav({
                 <Icon className={cn("size-3.5 shrink-0", f.porAceptar && "animate-pulse text-primary")} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium tabular-nums">{f.numeroCliente}</span>
+                  {resumen && (
+                    <span className="mt-0.5 flex min-w-0 items-center gap-1">
+                      <Badge variant={resumen.tono} className="h-4 min-w-0 justify-start px-1.5 text-[0.6rem]">
+                        <span className="truncate">{resumen.texto}</span>
+                      </Badge>
+                      {sinLeer(f) > 0 && (
+                        <span
+                          aria-label={t("conferencia.hermes.sinLeer", { n: sinLeer(f) })}
+                          title={t("conferencia.hermes.sinLeer", { n: sinLeer(f) })}
+                          className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold text-primary-foreground"
+                        >
+                          {sinLeer(f)}
+                        </span>
+                      )}
+                    </span>
+                  )}
                   {f.porAceptar && (
                     <span className="truncate text-[0.65rem] font-medium text-primary">
-                      {f.canal !== "chat" ? t("padMock.webcallEntrante.sonando") : t("padMock.chatEntrante.porAceptar")}
+                      {f.canal !== "chat" && f.canal !== "mail" ? t("padMock.webcallEntrante.sonando") : t("padMock.chatEntrante.porAceptar")}
                     </span>
                   )}
                   {f.interno && (
@@ -217,7 +263,7 @@ export function LeftNav({
         onClick={() => onSeleccionarInteraccion(f.id)}
         aria-current={activa ? "true" : undefined}
         className={cn(
-          "flex size-8 items-center justify-center rounded-lg transition-colors",
+          "relative flex size-8 items-center justify-center rounded-lg transition-colors",
           f.chatSinVer
             ? FILA_SIN_VER
             : activa
@@ -226,6 +272,11 @@ export function LeftNav({
         )}
       >
         <Icon className={cn("size-4", f.porAceptar && "animate-pulse text-primary")} />
+        {sinLeer(f) > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6rem] font-semibold text-primary-foreground">
+            {sinLeer(f)}
+          </span>
+        )}
       </button>
     );
   };
@@ -336,9 +387,10 @@ export function LeftNav({
           <button
             type="button"
             aria-label={t("padMock.leftNav.iniciarInteraccion")}
-            title={t("padMock.leftNav.iniciarInteraccion")}
+            title={t(sinNuevas ? "audio.conexion.sinNuevas" : "padMock.leftNav.iniciarInteraccion")}
+            disabled={sinNuevas}
             onClick={() => setNuevaInteraccionAbierta(true)}
-            className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="size-3.5" />
           </button>

@@ -1,29 +1,40 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ConferenciaGuardada } from "@/components/pad-mock/conferencia";
 import { LeftNav, type Modo } from "@/components/pad-mock/left-nav";
 import { CenterColumn } from "@/components/pad-mock/center-column";
 import { ContextColumn } from "@/components/pad-mock/context-column";
 import { QuickAccessOverlay } from "@/components/pad-mock/quick-access-overlay";
 import { InicioPanel } from "@/components/pad-mock/inicio-panel";
+import { avisarInteraccionEntrante } from "@/components/notificaciones/enviar-notificacion";
 import { LlamadaInternaEntrante } from "@/components/pad-mock/llamada-interna-entrante";
 import { ChatEntranteAviso, ChatEntrantePanel } from "@/components/pad-mock/chat-entrante";
+import { ConsultaRecibida } from "@/components/pad-mock/consulta-recibida";
+import { AvisoFlotante, conRespuesta } from "@/components/pad-mock/conferencia";
+import { respuestasConsultaMock } from "@/lib/pad-mock/conferencia-data";
 import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
+import { AvisoConexionAudio, FranjaSinAudio, type Falta } from "@/components/pad-mock/conexion-audio";
+import { useConexionAudio, useVigilarAudio } from "@/lib/pad-mock/conexion-audio";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { VentanitaVideo, usePipNavegador, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import { formatDuration } from "@/lib/pad-mock/use-now";
 import {
   accesosRapidosMock,
   agenteLlamadaEntrante,
+  agenteQueConsulta,
   campaniasSalientesMock,
   entrantesMock,
   clienteMock,
   estadosForzados,
+  estadosAgenteDisponibles,
   historialAgenteMock,
   historialPorCliente,
   ocupaAlAsesorEntero,
   tipificaciones,
   type AgenteDirectorio,
+  type ConsultaDe,
   type CampaniaSaliente,
   type InteraccionEntrante,
   type CuentaSaliente,
@@ -90,7 +101,7 @@ export function PadMockShell() {
   // Los chats internos no dejan historial.
   const [historial, setHistorial] = useState<HistorialAgenteEntrada[]>(historialAgenteMock);
 
-  // Estado del agente (Disponible/No disponible/Ausente/Aux) — vive ACÁ
+  // Estado del agente (Disponible/No disponible/Ausente/Aux; Ausente solo lo pone el sistema) — vive ACÁ
   // porque tanto el selector del menú (LeftNav) como la franja de estado de
   // InicioPanel tienen que leerlo y poder cambiarlo, no solo mostrarlo.
   // estadoAgenteDesde ancla el cronómetro que se ve en los dos lugares — se
@@ -127,7 +138,17 @@ export function PadMockShell() {
 
   // Al volver a una llamada interna que quedó retenida por una atención
   // forzada, sigue en espera (con su tiempo) hasta que el agente la retome.
+  // La que se deja en espera sigue en espera al salir de ella, y tocar la fila de
+  // la que ya está abierta no la saca de espera.
   const seleccionarInteraccion = useCallback((id: string, retenidaDesde?: number) => {
+    if (id === interaccionActivaId) {
+      setModo("interaccion");
+      setAccesoAbiertoId(null);
+      return;
+    }
+    if (enEspera && holdStartedAt !== null) {
+      setCola((cur) => cur.map((f) => (f.id === interaccionActivaId ? { ...f, retenidaDesde: holdStartedAt } : f)));
+    }
     setInteraccionActivaId(id);
     setModo("interaccion");
     setEnEspera(retenidaDesde !== undefined);
@@ -136,7 +157,7 @@ export function PadMockShell() {
     if (retenidaDesde !== undefined) {
       setCola((cur) => cur.map((f) => (f.id === id ? { ...f, retenidaDesde: undefined } : f)));
     }
-  }, []);
+  }, [interaccionActivaId, enEspera, holdStartedAt]);
 
   // Una fila de chat interno no cambia la interacción activa: abre su
   // ventana flotante (o la trae al frente) y deja de titilar.
@@ -206,7 +227,7 @@ export function PadMockShell() {
   // REAL: POST /api/internal-chats lo abre para los dos. Con un chat ya
   // abierto con ese agente, "Chatear" lleva a ese chat.
   const abrirChatInterno = useCallback(
-    (agente: AgenteDirectorio, entrante = false) => {
+    (agente: Pick<AgenteDirectorio, "nombre">, entrante = false, junto?: "izquierda" | "derecha") => {
       const id = `q-chat-interno-${nuevaFilaRef.current++}`;
       setCola((cur) => [
         ...cur,
@@ -218,6 +239,7 @@ export function PadMockShell() {
           interno: true,
           chatInterno: true,
           chatSinVer: entrante,
+          chatJunto: junto,
           iniciadaEn: Date.now(),
         },
       ]);
@@ -240,9 +262,12 @@ export function PadMockShell() {
   // en otra interacción (solo puede pasar con un chat), no lo saca de ahí:
   // queda la fila y el aviso flotante.
   const derivarEntrante = useCallback(
-    (entrante: InteraccionEntrante, libre: boolean) => {
+    (entrante: InteraccionEntrante, libre: boolean, consultaDe?: ConsultaDe) => {
+      avisarInteraccionEntrante();
       const id = `q-${entrante.canal}-${nuevaFilaRef.current++}`;
-      const porAceptar = !entrante.atencionForzada;
+      // Una consulta siempre se acepta: la atención forzada es para lo que deriva
+      // el sistema, no para lo que manda un compañero.
+      const porAceptar = !!consultaDe || !entrante.atencionForzada;
       setCola((cur) => [
         ...cur,
         {
@@ -252,6 +277,7 @@ export function PadMockShell() {
           esperaSeg: 0,
           entranteId: entrante.id,
           porAceptar,
+          consultaDe,
         },
       ]);
       if (!porAceptar || libre) seleccionarInteraccion(id);
@@ -262,7 +288,11 @@ export function PadMockShell() {
 
   const aceptarChat = useCallback(
     (id: string) => {
-      setCola((cur) => cur.map((f) => (f.id === id ? { ...f, porAceptar: false } : f)));
+      setCola((cur) =>
+        cur.map((f) =>
+          f.id === id ? { ...f, porAceptar: false, ...(f.consultaDe && { iniciadaEn: Date.now() }) } : f
+        )
+      );
       setAvisoChatFilaId((cur) => (cur === id ? null : cur));
       seleccionarInteraccion(id);
     },
@@ -276,11 +306,55 @@ export function PadMockShell() {
     colaRef.current = cola;
   }, [cola]);
 
+  // "Chatear" desde una consulta o conferencia (ATLAS-1639): es el chat interno
+  // de siempre. Si ya hay uno abierto con esa persona, vuelve a ese.
+  const chatearDesdeLlamada = useCallback(
+    (nombre: string, junto: "izquierda" | "derecha") => {
+      const abierto = colaRef.current.find(
+        (f) => f.chatInterno && f.numeroCliente === nombre && !f.finalizadoPorElOtro
+      );
+      if (abierto) abrirVentanaChat(abierto.id);
+      else abrirChatInterno({ nombre }, false, junto);
+    },
+    [abrirChatInterno, abrirVentanaChat]
+  );
+
+  // Sin micrófono o sin parlante (ATLAS-1713): no entra ni sale nada nuevo, y lo
+  // que se estaba ofreciendo vuelve a la cola para otro agente. Lo que está en
+  // curso sigue.
+  useVigilarAudio();
+  const { faltaMicrofono, faltaParlante, marcarVozEnCurso } = useConexionAudio();
+  const falta: Falta | null =
+    faltaMicrofono && faltaParlante ? "ambos" : faltaMicrofono ? "microfono" : faltaParlante ? "parlante" : null;
+  const faltaRef = useRef(falta);
+  useEffect(() => {
+    faltaRef.current = falta;
+  }, [falta]);
+  const [faltaVista, setFaltaVista] = useState(falta);
+  if (falta !== faltaVista) {
+    setFaltaVista(falta);
+    if (falta) {
+      setEntrante(null);
+      setAvisoChatFilaId(null);
+      if (cola.some((f) => f.porAceptar)) {
+        const quedan = cola.filter((f) => !f.porAceptar);
+        setCola(quedan);
+        if (!quedan.some((f) => f.id === interaccionActivaId)) {
+          const siguiente = quedan.find((f) => !f.chatInterno);
+          setInteraccionActivaId(siguiente?.id ?? null);
+          setEnEspera(false);
+          setHoldStartedAt(null);
+        }
+      }
+    }
+  }
+
   useEffect(() => {
     if (estadoAgenteId !== "disponible" || estadoAgenteDesde === estadoInicialDesdeRef.current) return;
     const timer = window.setTimeout(() => {
       const entrante = entrantesMock[proximoChatRef.current % entrantesMock.length];
       const cola = colaRef.current;
+      if (faltaRef.current) return;
       // Si no puede llegar (capacidad, ver puedeLlegar), sigue esperando: el
       // próximo paso a Disponible la vuelve a intentar.
       if (!puedeLlegar(entrante, cola)) return;
@@ -297,11 +371,62 @@ export function PadMockShell() {
   const simularEntrante = useCallback(
     (id: string) => {
       const entrante = entrantesMock.find((e) => e.id === id);
-      if (!entrante || !puedeLlegar(entrante, colaRef.current)) return;
+      if (!entrante || faltaRef.current || !puedeLlegar(entrante, colaRef.current)) return;
       derivarEntrante(entrante, colaRef.current.every((f) => f.chatInterno));
     },
     [derivarEntrante]
   );
+
+  // Otro asesor lo consulta (ATLAS-1639). En voz, al atender espera a que le
+  // hable; en un chat o un mail la consulta empieza al aceptar.
+  const [avisoConsulta, setAvisoConsulta] = useState<string | null>(null);
+  const simularConsulta = useCallback(
+    (id: string) => {
+      const e = entrantesMock.find((x) => x.id === id);
+      if (!e || !puedeLlegar(e, colaRef.current)) return;
+      const digital = e.canal === "chat" || e.canal === "mail";
+      derivarEntrante(e, colaRef.current.every((f) => f.chatInterno), {
+        nombre: agenteQueConsulta.nombre,
+        fase: digital ? "consulta" : "esperando",
+        mensajes: digital
+          ? [{ autor: "cliente", texto: t("conferencia.recibida.primerMensaje", { cliente: e.nombre }), hora: "" }]
+          : [],
+        vistos: 0,
+      });
+    },
+    [derivarEntrante, t]
+  );
+  const cambiarConsulta = useCallback(
+    (id: string, cambio: (c: ConsultaDe) => ConsultaDe) =>
+      setCola((cur) => cur.map((f) => (f.id === id && f.consultaDe ? { ...f, consultaDe: cambio(f.consultaDe) } : f))),
+    []
+  );
+  const leEscribenEnConsulta = useCallback(
+    (id: string, enMs: number) =>
+      window.setTimeout(
+        () =>
+          cambiarConsulta(id, (c) =>
+            c.fase !== "consulta"
+              ? c
+              : {
+                  ...c,
+                  mensajes: [
+                    ...c.mensajes,
+                    {
+                      autor: "cliente",
+                      texto: respuestasConsultaMock[c.mensajes.length % respuestasConsultaMock.length],
+                      hora: new Date().toLocaleTimeString("es-AR", { hour12: false }),
+                    },
+                  ],
+                }
+          ),
+        enMs
+      ),
+    [cambiarConsulta]
+  );
+  const consultaActivaVista = useCallback(() => {
+    if (interaccionActivaId) cambiarConsulta(interaccionActivaId, (c) => ({ ...c, vistos: c.mensajes.length }));
+  }, [cambiarConsulta, interaccionActivaId]);
 
   const atenderEntrante = useCallback(() => {
     if (!entrante) return;
@@ -327,6 +452,7 @@ export function PadMockShell() {
   // Entra una llamada de cliente con atención forzada durante la llamada
   // interna activa: la interna queda en espera y la del cliente pasa al frente.
   const simularAtencionForzada = useCallback(() => {
+    avisarInteraccionEntrante();
     const internaId = interaccionActivaId;
     const retenidaDesde = enEspera && holdStartedAt !== null ? holdStartedAt : Date.now();
     setCola((cur) => cur.map((f) => (f.id === internaId ? { ...f, retenidaDesde } : f)));
@@ -384,6 +510,22 @@ export function PadMockShell() {
     },
     [cerrarInteraccion]
   );
+
+  // Consultas y conferencias en curso, por interacción: viven acá para no
+  // perderse al ir a Inicio o a otra, y para mostrarlas en la lista.
+  const [conferencias, setConferencias] = useState<Record<string, ConferenciaGuardada>>({});
+  const guardarConferencia = useCallback(
+    (c: ConferenciaGuardada) => {
+      if (interaccionActivaId) setConferencias((cur) => ({ ...cur, [interaccionActivaId]: c }));
+    },
+    [interaccionActivaId]
+  );
+
+  // MOCK: el consultado responde en unos segundos, aunque el asesor se haya ido a
+  // otra interacción o a Inicio.
+  function respondeLuego(id: string) {
+    window.setTimeout(() => setConferencias((cur) => (cur[id] ? { ...cur, [id]: conRespuesta(cur[id]) } : cur)), 5000);
+  }
 
   const toggleEspera = useCallback(() => {
     setEnEspera((prev) => {
@@ -451,7 +593,7 @@ export function PadMockShell() {
   const [finalizadas, setFinalizadas] = useState<string[]>([]);
   const filaVideo =
     cola.find(
-      (f) => (f.canal === "videollamada" || f.canal === "webcall") && !f.porAceptar && !finalizadas.includes(f.id)
+      (f) => (f.canal === "videollamada" || f.canal === "webcall") && !f.porAceptar && !f.consultaDe && !finalizadas.includes(f.id)
     );
   const filaVideoEsVideo = filaVideo?.canal === "videollamada";
   const nombreVideo = filaVideo ? (entrantesMock.find((e) => e.id === filaVideo.entranteId)?.nombre ?? null) : null;
@@ -522,14 +664,71 @@ export function PadMockShell() {
     return { ...estadosForzados.conectado, desde, eligeDespues };
   })();
 
+  // Un chat interno no retiene: no es una atención.
+  const hayEnCurso = cola.some((f) => !f.chatInterno);
+  // Sin audio y sin nada en curso: Ausente forzado (ATLAS-1713). El estado
+  // elegido no se toca: al conectar lo que falta se vuelve a ver, que es volver
+  // solo al estado anterior. Si faltó durante una llamada, el anterior es el que
+  // eligió para después de la posllamada.
+  // REAL: lo hace el servidor de Hermes con una transición de sistema y guarda
+  // el estado anterior; mientras falte, no deja salir de Ausente.
+  const ausenteForzado = falta !== null && !hayEnCurso;
+  const [ausenteDesde, setAusenteDesde] = useState<number | null>(null);
+  // El cronómetro cuenta desde que pasó a Ausente y, al volver, desde que volvió.
+  const huboAusente = useRef(false);
+  useEffect(() => {
+    if (ausenteForzado === huboAusente.current) return;
+    huboAusente.current = ausenteForzado;
+    // Fuera del render: la hora del cambio no es parte de lo que se dibuja.
+    const id = window.setTimeout(() => {
+      const ahora = Date.now();
+      setAusenteDesde(ausenteForzado ? ahora : null);
+      if (!ausenteForzado) setEstadoAgenteDesde(ahora);
+    });
+    return () => window.clearTimeout(id);
+  }, [ausenteForzado]);
+  const estadoSistema = ausenteForzado
+    ? { ...estadosForzados.ausenteSinAudio, desde: ausenteDesde ?? undefined }
+    : estadoForzado;
+  const estadoAnterior = estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId)?.nombre ?? estadoAgenteId;
+  // La llamada que se queda sin audio (en posllamada ya no lo necesita).
+  // Con una interna retenida y un cliente en línea, importa la que está al aire.
+  const filasVoz = cola.filter(
+    (f) => !f.chatInterno && f.canal !== "chat" && f.canal !== "mail" && !finalizadas.includes(f.id)
+  );
+  const filaVoz =
+    filasVoz.find((f) => f.id === interaccionActivaId) ??
+    filasVoz.find((f) => f.retenidaDesde === undefined) ??
+    filasVoz[0];
+  const vozALaVista = !!filaVoz && filaVoz.id === interaccionActivaId;
+  // Audio vive en el header: le dice si la prueba del micrófono se puede usar.
+  const hayVoz = !!filaVoz;
+  useEffect(() => marcarVozEnCurso(hayVoz), [hayVoz, marcarVozEnCurso]);
+
   return (
-    // min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
-    // estire el pad más allá del ancho de la ventana.
-    <div className="flex h-full min-h-0 min-w-0 flex-1">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <AvisoConexionAudio enEspera={enEspera} />
+    <AvisoFlotante aviso={avisoConsulta} onCerrar={() => setAvisoConsulta(null)} />
+    {falta && hayEnCurso && (
+      <FranjaSinAudio
+        falta={falta}
+        voz={filaVoz ? (filaVoz.interno ? "interna" : "cliente") : null}
+        enEspera={vozALaVista ? enEspera : filaVoz?.retenidaDesde !== undefined}
+        // MOCK: se ofrece siempre. REAL: solo si la campaña permite la espera.
+        onPonerEnEspera={vozALaVista && !filaVoz.sonando ? toggleEspera : undefined}
+      />
+    )}
+    {ausenteForzado && <FranjaSinAudio falta={falta} voz={null} enEspera={false} vuelveA={estadoAnterior} />}
+    {/* min-w-0: que el contenido (por ejemplo, el historial de Inicio) no
+        estire el pad más allá del ancho de la ventana. */}
+    <div className="flex min-h-0 min-w-0 flex-1">
       <LeftNav
+        sinNuevas={falta !== null}
         modo={modo}
         onModo={cambiarModo}
         cola={colaOrdenada}
+        conferencias={conferencias}
+        finalizadas={finalizadas}
         chatsInternosAbiertos={ventanasChat}
         interaccionActivaId={interaccionActivaId}
         onSeleccionarInteraccion={seleccionarFila}
@@ -545,14 +744,16 @@ export function PadMockShell() {
         onEstadoAgenteChange={cambiarEstadoAgente}
         ultimaCampaniaId={ultimaCampaniaId}
         ultimaCuentaId={ultimaCuentaId}
-        estadoSistema={estadoForzado}
+        estadoSistema={estadoSistema}
       />
 
       {accesoActivo ? (
         <QuickAccessOverlay pagina={accesoActivo} onClose={() => setAccesoAbiertoId(null)} />
       ) : mostrarInicio ? (
+        // Con algo en curso y sin audio, desde Inicio no se puede iniciar nada.
+        <div inert={falta !== null} className={cn("flex min-h-0 min-w-0 flex-1", falta && "opacity-60")}>
         <InicioPanel
-          estadoAgenteId={estadoAgenteId}
+          estadoAgenteId={ausenteForzado ? "ausente" : estadoAgenteId}
           estadoAgenteDesde={estadoAgenteDesde}
           onEstadoAgenteChange={cambiarEstadoAgente}
           campaniaIdInicial={ultimaCampaniaId}
@@ -560,19 +761,61 @@ export function PadMockShell() {
           onContactar={iniciarInteraccion}
           onLlamarInterno={iniciarLlamadaInterna}
           onChatearInterno={abrirChatInterno}
-          onSimularEntrante={() => setEntrante(agenteLlamadaEntrante)}
+          onSimularEntrante={() => {
+            avisarInteraccionEntrante();
+            setEntrante(agenteLlamadaEntrante);
+          }}
           onSimularChatEntrante={() => abrirChatInterno(agenteLlamadaEntrante, true)}
           entrantesSimulables={entrantesMock.map((e) => ({ entrante: e, disponible: puedeLlegar(e, cola) }))}
           onSimularEntranteCliente={simularEntrante}
+          onSimularConsulta={simularConsulta}
           historial={historial}
         />
+        </div>
       ) : (
         <>
           {filaActiva?.porAceptar && entranteActivo ? (
             <ChatEntrantePanel
               chat={entranteActivo}
+              consultaDe={filaActiva.consultaDe?.nombre}
               onAceptar={() => aceptarChat(filaActiva.id)}
               onRechazar={() => rechazarChat(filaActiva.id)}
+            />
+          ) : filaActiva?.consultaDe && entranteActivo ? (
+            <ConsultaRecibida
+              key={`consulta-${filaActiva.id}`}
+              entrante={entranteActivo}
+              consulta={filaActiva.consultaDe}
+              iniciadaEn={filaActiva.iniciadaEn}
+              onFase={(fase) => cambiarConsulta(filaActiva.id, (c) => ({ ...c, fase }))}
+              onEscribir={(m) =>
+                cambiarConsulta(filaActiva.id, (c) => ({ ...c, mensajes: [...c.mensajes, m], vistos: c.mensajes.length + 1 }))
+              }
+              onVistos={consultaActivaVista}
+              onLeEscribe={(enMs) => leEscribenEnConsulta(filaActiva.id, enMs)}
+              onQuedarse={() => {
+                // Pasa a ser una interacción suya, con la pantalla de siempre.
+                setAvisoConsulta(
+                  t("conferencia.recibida.quedoConUsted", {
+                    nombre: filaActiva.consultaDe?.nombre ?? "",
+                    cliente: entranteActivo.nombre,
+                  })
+                );
+                setCola((cur) => cur.map((f) => (f.id === filaActiva.id ? { ...f, consultaDe: undefined, recibidaDeOtro: true } : f)));
+              }}
+              onTermina={() => {
+                setAvisoConsulta(
+                  t(
+                    filaActiva.consultaDe?.fase === "conferencia"
+                      ? "conferencia.recibida.loSacaron"
+                      : "conferencia.recibida.termino",
+                    { nombre: filaActiva.consultaDe?.nombre ?? "" }
+                  )
+                );
+                cerrarInteraccion(filaActiva.id);
+              }}
+              onSalir={() => cerrarInteraccion(filaActiva.id)}
+              onChatear={chatearDesdeLlamada}
             />
           ) : (
             <CenterColumn
@@ -587,6 +830,12 @@ export function PadMockShell() {
               interno={filaActiva?.interno}
               sonando={filaActiva?.sonando}
               nombreInterno={filaActiva?.interno ? filaActiva.numeroCliente : undefined}
+              nombreCliente={filaActiva?.numeroCliente}
+              conferencia={interaccionActivaId ? conferencias[interaccionActivaId] : undefined}
+              onConferencia={guardarConferencia}
+              onChatear={chatearDesdeLlamada}
+              sinSaludo={filaActiva?.recibidaDeOtro}
+              onRespondeLuego={() => interaccionActivaId && respondeLuego(interaccionActivaId)}
               onSimularForzada={filaActiva?.interno ? simularAtencionForzada : undefined}
               onSimularRechazo={
                 filaActiva?.sonando ? () => rechazarSaliente(filaActiva.id) : undefined
@@ -631,6 +880,7 @@ export function PadMockShell() {
       {avisoChat && avisoChatFilaId !== interaccionActivaId && (
         <ChatEntranteAviso
           chat={avisoChat}
+          consultaDe={filaAvisoChat?.consultaDe?.nombre}
           onAceptar={() => aceptarChat(avisoChatFilaId!)}
           onRechazar={() => rechazarChat(avisoChatFilaId!)}
         />
@@ -638,6 +888,10 @@ export function PadMockShell() {
 
       {nombreVideo && sigueALaVista && !solapaVideoVisible && !pip.activo && (
         <VentanitaVideo
+          enEspera={
+            (filaVideo?.id === interaccionActivaId ? enEspera : filaVideo?.retenidaDesde !== undefined) ||
+            !!(filaVideo && conferencias[filaVideo.id]?.retenidos.some((x) => x.id === "cliente"))
+          }
           nombre={nombreVideo}
           fuente={fuenteALaVista}
           webcall={!filaVideoEsVideo}
@@ -655,6 +909,7 @@ export function PadMockShell() {
           finalizadoPorElOtro={!!f.finalizadoPorElOtro}
           minimizada={!ventanasChat.includes(f.id)}
           orden={i}
+          junto={f.chatJunto}
           capa={30 + ventanasChat.indexOf(f.id)}
           onEnfocar={() => abrirVentanaChat(f.id)}
           onMinimizar={() => minimizarVentanaChat(f.id)}
@@ -672,6 +927,7 @@ export function PadMockShell() {
           onRechazar={() => setEntrante(null)}
         />
       )}
+    </div>
     </div>
   );
 }

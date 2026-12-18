@@ -285,13 +285,13 @@ export default function ClasificacionesPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="grupos" className="contents">
-            <Button onClick={abrirNuevoGrupo}>
+            <Button atajo="nuevoSecundario" onClick={abrirNuevoGrupo}>
               <Plus />
               {t("clasificaciones.nuevoGrupo")}
             </Button>
           </TabsContent>
           <TabsContent value="pool" className="contents">
-            <Button
+            <Button atajo="nuevo"
               variant="outline"
               onClick={() => {
                 setEditing(null);
@@ -453,11 +453,11 @@ export default function ClasificacionesPage() {
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">
+              <Button atajo="cancelar" variant="outline">
               {t("common.acciones.cancelar")}
             </Button>
             </DialogClose>
-            <Button onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
+            <Button atajo="confirmar" onClick={crearGrupo} disabled={!grupoNombre.trim() || grupoRepetido}>
               {t("clasificaciones.nuevoGrupo.crear")}
             </Button>
           </DialogFooter>

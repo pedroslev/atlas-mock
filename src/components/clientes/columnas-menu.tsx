@@ -12,7 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
+import { useAtajosActivos } from "@/components/layout/atajos-de-botones";
+import { ATAJOS } from "@/lib/atajos";
 import { useT } from "@/lib/i18n";
+import { useIsMac } from "@/lib/pad-mock/use-is-mac";
 
 export type GrupoColumnas = { id: string; titulo: string; columnas: string[] };
 
@@ -26,6 +30,12 @@ export function ColumnasMenu<T extends MRT_RowData>({
   const t = useT();
   const [busqueda, setBusqueda] = useState("");
   const q = busqueda.trim().toLowerCase();
+  // Reemplaza al botón de columnas de la tabla: mismo atajo, en el tooltip.
+  const isMac = useIsMac();
+  const atajosActivos = useAtajosActivos();
+  const tituloColumnas = atajosActivos
+    ? `${table.options.localization.showHideColumns} (${ATAJOS.columnas.etiqueta(isMac)})`
+    : table.options.localization.showHideColumns;
 
   const nombre = (id: string) => {
     const header = table.getColumn(id)?.columnDef.header;
@@ -42,9 +52,12 @@ export function ColumnasMenu<T extends MRT_RowData>({
   return (
     <Popover onOpenChange={(open) => !open && setBusqueda("")}>
       {/* Mismo ícono y botón que el resto de las tablas (el de la librería). */}
-      <Tooltip title={table.options.localization.showHideColumns}>
+      <Tooltip title={tituloColumnas}>
         <PopoverTrigger asChild>
-          <IconButton aria-label={table.options.localization.showHideColumns}>
+          <IconButton
+            aria-label={table.options.localization.showHideColumns}
+            data-atajo={atajosActivos ? "columnas" : undefined}
+          >
             <table.options.icons.ViewColumnIcon />
           </IconButton>
         </PopoverTrigger>
@@ -68,21 +81,28 @@ export function ColumnasMenu<T extends MRT_RowData>({
           {visibles.map((g) => {
             const todas = g.columnas.every((id) => table.getColumn(id)?.getIsVisible());
             return (
-              <div key={g.id} className="flex flex-col gap-0.5">
+              // Cada grupo es una fila: Mostrar/Ocultar todas responde con el foco en su grupo.
+              <div key={g.id} data-fila className="flex flex-col gap-0.5">
                 <div className="flex items-center justify-between px-1">
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {g.titulo}
                   </p>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0 text-xs"
-                    onClick={() =>
-                      g.columnas.forEach((id) => table.getColumn(id)?.toggleVisibility(!todas))
-                    }
+                  <ActionTooltip
+                    label={todas ? t("clientes.columnas.ocultarTodas") : t("clientes.columnas.mostrarTodas")}
+                    atajo="tildar"
+                    fila
                   >
-                    {todas ? t("clientes.columnas.ocultarTodas") : t("clientes.columnas.mostrarTodas")}
-                  </Button>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      onClick={() =>
+                        g.columnas.forEach((id) => table.getColumn(id)?.toggleVisibility(!todas))
+                      }
+                    >
+                      {todas ? t("clientes.columnas.ocultarTodas") : t("clientes.columnas.mostrarTodas")}
+                    </Button>
+                  </ActionTooltip>
                 </div>
                 {g.columnas.map((id) => {
                   const col = table.getColumn(id);

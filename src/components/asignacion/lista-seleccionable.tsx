@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n";
 import { campanias, proyectos } from "@/lib/mock-data";
+import { cn } from "@/lib/utils";
 
 export type Opcion = {
   id: string;
@@ -52,6 +53,7 @@ export function ListaSeleccionable({
   placeholder,
   vacio,
   padreDe,
+  llenar = false,
 }: {
   opciones: Opcion[];
   elegidos: string[];
@@ -59,6 +61,8 @@ export function ListaSeleccionable({
   placeholder: string;
   vacio: string;
   padreDe?: (id: string) => string | undefined;
+  /** Ocupa el alto disponible en lugar de uno fijo. */
+  llenar?: boolean;
 }) {
   const t = useT();
   const [consulta, setConsulta] = useState("");
@@ -174,7 +178,7 @@ export function ListaSeleccionable({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col gap-2", llenar && "min-h-0 flex-1")}>
       <Input placeholder={placeholder} value={consulta} onChange={(e) => setConsulta(e.target.value)} />
       {idsVisibles.length > 1 && (
         <label className="flex items-center gap-2 px-1 text-sm">
@@ -182,7 +186,12 @@ export function ListaSeleccionable({
           {t("asignacion.seleccionarTodos", { n: idsVisibles.length })}
         </label>
       )}
-      <ul className="flex max-h-60 flex-col gap-0.5 overflow-y-auto rounded-md p-1 ring-1 ring-foreground/10">
+      <ul
+        className={cn(
+          "flex max-h-60 flex-col gap-0.5 overflow-y-auto rounded-md p-1 ring-1 ring-foreground/10",
+          llenar && "max-h-none min-h-0"
+        )}
+      >
         {visibles.length === 0 && (
           <li className="px-2 py-3 text-center text-sm text-muted-foreground">{vacio}</li>
         )}

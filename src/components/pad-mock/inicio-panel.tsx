@@ -14,7 +14,9 @@ import { NuevaInteraccionForm } from "@/components/pad-mock/nueva-interaccion-fo
 import { LlamadaInternaDirectorio } from "@/components/pad-mock/llamada-interna-directorio";
 import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat";
 import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cambiarPermisoNotificar, usePuedeNotificar } from "@/lib/notificaciones";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
 import {
   CANAL_ICON,
@@ -56,6 +58,7 @@ export function InicioPanel({
   onSimularChatEntrante,
   entrantesSimulables = [],
   onSimularEntranteCliente,
+  onSimularConsulta,
   historial,
 }: {
   estadoAgenteId: string;
@@ -72,10 +75,13 @@ export function InicioPanel({
    *  derivar, y si hoy podría llegar (capacidad del asesor). */
   entrantesSimulables?: { entrante: InteraccionEntrante; disponible: boolean }[];
   onSimularEntranteCliente?: (id: string) => void;
+  /** Otro asesor lo consulta por esa interacción (ATLAS-1639). */
+  onSimularConsulta?: (id: string) => void;
   /** Vive en pad-mock-shell.tsx: las llamadas internas que terminan se suman acá. */
   historial: HistorialAgenteEntrada[];
 }) {
   const t = useT();
+  const puedeNotificar = usePuedeNotificar();
   const estado =
     estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId) ?? estadosAgenteDisponibles[0];
   const disponible = estado.id === "disponible";
@@ -273,8 +279,58 @@ export function InicioPanel({
                   );
                 })}
               </div>
+              {onSimularConsulta && (
+                <>
+                  <span className="text-xs font-medium text-muted-foreground">{t("conferencia.recibida.simularTitulo")}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {entrantesSimulables
+                      // Una de cada tipo de contacto, con y sin chat.
+                      .filter(
+                        ({ entrante: e }, i) =>
+                          entrantesSimulables.findIndex(
+                            ({ entrante: x }) => x.canal === e.canal && !!x.chatEnLlamada === !!e.chatEnLlamada
+                          ) === i
+                      )
+                      .map(({ entrante: e, disponible: puede }) => {
+                        const Icono = CANAL_ICON[e.canal];
+                        return (
+                          <Button
+                            key={e.id}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!puede}
+                            title={puede ? undefined : t("padMock.inicio.simularOcupado")}
+                            onClick={() => onSimularConsulta(e.id)}
+                            className="gap-1.5"
+                          >
+                            <Icono className="size-3.5" />
+                            {t("conferencia.recibida.simularPor", { canal: CANAL_LABEL[e.canal] })}
+                            {(e.canal === "webcall" || e.canal === "videollamada") && (
+                              <span className="text-muted-foreground">
+                                · {e.chatEnLlamada ? t("padMock.inicio.simularConChat") : t("padMock.inicio.simularSinChat")}
+                              </span>
+                            )}
+                          </Button>
+                        );
+                      })}
+                  </div>
+                </>
+              )}
             </div>
           )}
+
+          {/* Solo para probar el mock: ver Hermes como agente o como
+              supervisor con permiso para enviar notificaciones. */}
+          <label className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={puedeNotificar}
+              onCheckedChange={cambiarPermisoNotificar}
+              data-testid="mock-permiso-notificar"
+            />
+            {t("notificaciones.simularPermiso")}
+          </label>
 
           {/* 2. Nueva interacción saliente — misma lógica que el modal del
               "+", en una barra ancha en vez de una card angosta. Foco en

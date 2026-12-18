@@ -1,6 +1,7 @@
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
+import { AtajosDeBotones } from "@/components/layout/atajos-de-botones";
 import { FueraDeVentana } from "@/components/layout/fuera-de-ventana";
 import { AvisoCambiosProvider } from "@/components/layout/aviso-cambios";
 import { InteraccionProvider } from "@/components/reporteria/interaccion-vista";
@@ -17,6 +18,7 @@ export default function BackofficeLayout({
 }) {
   return (
     <CampaniasProvider>
+      <AtajosDeBotones>
       <AvisoCambiosProvider>
       {/* La interacción abierta vive acá para seguir en un cuadro flotante al cambiar de pantalla. */}
       <InteraccionProvider>
@@ -40,6 +42,7 @@ export default function BackofficeLayout({
       </SidebarProvider>
       </InteraccionProvider>
       </AvisoCambiosProvider>
+      </AtajosDeBotones>
     </CampaniasProvider>
   );
 }

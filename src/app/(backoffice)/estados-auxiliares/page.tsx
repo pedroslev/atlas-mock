@@ -49,6 +49,8 @@ export default function EstadosAuxiliaresPage() {
   // hace cuando el asesor bloquea la PC (ver
   // documentacion/producto/funcionalidades/estados-auxiliares-productivos/).
   const [productivo, setProductivo] = useState(false);
+  // ATLAS-1639: transferencias y conferencias de otro asesor (no es ruteo).
+  const [admiteTransferencias, setAdmiteTransferencias] = useState(false);
 
   function abrir(estado: EstadoAuxiliar | null) {
     setEditing(estado);
@@ -57,6 +59,7 @@ export default function EstadosAuxiliaresPage() {
     setColor(estado?.color ?? "#0074B5");
     setIcono(estado?.icono ?? "circle");
     setProductivo(estado?.productivo ?? false);
+    setAdmiteTransferencias(estado?.admiteTransferencias ?? false);
     setDialogOpen(true);
   }
 
@@ -66,7 +69,7 @@ export default function EstadosAuxiliaresPage() {
       setEstados((prev) =>
         prev.map((e) =>
           e.id === editing.id
-            ? { ...e, nombre: nombre.trim(), color, icono, productivo }
+            ? { ...e, nombre: nombre.trim(), color, icono, productivo, admiteTransferencias }
             : e
         )
       );
@@ -79,6 +82,7 @@ export default function EstadosAuxiliaresPage() {
           color,
           icono: icono || "circle",
           productivo,
+          admiteTransferencias,
         },
       ]);
     }
@@ -143,6 +147,21 @@ export default function EstadosAuxiliaresPage() {
           </Badge>
         ),
       },
+      {
+        accessorKey: "admiteTransferencias",
+        header: t("estados.col.admiteTransferencias"),
+        enableColumnFilter: false,
+        Cell: ({ row }) => (
+          <Badge
+            variant={row.original.admiteTransferencias ? "default" : "outline"}
+            data-testid={`aux-admite-transferencias-${row.original.id}`}
+          >
+            {row.original.admiteTransferencias
+              ? t("estados.productivo.si")
+              : t("estados.productivo.no")}
+          </Badge>
+        ),
+      },
     ],
     [t]
   );
@@ -153,7 +172,7 @@ export default function EstadosAuxiliaresPage() {
         title={t("common.nav.estadosAuxiliares")}
         description={t("estados.descripcion")}
         actions={
-          <Button onClick={() => abrir(null)}>
+          <Button atajo="nuevo" onClick={() => abrir(null)}>
             <Plus />
             {t("estados.crear")}
           </Button>
@@ -189,7 +208,7 @@ export default function EstadosAuxiliaresPage() {
 
       <DialogConAviso open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
-          <span hidden data-valor-vigilado={`${color}|${icono}|${productivo}`} />
+          <span hidden data-valor-vigilado={`${color}|${icono}|${productivo}|${admiteTransferencias}`} />
           <DialogHeader>
             <DialogTitle>
               {editing
@@ -276,14 +295,31 @@ export default function EstadosAuxiliaresPage() {
                 </p>
               </div>
             </div>
+            <div className="flex items-start gap-2.5">
+              <Checkbox
+                id="aux-admite-transferencias"
+                data-testid="aux-admite-transferencias"
+                className="mt-0.5"
+                checked={admiteTransferencias}
+                onCheckedChange={(v) => setAdmiteTransferencias(v === true)}
+              />
+              <div className="flex flex-col gap-0.5">
+                <Label htmlFor="aux-admite-transferencias">
+                  {t("estados.dialogo.admiteTransferencias")}
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("estados.dialogo.admiteTransferenciasAyuda")}
+                </p>
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">
+              <Button atajo="cancelar" variant="outline">
               {t("common.acciones.cancelar")}
             </Button>
             </DialogClose>
-            <Button onClick={guardar} disabled={!nombre.trim()}>
+            <Button atajo="confirmar" onClick={guardar} disabled={!nombre.trim()}>
               {editing ? t("common.acciones.guardar") : t("estados.crearEstado")}
             </Button>
           </DialogFooter>

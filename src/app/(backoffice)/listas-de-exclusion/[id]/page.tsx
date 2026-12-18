@@ -43,7 +43,7 @@ export default async function EditarListaExclusionPage({
         backHref="/listas-de-exclusion"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/listas-de-exclusion">
                 <T k="common.acciones.cancelar" />
               </Link>

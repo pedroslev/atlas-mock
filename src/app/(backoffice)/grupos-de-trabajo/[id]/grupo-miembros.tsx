@@ -131,7 +131,7 @@ export function GrupoMiembros({
             ayuda={t("grupos.miembros.quitarVariosAyuda")}
             onConfirmar={() => quitar(marcados)}
           />
-          <Button variant="outline" size="sm" onClick={() => setAgregando(true)}>
+          <Button atajo="agregar" variant="outline" size="sm" onClick={() => setAgregando(true)}>
             <UserPlus />
             {t("grupos.miembros.agregar")}
           </Button>
@@ -181,7 +181,7 @@ export function GrupoMiembros({
                 <span className="hidden text-muted-foreground sm:inline">
                   {m.email}
                 </span>
-                <ActionTooltip label={t("grupos.miembros.quitar")}>
+                <ActionTooltip label={t("grupos.miembros.quitar")} atajo="eliminar" fila>
                   <button
                     type="button"
                     aria-label={t("grupos.miembros.quitarAria", {

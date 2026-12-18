@@ -27,10 +27,10 @@ export default function NuevoProyectoPage() {
         backHref="/campanias"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/campanias">{t("common.acciones.cancelar")}</Link>
             </Button>
-            <Button asChild data-guarda-cambios>
+            <Button atajo="confirmar" asChild data-guarda-cambios>
               <Link href="/campanias">{t("proyectos.nuevo.crear")}</Link>
             </Button>
           </>

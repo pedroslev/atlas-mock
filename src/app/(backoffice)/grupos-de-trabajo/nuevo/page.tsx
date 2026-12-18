@@ -15,12 +15,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AuxMultiSelect } from "../aux-multi-select";
+import { CampoArea } from "@/components/supervision/campo-area";
 import { useT } from "@/lib/i18n";
 import { getGrupoTrabajo, gruposTrabajo } from "@/lib/mock-data";
 
 // Duplicar (ATLAS-1291) abre esta misma alta con los datos del grupo original.
 // MOCK: los usuarios, los permisos y el resto de la configuración no se ven acá y Crear no persiste.
-// REAL: el alta recibe el grupo de origen y lo copia tal cual, con sus mismos usuarios.
+// REAL: el alta recibe el grupo de origen y lo copia tal cual, con sus mismos usuarios
+// y suma el grupo nuevo a las asignaciones de supervisión que nombran al original (ATLAS-1620).
 export default function NuevoGrupoTrabajoPage({
   searchParams,
 }: {
@@ -38,7 +40,7 @@ export default function NuevoGrupoTrabajoPage({
         backHref="/grupos-de-trabajo"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/grupos-de-trabajo">
                 {t("common.acciones.cancelar")}
               </Link>
@@ -75,6 +77,8 @@ export default function NuevoGrupoTrabajoPage({
                 placeholder={t("common.comunes.opcional")}
               />
             </div>
+            {/* Por defecto sin área; al duplicar, la del original (ATLAS-1620). */}
+            <CampoArea areaInicialDe={original?.id} />
           </CardContent>
         </Card>
 

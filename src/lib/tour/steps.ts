@@ -25,8 +25,6 @@ export type TourStepDef = {
 export const orientationSteps: TourStepDef[] = [
   { id: "brand", element: '[data-tour="brand"]', side: "bottom", align: "start" },
   { id: "search", element: '[data-tour="search"]', side: "bottom", align: "start" },
-  { id: "temaToggle", element: '[data-tour="theme-toggle"]', side: "bottom", align: "center" },
-  { id: "idioma", element: '[data-tour="language"]', side: "bottom", align: "center" },
   { id: "apps", element: '[data-tour="apps"]', side: "bottom", align: "end" },
   { id: "usuario", element: '[data-tour="user-menu"]', side: "bottom", align: "end" },
   { id: "sidebarToggle", element: '[data-tour="sidebar-toggle"]', side: "right", align: "start" },
@@ -39,6 +37,7 @@ export const orientationSteps: TourStepDef[] = [
   { id: "clientes", element: '[data-tour="nav-clientes"]', side: "right", align: "start" },
   { id: "agentes", element: '[data-tour="nav-agentes"]', side: "right", align: "start" },
   { id: "gruposTrabajo", element: '[data-tour="nav-grupos-de-trabajo"]', side: "right", align: "start" },
+  { id: "supervision", element: '[data-tour="nav-supervision"]', side: "right", align: "start" },
   { id: "estadosAuxiliares", element: '[data-tour="nav-estados-auxiliares"]', side: "right", align: "start" },
   { id: "campanias", element: '[data-tour="nav-campanias"]', side: "right", align: "start" },
 ];

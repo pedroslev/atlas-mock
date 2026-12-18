@@ -35,7 +35,7 @@ export default async function GrupoPlantillasPage({
         backHref="/plantillas"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/plantillas">
                 <T k="common.acciones.cancelar" />
               </Link>

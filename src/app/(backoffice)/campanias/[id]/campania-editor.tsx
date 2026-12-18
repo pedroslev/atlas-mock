@@ -72,6 +72,7 @@ import {
   ClienteTab,
 } from "../campania-parametros";
 import { PlantillasDefectoTab } from "../plantillas-defecto";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 
 // Sin campo de estado (campaigns no tiene estado en el DER) y sin solapa de
 // listas de contactos (contact_list queda fuera de fase 0) — feedback de
@@ -101,7 +102,7 @@ export function CampaniaEditor({
   // habilitado — ver ADR-BD-002 / parametrizacion-propuesta.md.
   const [parametros, setParametros] = useState<CampaniaParametros>(campania.parametros);
   // "Asignar usuarios" del listado de campañas abre directamente esta solapa.
-  const solapa = tab === "usuarios" ? "usuarios" : "general";
+  const solapa = tab === "usuarios" || tab === "supervisores" ? tab : "general";
 
   return (
     <Tabs defaultValue={solapa}>
@@ -124,6 +125,7 @@ export function CampaniaEditor({
           {t("campanias.tab.urlInteraccion")}
         </TabsTrigger>
         <TabsTrigger value="usuarios">{t("common.nav.usuarios")}</TabsTrigger>
+        <TabsTrigger value="supervisores">{t("supervision.tab")}</TabsTrigger>
       </TabsList>
 
       {/* forceMount: el nombre conserva lo escrito y sigue bloqueando Confirmar
@@ -271,6 +273,10 @@ export function CampaniaEditor({
       <TabsContent forceMount value="usuarios" className="data-[state=inactive]:hidden">
         <UsuariosTab campaniaId={campania.id} initialUsuarioIds={campania.usuariosAsignados} />
       </TabsContent>
+
+      <TabsContent forceMount value="supervisores" className="data-[state=inactive]:hidden">
+        <QuienSupervisa tipo="campania" destinoId={campania.id} />
+      </TabsContent>
     </Tabs>
   );
 }
@@ -317,12 +323,12 @@ function UsuariosTab({
         </div>
         <div className="flex items-center gap-2">
           {marcados.length > 0 && (
-            <Button variant="outline" className="text-destructive" onClick={() => setConfirmarQuitar(true)}>
+            <Button atajo="eliminar" variant="outline" className="text-destructive" onClick={() => setConfirmarQuitar(true)}>
               <UserMinus />
               {t("campanias.masivo.quitar", { n: marcados.length })}
             </Button>
           )}
-          <Button variant="outline" onClick={() => setAgregarAbierto(true)}>
+          <Button atajo="agregar" variant="outline" onClick={() => setAgregarAbierto(true)}>
             <UserPlus />
             {t("campanias.masivo.agregar")}
           </Button>
@@ -547,8 +553,8 @@ function AgregarUsuariosDialog({
           vacio={t("campanias.sinUsuariosDisponibles")}
         />
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
-          <Button disabled={elegidos.length === 0} onClick={() => onAgregar(elegidos)}>
+          <Button atajo="cancelar" variant="outline" onClick={onClose}>{t("common.acciones.cancelar")}</Button>
+          <Button atajo="confirmar" disabled={elegidos.length === 0} onClick={() => onAgregar(elegidos)}>
             {t("campanias.masivo.agregarN", { n: elegidos.length })}
           </Button>
         </DialogFooter>

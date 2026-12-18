@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Eye,
   Megaphone,
   Landmark,
   Tags,
@@ -63,6 +64,8 @@ export const navItems: NavItem[] = [
   { href: "/listas-de-exclusion", labelKey: "common.nav.listasExclusion", icon: ShieldOff },
   { href: "/agentes", labelKey: "common.nav.usuarios", icon: Users },
   { href: "/grupos-de-trabajo", labelKey: "common.nav.gruposRoles", icon: UsersRound },
+  // La supervisión se asigna en una sola pantalla del menú (ATLAS-1620).
+  { href: "/supervision", labelKey: "supervision.titulo", icon: Eye, visible: () => puedeModulo("Supervisión", "lectura") },
   { href: "/estados-auxiliares", labelKey: "common.nav.estadosAuxiliares", icon: CircleDot },
 ];
 

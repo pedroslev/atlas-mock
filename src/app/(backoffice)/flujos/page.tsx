@@ -170,7 +170,7 @@ export default function WorkflowsPage() {
         actions={
           // Crear un flujo exige Flujos.escritura.
           puedeModulo("Flujos", "escritura") && (
-            <Button asChild data-testid="nuevo-flujo">
+            <Button atajo="nuevo" asChild data-testid="nuevo-flujo">
               <Link href="/flujos/nuevo">
                 <Plus />
                 {t("workflows.nuevo")}

@@ -104,9 +104,9 @@ export function CampoUnico({
 export function BotonConfirmar({ href, children }: { href?: string; children: ReactNode }) {
   const bloqueado = (useContext(BloqueosContext)?.bloqueados.size ?? 0) > 0;
   // data-guarda-cambios (ATLAS-1288): confirmar deja la pantalla como guardada, salvo que esté bloqueado.
-  if (!href) return <Button disabled={bloqueado} data-guarda-cambios>{children}</Button>;
+  if (!href) return <Button atajo="confirmar" disabled={bloqueado} data-guarda-cambios>{children}</Button>;
   return (
-    <Button asChild data-guarda-cambios className={cn(bloqueado && "cursor-not-allowed opacity-50")}>
+    <Button atajo="confirmar" asChild data-guarda-cambios className={cn(bloqueado && "cursor-not-allowed opacity-50")}>
       <Link
         href={href}
         aria-disabled={bloqueado}

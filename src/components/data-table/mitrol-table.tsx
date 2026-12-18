@@ -22,6 +22,9 @@ import { MRT_Localization_EN } from "material-react-table/locales/en";
 import { MRT_Localization_PT_BR } from "material-react-table/locales/pt-BR";
 import { createTheme, ThemeProvider } from "@mui/material";
 import { useLocale, useT, type Locale } from "@/lib/i18n";
+import { ATAJOS, type NombreAtajo } from "@/lib/atajos";
+import { useIsMac } from "@/lib/pad-mock/use-is-mac";
+import { useAtajosActivos } from "@/components/layout/atajos-de-botones";
 
 // Tabla estándar del backoffice: material-react-table (feedback de producto
 // 2026-07-16 — filtros por columna, búsqueda global y paginación superiores a
@@ -233,6 +236,25 @@ export function MitrolTable<T extends MRT_RowData>({
     ...restOptions
   } = options ?? {};
 
+  // Los botones de la propia tabla no pasan por Button ni ActionTooltip: el
+  // atajo se declara acá y se muestra en el tooltip de cada uno.
+  const isMac = useIsMac();
+  const atajosActivos = useAtajosActivos();
+  const conAtajo = (atajo: NombreAtajo, nombre: string, fila = false) =>
+    atajosActivos
+      ? {
+          "data-atajo": atajo,
+          ...(fila ? { "data-atajo-fila": "" } : {}),
+          title: `${nombre} (${ATAJOS[atajo].etiqueta(isMac)})`,
+        }
+      : {};
+  // Restablecer vista ya tiene su Tooltip (envuelve el botón deshabilitado):
+  // el título con el atajo va ahí y no como title nativo del botón.
+  const { title: tituloRestablecer = t("common.tabla.restablecer"), ...atajoRestablecer }: { title?: string } =
+    conAtajo("restablecer", t("common.tabla.restablecer"));
+  // Textos del idioma; una pantalla puede pisar textos puntuales sin perder el resto.
+  const localizacion = { ...MRT_LOCALIZATION[locale], ...optionsLocalization };
+
   // Vista recordada: la clave combina usuario, pantalla y columnas, así dos
   // tablas de la misma pantalla (por ejemplo, solapas) no se pisan.
   const pathname = usePathname();
@@ -279,8 +301,9 @@ export function MitrolTable<T extends MRT_RowData>({
   const table = useMaterialReactTable<T>({
     columns,
     data,
-    // Una pantalla puede pisar textos puntuales sin perder el resto del idioma.
-    localization: { ...MRT_LOCALIZATION[locale], ...optionsLocalization },
+    muiExpandButtonProps: conAtajo("contraerNodo", `${localizacion.expand} / ${localizacion.collapse}`, true),
+    muiExpandAllButtonProps: conAtajo("contraer", `${localizacion.expandAll} / ${localizacion.collapseAll}`),
+    localization: localizacion,
     enableDensityToggle: false,
     enableFullScreenToggle: false,
     positionActionsColumn: "last",
@@ -399,9 +422,10 @@ export function MitrolTable<T extends MRT_RowData>({
     },
     renderToolbarInternalActions: ({ table }) => (
       <>
-        <Tooltip title={t("common.tabla.restablecer")}>
+        <Tooltip title={tituloRestablecer}>
           <span>
             <IconButton
+              {...atajoRestablecer}
               aria-label={t("common.tabla.restablecer")}
               disabled={esPorDefecto}
               onClick={() => {
@@ -417,9 +441,15 @@ export function MitrolTable<T extends MRT_RowData>({
           </span>
         </Tooltip>
         {table.options.columnFilterDisplayMode !== "popover" && (
-          <MRT_ToggleFiltersButton table={table} />
+          <MRT_ToggleFiltersButton
+            table={table}
+            {...conAtajo("filtros", localizacion.showHideFilters ?? "")}
+          />
         )}
-        <MRT_ShowHideColumnsButton table={table} />
+        <MRT_ShowHideColumnsButton
+          table={table}
+          {...conAtajo("columnas", localizacion.showHideColumns ?? "")}
+        />
       </>
     ),
     ...restOptions,

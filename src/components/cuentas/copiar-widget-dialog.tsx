@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Copy, Send, X } from "lucide-react";
 import { TIPOS_CUENTA } from "@/components/cuentas/tipos";
 import { EtiquetaAlternada } from "@/components/layout/etiqueta-alternada";
+import { ActionTooltip } from "@/components/layout/action-tooltip";
 import {
   Dialog,
   DialogContent,
@@ -253,9 +254,11 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
           {/* Lleva al alta de claves solo con permiso de crear (como «Nueva
               clave» en Claves de acceso API); sin permiso, dice a quién pedirla. */}
           {puedeClaves("crear") ? (
-            <Button asChild size="sm" data-testid="widget-crear-clave">
-              <Link href="/configuracion/claves-api/nueva">{t("cuentas.widget.crearClave")}</Link>
-            </Button>
+            <ActionTooltip label={t("cuentas.widget.crearClave")} atajo="nuevo">
+              <Button asChild size="sm" data-testid="widget-crear-clave">
+                <Link href="/configuracion/claves-api/nueva">{t("cuentas.widget.crearClave")}</Link>
+              </Button>
+            </ActionTooltip>
           ) : (
             <p className="text-muted-foreground" data-testid="widget-sin-permiso-clave">
               {t("cuentas.widget.sinPermisoClave")}
@@ -393,7 +396,7 @@ function ContenidoWidget({ cuenta, tipo }: { cuenta: Cuenta; tipo: TipoCuentaWid
 
       <DialogFooter>
         {clave && puedeClaves("ver") && (
-          <Button onClick={copiar} data-testid="widget-copiar">
+          <Button atajo="copiar" onClick={copiar} data-testid="widget-copiar">
             {copiado ? <Check /> : <Copy />}
             {/* Ancho fijo al pasar a "Copiado" (ver EtiquetaAlternada). */}
             <EtiquetaAlternada

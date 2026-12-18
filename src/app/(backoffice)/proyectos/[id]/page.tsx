@@ -18,6 +18,7 @@ import { proyectos, getProyecto } from "@/lib/mock-data";
 import { ProyectoHerencia } from "./proyecto-herencia";
 import { ProyectoEliminar } from "./proyecto-eliminar";
 import { BusinessHoursEditor } from "../business-hours-editor";
+import { QuienSupervisa } from "@/components/supervision/quien-supervisa";
 
 export function generateStaticParams() {
   return proyectos.map((p) => ({ id: p.id }));
@@ -40,12 +41,12 @@ export default async function EditarProyectoPage({
         backHref="/campanias"
         actions={
           <>
-            <Button variant="outline" asChild>
+            <Button atajo="cancelar" variant="outline" asChild>
               <Link href="/campanias">
                 <T k="common.acciones.cancelar" />
               </Link>
             </Button>
-            <Button asChild data-guarda-cambios>
+            <Button atajo="confirmar" asChild data-guarda-cambios>
               <Link href="/campanias">
                 <T k="common.acciones.confirmar" />
               </Link>
@@ -66,19 +67,19 @@ export default async function EditarProyectoPage({
           </div>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" asChild>
+          <Button atajo="nuevoSecundario" variant="outline" size="sm" asChild>
             <Link href="/feriados/nuevo">
               <Plus />
               <T k="proyectos.acciones.crearFeriados" />
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          <Button atajo="terceraAlta" variant="outline" size="sm" asChild>
             <Link href="/clasificaciones">
               <Plus />
               <T k="proyectos.acciones.crearClasificaciones" />
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          <Button atajo="nuevo" variant="outline" size="sm" asChild>
             <Link href="/campanias/nueva">
               <Plus />
               <T k="proyectos.acciones.nuevaCampania" />
@@ -140,6 +141,8 @@ export default async function EditarProyectoPage({
           </CardContent>
         </Card>
       </div>
+
+      <QuienSupervisa tipo="proyecto" destinoId={proyecto.id} />
 
       <ProyectoEliminar nombre={proyecto.nombre} proyectoId={proyecto.id} />
     </div>
