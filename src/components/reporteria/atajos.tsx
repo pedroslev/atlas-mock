@@ -4,7 +4,7 @@
 // Ctrl/⌘+Alt+tecla, visibles en el tooltip, y hacen lo mismo que el botón.
 // Cuando ATLAS-1294 llegue a main, esta lista pasa a src/lib/atajos.ts y esto se borra.
 // Quedan afuera B, C, D, F, H, I, J, M, U y W, que usa el navegador, y los del encabezado de
-// Olimpo: 3, L, O, P y Q.
+// Olimpo: 3, 4, L, O, P, Q y Z.
 
 import { useEffect, type ReactElement, type ReactNode } from "react";
 import { Kbd } from "@/components/ui/kbd";
@@ -27,7 +27,7 @@ const ATAJOS = {
   irAlAgente: letra("9"),
   anterior: conShift("←", "ArrowLeft"),
   siguiente: conShift("→", "ArrowRight"),
-  cerrarTerminadas: letra("Z"),
+  cerrarTerminadas: letra("7"),
   cerrarSolas: letra("8"),
   otraPestania: letra("E"),
   // Del 1 al 4 son las solapas.
