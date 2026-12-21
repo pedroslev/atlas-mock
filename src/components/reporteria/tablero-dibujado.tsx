@@ -1,12 +1,15 @@
 "use client";
 
 // Un tablero dibujado por Olimpo (ATLAS-1585): filtros arriba, y números, gráficos y tablas sobre el fondo de Olimpo.
-// MOCK: los datos son de ejemplo y los gráficos son SVG.
-// REAL: cada widget pide su consulta al catálogo de argos-worker por la BFF y los gráficos se dibujan con Apache ECharts.
+// Los gráficos se dibujan con Apache ECharts.
+// MOCK: los datos son de ejemplo.
+// REAL: cada widget pide su consulta al catálogo de argos-worker por la BFF.
 
 import { useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Eye, MonitorPlay, MoreVertical, Search } from "lucide-react";
+import type { EChartsOption } from "echarts";
 import { AccionesAgente, type AbrirInteraccion } from "@/components/reporteria/acciones-agente";
+import { colorDelTema, GraficoEcharts, imagenDelGrafico } from "@/components/reporteria/grafico-echarts";
 import { interaccionesFiltradas } from "@/components/reporteria/detalle-interacciones";
 import { aCsv, filasDeWidget } from "@/components/reporteria/widget-vista";
 import { bajarBlob, excelDe, imagenDe } from "@/lib/mock-descargas";
@@ -23,7 +26,12 @@ import { enAuxiliar, lineaDeTiempo, TIPOS, tiposPorCampania, UMBRAL_INTERACCION 
 import { cn } from "@/lib/utils";
 
 /** El color de cada tipo de clasificación. */
-const COLOR_TIPO: Record<(typeof TIPOS)[number], string> = { exitoso: "var(--success)", noExitoso: "var(--warning)", noEfectivo: "color-mix(in srgb, var(--muted-foreground) 45%, transparent)", neutro: "var(--border)" };
+const COLOR_TIPO: Record<(typeof TIPOS)[number], { variable: string; opacidad: number }> = {
+  exitoso: { variable: "--success", opacidad: 1 },
+  noExitoso: { variable: "--warning", opacidad: 1 },
+  noEfectivo: { variable: "--muted-foreground", opacidad: 0.45 },
+  neutro: { variable: "--border", opacidad: 1 },
+};
 const CAMPO = "h-8 w-full rounded border border-input bg-card px-2 text-sm text-foreground outline-none focus:border-primary";
 /** Cuántas columnas ocupa cada widget según su ancho. */
 const ANCHO: Record<Widget["ancho"], string> = { 1: "col-span-2 md:col-span-1", 2: "col-span-2", 4: "col-span-2 md:col-span-full" };
@@ -192,7 +200,13 @@ function Grafico({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: 
             {/* El menú «Descargar» de cada gráfico. */}
             <DropdownMenuItem onSelect={() => bajarArchivo(`${titulo}.csv`, aCsv(filasDeWidget(w, f, seg, t)))}>{t("reporteria.ss.exportar")}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => bajarBlob(`${titulo}.xlsx`, excelDe([{ nombre: titulo, filas: filasDeWidget(w, f, seg, t) }]))}>{t("reporteria.ss.excel")}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => caja.current && imagenDe(caja.current).then((b) => bajarBlob(`${titulo}.png`, b), () => avisar(t("reporteria.ss.sinImagen")))}>{t("reporteria.ss.imagen")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => {
+              if (!caja.current) return;
+              // Un gráfico se baja con la imagen que arma ECharts; un número o una tabla, con la foto del widget.
+              const png = imagenDelGrafico(caja.current);
+              if (png) fetch(png).then((r) => r.blob()).then((b) => bajarBlob(`${titulo}.png`, b));
+              else imagenDe(caja.current).then((b) => bajarBlob(`${titulo}.png`, b), () => avisar(t("reporteria.ss.sinImagen")));
+            }}>{t("reporteria.ss.imagen")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -226,70 +240,51 @@ function Cuerpo({ w, f, seg, abrir, avisar, t }: { w: Widget; f: Filtros; seg: n
 }
 
 function Barras({ puntos, formato }: { puntos: Punto[]; formato: (v: number) => string }) {
-  const max = Math.max(1, ...puntos.map((p) => p.valor));
-  return (
-    <ul className="flex flex-col gap-2 text-xs">
-      {puntos.map((p) => (
-        <li key={p.clave} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3" title={`${p.clave}: ${formato(p.valor)}`}>
-          <span className="truncate">{p.clave}</span>
-          <span className="h-4 bg-muted"><span className="block h-full bg-primary" style={{ width: `${(p.valor / max) * 100}%` }} /></span>
-          <span className="min-w-12 text-right tabular-nums">{formato(p.valor)}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  const opcion = useMemo<EChartsOption>(() => ({
+    legend: { show: false },
+    grid: { left: 24, right: 56, top: 4, bottom: 4, containLabel: true },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (v) => formato(Number(v)) },
+    xAxis: { type: "value", show: false },
+    yAxis: { type: "category", inverse: true, data: puntos.map((p) => p.clave), axisTick: { show: false } },
+    series: [{ type: "bar", data: puntos.map((p) => p.valor), barMaxWidth: 16, label: { show: true, position: "right", formatter: (x) => formato(Number(x.value)) } }],
+  }), [puntos, formato]);
+  return <GraficoEcharts opcion={opcion} alto={Math.max(120, puntos.length * 28)} etiqueta={puntos.map((p) => `${p.clave}: ${formato(p.valor)}`).join(", ")} />;
 }
 
 function Linea({ puntos, porcentaje }: { puntos: Punto[]; porcentaje: boolean }) {
-  const ancho = 520;
-  const alto = 180;
-  const m = { izq: 34, der: 8, arriba: 8, abajo: 22 };
-  const tope = porcentaje ? 100 : Math.max(1, ...puntos.map((p) => p.valor));
-  const x = (i: number) => m.izq + (i * (ancho - m.izq - m.der)) / Math.max(1, puntos.length - 1);
-  const y = (v: number) => alto - m.abajo - (v / tope) * (alto - m.arriba - m.abajo);
-  const cada = Math.ceil(puntos.length / 7);
-  return (
-    <svg viewBox={`0 0 ${ancho} ${alto}`} className="h-auto w-full" role="img" aria-label={puntos.map((p) => `${p.clave.slice(8, 10)}/${p.clave.slice(5, 7)}: ${p.valor}${porcentaje ? " %" : ""}`).join(", ")}>
-      {[0, 0.5, 1].map((k) => (
-        <g key={k}>
-          <line x1={m.izq} x2={ancho - m.der} y1={y(tope * k)} y2={y(tope * k)} stroke="var(--border)" />
-          <text x={m.izq - 6} y={y(tope * k) + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">{Math.round(tope * k)}{porcentaje ? "%" : ""}</text>
-        </g>
-      ))}
-      <polyline fill="none" stroke="var(--primary)" strokeWidth="2" points={puntos.map((p, i) => `${x(i)},${y(p.valor)}`).join(" ")} />
-      {puntos.map((p, i) => <circle key={p.clave} cx={x(i)} cy={y(p.valor)} r="3" fill="var(--primary)"><title>{`${p.clave.slice(8, 10)}/${p.clave.slice(5, 7)}: ${p.valor}${porcentaje ? " %" : ""}`}</title></circle>)}
-      {puntos.map((p, i) => (i % cada === 0 || i === puntos.length - 1 ? <text key={`t${p.clave}`} x={x(i)} y={alto - 6} textAnchor="middle" fontSize="11" fill="var(--muted-foreground)">{p.clave.slice(8, 10)}/{p.clave.slice(5, 7)}</text> : null))}
-    </svg>
-  );
+  const dia = (clave: string) => `${clave.slice(8, 10)}/${clave.slice(5, 7)}`;
+  const opcion = useMemo<EChartsOption>(() => ({
+    legend: { show: false },
+    tooltip: { trigger: "axis", valueFormatter: (v) => `${v}${porcentaje ? " %" : ""}` },
+    xAxis: { type: "category", boundaryGap: false, data: puntos.map((p) => dia(p.clave)), splitLine: { show: false } },
+    yAxis: { type: "value", max: porcentaje ? 100 : undefined, splitNumber: 2, axisLabel: { formatter: porcentaje ? "{value}%" : "{value}" } },
+    series: [{ type: "line", data: puntos.map((p) => p.valor), symbolSize: 6, lineStyle: { width: 2 } }],
+  }), [puntos, porcentaje]);
+  return <GraficoEcharts opcion={opcion} alto={200} etiqueta={puntos.map((p) => `${dia(p.clave)}: ${p.valor}${porcentaje ? " %" : ""}`).join(", ")} />;
 }
 
-/** Una barra por campaña con los cuatro tipos de clasificación: se comparan de un vistazo. */
+/** Una barra por campaña con los cuatro tipos de clasificación, en porcentaje: se comparan de un vistazo. */
 function Apiladas({ f, t }: { f: Filtros; t: TranslateFn }) {
   const filas = tiposPorCampania(f);
-  return (
-    <div className="flex flex-col gap-3 text-xs">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1">
-        {TIPOS.map((x) => <li key={x} className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full" style={{ background: COLOR_TIPO[x] }} />{t(`reporteria.res.tipo.${x}`)}</li>)}
-      </ul>
-      <ul className="flex flex-col gap-2.5">
-        {filas.map((x) => {
-          const total = x.tipos.reduce((a, b) => a + b, 0) || 1;
-          return (
-            <li key={x.clave} className="grid grid-cols-[minmax(0,2fr)_minmax(0,4fr)] items-center gap-3">
-              <span className="truncate">{x.clave}</span>
-              <span className="flex h-5 overflow-hidden">
-                {x.tipos.map((v, k) => v > 0 && (
-                  <span key={TIPOS[k]} className="flex h-full items-center justify-center text-[0.65rem] text-foreground" style={{ width: `${(v / total) * 100}%`, background: COLOR_TIPO[TIPOS[k]] }} title={`${t(`reporteria.res.tipo.${TIPOS[k]}`)}: ${v} (${Math.round((v / total) * 100)} %)`}>
-                    {v / total >= 0.12 ? `${Math.round((v / total) * 100)}%` : ""}
-                  </span>
-                ))}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
+  const opcion = useMemo<EChartsOption>(() => {
+    const totales = filas.map((x) => x.tipos.reduce((a, b) => a + b, 0) || 1);
+    return {
+      grid: { left: 24, right: 16, top: 32, bottom: 4, containLabel: true },
+      tooltip: { trigger: "item", formatter: (x) => { const d = x as { seriesName: string; name: string; dataIndex: number; value: number; seriesIndex: number }; return `${d.name}<br/>${d.seriesName}: ${filas[d.dataIndex].tipos[d.seriesIndex]} (${d.value} %)`; } },
+      xAxis: { type: "value", max: 100, show: false },
+      yAxis: { type: "category", inverse: true, data: filas.map((x) => x.clave), axisTick: { show: false } },
+      series: TIPOS.map((tipo, k) => ({
+        type: "bar" as const,
+        name: t(`reporteria.res.tipo.${tipo}`),
+        stack: "total",
+        barMaxWidth: 20,
+        itemStyle: { color: colorDelTema(COLOR_TIPO[tipo].variable), opacity: COLOR_TIPO[tipo].opacidad },
+        label: { show: true, formatter: (x: { value: unknown }) => (Number(x.value) >= 12 ? `${x.value}%` : ""), color: colorDelTema("--foreground"), fontSize: 10 },
+        data: filas.map((x, i) => Math.round((x.tipos[k] / totales[i]) * 100)),
+      })),
+    };
+  }, [filas, t]);
+  return <GraficoEcharts opcion={opcion} alto={40 + filas.length * 34} etiqueta={filas.map((x) => x.clave).join(", ")} />;
 }
 
 /** Hoy: cuándo estuvo conectado cada agente. Se ve de un golpe quién llegó tarde, quién se fue antes y a quién se le cortó. */
@@ -298,47 +293,37 @@ function LineaDeTiempo({ f, t }: { f: Filtros; t: TranslateFn }) {
   const ahora = new Date().getHours() * 60 + new Date().getMinutes();
   const desde = 7 * 60;
   const hasta = Math.min(24 * 60, Math.max(20 * 60, Math.ceil((ahora + 30) / 60) * 60));
-  const pct = (m: number) => `${((Math.min(Math.max(m, desde), hasta) - desde) / (hasta - desde)) * 100}%`;
-  const horas = Array.from({ length: (hasta - desde) / 60 + 1 }, (_x, k) => desde + k * 60);
-  return (
-    <div className="flex flex-col gap-2 text-xs">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
-        <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-4 bg-primary" />{t("reporteria.ss.conectado")}</li>
-        <li className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-destructive" />{t("reporteria.sesion.motivo.desconexion")}</li>
-        <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-px bg-destructive" />{t("reporteria.ss.ahora")}</li>
-      </ul>
-      <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-        <span />
-        <div className="relative h-4 text-muted-foreground">
-          {horas.map((h, k) => k % 2 === 0 && <span key={h} className="absolute -translate-x-1/2 tabular-nums" style={{ left: pct(h) }}>{String(h / 60).padStart(2, "0")}h</span>)}
-        </div>
-        {filas.map((x) => (
-          <FilaDeTiempo key={x.agente} agente={x.agente} tramos={x.tramos} pct={pct} ahora={ahora} t={t} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function FilaDeTiempo({ agente, tramos, pct, ahora, t }: { agente: string; tramos: ReturnType<typeof lineaDeTiempo>[number]["tramos"]; pct: (m: number) => string; ahora: number; t: TranslateFn }) {
   const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  return (
-    <>
-      <span className="truncate py-0.5">{agente}</span>
-      <div className="relative h-5 bg-[repeating-linear-gradient(90deg,var(--muted)_0,var(--muted)_1px,transparent_1px,transparent_calc(100%/13))]" data-testid="ss-fila-tiempo">
-        {tramos.map((tr) => {
-          const fin = tr.hasta ?? ahora;
-          const texto = `${hhmm(tr.desde)} a ${tr.hasta === null ? t("reporteria.sesion.abierta").toLowerCase() : hhmm(tr.hasta)}${tr.fin ? ` · ${t(`reporteria.sesion.motivo.${tr.fin}`)}` : ""}`;
-          return (
-            <span key={tr.desde} className="absolute inset-y-0.5 bg-primary" style={{ left: pct(tr.desde), width: `calc(${pct(fin)} - ${pct(tr.desde)})` }} title={texto}>
-              {tr.fin === "desconexion" && <span aria-label={t("reporteria.sesion.motivo.desconexion")} className="absolute top-1/2 -right-1 size-2.5 -translate-y-1/2 rounded-full bg-destructive ring-2 ring-white" />}
-            </span>
-          );
-        })}
-        <span aria-hidden className="absolute inset-y-0 w-px bg-destructive" style={{ left: pct(ahora) }} />
-      </div>
-    </>
-  );
+  const opcion = useMemo<EChartsOption>(() => {
+    const rojo = colorDelTema("--destructive");
+    // Cada tramo es [fila, desde, hasta, texto]; el que sigue abierto termina ahora.
+    const tramos = filas.flatMap((x, fila) => x.tramos.map((tr) => [fila, tr.desde, tr.hasta ?? ahora, `${x.agente}: ${hhmm(tr.desde)} a ${tr.hasta === null ? t("reporteria.sesion.abierta").toLowerCase() : hhmm(tr.hasta)}${tr.fin ? ` · ${t(`reporteria.sesion.motivo.${tr.fin}`)}` : ""}`]));
+    const cortes = filas.flatMap((x, fila) => x.tramos.filter((tr) => tr.fin === "desconexion" && tr.hasta !== null).map((tr) => [tr.hasta as number, fila]));
+    return {
+      grid: { left: 24, right: 16, top: 32, bottom: 4, containLabel: true },
+      tooltip: { trigger: "item", formatter: (x) => { const d = x as { seriesIndex: number; value: (string | number)[] }; return d.seriesIndex === 0 ? String(d.value[3]) : t("reporteria.sesion.motivo.desconexion"); } },
+      xAxis: { type: "value", position: "top", min: desde, max: hasta, interval: 120, axisLabel: { formatter: (m: number) => `${String(m / 60).padStart(2, "0")}h` } },
+      yAxis: { type: "category", inverse: true, data: filas.map((x) => x.agente), axisTick: { show: false }, splitLine: { show: false } },
+      series: [
+        {
+          type: "custom",
+          name: t("reporteria.ss.conectado"),
+          encode: { x: [1, 2], y: 0 },
+          data: tramos,
+          // Una barra por sesión, del inicio al fin, en la fila del agente.
+          renderItem: (_p, api) => {
+            const ini = api.coord([api.value(1), api.value(0)]);
+            const fin = api.coord([api.value(2), api.value(0)]);
+            const alto = (api.size?.([0, 1]) as number[])[1] * 0.6;
+            return { type: "rect", shape: { x: ini[0], y: ini[1] - alto / 2, width: Math.max(1, fin[0] - ini[0]), height: alto }, style: { fill: colorDelTema("--primary") } };
+          },
+        },
+        { type: "scatter", name: t("reporteria.sesion.motivo.desconexion"), data: cortes, symbolSize: 10, itemStyle: { color: rojo, borderColor: "#fff", borderWidth: 2 }, z: 3,
+          markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: rojo, type: "solid", width: 1 }, data: [{ xAxis: ahora, name: t("reporteria.ss.ahora") }] } },
+      ],
+    };
+  }, [filas, ahora, desde, hasta, t]);
+  return <GraficoEcharts opcion={opcion} alto={48 + filas.length * 26} etiqueta={filas.map((x) => x.agente).join(", ")} />;
 }
 
 // --- Tablas ------------------------------------------------------------------
