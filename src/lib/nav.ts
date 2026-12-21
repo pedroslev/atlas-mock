@@ -18,6 +18,7 @@ import {
   BookOpen,
   Sparkles,
   Workflow,
+  ChartColumn,
 } from "lucide-react";
 import { puedeClaves, puedeConectarIa, puedeModulo } from "@/lib/mock-claves-api";
 
@@ -43,6 +44,9 @@ export const navItemVisible = (item: NavItem) => item.visible?.() ?? true;
 // las campañas por proyecto y desde ahí se gestiona el proyecto (feedback
 // de producto 2026-07-16). Las rutas /proyectos/* siguen existiendo.
 export const navItems: NavItem[] = [
+  // Reportería (ATLAS-1585), primera: es por donde empieza el día un supervisor. Abre en su primer
+  // tablero favorito. Buscar interacciones es un tablero de sistema más, no un ítem del menú.
+  { href: "/reporteria", labelKey: "common.nav.reporteria", icon: ChartColumn },
   { href: "/campanias", labelKey: "common.nav.campanias", icon: Megaphone },
   // Clientes (propuesta 2026-10-05, relevamiento/clientes-y-contactaciones):
   // base de clientes por proyecto, compartible con otros proyectos.

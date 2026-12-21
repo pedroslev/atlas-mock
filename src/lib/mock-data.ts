@@ -675,6 +675,7 @@ export const campanias: Campania[] = [
     parametros: {
       ...defaultParametros(),
       agentControls: { ...defaultParametros().agentControls, forceClassification: true },
+      displaySettings: { ...defaultParametros().displaySettings, holdAlert: { enabled: true, valor: 45, sound: false } },
       interactionUrlSettings: [
         {
           id: "url-camp1-1",
@@ -696,7 +697,11 @@ export const campanias: Campania[] = [
     grupoClasificacionId: "cg-cobranzas",
     feriadosId: "fer-ar",
     outboundAccountIds: ["acc-1"],
-    parametros: defaultParametros(),
+    // Con alertas prendidas: se ven también al monitorear (ATLAS-1585).
+    parametros: {
+      ...defaultParametros(),
+      displaySettings: { ...defaultParametros().displaySettings, durationAlert: { enabled: true, valor: 2, sound: false }, noReplyAlert: { enabled: true, valor: 60 } },
+    },
   },
   {
     id: "camp-3",
@@ -705,7 +710,10 @@ export const campanias: Campania[] = [
     usuariosAsignados: ["ag-1"],
     grupoClasificacionId: "cg-cobranzas",
     outboundAccountIds: [],
-    parametros: defaultParametros(),
+    parametros: {
+      ...defaultParametros(),
+      displaySettings: { ...defaultParametros().displaySettings, noReplyAlert: { enabled: true, valor: 90 } },
+    },
   },
   {
     id: "camp-4",

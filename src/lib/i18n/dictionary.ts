@@ -32,6 +32,7 @@ import { sdk } from "@/lib/i18n/dict/sdk";
 import { notificaciones } from "@/lib/i18n/dict/notificaciones";
 import { audio } from "@/lib/i18n/dict/audio";
 import { supervision } from "@/lib/i18n/dict/supervision";
+import { reporteria } from "@/lib/i18n/dict/reporteria";
 
 // Registro de diccionarios. La clave del objeto es el PREFIJO de la clave de
 // traducción: `t("campanias.titulo")` busca "titulo" dentro de `campanias`.
@@ -67,6 +68,7 @@ const NAMESPACES: Record<string, NamespaceDict> = {
   notificaciones,
   audio,
   supervision,
+  reporteria,
 };
 
 /**

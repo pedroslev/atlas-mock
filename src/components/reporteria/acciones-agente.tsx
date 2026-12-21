@@ -1,0 +1,121 @@
+"use client";
+
+// Acciones de supervisión sobre la fila de un agente (definidas en ATLAS-1620).
+// MOCK: el usuario conectado tiene todos los permisos; las acciones solo muestran el resultado.
+// REAL: se ven las que permite el grupo del supervisor. Antes de ejecutar, el servidor vuelve a
+// controlar que la persona supervise a ese agente y que la acción siga disponible, y la registra.
+// Notificar usa el envío de Notificaciones (ATLAS-1711).
+
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { LogOut, Megaphone, MonitorPlay } from "lucide-react";
+import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { notificarA } from "@/components/notificaciones/enviar-notificacion";
+import { cn } from "@/lib/utils";
+import { esAparte, sesionDeAgente } from "@/lib/ventana";
+import { useT } from "@/lib/i18n";
+import type { FilaAgente } from "@/lib/mock-reporteria";
+
+/** `aparte`: en otra pestaña, a pantalla completa. */
+export type AbrirInteraccion = (id: string, aparte?: boolean) => void;
+type Confirmable = "intervenir" | "tomar" | "desloguear";
+/** Lo que se hace sobre un agente desde una fila, con su ventana. */
+export type AccionAgente = "notificar" | "desloguear";
+/**
+ * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
+ * interviene o se toma: antes de participar hay que escuchar.
+ */
+export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir, comoLinks }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion; /** En las tablas de un tablero: íconos chicos, sin botón. */ comoLinks?: boolean }) {
+  const t = useT();
+  const [accion, setAccion] = useState<AccionAgente | null>(null);
+  // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
+  const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
+  const nombre = agente.nombre;
+  const hacer = (a: AccionAgente) => setAccion(a);
+  // Monitorear también se abre aparte con Ctrl+clic o con la ruedita, como un link.
+  const boton = (accion: string, icono: ReactNode, hacer: (e: MouseEvent) => void, className?: string) => {
+    const conRuedita = accion === "monitorear" ? (e: MouseEvent) => e.button === 1 && hacer(e) : undefined;
+    return comoLinks ? (
+    // Un ícono chico, para las tablas de un tablero. El nombre, al pasar el mouse.
+    <button type="button" onClick={hacer} onAuxClick={conRuedita} title={t(`reporteria.sup.${accion}`)} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} className="rounded p-1 text-primary hover:bg-primary/10 [&_svg]:size-4" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{icono}</button>
+  ) : (
+    // En la tabla hay uno por fila: el atajo es solo del monitoreo, donde el agente es uno.
+    <ConAtajo atajo={abrir ? undefined : (accion as AtajoMonitoreo)} texto={t(`reporteria.sup.${accion}`)}>
+      <Button variant="ghost" size="icon-sm" className={className} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} data-testid={`${accion}-${deLaFila ?? agente.id}`} onClick={hacer} onAuxClick={conRuedita}>{icono}</Button>
+    </ConAtajo>
+  );
+  };
+
+  // Sobre uno mismo no hay acciones: no se muestran, en vez de verse deshabilitadas.
+  if (agente.yo) return null;
+  return (
+    <>
+      <span className={cn("inline-flex items-center", comoLinks ? "gap-1" : "gap-0.5")} role="group" aria-label={t("reporteria.sup.menu", { nombre })} data-testid={`acciones-${agente.id}`}>
+        {abrir && boton("monitorear", <MonitorPlay />, (e) => abrir(interaccionId ?? sesionDeAgente(agente.id), esAparte(e)))}
+        {boton("notificar", <Megaphone />, () => hacer("notificar"))}
+        {boton("desloguear", <LogOut />, () => hacer("desloguear"), "hover:text-destructive")}
+      </span>
+
+      <DialogoAgente agente={{ id: agente.id, nombre }} accion={accion} avisar={avisar} onCerrar={() => setAccion(null)} />
+    </>
+  );
+}
+
+/** La ventana de Cerrar sesión sobre un agente; Notificar abre el envío de Notificaciones. */
+function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: { id: string; nombre: string }; accion: AccionAgente | null; avisar: (texto: string) => void; onCerrar: () => void }) {
+  const t = useT();
+  const nombre = agente.nombre;
+  // Notificar no tiene ventana propia: abre el envío de Notificaciones con este agente ya elegido.
+  useEffect(() => {
+    if (accion !== "notificar") return;
+    notificarA(agente.id);
+    onCerrar();
+  }, [accion, agente.id, onCerrar]);
+  return (
+    <>
+      <ConfirmarAccion
+        accion={accion === "desloguear" ? "desloguear" : null}
+        nombre={nombre}
+        onCancelar={onCerrar}
+        onConfirmar={() => {
+          onCerrar();
+          avisar(t("reporteria.sup.hecho.desloguear", { nombre }));
+        }}
+      />
+
+    </>
+  );
+}
+
+export function ConfirmarAccion({
+  accion, nombre, enChat, onCancelar, onConfirmar,
+}: {
+  accion: Confirmable | null;
+  nombre: string;
+  enChat?: boolean;
+  onCancelar: () => void;
+  onConfirmar: (a: Confirmable) => void;
+}) {
+  const t = useT();
+  return (
+    <AlertDialog open={accion !== null} onOpenChange={(v) => !v && onCancelar()}>
+      {accion && (
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t(`reporteria.sup.${accion}.titulo`, { nombre })}</AlertDialogTitle>
+            <AlertDialogDescription>{t(`reporteria.sup.${accion}${enChat && accion !== "desloguear" ? "Chat" : ""}.desc`, { nombre })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.acciones.cancelar")}</AlertDialogCancel>
+            <AlertDialogAction variant={accion === "desloguear" ? "destructive" : "default"} onClick={() => onConfirmar(accion)}>
+              {t(`reporteria.sup.${accion}`)}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      )}
+    </AlertDialog>
+  );
+}
