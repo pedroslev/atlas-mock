@@ -16,7 +16,6 @@
     "@mui/material": "^7.3.11",
     "@mui/material-nextjs": "^9.1.1",
     "@mui/x-date-pickers": "^8.29.2",
-    "@superset-ui/embedded-sdk": "0.4.0",
     "@xyflow/react": "^12.11.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

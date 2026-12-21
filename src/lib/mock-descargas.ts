@@ -1,6 +1,6 @@
 // Las descargas de un tablero y de un gráfico que no son CSV: Excel e imagen.
 // MOCK: se arman en el navegador para poder abrirlas y ver cómo quedan.
-// REAL: las genera Superset (exportar a Excel y descargar como imagen).
+// REAL: Excel con los datos de argos-worker; la imagen de un gráfico, con getDataURL de ECharts.
 
 import { zipDe } from "@/lib/zip";
 

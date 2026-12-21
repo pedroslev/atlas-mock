@@ -6,7 +6,7 @@
 // controlar que la persona supervise a ese agente y que la acción siga disponible, y la registra.
 // Notificar usa el envío de Notificaciones (ATLAS-1711).
 
-import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { LogOut, Megaphone, MonitorPlay } from "lucide-react";
 import { ConAtajo, type AtajoMonitoreo } from "@/components/reporteria/atajos";
 import { Button } from "@/components/ui/button";
@@ -24,31 +24,23 @@ export type AbrirInteraccion = (id: string, aparte?: boolean) => void;
 type Confirmable = "intervenir" | "tomar" | "desloguear";
 /** Lo que se hace sobre un agente desde una fila, con su ventana. */
 export type AccionAgente = "notificar" | "desloguear";
-type AgenteDeLaAccion = { id: string; nombre: string };
-/**
- * Dentro de un tablero embebido, las ventanas de las acciones no se abren ahí: se le pide a Olimpo,
- * que las muestra sobre toda la pantalla, como Monitorear y Ver detalle.
- */
-export const PedirAOlimpo = createContext<((accion: AccionAgente, agente: AgenteDeLaAccion) => void) | null>(null);
-
 /**
  * Solo lo que se decide desde la tabla. Monitorear abre la interacción, y desde ahí se susurra, se
  * interviene o se toma: antes de participar hay que escuchar.
  */
-export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir, comoLinks }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion; /** Dentro de un tablero de Superset: links de texto, como los dibuja su tabla. */ comoLinks?: boolean }) {
+export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir, comoLinks }: { agente: Pick<FilaAgente, "id" | "nombre" | "yo" | "enCurso">; /** En una tabla de interacciones, la de la fila. */ interaccionId?: string; avisar: (texto: string) => void; /** Sin esto no está Monitorear: ya se lo está monitoreando. */ abrir?: AbrirInteraccion; /** En las tablas de un tablero: íconos chicos, sin botón. */ comoLinks?: boolean }) {
   const t = useT();
   const [accion, setAccion] = useState<AccionAgente | null>(null);
-  const pedirAOlimpo = useContext(PedirAOlimpo);
   // Se fija al abrir: si la fila cambia de estado con el menú abierto, la acción va sobre la misma interacción.
   const interaccionId = deLaFila ?? agente.enCurso[0]?.id;
   const nombre = agente.nombre;
-  const hacer = (a: AccionAgente) => (pedirAOlimpo ? pedirAOlimpo(a, { id: agente.id, nombre }) : setAccion(a));
+  const hacer = (a: AccionAgente) => setAccion(a);
   // Monitorear también se abre aparte con Ctrl+clic o con la ruedita, como un link.
   const boton = (accion: string, icono: ReactNode, hacer: (e: MouseEvent) => void, className?: string) => {
     const conRuedita = accion === "monitorear" ? (e: MouseEvent) => e.button === 1 && hacer(e) : undefined;
     return comoLinks ? (
-    // Un ícono que es un link: lo que deja dibujar una tabla de Superset. El nombre, al pasar el mouse.
-    <button type="button" onClick={hacer} onAuxClick={conRuedita} title={t(`reporteria.sup.${accion}`)} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} className="rounded p-1 text-[#1A85A0] hover:bg-[#E6F6FA] [&_svg]:size-4" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{icono}</button>
+    // Un ícono chico, para las tablas de un tablero. El nombre, al pasar el mouse.
+    <button type="button" onClick={hacer} onAuxClick={conRuedita} title={t(`reporteria.sup.${accion}`)} aria-label={t("reporteria.sup.accionSobre", { accion: t(`reporteria.sup.${accion}`), nombre })} className="rounded p-1 text-primary hover:bg-primary/10 [&_svg]:size-4" data-testid={`${accion}-${deLaFila ?? agente.id}`}>{icono}</button>
   ) : (
     // En la tabla hay uno por fila: el atajo es solo del monitoreo, donde el agente es uno.
     <ConAtajo atajo={abrir ? undefined : (accion as AtajoMonitoreo)} texto={t(`reporteria.sup.${accion}`)}>
@@ -73,7 +65,7 @@ export function AccionesAgente({ agente, interaccionId: deLaFila, avisar, abrir,
 }
 
 /** La ventana de Cerrar sesión sobre un agente; Notificar abre el envío de Notificaciones. */
-export function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: AgenteDeLaAccion; accion: AccionAgente | null; avisar: (texto: string) => void; onCerrar: () => void }) {
+function DialogoAgente({ agente, accion, avisar, onCerrar }: { agente: { id: string; nombre: string }; accion: AccionAgente | null; avisar: (texto: string) => void; onCerrar: () => void }) {
   const t = useT();
   const nombre = agente.nombre;
   // Notificar no tiene ventana propia: abre el envío de Notificaciones con este agente ya elegido.

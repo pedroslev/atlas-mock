@@ -21,7 +21,7 @@ import { exitoPorAgente, jornadasDe, lineaDeTiempo, rankingDeClasificaciones, TI
 import { cn } from "@/lib/utils";
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-/** Las que se ven como tabla en Olimpo: el editor y el wallboard. En el tablero las dibuja Superset. */
+/** Las que se ven como tabla en el editor y el wallboard. */
 export const TABLA_PROPIA = ["jornadas", "lineaTiempo", "exitoPorAgente", "tiposPorCampania"];
 
 export const CLASE_ANCHO: Record<Widget["ancho"], string> = {

@@ -3,13 +3,14 @@
 // Ver un tablero de sistema: se mira, se filtra, se marca como favorito y se descarga.
 // Wallboard, usar como base, compartir y editar quedan para la Fase 2 (rama ATLAS-1585-reporteria-completa).
 
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { BotonFavorito } from "@/components/reporteria/boton-favorito";
 import { useAviso, useMontado, useSegundos } from "@/components/reporteria/comunes";
 import { useAbrirInteraccion, useVolverAlPunto } from "@/components/reporteria/interaccion-vista";
 import { NoEsta } from "@/components/reporteria/no-esta";
-import { TableroEmbebido } from "@/components/reporteria/superset-de-prueba";
+import { TableroDibujado } from "@/components/reporteria/tablero-dibujado";
 import { aCsv, filasDeWidget, TiempoBadge } from "@/components/reporteria/widget-vista";
 import { bajarBlob, excelDe, imagenDe } from "@/lib/mock-descargas";
 import { Badge } from "@/components/ui/badge";
@@ -48,8 +49,8 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
   const { avisar, nodo } = useAviso();
   const hayVivo = tablero.widgets.some((w) => indicadorDe(w.indicador).vivo);
   const seg = useSegundos(hayVivo);
-  // Los filtros los maneja el tablero de Superset; la descarga usa los que tenga puestos.
-  const filtros = () => filtrosDe(tablero.id);
+  // Los filtros de la pestaña: la descarga usa los que estén puestos.
+  const [filtros, ponerFiltros] = useState<Filtros>(() => filtrosDe(tablero.id));
 
   return (
     <div className="flex flex-col gap-4">
@@ -68,13 +69,13 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" disabled={tablero.widgets.length === 0}>{t("reporteria.acc.descargar")}<ChevronDown /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-max">
-                <DropdownMenuItem onSelect={() => bajarArchivo(`${tablero.nombre}.csv`, tablero.widgets.map((w) => `${w.titulo}\r\n${aCsv(filasDeWidget(w, filtros(), seg, t))}`).join("\r\n\r\n"))}>{t("reporteria.acc.csv")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => bajarArchivo(`${tablero.nombre}.csv`, tablero.widgets.map((w) => `${w.titulo}\r\n${aCsv(filasDeWidget(w, filtros, seg, t))}`).join("\r\n\r\n"))}>{t("reporteria.acc.csv")}</DropdownMenuItem>
                 {/* Una hoja por gráfico. */}
-                <DropdownMenuItem onSelect={() => bajarBlob(`${tablero.nombre}.xlsx`, excelDe(tablero.widgets.map((w) => ({ nombre: w.titulo || t(`reporteria.ind.${w.indicador}`), filas: filasDeWidget(w, filtros(), seg, t) }))))}>{t("reporteria.acc.excel")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => bajarBlob(`${tablero.nombre}.xlsx`, excelDe(tablero.widgets.map((w) => ({ nombre: w.titulo || t(`reporteria.ind.${w.indicador}`), filas: filasDeWidget(w, filtros, seg, t) }))))}>{t("reporteria.acc.excel")}</DropdownMenuItem>
                 {/* MOCK: usa la impresión del navegador. REAL: descarga el PDF. */}
                 <DropdownMenuItem onSelect={() => setTimeout(() => window.print(), 200)}>{t("reporteria.acc.pdf")}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => {
-                  const tab = document.querySelector<HTMLIFrameElement>("[data-testid=superset-embebido] iframe")?.contentDocument?.querySelector<HTMLElement>("[data-testid=superset]");
+                  const tab = document.querySelector<HTMLElement>("[data-testid=tablero-dibujado]");
                   if (tab) imagenDe(tab).then((b) => bajarBlob(`${tablero.nombre}.png`, b), () => avisar(t("reporteria.ss.sinImagen")));
                 }}>{t("reporteria.acc.imagen")}</DropdownMenuItem>
               </DropdownMenuContent>
@@ -83,8 +84,17 @@ function Contenido({ tablero, favorito }: { tablero: Tablero; favorito: boolean 
         }
       />
 
-      {/* El tablero es de Superset, embebido con su librería: Olimpo pone todo lo de arriba (ATLAS-1585, opción 2). */}
-      <TableroEmbebido tableroId={tablero.id} abrir={abrirInteraccion} avisar={avisar} />
+      <TableroDibujado
+        tablero={tablero}
+          filtros={filtros}
+          setFiltros={(f) => {
+            window.sessionStorage.setItem(claveFiltros(tablero.id), JSON.stringify(f));
+            ponerFiltros(f);
+          }}
+          seg={seg}
+          abrir={abrirInteraccion}
+          avisar={avisar}
+        />
 
       {nodo}
     </div>
