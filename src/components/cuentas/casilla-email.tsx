@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -140,8 +141,24 @@ export function CasillaEmail({ cuenta }: { cuenta?: Cuenta }) {
                   {t("cuentas.email.entradaDesc", { casilla: cuenta.identificador })}
                 </p>
               </div>
-              {/* Gmail confirma el reenvío con un código que llega a la
-                  dirección de entrada: se muestra para pegarlo en Gmail. */}
+              {/* Gmail confirma el reenvío con un link que llega a la dirección de
+                  entrada: se muestra con la casilla que lo pide, para que el tenant
+                  confirme solo la suya. */}
+              {cuenta.email.linkReenvio && (
+                <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="email-reenvio-link">
+                  <p className="text-sm">
+                    {cuenta.email.linkReenvio.casilla
+                      ? t("cuentas.email.linkReenvio", { casilla: cuenta.email.linkReenvio.casilla })
+                      : t("cuentas.email.linkReenvioSinCasilla")}
+                  </p>
+                  <Button asChild size="sm" variant="outline" className="self-start">
+                    <a href={cuenta.email.linkReenvio.url} target="_blank" rel="noopener noreferrer" data-testid="email-confirmar-reenvio">
+                      {t("cuentas.email.confirmarReenvio")}
+                    </a>
+                  </Button>
+                </div>
+              )}
+              {/* Un código guardado se muestra para pegarlo en Gmail. */}
               {cuenta.email.confirmacionReenvio && (
                 <div className="flex flex-col gap-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="email-confirmacion-reenvio">
                   <p className="text-sm">{t("cuentas.email.confirmacionReenvio")}</p>

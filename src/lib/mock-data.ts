@@ -309,7 +309,9 @@ export type Cuenta = {
     firma?: string; // HTML saneado que se agrega al final de cada respuesta
     entrada?: string; // dirección de entrada; se genera al crear la cuenta
     ultimoRecibido?: string; // último mail recibido por la dirección de entrada
-    confirmacionReenvio?: string; // código que mandó Gmail para confirmar el reenvío
+    confirmacionReenvio?: string; // código guardado para confirmar el reenvío en Gmail
+    // Link con el que Gmail pide confirmar el reenvío y la casilla que lo pide, si la indica.
+    linkReenvio?: { url: string; casilla?: string };
   };
   // Capacidad del asesor: cada uno tiene 100. Voz, webcall y videollamada ocupan los 100
   // (una a la vez) y no lo piden. En chat el tenant define el cupo y el máximo
@@ -869,7 +871,7 @@ export const cuentas: Cuenta[] = [
     provisioningLock: 0,
   },
   {
-    // Recién creada: Gmail mandó el código para confirmar el reenvío.
+    // Recién creada: Gmail pide confirmar el reenvío con un link.
     id: "acc-3b",
     nombre: "Email Soporte",
     tipo: "Email",
@@ -879,7 +881,10 @@ export const cuentas: Cuenta[] = [
       dominioId: "dom-1",
       remitente: "Soporte Banco Sur",
       entrada: "c-2h8r4n6w@ar.entrada.dominio-mitrol.invalid",
-      confirmacionReenvio: "482913057",
+      linkReenvio: {
+        url: "https://mail-settings.google.com/mail/vf-%5Bdemo%5D-confirmar",
+        casilla: "soporte.bancosur@gmail.com",
+      },
     },
     interactionValue: 20,
     provisioning: 0,
