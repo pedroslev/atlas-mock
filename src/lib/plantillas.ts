@@ -37,6 +37,8 @@ const RE_VARIABLE = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
 
 /** Prefijo canónico de toda variable con dato de cliente. */
 export const PREFIJO_CLIENTE = "cliente.";
+// Datos del mail recibido, solo en los flujos de canal email.
+export const PREFIJO_EMAIL = "email.";
 
 // --- Catálogo de variables ---------------------------------------------------
 //

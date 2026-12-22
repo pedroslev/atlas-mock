@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -50,6 +49,7 @@ import { useT } from "@/lib/i18n";
 import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
 import { CampoConVariables } from "@/components/workflow/campo-con-variables";
 import { plantillas } from "@/lib/mock-data";
+import { puedeModulo } from "@/lib/mock-claves-api";
 import { DialogoPlantillas } from "@/components/plantillas/dialogo-plantillas";
 import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 
@@ -65,7 +65,7 @@ import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
 // Lo que el editor le inyecta a cada nodo: la data propia del nodo más los
 // handlers para cambiarla o quitarlo.
 type Comun = {
-  // Canal email (lo pone el editor): IF y CASE ofrecen además los datos del mail.
+  // Canal email (lo pone el editor): los campos con variables ofrecen además los datos del mail.
   email?: boolean;
   // Título que le puso el usuario. En el documento del workflow es el
   // `ui.name` del nodo (propuesta §4): metadata visual, no cambia la lógica.
@@ -372,7 +372,6 @@ export type PlayData = Comun & {
   // Canal email (`email` de Comun): el PLAY es «Responder email» (ver ResponderEmail).
   emailContenido?: "escrito" | "plantilla"; // por defecto "escrito"
   plantillaId?: string; // plantilla de email (contenido "plantilla")
-  asunto?: string; // por defecto ASUNTO_RESPUESTA
   conFirma?: boolean; // agrega la firma de la cuenta; por defecto sí
   // Tipo de mensaje que se envía en cuentas de texto (propuesta-mensajes-enriquecidos
   // §2); sin valor es "texto", como antes de que existieran los demás.
@@ -690,7 +689,7 @@ export function PlayNode({ id, data }: NodeProps & { data: PlayData }) {
     data.onChange({ tipoMensaje: nuevo });
   };
 
-  // Canal email: el nodo es otro (asunto, cuerpo o plantilla, firma).
+  // Canal email: el nodo es otro (cuerpo o plantilla, firma); el asunto es el del mail.
   if (data.email) return <ResponderEmail id={id} data={data} />;
 
   return (
@@ -1068,9 +1067,26 @@ function SelectorPlantilla({
   const [abierto, setAbierto] = useState(false);
   const elegida = plantillas.find((p) => p.id === valor);
   const hay = plantillas.some((p) => p.activa && p.canales.includes(canal));
+  // Sin permiso para ver Plantillas no se listan: la elegida se conserva sin poder cambiarla.
+  if (!puedeModulo("Plantillas", "lectura")) {
+    return (
+      <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
+        {valor && (
+          <Button id={`${id}-plantilla`} type="button" variant="outline" size="sm" className="h-7 w-full justify-start font-normal" disabled>
+            {t("cuentas.flujo.play.plantillaElegida")}
+          </Button>
+        )}
+        <p className="text-xs text-muted-foreground" data-testid={`play-${id}-plantilla-sin-permiso`}>
+          {t("cuentas.flujo.play.sinPermisoPlantillas")}
+        </p>
+      </Campo>
+    );
+  }
+  // Responder email: la elegida se desactivó o se eliminó, el nodo marca el error y no deja publicar.
+  const inactiva = canal === "email" && !!valor && !(elegida?.activa && elegida.canales.includes(canal));
   return (
     <Campo id={`${id}-plantilla`} label={t("cuentas.flujo.play.plantilla")}>
-      {!hay ? (
+      {!hay && !valor ? (
         <p className="text-xs text-muted-foreground">{t("cuentas.flujo.play.sinPlantillas")}</p>
       ) : (
         <>
@@ -1085,6 +1101,11 @@ function SelectorPlantilla({
           >
             {elegida ? elegida.nombre : <span className="text-muted-foreground">{t("cuentas.flujo.play.elegirPlantilla")}</span>}
           </Button>
+          {inactiva && (
+            <p className="text-xs text-destructive" data-testid={`play-${id}-plantilla-inactiva`}>
+              {t("cuentas.flujo.play.plantillaInactiva")}
+            </p>
+          )}
           {abierto && (
             <DialogoPlantillas
               canal={canal}
@@ -1104,10 +1125,8 @@ function SelectorPlantilla({
 // RESPONDER EMAIL — el PLAY del canal email. Responde en el mismo hilo, desde
 // la casilla de la cuenta (ADR-IDIGITALES-001 §Email): una respuesta
 // automática escrita en el nodo o una plantilla de email (texto o HTML, con
-// sus adjuntos). La firma de la cuenta se agrega al final.
-
-/** Asunto por defecto: el del mail del cliente con «Re:», así sigue en el mismo hilo. */
-export const ASUNTO_RESPUESTA = "Re: {{email.asunto}}";
+// sus adjuntos). La firma de la cuenta se agrega al final. El asunto no se
+// elige: es el mismo del mail del cliente, para que quede en su conversación.
 
 // Variables del mail que entró, además de las del cliente.
 const VARIABLES_EMAIL = [...variablesEmail, ...variablesPlantilla.filter((v) => v.origen.startsWith("cliente"))];
@@ -1151,16 +1170,6 @@ function ResponderEmail({ id, data }: { id: string; data: PlayData }) {
         <SelectorPlantilla id={id} canal="email" valor={data.plantillaId} onChange={(plantillaId) => data.onChange({ plantillaId })} />
       ) : (
         <>
-          <Campo id={`${id}-asunto`} label={t("cuentas.flujo.play.email.asunto")}>
-            <CampoConVariables
-              id={`${id}-asunto`}
-              className="h-7 text-xs"
-              value={data.asunto ?? ASUNTO_RESPUESTA}
-              onChange={(v) => data.onChange({ asunto: v })}
-              variables={VARIABLES_EMAIL}
-              data-testid={`email-${id}-asunto`}
-            />
-          </Campo>
           <Campo id={`${id}-texto`} label={t("cuentas.flujo.play.email.cuerpo")}>
             <CampoConVariables
               multilinea
@@ -1680,6 +1689,7 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             placeholder="https://api.cliente.com/saldo/{{ documento }}"
             value={data.url ?? ""}
             data-testid={`http-${id}-url`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(url) => data.onChange({ url })}
           />
         </Campo>
@@ -1702,6 +1712,7 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             placeholder="Bearer …"
             value={h.valor}
             data-testid={`http-${id}-encabezado-${h.id}-valor`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(valor) => editar(h.id, { valor })}
           />
           <ActionTooltip label={t("cuentas.flujo.http.quitarEncabezado")} atajo="eliminar" fila>
@@ -1739,6 +1750,7 @@ export function HttpNode({ id, data }: NodeProps & { data: HttpData }) {
             placeholder='{"documento": "{{ documento }}"}'
             value={data.cuerpo ?? ""}
             data-testid={`http-${id}-cuerpo`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(cuerpo) => data.onChange({ cuerpo })}
           />
         </Campo>
@@ -1842,6 +1854,7 @@ export function CalcularNode({ id, data }: NodeProps & { data: CalcularData }) {
             placeholder="int(saldo) - int(pago)"
             value={a.expresion}
             data-testid={`calcular-${id}-${a.id}-expresion`}
+            variables={data.email ? VARIABLES_EMAIL : undefined}
             onChange={(expresion) => editar(a.id, { expresion })}
           />
         </div>

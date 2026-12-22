@@ -1317,6 +1317,8 @@ export const modulosPermisos = [
   "Flujos",
   "Clasificaciones",
   "Marcas",
+  // Plantillas de mensajes: sin «lectura», Responder email no lista las plantillas.
+  "Plantillas",
   "Feriados",
   "Listas de exclusión",
   "Agentes y roles",
@@ -1340,6 +1342,7 @@ export const gruposTrabajo: GrupoTrabajo[] = [
       { modulo: "Dominios de email", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Flujos", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Clasificaciones", acciones: ["lectura", "escritura"] },
+      { modulo: "Plantillas", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Grupos de trabajo", acciones: ["lectura", "escritura", "eliminacion"] },
       { modulo: "Supervisión", acciones: ["lectura", "escritura", "eliminacion"] },
     ],
