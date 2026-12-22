@@ -241,7 +241,19 @@ export type MensajeMail = {
   automatica?: boolean;
   /** Saliente que no se pudo enviar: el motivo. */
   fallido?: string;
+  /** Direcciones en copia, separadas por coma. */
+  cc?: string;
+  /** Copia oculta: solo en los salientes del asesor. */
+  cco?: string;
+  /** Reenvío del asesor: un mail aparte, fuera de la conversación del cliente. */
+  reenviado?: boolean;
 };
+
+// Controles de mail de la campaña de la interacción (Controles del agente).
+// MOCK: los tres prendidos para mostrarlos; una campaña nueva los trae apagados.
+// REAL: allow_email_cc, allow_email_bcc y allow_email_forward de la campaña.
+export type ControlesMail = { cc: boolean; cco: boolean; reenviar: boolean };
+export const controlesMailMock: ControlesMail = { cc: true, cco: true, reenviar: true };
 
 // Lo propio de una interacción de email: la casilla de la cuenta, el
 // remitente y la firma (Olimpo → Cuentas) y el hilo hasta que llega al asesor.

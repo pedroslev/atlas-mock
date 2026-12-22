@@ -80,6 +80,12 @@ export type AgentControlsParams = {
   // Colas (campañas) que el asesor ve para transferir y consultar: las del
   // proyecto de la campaña, las elegidas en campaignIds, o ninguna.
   transferQueues: { mode: "proyecto" | "elegidas" | "ninguna"; campaignIds: string[] };
+  // Mail: sumar destinatarios en copia (CC) y en copia oculta (CCO) al
+  // responder o escribir, y reenviar un mail del hilo a otras direcciones.
+  // Apagados por defecto: mandan datos del cliente a terceros.
+  allowEmailCc: boolean;
+  allowEmailBcc: boolean;
+  allowEmailForward: boolean;
 };
 
 // ATLAS-1227: qué suena con el timbre. "propio" es un archivo que sube el
@@ -188,6 +194,9 @@ export function defaultParametros(): CampaniaParametros {
       allowConference: true,
       allowTransfer: true,
       transferQueues: { mode: "proyecto", campaignIds: [] },
+      allowEmailCc: false,
+      allowEmailBcc: false,
+      allowEmailForward: false,
     },
     displaySettings: {
       allowRinging: true,
