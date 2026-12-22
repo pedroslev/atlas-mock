@@ -25,6 +25,7 @@ import { IndicadorHabla, useQuienHabla } from "@/components/pad-mock/vumetro";
 import { PantallaClientePanel, VideoPanel, capturarCliente, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import {
   FIRMA_MAIL_EJEMPLO,
+  controlesMailMock,
   paginasExternas,
   type CuentaSaliente,
   type DatosMail,
@@ -509,6 +510,7 @@ export function CenterColumn({
               para={paraMail}
               datosCliente={entrante?.datosCliente}
               campania={entrante?.campania}
+              controles={controlesMailMock}
               finalizada={finalizada}
             />
           ) : video && entrante && finalizada ? (

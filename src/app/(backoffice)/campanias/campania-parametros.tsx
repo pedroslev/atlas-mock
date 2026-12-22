@@ -266,6 +266,30 @@ export function ControlesAgenteTab({
           checked={value.allowImageCapture}
           onCheckedChange={(v) => set("allowImageCapture", v)}
         />
+        <ToggleRow
+          id="allow-email-cc"
+          label={t("campanias.parametros.allowEmailCc")}
+          description={t("campanias.parametros.allowEmailCcDesc")}
+          alcance={t("campanias.parametros.alcanceMail")}
+          checked={value.allowEmailCc}
+          onCheckedChange={(v) => set("allowEmailCc", v)}
+        />
+        <ToggleRow
+          id="allow-email-bcc"
+          label={t("campanias.parametros.allowEmailBcc")}
+          description={t("campanias.parametros.allowEmailBccDesc")}
+          alcance={t("campanias.parametros.alcanceMail")}
+          checked={value.allowEmailBcc}
+          onCheckedChange={(v) => set("allowEmailBcc", v)}
+        />
+        <ToggleRow
+          id="allow-email-forward"
+          label={t("campanias.parametros.allowEmailForward")}
+          description={t("campanias.parametros.allowEmailForwardDesc")}
+          alcance={t("campanias.parametros.alcanceMail")}
+          checked={value.allowEmailForward}
+          onCheckedChange={(v) => set("allowEmailForward", v)}
+        />
       </CardContent>
     </Card>
   );

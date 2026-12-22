@@ -15,9 +15,11 @@ export type DisparoVariable = {
   consulta: string;
   /**
    * true si se disparó por "{{" a secas: se ofrecen todas las variables.
-   * false si se disparó por el prefijo del cliente: solo las de cliente.
+   * false si se disparó por un prefijo: solo las de ese prefijo.
    */
   todas: boolean;
+  /** El prefijo escrito ("cliente.", "client." o "email."); vacío si se disparó por "{{". */
+  prefijo: string;
 };
 
 // Al comienzo de una palabra, un "{{" opcional, el prefijo ("cliente.") y lo
@@ -45,12 +47,12 @@ export function detectarDisparo(
   const m = RE_DISPARO.exec(antes);
   if (m && prefijos.some((p) => p.toLowerCase() === m[2].toLowerCase())) {
     const largo = (m[1] ?? "").length + m[2].length + m[3].length;
-    return { inicio: cursor - largo, fin: cursor, consulta: m[3], todas: false };
+    return { inicio: cursor - largo, fin: cursor, consulta: m[3], todas: false, prefijo: m[2] };
   }
   if (!conLlaves) return null;
   const l = RE_LLAVES.exec(antes);
   if (!l) return null;
-  return { inicio: l.index, fin: cursor, consulta: l[1], todas: true };
+  return { inicio: l.index, fin: cursor, consulta: l[1], todas: true, prefijo: "" };
 }
 
 /**

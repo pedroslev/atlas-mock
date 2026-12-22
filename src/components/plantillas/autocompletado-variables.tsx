@@ -15,7 +15,7 @@ import {
   type DisparoVariable,
 } from "@/lib/autocompletar-variables";
 import {
-  PREFIJO_CLIENTE,
+  PREFIJO_CLIENTE, PREFIJO_EMAIL,
   nombreDeVariable,
   type VariablePlantilla,
 } from "@/lib/plantillas";
@@ -58,11 +58,13 @@ export function useAutocompletadoVariables({
   formato?: (clave: string) => string;
 }) {
   const t = useT();
-  // El prefijo depende del idioma; el canónico "cliente." vale siempre.
+  // El prefijo depende del idioma; el canónico "cliente." vale siempre. Si se ofrecen los datos
+  // del mail (flujos de email), "email." también dispara la lista.
   const prefijoLocal = t("plantillas.variables.prefijoCliente");
+  const conEmail = variables.some((v) => v.clave.startsWith(PREFIJO_EMAIL));
   const prefijos = useMemo(
-    () => Array.from(new Set([prefijoLocal, PREFIJO_CLIENTE])),
-    [prefijoLocal]
+    () => Array.from(new Set([prefijoLocal, PREFIJO_CLIENTE, ...(conEmail ? [PREFIJO_EMAIL] : [])])),
+    [prefijoLocal, conEmail]
   );
   const [disparo, setDisparo] = useState<DisparoVariable | null>(null);
   const [indice, setIndice] = useState(0);
@@ -71,15 +73,16 @@ export function useAutocompletadoVariables({
   const activoRef = useRef<HTMLButtonElement | null>(null);
   const listaRef = useRef<HTMLDivElement | null>(null);
 
-  // Variables que coinciden con lo escrito (por clave o nombre). Por el
-  // prefijo del cliente, solo las de cliente y se compara lo que va después
-  // del punto; por "{{", todas y se compara la clave entera.
+  // Variables que coinciden con lo escrito (por clave o nombre). Por un
+  // prefijo, solo las de ese prefijo («email.» o el del cliente) y se compara
+  // lo que va después del punto; por "{{", todas y se compara la clave entera.
   const opciones = useMemo(() => {
     if (!disparo) return [];
     const q = disparo.consulta.toLowerCase();
+    const base = disparo.prefijo.toLowerCase() === PREFIJO_EMAIL ? PREFIJO_EMAIL : PREFIJO_CLIENTE;
     return variables.filter((v) => {
-      if (!disparo.todas && !v.clave.startsWith(PREFIJO_CLIENTE)) return false;
-      const clave = disparo.todas ? v.clave : v.clave.slice(PREFIJO_CLIENTE.length);
+      if (!disparo.todas && !v.clave.startsWith(base)) return false;
+      const clave = disparo.todas ? v.clave : v.clave.slice(base.length);
       return clave.toLowerCase().includes(q) || nombreDeVariable(v, t).toLowerCase().includes(q);
     });
   }, [disparo, variables, t]);
