@@ -1391,7 +1391,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Permitir espera (hold) — Permite colocar a interação em espera. Aplica-se a Telefonia e Videochamada/Áudio. Padrão: ativado.",
               "Permitir desligar a chamada — Permite desligar a chamada em andamento. Aplica-se a Telefonia e Videochamada/Áudio. Padrão: ativado.",
-              "Permitir conferência — Permite adicionar participantes à interação em andamento. Aplica-se a todos os canais, exceto Mail. Padrão: ativado.",
+              "Permitir conferência — Permite adicionar participantes à interação em andamento. Aplica-se a todos os canais, exceto E-mail. Padrão: ativado.",
               "Permitir transferência — Permite transferir a interação e sair de uma conferência. Aplica-se a todos os canais. Padrão: ativado.",
               "Permitir cópia (CC) — O atendente adiciona destinatários em cópia ao responder ou escrever um e-mail, e ao encaminhar. Aplica-se a E-mail. Padrão: desativado.",
               "Permitir cópia oculta (CCO) — Igual à cópia, mas o cliente não vê esses endereços. Aplica-se a E-mail. Padrão: desativado.",
@@ -1953,7 +1953,7 @@ export const contenido: ContenidoPagina = {
             items: [
               "Permetre espera (hold) — Permet posar la interacció en espera. S'aplica a Telefonia i Videotrucada/Àudio. Per defecte: activat.",
               "Permetre penjar la trucada — Permet penjar la trucada en curs. S'aplica a Telefonia i Videotrucada/Àudio. Per defecte: activat.",
-              "Permetre conferència — Permet afegir participants a la interacció en curs. S'aplica a tots els canals, excepte Mail. Per defecte: activat.",
+              "Permetre conferència — Permet afegir participants a la interacció en curs. S'aplica a tots els canals, excepte Correu. Per defecte: activat.",
               "Permetre transferència — Permet transferir la interacció i retirar-se d'una conferència. S'aplica a tots els canals. Per defecte: activat.",
               "Permetre còpia (CC) — L'agent afegeix destinataris en còpia en respondre o escriure un correu, i en reenviar. S'aplica a Correu. Per defecte: desactivat.",
               "Permetre còpia oculta (CCO) — Igual que la còpia, però el client no veu aquestes adreces. S'aplica a Correu. Per defecte: desactivat.",
