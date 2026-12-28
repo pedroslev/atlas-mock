@@ -71,6 +71,12 @@ export const permissionCatalog: PermissionArea[] = [
     ],
   },
   {
+    // Pantalla Errores (ATLAS-1864): leer los logs de cada región.
+    areaKey: "errores",
+    scoped: true,
+    permissions: [{ key: "zeus.errors.read", labelKey: "ver" }],
+  },
+  {
     areaKey: "staff",
     scoped: false,
     permissions: [
@@ -123,6 +129,7 @@ const soporte = [
   "zeus.telephony.read",
   "zeus.regions.read",
   "zeus.impersonation.execute",
+  "zeus.errors.read",
 ];
 
 export const seedGroups: PermissionGroup[] = [

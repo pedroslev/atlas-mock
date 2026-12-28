@@ -15,6 +15,7 @@ import { LlamadaInternaDirectorio } from "@/components/pad-mock/llamada-interna-
 import { ConversacionChatDialog } from "@/components/pad-mock/conversacion-chat";
 import { ConversacionMailDialog } from "@/components/pad-mock/conversacion-mail";
 import { Switch } from "@/components/ui/switch";
+import { EstadoFallido, codigoDe, nuevoRequestId } from "@/components/reporte-error/reporte-error";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cambiarPermisoNotificar, usePuedeNotificar } from "@/lib/notificaciones";
 import { useNow, formatDuration } from "@/lib/pad-mock/use-now";
@@ -82,6 +83,13 @@ export function InicioPanel({
 }) {
   const t = useT();
   const puedeNotificar = usePuedeNotificar();
+  // Solo para probar el mock (ATLAS-1864): con la llave prendida, iniciar una
+  // interacción saliente "falla". Es una escritura: el Fallido va como aviso
+  // no bloqueante y el formulario queda con lo cargado (ADR-RESILIENCIA-003).
+  const [fallaContactar, setFallaContactar] = useState(false);
+  const [codigoFallo, setCodigoFallo] = useState<string | null>(null);
+  const contactar: typeof onContactar = (...args) =>
+    fallaContactar ? setCodigoFallo(codigoDe(nuevoRequestId())) : onContactar(...args);
   const estado =
     estadosAgenteDisponibles.find((e) => e.id === estadoAgenteId) ?? estadosAgenteDisponibles[0];
   const disponible = estado.id === "disponible";
@@ -332,6 +340,16 @@ export function InicioPanel({
             {t("notificaciones.simularPermiso")}
           </label>
 
+          <label className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={fallaContactar}
+              onCheckedChange={setFallaContactar}
+              data-testid="mock-simular-fallo-escritura"
+            />
+            {t("reporteError.simular.escritura")}
+          </label>
+
           {/* 2. Nueva interacción saliente — misma lógica que el modal del
               "+", en una barra ancha en vez de una card angosta. Foco en
               Número al montar, Enter contacta (NuevaInteraccionForm es un
@@ -340,6 +358,7 @@ export function InicioPanel({
             <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               {t("padMock.inicio.nuevaInteraccion")}
             </span>
+            {codigoFallo && <EstadoFallido codigo={codigoFallo} onCerrar={() => setCodigoFallo(null)} />}
             <div className="rounded-xl border border-border bg-card p-3">
               <Tabs defaultValue="externo">
                 <TabsList>
@@ -352,7 +371,7 @@ export function InicioPanel({
                     layout="row"
                     campaniaIdInicial={campaniaIdInicial}
                     cuentaIdInicial={cuentaIdInicial}
-                    onContactar={onContactar}
+                    onContactar={contactar}
                   />
                 </TabsContent>
                 <TabsContent value="interno" className="pt-2">

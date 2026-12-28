@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,6 +10,8 @@ import {
   type MRT_ColumnDef,
 } from "@/components/data-table/mitrol-table";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { EstadoFallido, codigoDe, nuevoRequestId } from "@/components/reporte-error/reporte-error";
 import { useLocale, useT, type Locale } from "@/lib/i18n";
 import { feriados, type Feriado } from "@/lib/mock-data";
 
@@ -33,6 +35,10 @@ function proximoFeriado(grupo: Feriado) {
 export default function FeriadosPage() {
   const t = useT();
   const { locale } = useLocale();
+  // Solo para probar el mock (ATLAS-1864): la llave de abajo simula que la
+  // lectura de la lista falló. Es una lectura sin nada útil para mostrar, así
+  // que el Fallido es bloqueante y reemplaza la tabla (ADR-RESILIENCIA-003).
+  const [codigoFallo, setCodigoFallo] = useState<string | null>(null);
 
   const columns = useMemo<MRT_ColumnDef<Feriado>[]>(
     () => [
@@ -98,6 +104,19 @@ export default function FeriadosPage() {
         }
       />
 
+      <label className="flex items-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-medium text-muted-foreground">
+        <Switch
+          size="sm"
+          checked={codigoFallo !== null}
+          onCheckedChange={(on) => setCodigoFallo(on ? codigoDe(nuevoRequestId()) : null)}
+          data-testid="mock-simular-fallo-lectura"
+        />
+        {t("reporteError.simular.lectura")}
+      </label>
+
+      {codigoFallo ? (
+        <EstadoFallido codigo={codigoFallo} bloqueante />
+      ) : (
       <MitrolTable
         columns={columns}
         data={feriados}
@@ -124,6 +143,7 @@ export default function FeriadosPage() {
           ),
         }}
       />
+      )}
     </div>
   );
 }

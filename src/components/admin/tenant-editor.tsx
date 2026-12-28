@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { LogIn, LineChart, Receipt, Plus } from "lucide-react";
+import { LogIn, LineChart, Receipt, Plus, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import {
@@ -76,7 +77,10 @@ export function TenantEditor({
           active={active}
           setActive={setActive}
         />
-        <SoporteSection nombre={organization.name} />
+        <SoporteSection
+          nombre={organization.name}
+          erroresHref={`/admin/errores?region=${organization.regionId}&tenant=${organization.tenantId}`}
+        />
       </div>
 
       <ContactosSection
@@ -168,7 +172,8 @@ function GeneralSection({
 // Los diálogos reusan las mismas claves i18n que el menú de tres puntos del
 // listado (admin.clientes.impersonar.* / admin.soporte.observabilidad.*): es
 // la misma acción simulada, solo con otra puerta de entrada.
-function SoporteSection({ nombre }: { nombre: string }) {
+// "Ver errores" lleva a /admin/errores con la región y el cliente ya filtrados.
+function SoporteSection({ nombre, erroresHref }: { nombre: string; erroresHref: string }) {
   const t = useT();
   const [impersonando, setImpersonando] = useState(false);
   const [observando, setObservando] = useState(false);
@@ -194,6 +199,12 @@ function SoporteSection({ nombre }: { nombre: string }) {
             title={t("admin.soporte.observabilidad.titulo")}
             description={t("admin.soporte.observabilidad.descripcion")}
             onClick={() => setObservando(true)}
+          />
+          <FaseUnoRow
+            icon={<TriangleAlert className="size-4" />}
+            title={t("errores.soporte.titulo")}
+            description={t("errores.soporte.descripcion")}
+            href={erroresHref}
           />
           <FaseUnoRow
             icon={<Receipt className="size-4" />}
@@ -247,12 +258,15 @@ function FaseUnoRow({
   title,
   description,
   onClick,
+  href,
 }: {
   icon: React.ReactNode;
   title: string;
   description: string;
   /** Si se pasa, la fila deja de ser "próximamente" y se vuelve clickeable. */
   onClick?: () => void;
+  /** Igual que onClick, pero la fila navega a otra pantalla. */
+  href?: string;
 }) {
   const t = useT();
   const contenido = (
@@ -263,7 +277,7 @@ function FaseUnoRow({
       <div className="flex flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-2 text-sm font-medium">
           {title}
-          {!onClick && (
+          {!onClick && !href && (
             <Badge variant="neutral">{t("admin.soporte.proximamente")}</Badge>
           )}
         </span>
@@ -272,12 +286,23 @@ function FaseUnoRow({
     </>
   );
 
+  const claseActiva =
+    "flex items-start gap-3 rounded-lg p-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-accent";
+
+  if (href) {
+    return (
+      <Link href={href} className={claseActiva} data-testid="admin-cliente-soporte-ver-errores">
+        {contenido}
+      </Link>
+    );
+  }
+
   if (onClick) {
     return (
       <button
         type="button"
         onClick={onClick}
-        className="flex items-start gap-3 rounded-lg p-3 text-left ring-1 ring-foreground/10 transition-colors hover:bg-accent"
+        className={claseActiva}
       >
         {contenido}
       </button>

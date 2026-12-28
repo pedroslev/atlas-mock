@@ -17,6 +17,7 @@ import { ChatInternoVentana } from "@/components/pad-mock/chat-interno-panel";
 import { AvisoConexionAudio, FranjaSinAudio, type Falta } from "@/components/pad-mock/conexion-audio";
 import { useConexionAudio, useVigilarAudio } from "@/lib/pad-mock/conexion-audio";
 import { cn } from "@/lib/utils";
+import { setInteraccionEnCurso } from "@/components/reporte-error/reporte-error";
 import { useT } from "@/lib/i18n";
 import { VentanitaVideo, usePipNavegador, type FuenteVideo } from "@/components/pad-mock/video-panel";
 import { formatDuration } from "@/lib/pad-mock/use-now";
@@ -25,6 +26,7 @@ import {
   agenteLlamadaEntrante,
   agenteQueConsulta,
   campaniasSalientesMock,
+  CANAL_LABEL,
   entrantesMock,
   clienteMock,
   estadosForzados,
@@ -645,6 +647,14 @@ export function PadMockShell() {
   const mostrarInicio = modo === "inicio" || !hayInteraccionActiva;
   const filaActiva = cola.find((f) => f.id === interaccionActivaId);
   const entranteActivo = entrantesMock.find((c) => c.id === filaActiva?.entranteId);
+  // Le pasa al diálogo "Reportar un problema" del header la interacción
+  // abierta (ATLAS-1864). El chat interno con otro agente no cuenta.
+  const interaccionReportable =
+    filaActiva && !filaActiva.chatInterno ? `${CANAL_LABEL[filaActiva.canal]} · ${filaActiva.numeroCliente}` : null;
+  useEffect(() => {
+    setInteraccionEnCurso(interaccionReportable);
+    return () => setInteraccionEnCurso(null);
+  }, [interaccionReportable]);
   const filaAvisoChat = cola.find((f) => f.id === avisoChatFilaId && f.porAceptar);
   const avisoChat = entrantesMock.find((c) => c.id === filaAvisoChat?.entranteId);
   // Estado forzado por la interacción activa (ADR-BD-004, ATLAS-736): sonando

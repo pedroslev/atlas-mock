@@ -38,6 +38,24 @@ export const contenido: ContenidoPagina = {
         ]
       },
       {
+        "id": "reportar-un-problema",
+        "titulo": "Reportar un problema",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Si algo no funcionó como esperabas, tocá el ícono de reportar en la barra superior (está en Olimpo y en Hermes), contá qué pasó y enviá. Se guarda con la hora, la pantalla y la aplicación en la que estabas."
+          },
+          {
+            "tipo": "p",
+            "texto": "Cuando algo falla de nuestro lado, la pantalla muestra un código. Copialo y mandáselo a tu administrador o a soporte; el botón Reportar de ese mismo aviso envía el reporte con ese código."
+          },
+          {
+            "tipo": "nota",
+            "texto": "Reportar no abre un ticket: deja registrado el momento para que soporte lo revise. Si necesitás una respuesta, contactá a soporte y pasale el código."
+          }
+        ]
+      },
+      {
         "id": "secciones",
         "titulo": "Las secciones de Olimpo",
         "bloques": [
@@ -125,6 +143,24 @@ export const contenido: ContenidoPagina = {
               "Applications — The top bar selector to switch from one application to another.",
               "Account — Opens your profile and lets you sign out."
             ]
+          }
+        ]
+      },
+      {
+        "id": "reportar-un-problema",
+        "titulo": "Report a problem",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "If something didn't work as expected, tap the report icon in the top bar (it's in Olimpo and in Hermes), describe what happened and send it. It's saved with the time, the screen and the application you were in."
+          },
+          {
+            "tipo": "p",
+            "texto": "When something fails on our side, the screen shows a code. Copy it and send it to your administrator or to support; the Report button of that same notice sends the report with that code."
+          },
+          {
+            "tipo": "nota",
+            "texto": "Reporting doesn't open a ticket: it records the moment so support can review it. If you need an answer, contact support and give them the code."
           }
         ]
       },
@@ -220,6 +256,24 @@ export const contenido: ContenidoPagina = {
         ]
       },
       {
+        "id": "reportar-un-problema",
+        "titulo": "Reportar um problema",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Se algo não funcionou como esperado, toque no ícone de reportar na barra superior (está no Olimpo e no Hermes), conte o que aconteceu e envie. Fica registrado com a hora, a tela e a aplicação em que você estava."
+          },
+          {
+            "tipo": "p",
+            "texto": "Quando algo falha do nosso lado, a tela mostra um código. Copie-o e envie ao seu administrador ou ao suporte; o botão Reportar desse mesmo aviso envia o reporte com esse código."
+          },
+          {
+            "tipo": "nota",
+            "texto": "Reportar não abre um chamado: registra o momento para que o suporte o revise. Se precisar de resposta, contate o suporte e informe o código."
+          }
+        ]
+      },
+      {
         "id": "secciones",
         "titulo": "As seções do Olimpo",
         "bloques": [
@@ -307,6 +361,24 @@ export const contenido: ContenidoPagina = {
               "Aplicacions — El selector de la barra superior per passar d'una aplicació a una altra.",
               "Compte — Obre el teu perfil i permet tancar la sessió."
             ]
+          }
+        ]
+      },
+      {
+        "id": "reportar-un-problema",
+        "titulo": "Informar d'un problema",
+        "bloques": [
+          {
+            "tipo": "p",
+            "texto": "Si alguna cosa no ha funcionat com esperaves, toca la icona d'informar a la barra superior (és a Olimpo i a Hermes), explica què ha passat i envia-ho. Es guarda amb l'hora, la pantalla i l'aplicació on eres."
+          },
+          {
+            "tipo": "p",
+            "texto": "Quan alguna cosa falla per part nostra, la pantalla mostra un codi. Copia'l i envia'l al teu administrador o a suport; el botó Informar d'aquest mateix avís envia l'informe amb aquest codi."
+          },
+          {
+            "tipo": "nota",
+            "texto": "Informar no obre cap tiquet: deixa registrat el moment perquè suport el revisi. Si necessites resposta, contacta amb suport i dona'ls el codi."
           }
         ]
       },
