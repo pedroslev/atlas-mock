@@ -15,7 +15,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Un flujo decide cómo se atiende cada interacción de las cuentas que lo usan. Arranca en «Inicio de interacción» y sigue de macroestado en macroestado hasta que termina, normalmente en una «Derivación a campaña»."
+            "texto": "Un flujo decide cómo se atiende cada interacción de las cuentas que lo usan. Arranca en «Inicio de interacción» y sigue de macroestado en macroestado hasta que termina, normalmente en una «Transferencia»."
           },
           {
             "tipo": "p",
@@ -27,7 +27,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Un borrador se puede publicar a medio conectar. Al publicar, si hay nodos con una salida sin conectar o a los que no llega ninguna conexión, Olimpo avisa y los marca con el borde rojo: podés revisarlos o publicar igual y terminar después. Mientras tanto, una interacción que llegue a una salida sin conectar termina ahí. Los errores sí bloquean (derivación sin campaña, mensaje sin texto, opción sin título, variable inválida): el diálogo de publicar los lista, marca esos nodos y no deja publicar hasta corregirlos."
+            "texto": "Un borrador se puede publicar a medio conectar. Al publicar, si hay nodos con una salida sin conectar o a los que no llega ninguna conexión, Olimpo avisa y los marca con el borde rojo: podés revisarlos o publicar igual y terminar después. Mientras tanto, una interacción que llegue a una salida sin conectar termina ahí. Los errores sí bloquean (transferencia sin destino, mensaje sin texto, opción sin título, variable inválida): el diálogo de publicar los lista, marca esos nodos y no deja publicar hasta corregirlos."
           }
         ]
       },
@@ -456,31 +456,114 @@ export const contenido: ContenidoPagina = {
       },
       {
         "id": "derivacion",
-        "titulo": "Derivación a campaña",
+        "titulo": "Transferencia",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Envía la interacción a una campaña para que la atienda un agente. Es el final del flujo: no tiene salidas de flujo."
-          },
-          {
-            "tipo": "sub",
-            "texto": "Opciones"
+            "texto": "Saca la interacción del flujo. Qué destinos ofrece depende del canal del flujo; «Campaña» es el que viene elegido."
           },
           {
             "tipo": "lista",
             "items": [
-              "Campaña — Se elige entre tus campañas."
+              "Telefonía SIP — Campaña y Número externo.",
+              "Email — Campaña y Casilla externa.",
+              "Chat, Videollamada y Webcall — Solo campaña: el nodo no muestra el selector."
             ]
           },
           {
             "tipo": "sub",
-            "texto": "Salidas"
+            "texto": "Campaña"
+          },
+          {
+            "tipo": "p",
+            "texto": "Envía la interacción a una campaña para que la atienda un agente. Es el final del flujo."
           },
           {
             "tipo": "lista",
             "items": [
-              "Fuera de horario — Si la campaña está cerrada o es feriado, la interacción no deriva y sigue por acá, por ejemplo hacia otra campaña de guardia. Sin conectar, no se aplica ningún desvío."
+              "Campaña — Se elige entre tus campañas.",
+              "Fuera de horario — Si la campaña está cerrada o es feriado, la interacción no deriva y sigue por esta salida, por ejemplo hacia otra campaña de guardia. Sin conectar, no se aplica ningún desvío."
             ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Número externo (Telefonía SIP)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Con «Esperar a que atienda» prendido (viene así), llama al número, espera que atienda y deja al cliente hablando con ese número. Atlas sale de la llamada: no queda ningún agente a cargo y la llamada termina cuando corta cualquiera de los dos. La llamada sale por la cuenta de la interacción: el destino ve el número que muestra esa cuenta."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Número — Solo dígitos, con + opcional, o una variable (por ejemplo, un número que devolvió una Consulta HTTP).",
+              "Espera (s) — Cuánto se espera que atienda, de 5 a 120. 30 por defecto.",
+              "SIP headers — Ver abajo.",
+              "No atiende — No atendió en la espera, dio ocupado o rechazó la llamada. El cliente sigue en el flujo.",
+              "Error — No se pudo llamar (número inválido, cuenta sin línea, falla del carrier)."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Casilla externa (Email)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Reenvía el mail recibido, con sus adjuntos, a la casilla. La interacción termina; la respuesta de esa casilla no vuelve al cliente."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Casilla — Una dirección de mail o una variable."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Número externo sin esperar (transferencia ciega)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Con «Esperar a que atienda» apagado, transfiere la llamada sin esperar: el carrier hace la llamada nueva y Atlas sale en cuanto la acepta. Si después no atienden, Atlas no se entera."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Número y SIP headers — Igual que arriba; no hay Espera ni No atiende.",
+              "Error — El carrier rechazó la transferencia. El cliente sigue en el flujo."
+            ]
+          },
+          {
+            "tipo": "nota",
+            "texto": "Sin esperar, la transferencia necesita un carrier que acepte transferencias SIP (REFER). Si no las acepta, sale siempre por Error."
+          },
+          {
+            "tipo": "sub",
+            "texto": "SIP headers"
+          },
+          {
+            "tipo": "p",
+            "texto": "Un objeto JSON con los encabezados que recibe el destino. Los valores admiten variables. Abajo del campo se ve cómo quedan."
+          },
+          {
+            "tipo": "codigo",
+            "items": [
+              "{",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
+              "}"
+            ]
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Nombre — Empieza con X- (X-Atlas- es de la plataforma) y lleva solo letras, números y guiones.",
+              "Valor — Texto de hasta 256 caracteres, sin saltos de línea.",
+              "Cantidad — Hasta 10."
+            ]
+          },
+          {
+            "tipo": "p",
+            "texto": "Esperando que atienda, se mandan en el INVITE al número. Sin esperar, se mandan en el REFER al carrier; que los pase a la llamada nueva depende del carrier."
           }
         ]
       }
@@ -496,7 +579,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "A flow decides how each interaction of the accounts using it is handled. It starts at \"Interaction start\" and goes from macrostate to macrostate until it ends, usually in a \"Campaign routing\"."
+            "texto": "A flow decides how each interaction of the accounts using it is handled. It starts at \"Interaction start\" and goes from macrostate to macrostate until it ends, usually in a \"Transfer\"."
           },
           {
             "tipo": "p",
@@ -508,7 +591,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "A draft can be published half-connected. When you publish, if any node has an unconnected exit or no connection reaches it, Olimpo warns you and outlines those nodes in red: you can review them or publish anyway and finish later. Meanwhile, an interaction that reaches an unconnected exit ends there. Errors do block (routing without a campaign, message without text, option without a title, invalid variable): the publish dialog lists them, marks those nodes and does not let you publish until they are fixed."
+            "texto": "A draft can be published half-connected. When you publish, if any node has an unconnected exit or no connection reaches it, Olimpo warns you and outlines those nodes in red: you can review them or publish anyway and finish later. Meanwhile, an interaction that reaches an unconnected exit ends there. Errors do block (transfer without a destination, message without text, option without a title, invalid variable): the publish dialog lists them, marks those nodes and does not let you publish until they are fixed."
           }
         ]
       },
@@ -937,31 +1020,114 @@ export const contenido: ContenidoPagina = {
       },
       {
         "id": "derivacion",
-        "titulo": "Campaign routing",
+        "titulo": "Transfer",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Sends the interaction to a campaign so an agent handles it. It is the end of the flow: it has no flow exits."
-          },
-          {
-            "tipo": "sub",
-            "texto": "Options"
+            "texto": "Takes the interaction out of the flow. Which destinations it offers depends on the flow's channel; \"Campaign\" comes selected."
           },
           {
             "tipo": "lista",
             "items": [
-              "Campaign — Chosen among your campaigns."
+              "SIP telephony — Campaign and External number.",
+              "Email — Campaign and External mailbox.",
+              "Chat, Video call and Webcall — Campaign only: the node shows no selector."
             ]
           },
           {
             "tipo": "sub",
-            "texto": "Exits"
+            "texto": "Campaign"
+          },
+          {
+            "tipo": "p",
+            "texto": "Sends the interaction to a campaign so an agent handles it. It is the end of the flow."
           },
           {
             "tipo": "lista",
             "items": [
-              "Out of hours — If the campaign is closed or it is a holiday, the interaction is not routed and continues here, for example to another on-call campaign. Unconnected, no diversion is applied."
+              "Campaign — Chosen among your campaigns.",
+              "Out of hours — If the campaign is closed or it is a holiday, the interaction is not routed and continues through this exit, for example to another on-call campaign. Unconnected, no diversion is applied."
             ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "External number (SIP telephony)"
+          },
+          {
+            "tipo": "p",
+            "texto": "With \"Wait for an answer\" on (the default), calls the number, waits for an answer and leaves the customer talking to that number. Atlas leaves the call: no agent is in charge and the call ends when either side hangs up. The call goes out through the interaction's account: the destination sees the number that account shows."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Number — Digits only, optional +, or a variable (for example, a number returned by an HTTP Request).",
+              "Wait (s) — How long to wait for an answer, 5 to 120. 30 by default.",
+              "SIP headers — See below.",
+              "No answer — Not answered in time, busy or rejected. The customer stays in the flow.",
+              "Error — The call could not be placed (invalid number, account without a line, carrier failure)."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "External mailbox (Email)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Forwards the received email, with its attachments, to the mailbox. The interaction ends; replies from that mailbox do not reach the customer."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Mailbox — An email address or a variable."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "External number without waiting (blind transfer)"
+          },
+          {
+            "tipo": "p",
+            "texto": "With \"Wait for an answer\" off, transfers the call without waiting: the carrier places the new call and Atlas leaves as soon as it accepts. If nobody answers afterwards, Atlas is not told."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Number and SIP headers — Same as above; no Wait or No answer.",
+              "Error — The carrier rejected the transfer. The customer stays in the flow."
+            ]
+          },
+          {
+            "tipo": "nota",
+            "texto": "Without waiting, the transfer needs a carrier that accepts SIP transfers (REFER). If it does not, it always exits through Error."
+          },
+          {
+            "tipo": "sub",
+            "texto": "SIP headers"
+          },
+          {
+            "tipo": "p",
+            "texto": "A JSON object with the headers the destination receives. Values accept variables. Below the field you can see how they turn out."
+          },
+          {
+            "tipo": "codigo",
+            "items": [
+              "{",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
+              "}"
+            ]
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Name — Starts with X- (X-Atlas- belongs to the platform) and has only letters, numbers and hyphens.",
+              "Value — Text up to 256 characters, without line breaks.",
+              "Count — Up to 10."
+            ]
+          },
+          {
+            "tipo": "p",
+            "texto": "When waiting for an answer, they go in the INVITE to the number. Without waiting, they go in the REFER to the carrier; whether it passes them on to the new call depends on the carrier."
           }
         ]
       }
@@ -977,7 +1143,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Um fluxo decide como cada interação das contas que o usam é atendida. Começa em «Início da interação» e segue de macroestado em macroestado até terminar, normalmente em um «Encaminhamento para campanha»."
+            "texto": "Um fluxo decide como cada interação das contas que o usam é atendida. Começa em «Início da interação» e segue de macroestado em macroestado até terminar, normalmente em uma «Transferência»."
           },
           {
             "tipo": "p",
@@ -989,7 +1155,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Um rascunho pode ser publicado meio conectado. Ao publicar, se houver nós com uma saída sem conectar ou aos quais não chega nenhuma conexão, o Olimpo avisa e os marca com a borda vermelha: você pode revisá-los ou publicar assim mesmo e terminar depois. Enquanto isso, uma interação que chegue a uma saída sem conectar termina ali. Os erros, sim, bloqueiam (encaminhamento sem campanha, mensagem sem texto, opção sem título, variável inválida): o diálogo de publicar os lista, marca esses nós e não deixa publicar até corrigi-los."
+            "texto": "Um rascunho pode ser publicado meio conectado. Ao publicar, se houver nós com uma saída sem conectar ou aos quais não chega nenhuma conexão, o Olimpo avisa e os marca com a borda vermelha: você pode revisá-los ou publicar assim mesmo e terminar depois. Enquanto isso, uma interação que chegue a uma saída sem conectar termina ali. Os erros, sim, bloqueiam (transferência sem destino, mensagem sem texto, opção sem título, variável inválida): o diálogo de publicar os lista, marca esses nós e não deixa publicar até corrigi-los."
           }
         ]
       },
@@ -1418,31 +1584,114 @@ export const contenido: ContenidoPagina = {
       },
       {
         "id": "derivacion",
-        "titulo": "Encaminhamento para campanha",
+        "titulo": "Transferência",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Envia a interação para uma campanha para que um agente a atenda. É o fim do fluxo: não tem saídas de fluxo."
-          },
-          {
-            "tipo": "sub",
-            "texto": "Opções"
+            "texto": "Tira a interação do fluxo. Os destinos oferecidos dependem do canal do fluxo; «Campanha» vem selecionado."
           },
           {
             "tipo": "lista",
             "items": [
-              "Campanha — É escolhida entre suas campanhas."
+              "Telefonia SIP — Campanha e Número externo.",
+              "Email — Campanha e Caixa externa.",
+              "Chat, Videochamada e Webcall — Só campanha: o nó não mostra o seletor."
             ]
           },
           {
             "tipo": "sub",
-            "texto": "Saídas"
+            "texto": "Campanha"
+          },
+          {
+            "tipo": "p",
+            "texto": "Envia a interação para uma campanha para um agente atender. É o fim do fluxo."
           },
           {
             "tipo": "lista",
             "items": [
-              "Fora do horário — Se a campanha estiver fechada ou for feriado, a interação não é encaminhada e segue por aqui, por exemplo para outra campanha de plantão. Sem conectar, nenhum desvio é aplicado."
+              "Campanha — Escolhida entre suas campanhas.",
+              "Fora do horário — Se a campanha está fechada ou é feriado, a interação não é encaminhada e segue por esta saída, por exemplo para outra campanha de plantão. Sem conectar, nenhum desvio é aplicado."
             ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Número externo (Telefonia SIP)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Com «Esperar que atenda» ligado (vem assim), liga para o número, espera que atenda e deixa o cliente falando com esse número. O Atlas sai da chamada: nenhum agente fica responsável e a chamada termina quando qualquer um desliga. A chamada sai pela conta da interação: o destino vê o número que essa conta mostra."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Número — Somente dígitos, com + opcional, ou uma variável (por exemplo, um número devolvido por uma Consulta HTTP).",
+              "Espera (s) — Quanto se espera que atenda, de 5 a 120. 30 por padrão.",
+              "SIP headers — Ver abaixo.",
+              "Não atende — Não atendeu no tempo, deu ocupado ou rejeitou. O cliente segue no fluxo.",
+              "Erro — Não foi possível ligar (número inválido, conta sem linha, falha da operadora)."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Caixa externa (Email)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Reencaminha o e-mail recebido, com seus anexos, para a caixa. A interação termina; a resposta dessa caixa não volta ao cliente."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Caixa de e-mail — Um endereço de e-mail ou uma variável."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Número externo sem esperar (transferência cega)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Com «Esperar que atenda» desligado, transfere a chamada sem esperar: a operadora faz a nova chamada e o Atlas sai assim que ela aceita. Se depois ninguém atender, o Atlas não fica sabendo."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Número e SIP headers — Igual a acima; não há Espera nem Não atende.",
+              "Erro — A operadora rejeitou a transferência. O cliente segue no fluxo."
+            ]
+          },
+          {
+            "tipo": "nota",
+            "texto": "Sem esperar, a transferência precisa de uma operadora que aceite transferências SIP (REFER). Se não aceitar, sai sempre por Erro."
+          },
+          {
+            "tipo": "sub",
+            "texto": "SIP headers"
+          },
+          {
+            "tipo": "p",
+            "texto": "Um objeto JSON com os cabeçalhos que o destino recebe. Os valores aceitam variáveis. Abaixo do campo aparece como ficam."
+          },
+          {
+            "tipo": "codigo",
+            "items": [
+              "{",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
+              "}"
+            ]
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Nome — Começa com X- (X-Atlas- é da plataforma) e tem só letras, números e hífens.",
+              "Valor — Texto de até 256 caracteres, sem quebras de linha.",
+              "Quantidade — Até 10."
+            ]
+          },
+          {
+            "tipo": "p",
+            "texto": "Esperando que atenda, vão no INVITE para o número. Sem esperar, vão no REFER para a operadora; se ela os repassa à nova chamada depende da operadora."
           }
         ]
       }
@@ -1458,7 +1707,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Un flux decideix com s'atén cada interacció dels comptes que el fan servir. Comença a «Inici de la interacció» i va de macroestat en macroestat fins que acaba, normalment en una «Derivació a campanya»."
+            "texto": "Un flux decideix com s'atén cada interacció dels comptes que el fan servir. Comença a «Inici de la interacció» i va de macroestat en macroestat fins que acaba, normalment en una «Transferència»."
           },
           {
             "tipo": "p",
@@ -1470,7 +1719,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Un esborrany es pot publicar mig connectat. En publicar, si hi ha nodes amb una sortida sense connectar o als quals no arriba cap connexió, l'Olimpo avisa i els marca amb la vora vermella: pots revisar-los o publicar igualment i acabar després. Mentrestant, una interacció que arribi a una sortida sense connectar s'acaba allà. Els errors sí que bloquegen (derivació sense campanya, missatge sense text, opció sense títol, variable no vàlida): el diàleg de publicar els llista, marca aquests nodes i no deixa publicar fins que es corregeixin."
+            "texto": "Un esborrany es pot publicar mig connectat. En publicar, si hi ha nodes amb una sortida sense connectar o als quals no arriba cap connexió, l'Olimpo avisa i els marca amb la vora vermella: pots revisar-los o publicar igualment i acabar després. Mentrestant, una interacció que arribi a una sortida sense connectar s'acaba allà. Els errors sí que bloquegen (transferència sense destinació, missatge sense text, opció sense títol, variable no vàlida): el diàleg de publicar els llista, marca aquests nodes i no deixa publicar fins que es corregeixin."
           }
         ]
       },
@@ -1899,31 +2148,114 @@ export const contenido: ContenidoPagina = {
       },
       {
         "id": "derivacion",
-        "titulo": "Derivació a campanya",
+        "titulo": "Transferència",
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Envia la interacció a una campanya perquè l'atengui un agent. És el final del flux: no té sortides de flux."
-          },
-          {
-            "tipo": "sub",
-            "texto": "Opcions"
+            "texto": "Treu la interacció del flux. Les destinacions que ofereix depenen del canal del flux; «Campanya» ve triada."
           },
           {
             "tipo": "lista",
             "items": [
-              "Campanya — Es tria entre les teves campanyes."
+              "Telefonia SIP — Campanya i Número extern.",
+              "Email — Campanya i Bústia externa.",
+              "Xat, Videotrucada i Webcall — Només campanya: el node no mostra el selector."
             ]
           },
           {
             "tipo": "sub",
-            "texto": "Sortides"
+            "texto": "Campanya"
+          },
+          {
+            "tipo": "p",
+            "texto": "Envia la interacció a una campanya perquè l'atengui un agent. És el final del flux."
           },
           {
             "tipo": "lista",
             "items": [
-              "Fora d'horari — Si la campanya està tancada o és festiu, la interacció no es deriva i continua per aquí, per exemple cap a una altra campanya de guàrdia. Sense connectar, no s'aplica cap desviament."
+              "Campanya — Es tria entre les teves campanyes.",
+              "Fora d'horari — Si la campanya és tancada o és festiu, la interacció no es deriva i segueix per aquesta sortida, per exemple cap a una altra campanya de guàrdia. Sense connectar, no s'aplica cap desviament."
             ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Número extern (Telefonia SIP)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Amb «Esperar que respongui» activat (ve així), truca al número, espera que respongui i deixa el client parlant amb aquest número. L'Atlas surt de la trucada: no queda cap agent al càrrec i la trucada s'acaba quan penja qualsevol dels dos. La trucada surt pel compte de la interacció: la destinació veu el número que mostra aquest compte."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Número — Només dígits, amb + opcional, o una variable (per exemple, un número que ha retornat una Consulta HTTP).",
+              "Espera (s) — Quant s'espera que respongui, de 5 a 120. 30 per defecte.",
+              "SIP headers — Vegeu més avall.",
+              "No respon — No ha respost a temps, comunicava o ha rebutjat. El client segueix al flux.",
+              "Error — No s'ha pogut trucar (número no vàlid, compte sense línia, error de l'operador)."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Bústia externa (Email)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Reenvia el correu rebut, amb els adjunts, a la bústia. La interacció s'acaba; la resposta d'aquesta bústia no torna al client."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Bústia — Una adreça de correu o una variable."
+            ]
+          },
+          {
+            "tipo": "sub",
+            "texto": "Número extern sense esperar (transferència cega)"
+          },
+          {
+            "tipo": "p",
+            "texto": "Amb «Esperar que respongui» desactivat, transfereix la trucada sense esperar: l'operador fa la trucada nova i l'Atlas surt tan bon punt l'accepta. Si després no responen, l'Atlas no se n'assabenta."
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Número i SIP headers — Igual que a dalt; no hi ha Espera ni No respon.",
+              "Error — L'operador ha rebutjat la transferència. El client segueix al flux."
+            ]
+          },
+          {
+            "tipo": "nota",
+            "texto": "Sense esperar, la transferència necessita un operador que accepti transferències SIP (REFER). Si no les accepta, surt sempre per Error."
+          },
+          {
+            "tipo": "sub",
+            "texto": "SIP headers"
+          },
+          {
+            "tipo": "p",
+            "texto": "Un objecte JSON amb les capçaleres que rep la destinació. Els valors admeten variables. A sota del camp es veu com queden."
+          },
+          {
+            "tipo": "codigo",
+            "items": [
+              "{",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
+              "}"
+            ]
+          },
+          {
+            "tipo": "lista",
+            "items": [
+              "Nom — Comença amb X- (X-Atlas- és de la plataforma) i només té lletres, números i guions.",
+              "Valor — Text de fins a 256 caràcters, sense salts de línia.",
+              "Quantitat — Fins a 10."
+            ]
+          },
+          {
+            "tipo": "p",
+            "texto": "Esperant que respongui, van a l'INVITE al número. Sense esperar, van al REFER a l'operador; que les passi a la trucada nova depèn de l'operador."
           }
         ]
       }

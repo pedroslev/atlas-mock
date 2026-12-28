@@ -213,7 +213,52 @@ export function mergear(
 // sin campaña, mensaje sin texto, opción sin título y variable inválida. Las
 // partes sin conectar no son error: avisan pero no bloquean.
 
-export type ErrorNodo = "campania" | "texto" | "opcion" | "variable" | "plantilla" | "plantillaInactiva";
+export type ErrorNodo =
+  | "campania"
+  | "texto"
+  | "opcion"
+  | "variable"
+  | "plantilla"
+  | "plantillaInactiva"
+  | "destino"
+  | "sipHeaders";
+
+// ---------------------------------------------------------------------------
+// SIP headers de la transferencia exterior y ciega: un objeto JSON plano
+// `{"X-Nombre": "valor"}`. Se mandan tal cual en el INVITE (exterior) o en el
+// REFER (ciega). Solo encabezados propios (`X-`), hasta 10, cada valor texto
+// de hasta 256 caracteres sin saltos de línea. Los `{{…}}` del valor se
+// reemplazan al ejecutar; acá se validan como texto. `X-Atlas-` es de la
+// plataforma (Kamailio lee de ahí el carrier y el token): no se acepta.
+export const MAX_SIP_HEADERS = 10;
+const NOMBRE_SIP_HEADER = /^X-[A-Za-z0-9-]{1,62}$/;
+export type ErrorSipHeaders = "json" | "objeto" | "nombre" | "valor" | "cantidad";
+
+/** Parsea el JSON de SIP headers: la lista `[nombre, valor]` o el motivo por el que no vale. */
+export function parsearSipHeaders(texto: string): { headers: [string, string][] } | { error: ErrorSipHeaders } {
+  if (!texto.trim()) return { headers: [] };
+  let valor: unknown;
+  try {
+    valor = JSON.parse(texto);
+  } catch {
+    return { error: "json" };
+  }
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) return { error: "objeto" };
+  const headers = Object.entries(valor as Record<string, unknown>);
+  if (headers.length > MAX_SIP_HEADERS) return { error: "cantidad" };
+  for (const [nombre, v] of headers) {
+    if (!NOMBRE_SIP_HEADER.test(nombre) || /^x-atlas-/i.test(nombre)) return { error: "nombre" };
+    if (typeof v !== "string" || v.length > 256 || /[\r\n]/.test(v)) return { error: "valor" };
+  }
+  return { headers: headers as [string, string][] };
+}
+
+// Destino escrito a mano o con variables: un número (solo dígitos, con `+`
+// opcional) o una casilla. Con `{{…}}` no se puede validar hasta ejecutar.
+const CON_VARIABLE = /\{\{.+?\}\}/;
+export const destinoValido = (destino: string, email: boolean) =>
+  CON_VARIABLE.test(destino) ||
+  (email ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destino.trim()) : /^\+?\d{3,20}$/.test(destino.trim()));
 const VARIABLE_VALIDA = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const sinTitulo = (opciones?: { titulo?: string }[]) => (opciones ?? []).some((o) => !o.titulo?.trim());
 // La plantilla elegida ya no está activa en el canal (se desactivó o se eliminó). Sin permiso
@@ -230,7 +275,17 @@ export function erroresDeFlujo(flujo: Workflow, soloTexto: boolean, email = fals
     .map((nodo) => {
       const d = (nodo.data ?? {}) as Record<string, unknown>;
       const errores: ErrorNodo[] = [];
-      if (nodo.type === "derivacion" && !nodo.campaniaId) errores.push("campania");
+      // Transferencia: a campaña pide la campaña; exterior y ciega, el destino
+      // (y en telefonía, SIP headers válidos).
+      if (nodo.type === "derivacion") {
+        const modo = (d.modo as string | undefined) ?? "campania";
+        if (modo === "campania") {
+          if (!nodo.campaniaId) errores.push("campania");
+        } else {
+          if (!destinoValido(String(d.destino ?? ""), email)) errores.push("destino");
+          if (!email && "error" in parsearSipHeaders(String(d.sipHeaders ?? ""))) errores.push("sipHeaders");
+        }
+      }
       // Responder email: cuerpo escrito o una plantilla elegida.
       if (nodo.type === "play" && email) {
         if (d.emailContenido === "plantilla") {
@@ -311,6 +366,38 @@ const cobranzasJulian = grafo(
   [bienvenida("Hola, te comunicaste con cobranzas de Banco Sur."), menu, { id: "dni", type: "collect", titulo: "Pedir DNI", variable: "dni" }],
   "camp-1",
 );
+// Borrador con los tres modos de la Transferencia: según la opción del menú
+// deriva a la campaña, llama a un estudio externo esperando que atienda
+// (con SIP headers) o transfiere en ciego a la línea de reclamos.
+const cobranzasTransferencias: Workflow = (() => {
+  const base = grafo([bienvenida("Bienvenido a Banco Sur. 1 cobranzas, 2 estudio de abogados, 3 reclamos."), menu]);
+  const nodos: WorkflowNode[] = [
+    { id: "segun-opcion", type: "case", position: { x: 820, y: 120 }, data: { titulo: "Según opción", variable: "opcion", opciones: [{ id: "1", valor: "1" }, { id: "2", valor: "2" }, { id: "3", valor: "3" }] } },
+    { id: "a-campania", type: "derivacion", position: { x: 1100, y: -80 }, campaniaId: "camp-1" },
+    {
+      id: "a-estudio",
+      type: "derivacion",
+      position: { x: 1100, y: 140 },
+      data: {
+        titulo: "Estudio de abogados",
+        modo: "exterior",
+        destino: "541148001234",
+        esperaSeg: 30,
+        sipHeaders: '{\n  "X-Cliente-Documento": "{{cliente.documento}}",\n  "X-Motivo": "mora"\n}',
+      },
+    },
+    { id: "a-reclamos", type: "derivacion", position: { x: 1100, y: 520 }, data: { titulo: "Línea de reclamos", modo: "ciega", destino: "08001234567", sipHeaders: '{"X-Motivo": "reclamo"}' } },
+  ];
+  const conexiones = [
+    { id: "e-menu", source: "menu", target: "segun-opcion", sourceHandle: "complete" },
+    { id: "e-op1", source: "segun-opcion", target: "a-campania", sourceHandle: "case_1" },
+    { id: "e-op2", source: "segun-opcion", target: "a-estudio", sourceHandle: "case_2" },
+    { id: "e-op3", source: "segun-opcion", target: "a-reclamos", sourceHandle: "case_3" },
+    { id: "e-sin-atender", source: "a-estudio", target: "a-campania", sourceHandle: "no_answer" },
+  ];
+  return { nodes: [...base.nodes, ...nodos], edges: [...base.edges, ...conexiones] };
+})();
+
 const cobranzasMarina = grafo([bienvenida("Bienvenido a Banco Sur. Por tu seguridad, esta llamada se graba."), menu], "camp-2");
 
 const textoChat = (saludo: string) => grafo([bienvenida(saludo)], "camp-4");
@@ -347,6 +434,16 @@ const SEMILLA: WorkflowCatalogo[] = [
         base: cobranzasV3,
         workflow: cobranzasJulian,
         editadoEl: "2026-11-29T16:05:00-03:00",
+        revision: 0,
+      },
+      {
+        id: "br-cob-transferencias",
+        nombre: "Transferencias: campaña, estudio externo y reclamos",
+        duenoId: "ag-1",
+        baseVersion: 3,
+        base: cobranzasV3,
+        workflow: cobranzasTransferencias,
+        editadoEl: "2026-12-27T18:00:00-03:00",
         revision: 0,
       },
       {
@@ -509,7 +606,7 @@ const SEMILLA: WorkflowCatalogo[] = [
 // Store
 
 // La clave lleva versión: al cambiar la semilla, lo guardado con la anterior se descarta.
-const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v3", SEMILLA);
+const store = createMockStore<WorkflowCatalogo[]>("atlas-mock-workflows-v5", SEMILLA);
 
 /** Catálogo completo, reactivo (también a cambios en otra pestaña). */
 /**

@@ -86,7 +86,7 @@ import {
 } from "@/components/workflow/macroestados";
 
 // Editor de workflow de la cuenta (ver ADR-BD-002 §accounts.workflow): el
-// "Inicio de interacción" (único, fijo), la "Derivación a campaña" y el primer
+// "Inicio de interacción" (único, fijo), la "Transferencia" y el primer
 // set de macroestados de Fase 1 — PLAY, COLLECT, IF y CASE — más las
 // herramientas HTTP y Calcular (ver macroestados.tsx). Cada salida con nombre de un nodo va a un solo destino;
 // para abrir caminos se usan IF y CASE.
@@ -216,6 +216,9 @@ function VigilanteConexiones({ onChange }: { onChange: (ids: Set<string>) => voi
 // Dos derivaciones a la misma campaña cuentan como un solo destino; los
 // retornos (un menú que se repite) se siguen igual, así que un camino que
 // vuelve a un menú con otras campañas también apaga la salida.
+// Marca de una transferencia exterior o ciega entre los destinos alcanzables.
+const EXTERIOR = "exterior";
+
 function nodosConFueraDeHorario(nodes: Node[], edges: Edge[]): Set<string> {
   const porId = new Map(nodes.map((n) => [n.id, n]));
   const salidas = new Map<string, string[]>();
@@ -235,7 +238,9 @@ function nodosConFueraDeHorario(nodes: Node[], edges: Edge[]): Set<string> {
       visitados.add(actual);
       const nodo = porId.get(actual);
       if (nodo?.type === "derivacion") {
-        campanias.add((nodo.data.campaniaId as string | undefined) ?? `sin-campania:${actual}`);
+        // Exterior y ciega no tienen campaña ni horario: apagan la salida.
+        const aCampania = ((nodo.data.modo as string | undefined) ?? "campania") === "campania";
+        campanias.add(aCampania ? ((nodo.data.campaniaId as string | undefined) ?? `sin-campania:${actual}`) : EXTERIOR);
       } else {
         pila.push(...(salidas.get(actual) ?? []));
       }
@@ -247,7 +252,8 @@ function nodosConFueraDeHorario(nodes: Node[], edges: Edge[]): Set<string> {
     // El inicio no ofrece "Fuera de horario". La derivación sí: su campaña es,
     // por definición, el único destino posible.
     if (n.type === "inicio" || n.type === "punta" || n.type === "nota") continue;
-    if (campaniasDesde(n.id).size === 1) habilitados.add(n.id);
+    const destinos = campaniasDesde(n.id);
+    if (destinos.size === 1 && !destinos.has(EXTERIOR)) habilitados.add(n.id);
   }
   return habilitados;
 }
