@@ -1024,7 +1024,7 @@ export const contenido: ContenidoPagina = {
         "bloques": [
           {
             "tipo": "p",
-            "texto": "Takes the interaction out of the flow. Which destinations it offers depends on the flow's channel; «Campaign» comes selected."
+            "texto": "Takes the interaction out of the flow. Which destinations it offers depends on the flow's channel; \"Campaign\" comes selected."
           },
           {
             "tipo": "lista",
@@ -1055,7 +1055,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "With «Wait for an answer» on (the default), calls the number, waits for an answer and leaves the customer talking to that number. Atlas leaves the call: no agent is in charge and the call ends when either side hangs up. The call goes out through the interaction's account: the destination sees the number that account shows."
+            "texto": "With \"Wait for an answer\" on (the default), calls the number, waits for an answer and leaves the customer talking to that number. Atlas leaves the call: no agent is in charge and the call ends when either side hangs up. The call goes out through the interaction's account: the destination sees the number that account shows."
           },
           {
             "tipo": "lista",
@@ -1087,7 +1087,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "With «Wait for an answer» off, transfers the call without waiting: the carrier places the new call and Atlas leaves as soon as it accepts. If nobody answers afterwards, Atlas is not told."
+            "texto": "With \"Wait for an answer\" off, transfers the call without waiting: the carrier places the new call and Atlas leaves as soon as it accepts. If nobody answers afterwards, Atlas is not told."
           },
           {
             "tipo": "lista",

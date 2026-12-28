@@ -1553,7 +1553,7 @@ export const cuentas: NamespaceDict = {
     "flujo.ocultarOpciones": "Amaga les opcions",
     "flujo.mostrarOpciones": "Mostra les opcions",
     "flujo.cambiarTitulo": "Canvia el títol",
-    "flujo.quitarNodoAria": "Treure el node de transferència",
+    "flujo.quitarNodoAria": "Treu el node de transferència",
     "flujo.elegirCampania": "Tria una campanya…",
     "flujo.macroestados": "Macroestats",
     "flujo.pantallaCompleta": "Pantalla completa",
