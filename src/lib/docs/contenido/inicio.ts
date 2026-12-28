@@ -51,7 +51,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "nota",
-            "texto": "Reportar no abre un ticket: deja registrado el momento para que soporte lo revise. Si necesitás una respuesta, contactá a soporte y pasale el código."
+            "texto": "Deja registrado el momento para que nuestro soporte lo revise. Si necesitás respuesta, contactá a soporte con el código."
           }
         ]
       },
@@ -160,7 +160,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "nota",
-            "texto": "Reporting doesn't open a ticket: it records the moment so support can review it. If you need an answer, contact support and give them the code."
+            "texto": "It records the moment so our support team can review it. If you need an answer, contact support with the code."
           }
         ]
       },
@@ -269,7 +269,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "nota",
-            "texto": "Reportar não abre um chamado: registra o momento para que o suporte o revise. Se precisar de resposta, contate o suporte e informe o código."
+            "texto": "Registra o momento para que nosso suporte o revise. Se precisar de resposta, contate o suporte com o código."
           }
         ]
       },
@@ -378,7 +378,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "nota",
-            "texto": "Informar no obre cap tiquet: deixa registrat el moment perquè suport el revisi. Si necessites resposta, contacta amb suport i dona'ls el codi."
+            "texto": "Deixa registrat el moment perquè el nostre suport el revisi. Si necessites resposta, contacta amb suport amb el codi."
           }
         ]
       },
