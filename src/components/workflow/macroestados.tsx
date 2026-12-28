@@ -1759,7 +1759,7 @@ function SipHeaders({ id, data }: { id: string; data: DerivacionData }) {
         multilinea
         id={`${id}-sip`}
         className="min-h-16 font-mono text-xs"
-        placeholder={'{"X-Atlas-Documento": "{{cliente.documento}}"}'}
+        placeholder={'{"X-Cliente-Documento": "{{cliente.documento}}"}'}
         value={texto}
         data-testid={`transferencia-${id}-sip`}
         onChange={(sipHeaders) => data.onChange({ sipHeaders })}

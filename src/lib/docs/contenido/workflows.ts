@@ -548,22 +548,22 @@ export const contenido: ContenidoPagina = {
             "tipo": "codigo",
             "items": [
               "{",
-              "  \"X-Atlas-Documento\": \"{{cliente.documento}}\",",
-              "  \"X-Atlas-Motivo\": \"reclamo\"",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
               "}"
             ]
           },
           {
             "tipo": "lista",
             "items": [
-              "Nombre — Empieza con X- y lleva solo letras, números y guiones.",
+              "Nombre — Empieza con X- (X-Atlas- es de la plataforma) y lleva solo letras, números y guiones.",
               "Valor — Texto de hasta 256 caracteres, sin saltos de línea.",
               "Cantidad — Hasta 10."
             ]
           },
           {
             "tipo": "p",
-            "texto": "Esperando que atienda, se mandan en el INVITE al número. Sin esperar, se mandan en el REFER al carrier; que los pase a la llamada nueva depende del carrier. Atlas suma siempre X-Atlas-Interaction con el id de la interacción."
+            "texto": "Esperando que atienda, se mandan en el INVITE al número. Sin esperar, se mandan en el REFER al carrier; que los pase a la llamada nueva depende del carrier."
           }
         ]
       }
@@ -1112,22 +1112,22 @@ export const contenido: ContenidoPagina = {
             "tipo": "codigo",
             "items": [
               "{",
-              "  \"X-Atlas-Documento\": \"{{cliente.documento}}\",",
-              "  \"X-Atlas-Motivo\": \"reclamo\"",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
               "}"
             ]
           },
           {
             "tipo": "lista",
             "items": [
-              "Name — Starts with X- and has only letters, numbers and hyphens.",
+              "Name — Starts with X- (X-Atlas- belongs to the platform) and has only letters, numbers and hyphens.",
               "Value — Text up to 256 characters, without line breaks.",
               "Count — Up to 10."
             ]
           },
           {
             "tipo": "p",
-            "texto": "When waiting for an answer, they go in the INVITE to the number. Without waiting, they go in the REFER to the carrier; whether it passes them on to the new call depends on the carrier. Atlas always adds X-Atlas-Interaction with the interaction id."
+            "texto": "When waiting for an answer, they go in the INVITE to the number. Without waiting, they go in the REFER to the carrier; whether it passes them on to the new call depends on the carrier."
           }
         ]
       }
@@ -1676,22 +1676,22 @@ export const contenido: ContenidoPagina = {
             "tipo": "codigo",
             "items": [
               "{",
-              "  \"X-Atlas-Documento\": \"{{cliente.documento}}\",",
-              "  \"X-Atlas-Motivo\": \"reclamo\"",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
               "}"
             ]
           },
           {
             "tipo": "lista",
             "items": [
-              "Nome — Começa com X- e tem só letras, números e hífens.",
+              "Nome — Começa com X- (X-Atlas- é da plataforma) e tem só letras, números e hífens.",
               "Valor — Texto de até 256 caracteres, sem quebras de linha.",
               "Quantidade — Até 10."
             ]
           },
           {
             "tipo": "p",
-            "texto": "Esperando que atenda, vão no INVITE para o número. Sem esperar, vão no REFER para a operadora; se ela os repassa à nova chamada depende da operadora. O Atlas sempre soma X-Atlas-Interaction com o id da interação."
+            "texto": "Esperando que atenda, vão no INVITE para o número. Sem esperar, vão no REFER para a operadora; se ela os repassa à nova chamada depende da operadora."
           }
         ]
       }
@@ -2240,22 +2240,22 @@ export const contenido: ContenidoPagina = {
             "tipo": "codigo",
             "items": [
               "{",
-              "  \"X-Atlas-Documento\": \"{{cliente.documento}}\",",
-              "  \"X-Atlas-Motivo\": \"reclamo\"",
+              "  \"X-Cliente-Documento\": \"{{cliente.documento}}\",",
+              "  \"X-Motivo\": \"reclamo\"",
               "}"
             ]
           },
           {
             "tipo": "lista",
             "items": [
-              "Nom — Comença amb X- i només té lletres, números i guions.",
+              "Nom — Comença amb X- (X-Atlas- és de la plataforma) i només té lletres, números i guions.",
               "Valor — Text de fins a 256 caràcters, sense salts de línia.",
               "Quantitat — Fins a 10."
             ]
           },
           {
             "tipo": "p",
-            "texto": "Esperant que respongui, van a l'INVITE al número. Sense esperar, van al REFER a l'operador; que les passi a la trucada nova depèn de l'operador. L'Atlas hi afegeix sempre X-Atlas-Interaction amb l'id de la interacció."
+            "texto": "Esperant que respongui, van a l'INVITE al número. Sense esperar, van al REFER a l'operador; que les passi a la trucada nova depèn de l'operador."
           }
         ]
       }

@@ -228,7 +228,8 @@ export type ErrorNodo =
 // `{"X-Nombre": "valor"}`. Se mandan tal cual en el INVITE (exterior) o en el
 // REFER (ciega). Solo encabezados propios (`X-`), hasta 10, cada valor texto
 // de hasta 256 caracteres sin saltos de línea. Los `{{…}}` del valor se
-// reemplazan al ejecutar; acá se validan como texto.
+// reemplazan al ejecutar; acá se validan como texto. `X-Atlas-` es de la
+// plataforma (Kamailio lee de ahí el carrier y el token): no se acepta.
 export const MAX_SIP_HEADERS = 10;
 const NOMBRE_SIP_HEADER = /^X-[A-Za-z0-9-]{1,62}$/;
 export type ErrorSipHeaders = "json" | "objeto" | "nombre" | "valor" | "cantidad";
@@ -246,7 +247,7 @@ export function parsearSipHeaders(texto: string): { headers: [string, string][] 
   const headers = Object.entries(valor as Record<string, unknown>);
   if (headers.length > MAX_SIP_HEADERS) return { error: "cantidad" };
   for (const [nombre, v] of headers) {
-    if (!NOMBRE_SIP_HEADER.test(nombre)) return { error: "nombre" };
+    if (!NOMBRE_SIP_HEADER.test(nombre) || /^x-atlas-/i.test(nombre)) return { error: "nombre" };
     if (typeof v !== "string" || v.length > 256 || /[\r\n]/.test(v)) return { error: "valor" };
   }
   return { headers: headers as [string, string][] };
@@ -382,10 +383,10 @@ const cobranzasTransferencias: Workflow = (() => {
         modo: "exterior",
         destino: "541148001234",
         esperaSeg: 30,
-        sipHeaders: '{\n  "X-Atlas-Documento": "{{cliente.documento}}",\n  "X-Atlas-Motivo": "mora"\n}',
+        sipHeaders: '{\n  "X-Cliente-Documento": "{{cliente.documento}}",\n  "X-Motivo": "mora"\n}',
       },
     },
-    { id: "a-reclamos", type: "derivacion", position: { x: 1100, y: 520 }, data: { titulo: "Línea de reclamos", modo: "ciega", destino: "08001234567", sipHeaders: '{"X-Atlas-Motivo": "reclamo"}' } },
+    { id: "a-reclamos", type: "derivacion", position: { x: 1100, y: 520 }, data: { titulo: "Línea de reclamos", modo: "ciega", destino: "08001234567", sipHeaders: '{"X-Motivo": "reclamo"}' } },
   ];
   const conexiones = [
     { id: "e-menu", source: "menu", target: "segun-opcion", sourceHandle: "complete" },
