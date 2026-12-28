@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { Check, Copy, MessageSquareWarning, TriangleAlert, X } from "lucide-react";
 import { ActionTooltip } from "@/components/layout/action-tooltip";
 import { EtiquetaAlternada } from "@/components/layout/etiqueta-alternada";
@@ -16,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useLocale, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 // Reporte de errores de Olimpo y Hermes (Spike ATLAS-1864). Un reporte NO es
@@ -37,29 +36,6 @@ export function codigoDe(requestId: string): string {
 /** request_id nuevo del pedido simulado (en el real lo genera el front y viaja en el header). */
 export function nuevoRequestId(): string {
   return crypto.randomUUID();
-}
-
-// --- Interacción en curso (solo Hermes) -----------------------------------
-// El header del pad vive fuera de PadMockShell, que es dueño de la cola. El
-// shell publica acá la interacción abierta para que el diálogo la adjunte.
-let interaccionEnCurso: string | null = null;
-const oyentes = new Set<() => void>();
-
-export function setInteraccionEnCurso(valor: string | null) {
-  if (valor === interaccionEnCurso) return;
-  interaccionEnCurso = valor;
-  oyentes.forEach((o) => o());
-}
-
-function useInteraccionEnCurso() {
-  return useSyncExternalStore(
-    (cb) => {
-      oyentes.add(cb);
-      return () => oyentes.delete(cb);
-    },
-    () => interaccionEnCurso,
-    () => null
-  );
 }
 
 // Botón de copiar el código, con el "Copiado" por 1,5 s (mismo patrón que
@@ -153,8 +129,9 @@ export function EstadoFallido({
 
 /**
  * Diálogo "Reportar un problema". Con `codigoError` (viene de un Fallido) el
- * reporte usa ese código; sin él, el del propio envío. Junta solo el contexto
- * que la pantalla ya conoce: hora, ruta, app e interacción abierta (Hermes).
+ * reporte usa ese código; sin él, el del propio envío. El usuario solo escribe
+ * qué pasó: la hora, la pantalla, la app y la interacción abierta las agrega el
+ * BFF sin mostrarlas (ADR-OBSERVABILIDAD-002).
  */
 export function DialogoReportar({
   open,
@@ -166,39 +143,24 @@ export function DialogoReportar({
   codigoError?: string;
 }) {
   const t = useT();
-  const { locale } = useLocale();
-  const pathname = usePathname();
-  const interaccion = useInteraccionEnCurso();
   const [descripcion, setDescripcion] = useState("");
-  // Hora en que se abrió el diálogo: es el momento que el usuario reporta.
-  const [hora, setHora] = useState<Date | null>(null);
   const [enviado, setEnviado] = useState<string | null>(null);
-
-  const enHermes = pathname.startsWith("/pad");
-  const app = enHermes ? "hermes-front" : "olimpo-front";
-
-  // Al abrir se fija la hora; al cerrar se limpia para el próximo reporte.
-  // Se ajusta en render (no en un efecto) porque `open` lo maneja el padre.
-  if (open && hora === null) setHora(new Date());
-  if (!open && hora !== null) {
-    setHora(null);
-    setDescripcion("");
-    setEnviado(null);
+  // Diálogo abierto en el render anterior: al cerrarse se limpia para el
+  // próximo reporte. Se ajusta en render (no en un efecto) porque `open` lo
+  // maneja el padre.
+  const [estabaAbierto, setEstabaAbierto] = useState(open);
+  if (open !== estabaAbierto) {
+    setEstabaAbierto(open);
+    if (!open) {
+      setDescripcion("");
+      setEnviado(null);
+    }
   }
 
   function enviar() {
     // MOCK: el real manda la línea de log al backend de la app y vuelve su request_id.
     setEnviado(codigoError ?? codigoDe(nuevoRequestId()));
   }
-
-  const horaTexto = hora?.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) ?? "";
-  const contexto: [string, string][] = [
-    [t("reporteError.contexto.hora"), horaTexto],
-    [t("reporteError.contexto.pantalla"), pathname],
-    ...(codigoError ? ([[t("reporteError.contexto.codigo"), codigoError]] as [string, string][]) : []),
-    ...(enHermes && interaccion ? ([[t("reporteError.contexto.interaccion"), interaccion]] as [string, string][]) : []),
-    [t("reporteError.contexto.app"), app],
-  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -228,19 +190,6 @@ export function DialogoReportar({
               <span className="self-end text-xs text-muted-foreground tabular-nums">
                 {descripcion.length}/{MAX_DESCRIPCION}
               </span>
-            </div>
-
-            {/* Contexto de solo lectura: lo que viaja con el reporte. */}
-            <div className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-3 text-xs" data-testid="reporte-error-dialogo-contexto">
-              <span className="font-medium text-muted-foreground">{t("reporteError.dialogo.seEnviaCon")}</span>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                {contexto.map(([etiqueta, valor]) => (
-                  <div key={etiqueta} className="contents">
-                    <dt className="text-muted-foreground">{etiqueta}</dt>
-                    <dd className="truncate font-mono">{valor}</dd>
-                  </div>
-                ))}
-              </dl>
             </div>
           </div>
         )}

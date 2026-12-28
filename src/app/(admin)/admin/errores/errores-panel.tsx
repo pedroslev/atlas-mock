@@ -316,6 +316,9 @@ export function ErroresPanel({
           columns={columns}
           data={filas}
           options={{
+            // Usuario y Código arrancan ocultos; quien los necesite los prende
+            // desde el selector de columnas de la tabla.
+            initialState: { columnVisibility: { usuario: false, codigo: false } },
             enableRowActions: true,
             renderRowActions: ({ row }) => (
               <RowActions
