@@ -49,6 +49,7 @@ import { useT } from "@/lib/i18n";
 import { ProbarConsultaHttp } from "@/components/workflow/probar-consulta-http";
 import { CampoConVariables } from "@/components/workflow/campo-con-variables";
 import { plantillas } from "@/lib/mock-data";
+import { destinoValido, MAX_SIP_HEADERS, parsearSipHeaders } from "@/lib/mock-workflows";
 import { puedeModulo } from "@/lib/mock-claves-api";
 import { DialogoPlantillas } from "@/components/plantillas/dialogo-plantillas";
 import { variablesEmail, variablesPlantilla } from "@/lib/plantillas";
@@ -1571,40 +1572,217 @@ export function CaseNode({ id, data }: NodeProps & { data: CaseData }) {
 }
 
 // ---------------------------------------------------------------------------
-// Derivación a campaña — deriva la interacción a la campaña elegida. Es
-// terminal: no tiene salidas (propuesta §4.1). La salida "Fuera de horario"
-// la ofrecen los nodos anteriores cuando todos sus caminos llegan acá (§4.2).
+// Transferencia — saca la interacción del flujo. Qué destinos ofrece depende
+// del canal:
+// - A campaña (todos, y el modo por defecto): la deriva a la campaña elegida.
+//   Terminal; la salida "Fuera de horario" la ofrecen los nodos anteriores
+//   cuando todos sus caminos llegan acá (propuesta §4.2).
+// - Número externo: en telefonía llama al número por la cuenta de la interacción,
+//   espera que atiendan y deja conectadas las dos puntas (salidas `no_answer`
+//   y `error`); en email reenvía el mail a una casilla (terminal).
+// - Número externo sin «Esperar a que atienda» (modo `ciega`, solo telefonía):
+//   transfiere la llamada sin esperar que atiendan (REFER). Salida `error` si
+//   el carrier la rechaza.
+// En telefonía, exterior y ciega mandan SIP headers armados con un JSON.
+
+export type ModoTransferencia = "campania" | "exterior" | "ciega";
 
 export type DerivacionData = Comun & {
   campaniaId?: string;
   campanias: { id: string; nombre: string }[];
+  // Canales de texto: sin exterior ni ciega (salvo email, que tiene exterior).
+  soloTexto?: boolean;
+  modo?: ModoTransferencia;
+  // Número (telefonía) o casilla (email); admite variables.
+  destino?: string;
+  // Exterior por teléfono: cuánto se espera que atiendan. La llamada sale por
+  // la cuenta que está usando el flujo (la de la interacción).
+  esperaSeg?: number;
+  // JSON con los SIP headers (ver parsearSipHeaders).
+  sipHeaders?: string;
 };
+
+// Las salidas de cada modo; al cambiar de modo se quitan las conexiones de las que ya no están.
+const salidasDeModo = (modo: ModoTransferencia, email: boolean): string[] =>
+  modo === "exterior" && !email ? ["no_answer", "error"] : modo === "ciega" ? ["error"] : [];
 
 export function DerivacionNode({ id, data }: NodeProps & { data: DerivacionData }) {
   const t = useT();
+  const email = !!data.email;
+  const telefonia = !data.soloTexto;
+  // El selector ofrece Campaña y Número/Casilla externa; en telefonía, el tilde
+  // «Esperar a que atienda» elige entre exterior (prendido) y ciega (apagado).
+  const destinos: ModoTransferencia[] = telefonia || email ? ["campania", "exterior"] : ["campania"];
+  const validos: ModoTransferencia[] = telefonia ? [...destinos, "ciega"] : destinos;
+  const modo = data.modo && validos.includes(data.modo) ? data.modo : "campania";
+  const destinoElegido = modo === "ciega" ? "exterior" : modo;
+  const etiquetaDestino = (m: ModoTransferencia) =>
+    t(m === "campania" ? "cuentas.flujo.transferencia.modo.campania" : email ? "cuentas.flujo.transferencia.modo.casillaExterna" : "cuentas.flujo.transferencia.modo.numeroExterno");
   const campania = data.campanias.find((c) => c.id === data.campaniaId);
+  const destino = data.destino ?? "";
+
+  const cambiarModo = (nuevo: ModoTransferencia) => {
+    const quedan = salidasDeModo(nuevo, email);
+    salidasDeModo(modo, email).filter((h) => !quedan.includes(h)).forEach((h) => data.onRemoveExit(h));
+    data.onChange({ modo: nuevo });
+  };
+
+  const resumen =
+    modo === "campania" ? campania?.nombre : destino && `${etiquetaDestino(modo)} · ${destino}`;
+
   return (
     <NodoMacroestado
       icono={<GitBranch className="size-4 text-secondary" />}
       tituloPorDefecto={t("cuentas.flujo.derivacion")}
-      descripcion={t("cuentas.flujo.derivacion.descripcion")}
+      descripcion={t(telefonia ? "cuentas.flujo.derivacion.descripcion" : email ? "cuentas.flujo.derivacion.descripcionEmail" : "cuentas.flujo.derivacion.descripcionTexto")}
       ayuda="derivacion"
       data={data}
-      resumen={campania?.nombre}
+      resumen={resumen}
+      salidas={
+        salidasDeModo(modo, email).length > 0 ? (
+          <>
+            {salidasDeModo(modo, email).map((h) => (
+              <Salida key={h} id={h} etiqueta={t(`cuentas.flujo.salida.${h}`)} />
+            ))}
+          </>
+        ) : undefined
+      }
     >
-      <Select value={data.campaniaId} onValueChange={(v) => data.onChange({ campaniaId: v })}>
-        <SelectTrigger id={`${id}-campania`} size="sm" className="w-full">
-          <SelectValue placeholder={t("cuentas.flujo.elegirCampania")} />
-        </SelectTrigger>
-        <SelectContent>
-          {data.campanias.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              {c.nombre}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {/* Con un solo destino posible (chat, videollamada, webcall) no hay nada que elegir. */}
+      {destinos.length > 1 && (
+        <Campo id={`${id}-modo`} label={t("cuentas.flujo.transferencia.modo")}>
+          <Select value={destinoElegido} onValueChange={(v) => cambiarModo(v as ModoTransferencia)}>
+            <SelectTrigger id={`${id}-modo`} size="sm" className="w-full" data-testid={`transferencia-${id}-modo`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {destinos.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {etiquetaDestino(m)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Campo>
+      )}
+
+      {modo === "campania" && (
+        <Select value={data.campaniaId} onValueChange={(v) => data.onChange({ campaniaId: v })}>
+          <SelectTrigger id={`${id}-campania`} size="sm" className="w-full" data-testid={`transferencia-${id}-campania`}>
+            <SelectValue placeholder={t("cuentas.flujo.elegirCampania")} />
+          </SelectTrigger>
+          <SelectContent>
+            {data.campanias.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.nombre}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+
+      {modo !== "campania" && (
+        <Campo
+          id={`${id}-destino`}
+          label={t(email ? "cuentas.flujo.transferencia.casilla" : "cuentas.flujo.transferencia.numero")}
+        >
+          <CampoConVariables
+            id={`${id}-destino`}
+            className="h-7 font-mono text-xs"
+            placeholder={email ? "reclamos@empresa.com" : "541140001234"}
+            value={destino}
+            data-testid={`transferencia-${id}-destino`}
+            variables={email ? VARIABLES_EMAIL : undefined}
+            onChange={(v) => data.onChange({ destino: v })}
+          />
+          {destino.trim() && !destinoValido(destino, email) && (
+            <p className="text-xs text-destructive" data-testid={`transferencia-${id}-destino-error`}>
+              {t(email ? "cuentas.flujo.transferencia.casillaInvalida" : "cuentas.flujo.transferencia.numeroInvalido")}
+            </p>
+          )}
+        </Campo>
+      )}
+
+      {modo === "exterior" && email && (
+        <p className="text-xs text-muted-foreground">{t("cuentas.flujo.transferencia.emailAyuda")}</p>
+      )}
+
+      {modo !== "campania" && telefonia && (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id={`${id}-esperar`}
+              className="mt-0.5"
+              checked={modo === "exterior"}
+              data-testid={`transferencia-${id}-esperar`}
+              onCheckedChange={(v) => cambiarModo(v === true ? "exterior" : "ciega")}
+            />
+            <Label htmlFor={`${id}-esperar`} className="text-xs">
+              {t("cuentas.flujo.transferencia.esperar")}
+            </Label>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t(modo === "exterior" ? "cuentas.flujo.transferencia.esperarAyuda" : "cuentas.flujo.transferencia.sinEsperarAyuda")}
+          </p>
+        </div>
+      )}
+
+      {modo === "exterior" && telefonia && (
+        <Campo id={`${id}-espera`} label={t("cuentas.flujo.transferencia.espera")}>
+          <Input
+            id={`${id}-espera`}
+            type="number"
+            min={5}
+            max={120}
+            className="h-7 w-20"
+            value={data.esperaSeg ?? 30}
+            data-testid={`transferencia-${id}-espera`}
+            onChange={(e) => data.onChange({ esperaSeg: e.target.value === "" ? undefined : Number(e.target.value) })}
+          />
+        </Campo>
+      )}
+
+      {modo !== "campania" && telefonia && <SipHeaders id={id} data={data} />}
     </NodoMacroestado>
+  );
+}
+
+// Editor de los SIP headers: el JSON con variables y, abajo, cómo quedan los
+// encabezados que se mandan (o por qué el JSON no vale).
+function SipHeaders({ id, data }: { id: string; data: DerivacionData }) {
+  const t = useT();
+  const texto = data.sipHeaders ?? "";
+  const resultado = parsearSipHeaders(texto);
+  return (
+    <Campo id={`${id}-sip`} label={t("cuentas.flujo.transferencia.sipHeaders")}>
+      <CampoConVariables
+        multilinea
+        id={`${id}-sip`}
+        className="min-h-16 font-mono text-xs"
+        placeholder={'{"X-Atlas-Documento": "{{cliente.documento}}"}'}
+        value={texto}
+        data-testid={`transferencia-${id}-sip`}
+        onChange={(sipHeaders) => data.onChange({ sipHeaders })}
+      />
+      {"error" in resultado ? (
+        <p className="text-xs text-destructive" data-testid={`transferencia-${id}-sip-error`}>
+          {t(`cuentas.flujo.transferencia.sipError.${resultado.error}`, { n: MAX_SIP_HEADERS })}
+        </p>
+      ) : resultado.headers.length > 0 ? (
+        <div className="flex flex-col gap-0.5 rounded-md bg-muted px-2 py-1.5" data-testid={`transferencia-${id}-sip-vista`}>
+          <span className="text-[11px] text-muted-foreground">
+            {t(data.modo === "ciega" ? "cuentas.flujo.transferencia.sipVistaCiega" : "cuentas.flujo.transferencia.sipVista")}
+          </span>
+          {resultado.headers.map(([nombre, valor]) => (
+            <code key={nombre} className="truncate font-mono text-[11px]">
+              {nombre}: {valor}
+            </code>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t("cuentas.flujo.transferencia.sipAyuda")}</p>
+      )}
+    </Campo>
   );
 }
 

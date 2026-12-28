@@ -88,7 +88,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "Cuenta → Campaña — En el flujo de una cuenta, la Derivación a campaña elige entre tus campañas. Antes de armar el flujo conviene que la campaña de destino exista.",
+              "Cuenta → Campaña — En el flujo de una cuenta, la Transferencia a campaña elige entre tus campañas. Antes de armar el flujo conviene que la campaña de destino exista.",
               "Campaña → Cuenta saliente — Para salir, una campaña usa cuentas; el detalle está en la documentación de Campañas.",
               "Clave de acceso API → Tu sistema — Las capacidades de una clave (chat, videollamada, webcall, clientes) definen qué puede hacer el sistema que la usa."
             ]
@@ -197,7 +197,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "Account → Campaign — In an account's flow, Campaign routing picks among your campaigns. It is best for the destination campaign to exist before building the flow.",
+              "Account → Campaign — In an account's flow, the Transfer to a campaign picks among your campaigns. It is best for the destination campaign to exist before building the flow.",
               "Campaign → Outbound account — To place calls out, a campaign uses accounts; the details are in the Campaigns documentation.",
               "API access key → Your system — A key's capabilities (chat, video call, webcall, customers) define what the system that uses it can do."
             ]
@@ -306,7 +306,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "Conta → Campanha — No fluxo de uma conta, o Encaminhamento para campanha escolhe entre suas campanhas. Antes de montar o fluxo, convém que a campanha de destino exista.",
+              "Conta → Campanha — No fluxo de uma conta, a Transferência para campanha escolhe entre suas campanhas. Antes de montar o fluxo, convém que a campanha de destino exista.",
               "Campanha → Conta de saída — Para sair, uma campanha usa contas; o detalhe está na documentação de Campanhas.",
               "Chave de acesso API → Seu sistema — As capacidades de uma chave (chat, videochamada, webcall, clientes) definem o que o sistema que a usa pode fazer."
             ]
@@ -415,7 +415,7 @@ export const contenido: ContenidoPagina = {
           {
             "tipo": "lista",
             "items": [
-              "Compte → Campanya — Al flux d'un compte, la Derivació a campanya tria entre les teves campanyes. Abans de muntar el flux convé que la campanya de destinació existeixi.",
+              "Compte → Campanya — Al flux d'un compte, la Transferència a campanya tria entre les teves campanyes. Abans de muntar el flux convé que la campanya de destinació existeixi.",
               "Campanya → Compte de sortida — Per sortir, una campanya fa servir comptes; el detall és a la documentació de Campanyes.",
               "Clau d'accés API → El teu sistema — Les capacitats d'una clau (xat, videotrucada, webcall, clients) defineixen què pot fer el sistema que la fa servir."
             ]
