@@ -563,7 +563,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Esperando que atienda, se mandan en el INVITE al número. Sin esperar, se mandan en el REFER y dentro del destino de la transferencia (Refer-To), para que el carrier los ponga en la llamada nueva; que lleguen depende del carrier. Atlas suma siempre X-Atlas-Interaction con el id de la interacción."
+            "texto": "Esperando que atienda, se mandan en el INVITE al número. Sin esperar, se mandan en el REFER al carrier; que los pase a la llamada nueva depende del carrier. Atlas suma siempre X-Atlas-Interaction con el id de la interacción."
           }
         ]
       }
@@ -1127,7 +1127,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "When waiting for an answer, they go in the INVITE to the number. Without waiting, they go in the REFER and inside the transfer target (Refer-To), so the carrier puts them in the new call; whether they arrive depends on the carrier. Atlas always adds X-Atlas-Interaction with the interaction id."
+            "texto": "When waiting for an answer, they go in the INVITE to the number. Without waiting, they go in the REFER to the carrier; whether it passes them on to the new call depends on the carrier. Atlas always adds X-Atlas-Interaction with the interaction id."
           }
         ]
       }
@@ -1691,7 +1691,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Esperando que atenda, vão no INVITE para o número. Sem esperar, vão no REFER e dentro do destino da transferência (Refer-To), para que a operadora os coloque na nova chamada; se chegam depende da operadora. O Atlas sempre soma X-Atlas-Interaction com o id da interação."
+            "texto": "Esperando que atenda, vão no INVITE para o número. Sem esperar, vão no REFER para a operadora; se ela os repassa à nova chamada depende da operadora. O Atlas sempre soma X-Atlas-Interaction com o id da interação."
           }
         ]
       }
@@ -2255,7 +2255,7 @@ export const contenido: ContenidoPagina = {
           },
           {
             "tipo": "p",
-            "texto": "Esperant que respongui, van a l'INVITE al número. Sense esperar, van al REFER i dins de la destinació de la transferència (Refer-To), perquè l'operador les posi a la trucada nova; que arribin depèn de l'operador. L'Atlas hi afegeix sempre X-Atlas-Interaction amb l'id de la interacció."
+            "texto": "Esperant que respongui, van a l'INVITE al número. Sense esperar, van al REFER a l'operador; que les passi a la trucada nova depèn de l'operador. L'Atlas hi afegeix sempre X-Atlas-Interaction amb l'id de la interacció."
           }
         ]
       }
