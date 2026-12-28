@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
+import { BotonReportarHeader } from "@/components/reporte-error/reporte-error";
 import {
   Popover,
   PopoverContent,
@@ -94,6 +95,9 @@ export function AppHeader() {
 
       <div className="flex items-center gap-1 max-sm:ml-1 sm:ml-auto">
         <ProductTour />
+
+        {/* Reportar un problema: sutil y siempre a la vista (ATLAS-1864). */}
+        <BotonReportarHeader />
 
         <CampanaNotificaciones />
 

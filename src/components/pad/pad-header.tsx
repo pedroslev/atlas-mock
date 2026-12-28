@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { CampanaNotificaciones } from "@/components/notificaciones/campana";
 import { EnviarNotificacion } from "@/components/notificaciones/enviar-notificacion";
+import { BotonReportarHeader } from "@/components/reporte-error/reporte-error";
 
 // App switcher del tenant: Olimpo (backoffice) + Hermes (pad). Hermes es la app
 // actual acá. La Administración Mitrol es interna y NO aparece (README §3).
@@ -55,6 +56,9 @@ export function PadHeader() {
       </div>
 
       <div className="flex items-center gap-1 max-sm:ml-auto sm:ml-auto">
+        {/* Reportar un problema: sutil y siempre a la vista (ATLAS-1864). */}
+        <BotonReportarHeader />
+
         <CampanaNotificaciones enHermes />
 
         <EnviarNotificacion enHermes />
