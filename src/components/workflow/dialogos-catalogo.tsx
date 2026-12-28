@@ -144,7 +144,10 @@ function FormNombre({
 // Resumen legible de un nodo para comparar los dos lados de un conflicto:
 // título y propiedades simples (texto, variable, campaña…).
 // Propiedades con rótulo propio (`workflows.prop.<clave>`); el resto muestra la clave.
-const PROPIEDADES = ["texto", "variable", "audioNombre", "url", "metodo", "cel", "valor", "operador", "timeoutSeg"];
+const PROPIEDADES = ["texto", "variable", "audioNombre", "url", "metodo", "cel", "valor", "operador", "timeoutSeg", "destino", "esperaSeg", "sipHeaders"];
+// El destino de la Transferencia se muestra con nombre, no con el valor guardado.
+const valorPropiedad = (tipo: string, clave: string, valor: unknown, t: (k: string) => string) =>
+  tipo === "derivacion" && clave === "modo" ? t(`workflows.prop.destinoTransferencia.${String(valor)}`) : String(valor);
 
 export function ResumenNodo({ nodo }: { nodo?: WorkflowNode }) {
   const t = useT();
@@ -161,8 +164,13 @@ export function ResumenNodo({ nodo }: { nodo?: WorkflowNode }) {
       {campania && <span className="text-muted-foreground">{t("workflows.conflictos.campania", { nombre: campania })}</span>}
       {propiedades.map(([clave, valor]) => (
         <span key={clave} className="break-words text-muted-foreground">
-          {PROPIEDADES.includes(clave) ? t(`workflows.prop.${clave}`) : clave}:{" "}
-          <span className="text-foreground">{String(valor)}</span>
+          {nodo.type === "derivacion" && clave === "modo"
+            ? t("cuentas.flujo.transferencia.modo")
+            : PROPIEDADES.includes(clave)
+              ? t(`workflows.prop.${clave}`)
+              : clave}
+          :{" "}
+          <span className="text-foreground">{valorPropiedad(nodo.type, clave, valor, t)}</span>
         </span>
       ))}
     </div>
