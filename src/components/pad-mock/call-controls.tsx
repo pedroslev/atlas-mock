@@ -563,6 +563,62 @@ export function InteractionControls({
       <Badge variant={tipificacionObligatoria ? "warning" : "neutral"} className="shrink-0">
         {tipificacionObligatoria ? t("padMock.callControls.tipificacionObligatoria") : t("padMock.callControls.tipificacionOpcional")}
       </Badge>
+      {/* Marcar va junto a la tipificación: es un dato de la gestión, no un control de la llamada. */}
+      <Popover open={marcarAbierto} onOpenChange={cerrarMarcar}>
+        <PopoverTrigger asChild>
+          <div>
+            <ControlButton
+              icon={Bookmark}
+              label={t("padMock.callControls.marcar")}
+              shortcutKey={SHORTCUTS.marcar}
+              isMac={isMac}
+              tone="neutral"
+              disabled={cortada}
+              onClick={() => setMarcarAbierto(true)}
+            />
+          </div>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-64 p-0">
+          {/* Mismo patrón que TipificacionSelector: buscador + ítem con
+              ícono "i" de descripción — a pedido, también acá. */}
+          <Command>
+            <CommandInput placeholder={t("padMock.callControls.buscarMarca")} />
+            <CommandList>
+              <CommandEmpty>{t("padMock.callControls.sinResultados")}</CommandEmpty>
+              <CommandGroup>
+                {marcasDisponibles.map((m) => (
+                  <CommandItem
+                    key={m.id}
+                    value={m.nombre}
+                    onSelect={() => setMarcaSeleccionada(m.id)}
+                  >
+                    <Check className={cn(marcaSeleccionada === m.id ? "opacity-100" : "opacity-0")} />
+                    <span className="flex-1">{m.nombre}</span>
+                    <InfoHint>{m.descripcion}</InfoHint>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+          <div className="border-t border-border p-1.5">
+            <Textarea
+              value={comentarioMarca}
+              onChange={(e) => setComentarioMarca(e.target.value)}
+              placeholder={t("padMock.callControls.comentarioPlaceholder")}
+              rows={2}
+              className="resize-none text-xs"
+            />
+            <Button
+              size="sm"
+              className="mt-1.5 w-full"
+              disabled={!marcaSeleccionada}
+              onClick={agregarMarca}
+            >
+              {t("padMock.callControls.agregarMarca")}
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
 
       {enEspera && (
         <Badge variant="warning" className="shrink-0 gap-1">
@@ -711,61 +767,6 @@ export function InteractionControls({
             onClick={derivar.onClick}
           />
         )}
-                <Popover open={marcarAbierto} onOpenChange={cerrarMarcar}>
-          <PopoverTrigger asChild>
-            <div>
-              <ControlButton
-                icon={Bookmark}
-                label={t("padMock.callControls.marcar")}
-                shortcutKey={SHORTCUTS.marcar}
-                isMac={isMac}
-                tone="neutral"
-                disabled={cortada}
-                onClick={() => setMarcarAbierto(true)}
-              />
-            </div>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 p-0">
-            {/* Mismo patrón que TipificacionSelector: buscador + ítem con
-                ícono "i" de descripción — a pedido, también acá. */}
-            <Command>
-              <CommandInput placeholder={t("padMock.callControls.buscarMarca")} />
-              <CommandList>
-                <CommandEmpty>{t("padMock.callControls.sinResultados")}</CommandEmpty>
-                <CommandGroup>
-                  {marcasDisponibles.map((m) => (
-                    <CommandItem
-                      key={m.id}
-                      value={m.nombre}
-                      onSelect={() => setMarcaSeleccionada(m.id)}
-                    >
-                      <Check className={cn(marcaSeleccionada === m.id ? "opacity-100" : "opacity-0")} />
-                      <span className="flex-1">{m.nombre}</span>
-                      <InfoHint>{m.descripcion}</InfoHint>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-            <div className="border-t border-border p-1.5">
-              <Textarea
-                value={comentarioMarca}
-                onChange={(e) => setComentarioMarca(e.target.value)}
-                placeholder={t("padMock.callControls.comentarioPlaceholder")}
-                rows={2}
-                className="resize-none text-xs"
-              />
-              <Button
-                size="sm"
-                className="mt-1.5 w-full"
-                disabled={!marcaSeleccionada}
-                onClick={agregarMarca}
-              >
-                {t("padMock.callControls.agregarMarca")}
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
 
         {/* Flujo de dos pasos a pedido: primero cortar y recién ahí el mismo
             botón cierra la interacción de verdad, enviando la tipificación
