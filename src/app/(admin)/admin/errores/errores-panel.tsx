@@ -39,16 +39,29 @@ import { getOrganization, getRegion, organizations, regionLabel, regions } from 
 import {
   AHORA_MOCK,
   REGION_SIN_RESPUESTA,
+  armarFilas,
   codigoDeEntrada,
   entradasLog,
   ventanaDe,
   type EntradaLog,
+  type Fila,
+  type TipoFila,
 } from "@/lib/mock-errores";
 import { useLocale, useT } from "@/lib/i18n";
 
 type Periodo = "1h" | "24h" | "7d" | "personalizado";
-type Tipo = "todos" | "reporte" | "error";
+type Tipo = "todos" | TipoFila;
 const TODOS = "todos";
+
+// Las filas salen una sola vez: el error reportado ya trae sus líneas de error.
+const FILAS = armarFilas(entradasLog);
+
+// Badge de cada tipo de fila: error en rojo, reportado en azul, error reportado en ámbar.
+const BADGE: Record<TipoFila, "destructive" | "info" | "warning"> = {
+  error: "destructive",
+  reportado: "info",
+  errorReportado: "warning",
+};
 
 const HORA_MS = 60 * 60 * 1000;
 const DURACION_PERIODO: Record<Exclude<Periodo, "personalizado">, number> = {
@@ -79,7 +92,7 @@ export function ErroresPanel({
   const [hasta, setHasta] = useState("");
   const [tipo, setTipo] = useState<Tipo>("todos");
   const [busqueda, setBusqueda] = useState(codigo ?? "");
-  const [seleccion, setSeleccion] = useState<EntradaLog | null>(null);
+  const [seleccion, setSeleccion] = useState<Fila | null>(null);
   // Línea cuya observabilidad se está "abriendo" (diálogo mock, mismo patrón que Clientes).
   const [observando, setObservando] = useState<EntradaLog | null>(null);
   // MOCK: simula la demora de la consulta a Loki al entrar y al cambiar la región o el período.
@@ -114,7 +127,7 @@ export function ErroresPanel({
         ? [desde ? Date.parse(desde) : -Infinity, hasta ? Date.parse(hasta) : Infinity]
         : [AHORA_MOCK - DURACION_PERIODO[periodo], AHORA_MOCK];
     const codigoBuscado = busqueda.trim().toUpperCase();
-    return entradasLog
+    return FILAS
       .filter((e) => {
         const momento = Date.parse(e.hora);
         return (
@@ -122,14 +135,14 @@ export function ErroresPanel({
           (tenantId === TODOS || e.tenantId === tenantId) &&
           momento >= inicio &&
           momento <= fin &&
-          (tipo === "todos" || (tipo === "reporte" ? e.tipo === "reporte" : e.tipo === "log")) &&
+          (tipo === "todos" || e.tipoFila === tipo) &&
           (!codigoBuscado || codigoDeEntrada(e).includes(codigoBuscado))
         );
       })
       .sort((a, b) => b.hora.localeCompare(a.hora));
   }, [regionSinRespuesta, regionId, tenantId, periodo, desde, hasta, tipo, busqueda]);
 
-  const columns = useMemo<MRT_ColumnDef<EntradaLog>[]>(
+  const columns = useMemo<MRT_ColumnDef<Fila>[]>(
     () => [
       {
         id: "hora",
@@ -145,13 +158,10 @@ export function ErroresPanel({
       {
         id: "tipo",
         header: t("errores.col.tipo"),
-        accessorFn: (e) => e.tipo,
-        Cell: ({ row }) =>
-          row.original.tipo === "reporte" ? (
-            <Badge variant="info">{t("errores.badge.reporte")}</Badge>
-          ) : (
-            <Badge variant="destructive">{t("errores.badge.error")}</Badge>
-          ),
+        accessorFn: (e) => e.tipoFila,
+        Cell: ({ row }) => (
+          <Badge variant={BADGE[row.original.tipoFila]}>{t(`errores.badge.${row.original.tipoFila}`)}</Badge>
+        ),
       },
       { accessorKey: "servicio", header: t("errores.col.servicio") },
       {
@@ -264,8 +274,11 @@ export function ErroresPanel({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">{t("errores.todos")}</SelectItem>
-              <SelectItem value="reporte">{t("errores.tipo.reportes")}</SelectItem>
-              <SelectItem value="error">{t("errores.tipo.errores")}</SelectItem>
+              {(["error", "reportado", "errorReportado"] as const).map((v) => (
+                <SelectItem key={v} value={v}>
+                  {t(`errores.tipo.${v}`)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </Filtro>
@@ -397,12 +410,12 @@ function Detalle({
   formatearHora,
   onObservar,
 }: {
-  entrada: EntradaLog;
+  entrada: Fila;
   formatearHora: (iso: string, completa?: boolean) => string;
   onObservar: () => void;
 }) {
   const t = useT();
-  const esReporte = entrada.tipo === "reporte";
+  const esReporte = entrada.tipoFila !== "error";
   const cliente = getOrganization(entrada.tenantId)?.name ?? entrada.tenantId;
   // Campos a mostrar según el tipo; los vacíos no se pintan.
   const campos: [string, string | number | undefined][] = esReporte
@@ -431,7 +444,7 @@ function Detalle({
   return (
     <>
       <SheetHeader>
-        <SheetTitle>{esReporte ? t("errores.detalle.reporte") : t("errores.detalle.error")}</SheetTitle>
+        <SheetTitle>{t(`errores.detalle.titulo.${entrada.tipoFila}`)}</SheetTitle>
         <SheetDescription>
           {cliente} · <code className="font-mono">{codigoDeEntrada(entrada)}</code>
         </SheetDescription>
@@ -448,6 +461,31 @@ function Detalle({
               </div>
             ))}
         </dl>
+
+        {/* Error reportado: las líneas de error que dejó el sistema con el mismo código. */}
+        {entrada.tipoFila === "errorReportado" && (
+          <div className="flex flex-col gap-2" data-testid="admin-errores-detalle-lineas">
+            <h3 className="text-sm font-medium">{t("errores.detalle.lineas")}</h3>
+            {entrada.errores.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("errores.detalle.sinLineas")}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {entrada.errores.map((l) => (
+                  <li key={l.id} className="rounded-lg border border-border px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-medium">{l.servicio}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">{formatearHora(l.hora, true)}</span>
+                    </div>
+                    <p className="break-words">{l.msg}</p>
+                    {(l.status || l.grpcCode) && (
+                      <p className="text-xs text-muted-foreground">{[l.status, l.grpcCode].filter(Boolean).join(" · ")}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-col gap-2">
           <Button className="self-start" onClick={onObservar} data-testid="admin-errores-detalle-observabilidad">
