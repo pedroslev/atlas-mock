@@ -100,3 +100,45 @@ export function ventanaDe(e: EntradaLog): { desde: Date; hasta: Date } {
   const t = Date.parse(e.hora);
   return { desde: new Date(t - CINCO_MINUTOS), hasta: new Date(t + CINCO_MINUTOS) };
 }
+
+/**
+ * Tipo de cada fila de la pantalla:
+ * - "error": línea de error del sistema que nadie reportó.
+ * - "reportado": reporte sin cartel ni código de error (botón del header).
+ * - "errorReportado": reporte que salió del cartel de error, con su código.
+ *   Absorbe las líneas de error de ese mismo request_id, que no se listan aparte.
+ */
+export type TipoFila = "error" | "reportado" | "errorReportado";
+
+export type Fila = EntradaLog & {
+  tipoFila: TipoFila;
+  /** Líneas de error del mismo request_id (solo "errorReportado"), de la más vieja a la más nueva. */
+  errores: EntradaLog[];
+};
+
+/**
+ * Arma las filas a partir de las líneas: el reporte con código de error se
+ * queda con las líneas de error de ese request_id. En el real lo hace zeus-api
+ * con las líneas del período consultado.
+ */
+export function armarFilas(entradas: EntradaLog[]): Fila[] {
+  // request_id de los reportes que salieron de un cartel de error.
+  const reportados = new Set(
+    entradas.filter((e) => e.tipo === "reporte" && e.errorStatus !== undefined).map((e) => e.requestId)
+  );
+  const filas: Fila[] = [];
+  for (const e of entradas) {
+    if (e.tipo === "log") {
+      // Un error reportado no se lista dos veces: va dentro de su reporte.
+      if (!reportados.has(e.requestId)) filas.push({ ...e, tipoFila: "error", errores: [] });
+    } else if (reportados.has(e.requestId)) {
+      const errores = entradas
+        .filter((l) => l.tipo === "log" && l.requestId === e.requestId)
+        .sort((a, b) => a.hora.localeCompare(b.hora));
+      filas.push({ ...e, tipoFila: "errorReportado", errores });
+    } else {
+      filas.push({ ...e, tipoFila: "reportado", errores: [] });
+    }
+  }
+  return filas;
+}
